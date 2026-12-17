@@ -6,6 +6,7 @@
 // builds are this tree's own (they write its ignored build folders).
 import { assert, assertEquals } from "./assert.ts";
 import { VERSION } from "../app/ext/manifest.ts";
+import { unzip } from "../app/ext/zip.ts";
 import { deployment, retire } from "../deploy/deployment.ts";
 
 const repo = Deno.realPathSync(new URL("..", import.meta.url).pathname);
@@ -84,11 +85,20 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
       const bytes = await Deno.readFile(`${ext}/${pkg}`), sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
       assert(page.includes(`href="${pkg}"`) && page.includes(sum), `the page offers ${pkg} with its checksum`);
       assert(add.includes(`href="../extension/${pkg}"`) && add.includes(sum), `the page at Io's own address offers ${pkg} with its checksum`);
-      assert(new TextDecoder().decode(bytes).includes(want), `${pkg} vouches for the installer built here`);
+      const files = new Map(unzip(bytes).map(({ name, data }) => [name, data]));
+      const read = (path: string) => new TextDecoder().decode(files.get(path));
+      assert(read("app.js").includes(want), `${pkg} vouches for the installer built here`);
+      assertEquals(JSON.parse(read("manifest.json")).version, VERSION);
+      for (const name of ["LICENSE", "licenses/noble-ciphers.txt", "licenses/noble-curves.txt", "licenses/noble-hashes.txt", "licenses/noble-post-quantum.txt", "licenses/PQCrypto-LWEKE.txt"]) {
+        assertEquals(read(name), await Deno.readTextFile(`${repo}/${name}`), `${pkg} includes ${name}`);
+      }
+      assertEquals(read("licenses/webpqc-hqc.txt"), await Deno.readTextFile(`${repo}/src/core/hqc/LICENSE`));
+      assertEquals(read("fonts/LICENSE-source-serif-4.txt"), await Deno.readTextFile(`${repo}/licenses/source-serif-4.txt`));
     }
     for (const guide of [page, add]) {
       assert(guide.includes("chrome://extensions") && guide.includes("about:debugging"), "both manual installation guides work without JavaScript");
       assert(guide.includes(`Io ${VERSION}`) && guide.includes("R5") && guide.includes("R6"), "identify the build and the registry change on both download pages");
+      assert(guide.includes(`/releases/tag/v${VERSION}"`) && guide.includes("SHA256SUMS") && guide.includes("cyber/#app"));
       assert(!guide.includes("{{"), "all partials and deployment settings were resolved");
     }
     const home = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/index.html`);
@@ -167,7 +177,7 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
     assert(source.includes("Ganymede") && source.includes("Apache 2.0 license") && source.includes('id="build"'));
     const project = source.match(/href="(https:\/\/github\.com\/[\w-]+\/io-mono)"/)?.[1];
     assert(project);
-    for (const path of ["blob/main/LICENSE", "blob/main/BUILD.md", "archive/refs/heads/main.zip"]) {
+    for (const path of ["blob/main/LICENSE", `blob/v${VERSION}/BUILD.md`, `tree/v${VERSION}/app/ext`, `releases/tag/v${VERSION}`, "archive/refs/heads/main.zip"]) {
       assert(source.includes(`href="${project}/${path}"`));
     }
     assert(downloads.includes('href="../open-source/#build"'));

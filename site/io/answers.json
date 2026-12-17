@@ -70,10 +70,26 @@
     "label": "Firefox installation"
   },
   {
+    "id": "why-extension",
+    "question": "Why does Io need a browser extension? Why not just use a website, web app or webpage? Can the server change the encryption or read my private keys?",
+    "linkTerms": ["extension", "webpage"],
+    "answer": "The Io workspace requires the extension. A website could serve changed scripts that copy messages before encryption, even over HTTPS. Io uses the encryption code in the extension you installed. Web pages can’t replace it or read its private device keys. You still trust your browser, device, installation and updates.",
+    "href": "/cyber/#app",
+    "label": "Why an extension?"
+  },
+  {
+    "id": "releases",
+    "question": "Where are the GitHub releases, Firefox and Chrome ZIPs, extension source and SHA-256 checksums? How do I verify a download?",
+    "linkTerms": ["release", "checksum"],
+    "answer": "Find the browser ZIPs, SHA256SUMS and tagged source under Releases on GitHub in coralinelabs/io-mono. Check the checksum for your file before installing. For a stronger check, review the tagged code and rebuild it using BUILD.md. A compromised site can change the ZIP and checksum together.",
+    "href": "/extension/#checksums",
+    "label": "Check your download"
+  },
+  {
     "id": "extension-permissions",
-    "question": "Why does Io need a browser extension and broad permissions?",
-    "answer": "The extension holds your device keys and connects you to your workspace. Chrome requests broad site and debugger permissions at install so Cora can work in your tabs when you lend her the browser. You choose whether to grant that access to Cora.",
-    "href": "/extension/",
+    "question": "Why does Io need broad browser permissions, site access or the Chrome debugger?",
+    "answer": "Chrome requests site and debugger permissions at install so Cora can work in tabs when you lend her the browser. Firefox asks for site access when you first lend it. You decide whether to grant Cora that access.",
+    "href": "/extension/#lend",
     "label": "Browser permissions"
   },
   {

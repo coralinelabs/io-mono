@@ -8,7 +8,15 @@ For example, ask Cora to build a color picker from a private photo. She can samp
 
 Each helper runs as a separate Linux user in the workspace. It receives the task and can read files its account has access to, including files in `/shared`. Treat that folder as shared with **all** helpers. Anything sent to an external agent or model is subject to that provider’s policies.
 
-**Pre-alpha** · [Website](https://coralinelabs.io/) · [Security](https://coralinelabs.io/cyber/) · [License](LICENSE)
+**Pre-alpha** · [Website](https://coralinelabs.io/) · [Releases](https://github.com/coralinelabs/io-mono/releases) · [Security](https://coralinelabs.io/cyber/) · [License](LICENSE)
+
+## Why a browser extension?
+
+Imagine you reviewed the code that encrypts your messages today. If Io ran as a webpage, tomorrow’s visit could load different code. Anyone who could change what the site serves could copy a message before it was encrypted, even over HTTPS.
+
+Io runs the [client](app/src) and its encryption code from the [extension you install](app/ext). Web pages can’t read the extension’s private key storage. Changing our servers can’t silently replace the code in your installed copy.
+
+You still trust your browser, device and each version you install. Get the Firefox or Chrome ZIP and its checksums from [GitHub Releases](https://github.com/coralinelabs/io-mono/releases). You can [rebuild that version](BUILD.md) and compare the bytes before [installing it](https://coralinelabs.io/extension/).
 
 ## Follow a task through Io
 

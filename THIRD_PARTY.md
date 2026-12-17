@@ -35,6 +35,6 @@ The [homepage](site/io/pages/index.html) includes simplified platform icons. [La
 
 ## Distribution
 
-Packaging a build for distribution is a separate step. Include the [Apache license](LICENSE) and the complete notices for the code, fonts and media shipped with each package. The current build scripts do not automatically copy all these notices into the output. In particular, the short banners in bundled JavaScript omit the MIT permission text.
+The Firefox and Chrome ZIPs include Io’s [Apache license](LICENSE), the bundled code notices in `licenses/`, font licenses in `fonts/` and scene credits in `places/credits.html`. When distributing other builds, include the licenses and notices for the code, fonts and media they contain.
 
 The installer and [harness recipes](harness) fetch additional software separately. See the [installer template](deploy/relay-cf/install.sh.in), [Windows installer](deploy/install-windows.ps1) and [virtual machine downloads](tools/vm.pins) for sources. The respective upstream terms apply to those downloads.

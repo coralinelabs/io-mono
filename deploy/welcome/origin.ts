@@ -52,7 +52,8 @@ function rank(question: string, previous: string) {
     }
     // A short question like “GitHub?” can identify a guide entry by itself.
     const short = current.size === 1 && topic.doc.linkTerms?.some((w) => current.has(w)) === true;
-    return { topic, score, link: exact || matches >= 2 || short };
+    // Prefer that explicit match over other questions that mention the same word.
+    return { topic, score: short ? 1000 : score, link: exact || matches >= 2 || short };
   }).sort((a, b) => b.score - a.score);
 }
 

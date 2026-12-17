@@ -10,7 +10,7 @@
 //   them for extensions) and the session's storage; the sidebar.
 
 /** The extension's version: raised with every package that goes to a store. */
-export const VERSION = "0.3.5";
+export const VERSION = "0.3.6";
 
 /**
  * The pages' policy (§16), whole: no code runs that is not in the package (none fetched, none evaluated from text,

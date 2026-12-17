@@ -10,12 +10,16 @@ description: Explore Io on GitHub, see how Cora shares a task with another agent
     <a class="btn" href="https://github.com/coralinelabs/io-mono/archive/refs/heads/main.zip">Download source ZIP</a>
   </p>
 
+  <h2>Why an extension?</h2>
+  <p>If we served Io as a webpage, the code you reviewed today could change on your next visit. Your browser runs the encryption code from the extension you installed. Web pages can’t read its private key storage.</p>
+  <p>Inspect the <a href="https://github.com/coralinelabs/io-mono/tree/v{{version}}/app/ext">extension source</a> and the <a href="https://github.com/coralinelabs/io-mono/blob/v{{version}}/app/ext/manifest.ts">rules that restrict which scripts can run</a>. <a href="{{root}}cyber/#app">What you still need to trust</a></p>
+
   <h2>What does Cora share?</h2>
   <p>In the <a href="{{root}}#agents">color picker example</a>, Cora gives a coding agent six colors and a short brief. The original image stays in her project.</p>
   <p>Follow the <a href="https://github.com/coralinelabs/io-mono/blob/main/src/box/delegate.ts">task handoff</a> in the code. Each agent runs under a <a href="https://github.com/coralinelabs/io-mono/blob/main/src/inside/agent.ts">separate Linux account</a>. Every agent can read and write files in the Shared folder.</p>
 
   <h2 id="build">Build it yourself</h2>
-  <p>The app, extensions, installer, workspace, names service, relay and this website share one repository. Follow the <a href="https://github.com/coralinelabs/io-mono/blob/main/BUILD.md">build guide</a> to reproduce the Firefox and Chrome downloads and compare their checksums.</p>
+  <p>The app, extensions, installer, workspace, names service, relay and this website share one repository. The <a href="https://github.com/coralinelabs/io-mono/releases/tag/v{{version}}">Io {{version}} release</a> pairs the Firefox and Chrome ZIPs with their checksums and the exact source for that version. Follow its <a href="https://github.com/coralinelabs/io-mono/blob/v{{version}}/BUILD.md">build guide</a> to compare your build byte for byte.</p>
   <p class="small">The artwork, fonts and third-party code have their own <a href="https://github.com/coralinelabs/io-mono/blob/main/THIRD_PARTY.md">licenses and credits</a>.</p>
 
   <h2>What stays private?</h2>

@@ -1,10 +1,11 @@
 <!--
 title: Get the extension · Io
-description: Add Io to Firefox or Chrome, pair another browser, and choose when Cora can use your tabs.
+description: Why Io runs in an extension, how to verify the download and how to install it in Firefox or Chrome.
 -->
 <div class="doc-page with-toc wrap"><article class="prose">
   <h1>Get the extension</h1>
-  <p class="lede">The extension keeps your keys in your desktop browser and connects you to Cora. During pre-alpha, install and <a href="#changes">update it by hand</a>.</p>
+  <p class="lede">Your browser runs the encryption code you install. Our website can’t silently change it the next time you open Io. <a href="{{root}}cyber/#app">Why an extension?</a></p>
+  <p>During pre-alpha, install and <a href="#changes">update Io by hand</a>. You can <a href="#checksums">check the ZIP</a> before you open it.</p>
   {{> transition}}
   {{> install}}
 
@@ -40,7 +41,7 @@ description: Add Io to Firefox or Chrome, pair another browser, and choose when 
 
   <h2 id="checksums">Check your download</h2>
   {{> sums}}
-  <p>You can also <a href="{{root}}open-source/#build">build the extension from source</a> and compare your ZIP with the one you downloaded.</p>
+  <p>A site that can change the ZIP can also change the checksum displayed here. You can <a href="https://github.com/coralinelabs/io-mono/tree/v{{version}}/app">inspect the client code</a> and <a href="{{root}}open-source/#build">build the extension from source</a> to compare the files yourself.</p>
 </article>
 <nav class="toc" aria-label="On this page">
 <p>On this page</p>

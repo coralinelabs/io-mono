@@ -146,6 +146,13 @@ if (!extension) {
   await Deno.mkdir(`${out}/icons`);
   for (const n of [16, 32, 48, 128]) await Deno.copyFile(`${here}ext/icons/${n}.png`, `${out}/icons/${n}.png`);
   await Deno.writeTextFile(`${out}/manifest.json`, JSON.stringify(manifest({ home: service.domain, gecko: service.gecko, address, test, firefox }), null, 2) + "\n");
+  // Include the complete notices even when bundling strips source comments.
+  await Deno.copyFile(`${repo}LICENSE`, `${out}/LICENSE`);
+  await Deno.mkdir(`${out}/licenses`);
+  await Deno.copyFile(`${repo}src/core/hqc/LICENSE`, `${out}/licenses/webpqc-hqc.txt`);
+  for (const name of ["noble-ciphers", "noble-curves", "noble-hashes", "noble-post-quantum", "PQCrypto-LWEKE"]) {
+    await Deno.copyFile(`${repo}licenses/${name}.txt`, `${out}/licenses/${name}.txt`);
+  }
   // the package: every file of the folder, and nothing of when or where it was built
   const entries: { name: string; data: Uint8Array }[] = [];
   const take = async (dir: string): Promise<void> => {

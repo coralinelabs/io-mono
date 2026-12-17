@@ -54,6 +54,24 @@ Deno.test("Source questions point to the public guide and distinguish the hosted
   assert(reply.answer === "pricing");
 });
 
+Deno.test("The reason for the extension, tab access and release checks have separate answers", async () => {
+  for (const [question, id] of [
+    ["Why an extension?", "why-extension"],
+    ["Why a browser extension?", "why-extension"],
+    ["Why not just a webpage?", "why-extension"],
+    ["Why do you need browser permissions?", "extension-permissions"],
+    ["Where are the GitHub releases?", "releases"],
+    ["How can I verify my download?", "releases"],
+  ]) {
+    const result = await respond(question, active, (_input, init) => {
+      const context = JSON.parse(String(init!.body)).messages[0].content;
+      assert(context.includes(guide.find((doc) => doc.id === id)!.answer));
+      return Promise.resolve(modelReply("OK"));
+    });
+    assert(result.answer === id);
+  }
+});
+
 Deno.test("The welcome model uses the host’s one-word spelling, including at the start of a reply", async () => {
   const words = guide.find((doc) => doc.id === "home-model")!.brandWords!;
   const host = words.join("");
