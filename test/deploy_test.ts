@@ -97,7 +97,7 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
     }
     for (const guide of [page, add]) {
       assert(guide.includes("chrome://extensions") && guide.includes("about:debugging"), "both manual installation guides work without JavaScript");
-      assert(guide.includes(`Io ${VERSION}`) && guide.includes("R5") && guide.includes("R6"), "identify the build and the registry change on both download pages");
+      assert(guide.includes(`Io ${VERSION}`), "identify the current build on both installation pages");
       assert(guide.includes(`/releases/tag/v${VERSION}"`) && guide.includes("SHA256SUMS") && guide.includes("cyber/#app"));
       assert(!guide.includes("{{"), "all partials and deployment settings were resolved");
     }
@@ -161,6 +161,10 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
     assertEquals([...nav.matchAll(/<a [^>]+>([^<]+)<\/a>/g)].map((m) => m[1]), ["Open Source", "Cyber"]);
     assert(home.includes('href="./download/"') && home.includes('href="./privacy/#homepage-questions"') && home.includes("30 days"));
     const downloads = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/download/index.html`);
+    const answers = await Deno.readTextFile(`${repo}/site/io/answers.json`);
+    for (const guide of [page, add, downloads, recover, answers]) {
+      assert(!/\b(?:R|revision )[1-5]\b/i.test(guide), "setup and recovery guides skip retired protocol revisions");
+    }
     assert(["desktop", "ios", "extension"].every((platform) => downloads.includes(`data-platform="${platform}"`)));
     for (const browser of ["chrome", "firefox"]) assert(downloads.includes(`href="../extension/io-${browser}.zip"`));
     const archive = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/old/index.html`);

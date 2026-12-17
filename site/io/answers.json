@@ -313,16 +313,9 @@
   {
     "id": "extension-update",
     "question": "How do I update Io without losing my browser keys?",
-    "answer": "Update the R6 extension and host together. Keep the browser profile. In Chrome replace the files in the original folder and press Reload at chrome://extensions. In Firefox load the latest ZIP and pair again if asked.",
+    "answer": "Update the browser extension and your Io installation together. Keep the same browser profile. In Chrome replace the files in the original folder and press Reload at chrome://extensions. In Firefox load the latest ZIP and pair again if asked.",
     "href": "/extension/#changes",
     "label": "Update instructions"
-  },
-  {
-    "id": "r5-transition",
-    "question": "Can I upgrade an R5 name or use an old recovery key on R6?",
-    "answer": "R6 uses a fresh name registry. R5 recovery keys can’t reclaim names there. Keep your old workspace and browser profile intact. Start R6 with a separate browser profile and a fresh installation on a computer without Io.",
-    "href": "/recover/",
-    "label": "R6 names and recovery"
   },
   {
     "id": "recovery-pair",
