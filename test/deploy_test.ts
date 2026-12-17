@@ -107,7 +107,8 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
     assert(bridge.includes('data-view="crossing"') && bridge.includes("Film credits"));
     const style = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/home.css`);
     assert(home.includes("data-send") && home.includes("data-claim") && home.includes("Still thinking or have a question about Io?") && home.includes("home.js?v="));
-    const address = `you.${(await deployment()).domain}`;
+    const { domain } = await deployment();
+    const address = `you.${domain}`;
     assert(!home.includes("{{") && !home.includes("scene-light.webp"), "the homepage has real markup for the workspace");
     assert(!style.includes("kiln-page.webp") && !home.includes("kiln-page.webp"));
     for (const file of ["golden-gate-day.webp", "golden-gate-night.webp"]) {
@@ -128,7 +129,17 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
     const previews = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/places.css`);
     assert(!/giza|oia|mount-fuji/.test(previews));
     assert(!/preview-window|data-restore-window|data-open-guide|prompt-menu|Get started|How it works|data-mode/.test(home));
+    const shareImage = home.match(/<meta property="og:image" content="([^"]+)"/)?.[1];
+    assert(shareImage && shareImage.startsWith(`https://${domain}/img/`) && shareImage.endsWith(".png"));
+    const png = await Deno.readFile(`${repo}/deploy/site-cf/dist/home${new URL(shareImage).pathname}`);
+    const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
+    assertEquals([header.getUint32(0), header.getUint32(16), header.getUint32(20)], [0x89504e47, 1200, 630]);
     const checkHomepage = (page: string) => {
+      const head = page.split("</head>")[0];
+      assert(head.includes(`<meta property="og:url" content="https://${domain}/">`));
+      assert(head.includes(`<meta property="og:image" content="${shareImage}">`));
+      assert(head.includes('<meta name="twitter:card" content="summary_large_image">'));
+      assert(head.includes(`<meta name="twitter:image" content="${shareImage}">`));
       assert(/class="tear".*?class="workspace".*?class="story wrap".*?class="ownership wrap".*?class="start"/s.test(page));
       for (const chapter of ["desktop", "agents", "browser", "host"]) {
         assert(page.includes(`data-chapter="${chapter}"`) && page.includes(`data-scene="${chapter}"`));

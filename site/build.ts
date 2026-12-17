@@ -110,6 +110,26 @@ const MARK =
 const ICON = (fill: string) =>
   `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23${fill}'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' transform='translate(1.6 1.6) scale(1.2)'%3E%3Cpath d='M18.8 7.6A7.6 7.6 0 1 0 18.8 16.4'/%3E%3Cpath d='M15.6 9.3A4.1 4.1 0 1 0 15.6 14.7'/%3E%3C/g%3E%3C/svg%3E`;
 
+// One stable link preview for all daily views. Link fetchers read the initial HTML.
+function preview(p: Page, image: string): string {
+  const alt = "Io. An agent of your own. Mont-Saint-Michel reflected in the bay at dusk.";
+  const url = `https://${DOMAIN}/`;
+  return `
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="coralinelabs">
+<meta property="og:url" content="${url}">
+<meta property="og:title" content="${esc(p.title)}">
+<meta property="og:description" content="${esc(p.description)}">
+<meta property="og:image" content="${url}${image}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(alt)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${url}${image}">
+<meta name="twitter:image:alt" content="${esc(alt)}">`;
+}
+
 function head(p: Page, root: string, css: string, cssStamp: string, theme: string, icon: string, extra = ""): string {
   return `<!doctype html>
 <html lang="en">
@@ -184,6 +204,7 @@ async function io(): Promise<void> {
       views += (phone ? `@media(max-aspect-ratio:${limit}){${rule}}` : rule) + "\n";
     }
   }
+  const image = `img/io-${await stamp("io/io-share.png")}.png`;
   const placeStyle = `<link rel="stylesheet" href="./places.css?v=${await hash(views)}">`;
   // (app.html is the page at Io's own address, /app/, for a browser without the extension: there is no app to serve)
   // The sample project reads the very same landscape stills as the scenery.
@@ -210,7 +231,7 @@ async function io(): Promise<void> {
         ? [...landscape.credits, mapCredit(landscape.map)].map((line) => `  <p>${line}</p>`).join("\n")
         : crossing,
     } : {};
-    const html = `${head(p, root, "site.css", css, home ? "#0d1931" : "#27406a", ICON("3c5a94"), landscape ? homeStyle + placeStyle : home ? homeStyle : "")}
+    const html = `${head(p, root, "site.css", css, home ? "#0d1931" : "#27406a", ICON("3c5a94"), home ? homeStyle + (landscape ? placeStyle : "") + preview(p, image) : "")}
 <body class="${home ? "home" : "inner"}">
 ${home ? "" : '<div class="backdrop" aria-hidden="true"><div class="sky"></div><div class="clouds"></div><div class="night"></div><div class="dawn"></div><div class="grain"></div></div>'}
 <div class="page">
@@ -260,6 +281,7 @@ ${home ? homeScript : ""}${landscape ? sceneScripts.get(landscape.slug) : ""}
   await Deno.writeTextFile(`${dest}/robots.txt`, robots);
   await copyDir(`${here}../app/fonts`, `${dest}/fonts`);
   await Deno.mkdir(`${dest}/img`, { recursive: true });
+  await Deno.copyFile(`${here}io/io-share.png`, `${dest}/${image}`);
   for (const view of ["hero", "io-window"]) {
     for (const mode of ["light", "dark"]) {
       const file = `img/old-${view}-${mode}.webp`;
