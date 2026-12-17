@@ -2,6 +2,8 @@
 
 Io is coralinelabs’ open-source agent infrastructure. Cora works on a virtual computer you control and can give other agents a task, a folder and a place to run.
 
+[![Io homepage showing Cora sending Claude Code six colors to build a color picker while keeping the original image private](docs/io-homepage.png)](https://coralinelabs.io/)
+
 For example, ask Cora to build a color picker from a private photo. She can sample the photo, give a coding agent six hex values and a brief, then test the result against the original. The photo can stay in Cora’s project throughout.
 
 Each helper runs as a separate Linux user in the workspace. It receives the task and can read files its account has access to, including files in `/shared`. Treat that folder as shared with **all** helpers. Anything sent to an external agent or model is subject to that provider’s policies.
