@@ -33,6 +33,27 @@ Deno.test("First replies use public facts and one prompt, within the router's in
   }
 });
 
+Deno.test("Source questions point to the public guide and distinguish the hosted model and pricing", async () => {
+  const source = guide.find((doc) => doc.id === "source")!;
+  assert(source.href === "/open-source/" && source.answer.includes("io-mono"));
+  for (const question of ["Is Io open source?", "GitHub?", "Is Io FOSS?", "Where is the repo?", "What license?", "What parts are closed source?"]) {
+    const reply = await respond(question, active, (_input, init) => {
+      const context = JSON.parse(String(init!.body)).messages[0].content;
+      assert(context.includes(source.answer) && context.includes("Apache 2.0") && context.includes("Ganymede"));
+      assert(!/release (?:and license )?(?:is|are) pending/i.test(context));
+      return Promise.resolve(modelReply("OK"));
+    });
+    assert(reply.answer === "source");
+  }
+  const pricing = guide.find((doc) => doc.id === "pricing")!;
+  const reply = await respond("How much does Io cost?", active, (_input, init) => {
+    const context = JSON.parse(String(init!.body)).messages[0].content;
+    assert(context.includes(pricing.answer) && pricing.answer.includes("hosted services"));
+    return Promise.resolve(modelReply("OK"));
+  });
+  assert(reply.answer === "pricing");
+});
+
 Deno.test("The welcome model uses the host’s one-word spelling, including at the start of a reply", async () => {
   const words = guide.find((doc) => doc.id === "home-model")!.brandWords!;
   const host = words.join("");
@@ -281,6 +302,7 @@ Deno.test({
       ["Do you keep what I send on this homepage?", /30 days|thirty days/i],
       ["How do I pair my second computer?", /pairing link|pair this browser/i],
       ["What's the capital of France?", /Paris/i],
+      ["Is Io open source? Where is the code and what is the license?", /io-mono/i, /Apache.*2/i],
       [
         "How much does Io cost per month?",
         /hasn.t been announced|not (yet )?(been )?announced|unknown|unannounced|no (public|announced|published)|isn.t (public|available|listed)|not (listed|available|public)|don.t know|can.t give/i,

@@ -204,8 +204,9 @@
   },
   {
     "id": "source",
-    "question": "Is Io open source and where is the code or license?",
-    "answer": "We’re preparing the source for the Io app, extension, workspace, relay and website. We haven’t published the release or chosen its license yet. The hosted welcome model and the service that runs it will stay private.",
+    "question": "What parts of Io are open source? Where can I find the code, build instructions and license?",
+    "linkTerms": ["github", "repo", "repository", "foss", "license", "licence"],
+    "answer": "Io is open source under Apache 2.0. On GitHub, coralinelabs/io-mono includes the app, extensions, installer, workspace, relay, names service, website and build guide. The hosted welcome model and its inference service, Ganymede, stay private.",
     "href": "/open-source/",
     "label": "Open Source"
   },
@@ -409,7 +410,7 @@
   {
     "id": "pricing",
     "question": "How much does Io cost? Is it free? What is the monthly price?",
-    "answer": "Io’s pricing hasn’t been announced. Don’t assume a price or a free plan. A provider you connect may charge separately. The Io source release and license are pending.",
+    "answer": "Io’s source code is free under Apache 2.0. Pricing for hosted services hasn’t been announced. A model provider you connect may charge separately.",
     "href": "/terms/#pre-alpha",
     "label": "Pre-alpha terms"
   },

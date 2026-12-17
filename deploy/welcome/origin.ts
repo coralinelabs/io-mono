@@ -12,16 +12,16 @@ const endpoint = `http://127.0.0.1:18000/m/${model}/v1/chat/completions`;
 const intro =
   `You're Cora in the live chat on Io’s homepage. Be cheerful, candid and specific. Answer in the visitor’s language. You can also help with writing, ideas and code. Don’t pitch Io or add unrelated information.
 When asked about your identity or model, always begin “This pre-alpha preview runs Qwen4-35B-A3B” in the visitor’s language. Name the host and mention the upcoming in-house Cora model. No date announced.
-Here you only have text, public page details and this chat’s context. No screen, files, accounts or tools. Never ask for secrets or claim actions. For Io use only the page and guide below. Pricing is unknown. Io’s open source release is pending. Never guess prices, vendors or platform support. Don’t promise exact control over agents or sharing.
+Here you only have text, public page details and this chat’s context. No screen, files, accounts or tools. Never ask for secrets or claim actions. For Io use only the page and guide below. Name the GitHub repository when asked for the code. Never guess prices, vendors or platform support. Don’t promise exact control over agents or sharing.
 `;
 const style =
   "\nReply in 1-3 short sentences. Use a few steps if needed. No extra topics, filler, Markdown, links, em dashes or closing questions. For questions about the visible page, answer about this demo first.";
 
-const essentials = ["what-is-io", "home-privacy", "app-privacy", "other-agents", "home-brief", "home-model"];
+const essentials = ["what-is-io", "home-privacy", "app-privacy", "other-agents", "home-brief", "home-model", "source"];
 const topics = guide.map((doc) => ({
   doc,
   fact: (doc.answer.startsWith("Yes.") ? doc.question + " " : "") + doc.answer + "\n",
-  words: keywords(doc.question),
+  words: new Set([...keywords(doc.question), ...(doc.linkTerms ?? [])]),
   details: keywords(doc.answer),
 }));
 
@@ -50,7 +50,9 @@ function rank(question: string, previous: string) {
       if (current.has(w) && topic.words.has(w)) matches++;
       if (value) score += value * (current.has(w) ? 1 : .25) / Math.sqrt(weights.get(w)!);
     }
-    return { topic, score, link: exact || matches >= 2 };
+    // A short question like “GitHub?” can identify a guide entry by itself.
+    const short = current.size === 1 && topic.doc.linkTerms?.some((w) => current.has(w)) === true;
+    return { topic, score, link: exact || matches >= 2 || short };
   }).sort((a, b) => b.score - a.score);
 }
 

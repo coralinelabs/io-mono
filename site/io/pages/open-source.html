@@ -1,16 +1,23 @@
 <!--
 title: Open Source · Io
-description: What we’re preparing to publish and which parts of Io will stay private.
+description: Explore Io on GitHub, see how Cora shares a task with another agent, or build the browser extensions from source. Io is licensed under Apache 2.0.
 -->
 <div class="doc-page wrap"><article class="prose library">
-  <h1>Open Source</h1>
-  <p class="lede">We’re preparing the first public release of Io’s source code. We’ll post the download here once we settle the license and check the third-party notices.</p>
+  <h1>Io is open source.</h1>
+  <p class="lede">You can read, change and build Io, from the browser extension to the relay that carries your encrypted messages. We publish our code under the <a href="https://github.com/coralinelabs/io-mono/blob/main/LICENSE">Apache 2.0 license</a>.</p>
+  <p class="btns">
+    <a class="btn solid" href="https://github.com/coralinelabs/io-mono">View on GitHub</a>
+    <a class="btn" href="https://github.com/coralinelabs/io-mono/archive/refs/heads/main.zip">Download source ZIP</a>
+  </p>
 
-  <h2>What you’ll be able to inspect</h2>
-  <p>Follow a message from the browser extension to Cora’s virtual computer. See how Io pairs devices, handles files and asks for permission before running a command on the host.</p>
-  <p>The release will include the app, extension, installer, workspace, names service, encrypted relay and this website, along with build instructions.</p>
+  <h2>What does Cora share?</h2>
+  <p>In the <a href="{{root}}#agents">color picker example</a>, Cora gives a coding agent six colors and a short brief. The original image stays in her project.</p>
+  <p>Follow the <a href="https://github.com/coralinelabs/io-mono/blob/main/src/box/delegate.ts">task handoff</a> in the code. Each agent runs under a <a href="https://github.com/coralinelabs/io-mono/blob/main/src/inside/agent.ts">separate Linux account</a>. Every agent can read and write files in the Shared folder.</p>
 
-  <h2>What stays private</h2>
-  <p>We run the welcome model through our inference service, Ganymede. Both will stay private. You can connect your own model in Io and send requests directly to it.</p>
-  <p><a href="{{root}}cyber/">How Io protects your workspace</a></p>
+  <h2 id="build">Build it yourself</h2>
+  <p>The app, extensions, installer, workspace, names service, relay and this website share one repository. Follow the <a href="https://github.com/coralinelabs/io-mono/blob/main/BUILD.md">build guide</a> to reproduce the Firefox and Chrome downloads and compare their checksums.</p>
+  <p class="small">The artwork, fonts and third-party code have their own <a href="https://github.com/coralinelabs/io-mono/blob/main/THIRD_PARTY.md">licenses and credits</a>.</p>
+
+  <h2>What stays private?</h2>
+  <p>Our hosted welcome model and Ganymede, the service that runs it, stay private. The <a href="https://github.com/coralinelabs/io-mono/tree/main/deploy/welcome">homepage chat code</a> shows what we send to the model. In the app, you can <a href="{{root}}cyber/#model">connect your own model</a>.</p>
 </article></div>

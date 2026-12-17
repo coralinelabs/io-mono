@@ -35,6 +35,6 @@ These tests use local programs and temporary files. They exercise a task, its tr
 
 ## What’s included
 
-This repository contains the Io clients, host services, agent integrations, both relay implementations, website and the code that connects Io to model providers. The hosted welcome model and its inference service, Ganymede, are separate. You can configure your own provider. The website source reflects the pre-publication deployment.
+This repository contains the Io clients, host services, agent integrations, both relay implementations, website and the code that connects Io to model providers. The hosted welcome model and its inference service, Ganymede, are separate. You can configure your own provider.
 
 Io’s own source is licensed under [Apache 2.0](LICENSE). See [third-party notices](THIRD_PARTY.md) for dependencies, test data and credits. The build downloads separately licensed artwork, maps, icons and fonts listed in [media.json](media.json).

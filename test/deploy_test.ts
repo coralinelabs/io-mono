@@ -164,7 +164,13 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
       }
     }
     const source = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/open-source/index.html`);
-    assert(source.includes("Ganymede") && source.includes("license"));
+    assert(source.includes("Ganymede") && source.includes("Apache 2.0 license") && source.includes('id="build"'));
+    const project = source.match(/href="(https:\/\/github\.com\/[\w-]+\/io-mono)"/)?.[1];
+    assert(project);
+    for (const path of ["blob/main/LICENSE", "blob/main/BUILD.md", "archive/refs/heads/main.zip"]) {
+      assert(source.includes(`href="${project}/${path}"`));
+    }
+    assert(downloads.includes('href="../open-source/#build"'));
     const privacy = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/privacy/index.html`);
     assert(privacy.includes('id="other-agents"') && privacy.includes("four prompts") && privacy.includes("six colors") && privacy.includes("Qwen4-35B-A3B") && !privacy.includes("Each prompt stands alone"));
     assert(privacy.includes('id="homepage-questions"') && privacy.includes("abuse classifier") && privacy.includes("Homepage prompts"));
