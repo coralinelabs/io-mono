@@ -1447,8 +1447,7 @@ export class CloudHypervisor implements Workspace {
       net.stop();
     }
     if (o.kit) {
-      // what this backend is made of: fetched where it is missing (tools/vm-fetch.sh: from its makers, each held
-      // against its checksum; what is there is kept)
+      // Check the kit against the package's pins before the trial boot, fetching only missing files.
       const fetched = await new Deno.Command("/bin/sh", {
         args: [new URL("../../../tools/vm-fetch.sh", import.meta.url).pathname, o.kit],
         stdin: "null", stdout: "piped", stderr: "piped",

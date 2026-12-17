@@ -877,20 +877,40 @@ Deno.test("door: the helper runs only scripts that asked for root, with root's p
   hSlow.close();
 });
 
+Deno.test("door: the helper uses the same frozen dependencies as the release and the extension", async () => {
+  const { HELPER_CONFIG, HELPER_LOCK } = await import("../src/exec/sudo.ts");
+  for (const path of ["../", "../app/"]) {
+    const config = JSON.parse(await Deno.readTextFile(new URL(path + "deno.json", import.meta.url)));
+    const lock = JSON.parse(await Deno.readTextFile(new URL(path + "deno.lock", import.meta.url)));
+    assertEquals(config.lock, HELPER_CONFIG.lock);
+    assertEquals(Object.entries(config.imports).sort(), Object.entries(HELPER_CONFIG.imports).sort());
+    assertEquals(lock, HELPER_LOCK);
+  }
+});
+
 Deno.test("door: the helper starts under the permissions it is installed with, and its launcher takes no path as shell", async () => {
   // as its launcher starts it (minus sudo): if a permission it needs were missing, it would say that, not this
-  const { helperFlags, helperLauncher } = await import("../src/exec/sudo.ts");
+  const { HELPER_CONFIG, HELPER_DIRS, HELPER_FILES, HELPER_LOCK, helperFlags, helperLauncher, sudoHome } = await import("../src/exec/sudo.ts");
   const id43 = "A".repeat(42) + "Q";
   const flags = helperFlags({ box: id43, logs: "/nonexistent" });
-  const repoConfig = new URL("../deno.json", import.meta.url).pathname;
-  const runFlags = flags.map((f, i) => flags[i - 1] === "--config" ? repoConfig : f.startsWith("--allow-read=") ? `${f},${repoConfig}` : f);
-  const out = await new Deno.Command(Deno.execPath(), {
-    args: ["run", ...runFlags, new URL("../src/exec/sudo.ts", import.meta.url).pathname, "--review"],
-    stdout: "piped",
-    stderr: "piped",
-  }).output();
-  assertEquals(new TextDecoder().decode(out.stdout).trim(), '{"failed":"the helper is not running as root"}', new TextDecoder().decode(out.stderr));
-  assertEquals(out.code, 1, "a review that could not be done says so with its exit status");
+  assert(flags.includes("--frozen") && flags.includes("--cached-only") && !flags.includes("--no-lock"));
+  // Only the files the installer stages should be available. Running from the source tree masks missing imports.
+  const stage = await Deno.makeTempDir();
+  try {
+    for (const d of HELPER_DIRS) await Deno.mkdir(stage + d, { recursive: true });
+    for (const f of HELPER_FILES) await Deno.copyFile(new URL("../src/" + f, import.meta.url), stage + "/src/" + f);
+    await Deno.writeTextFile(stage + "/deno.json", JSON.stringify(HELPER_CONFIG));
+    await Deno.writeTextFile(stage + "/deno.lock", JSON.stringify(HELPER_LOCK));
+    const runFlags = flags.map((f) => f.replace(sudoHome(id43), stage));
+    const out = await new Deno.Command(Deno.execPath(), {
+      args: ["run", ...runFlags, stage + "/src/exec/sudo.ts", "--review"],
+      cwd: stage, stdout: "piped", stderr: "piped",
+    }).output();
+    assertEquals(new TextDecoder().decode(out.stdout).trim(), '{"failed":"the helper is not running as root"}', new TextDecoder().decode(out.stderr));
+    assertEquals(out.code, 1, "a review that could not be done says so with its exit status");
+  } finally {
+    await Deno.remove(stage, { recursive: true });
+  }
   // a folder whose name could be read as shell, or as a second folder, is refused when the launcher is made
   for (const logs of ["/home/tom/My Io/m/box", "/home/x/$(id)/box", "/a,/etc", "/a;b", "relative/box"]) {
     let refused = false;

@@ -30,11 +30,11 @@ You still trust your browser, device and each version you install. Get the Firef
 | [Host permissions](src/exec) and [virtual machines](src/door/workspace) | Inspect how Io checks authorizations and starts the workspace. |
 | [Website](site) and [homepage assistant](deploy/welcome) | Review what the homepage sends to the model and how it handles prompt retention. |
 
-The extension, relay, installer and site build together. The installer checks the runtime package hash and the extension checks the installer hash. See [how to reproduce the build](BUILD.md).
+The extension, relay, installer and site build together. The installer checks the runtime package hash and the extension checks the installer hash. See [how to reproduce the build](BUILD.md) and [what Io downloads and runs](docs/supply-chain.md).
 
 ## Try the delegation tests
 
-From a Linux checkout with Deno 2.9.8 and Git on your path, run
+From a Linux checkout with Deno 2.9.9 and Git on your path, run
 
 ```sh
 deno test --allow-read --allow-write --allow-run --allow-env --allow-sys --allow-net \

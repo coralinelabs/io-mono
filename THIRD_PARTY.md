@@ -37,4 +37,6 @@ The [homepage](site/io/pages/index.html) includes simplified platform icons. [La
 
 The Firefox and Chrome ZIPs include Io’s [Apache license](LICENSE), the bundled code notices in `licenses/`, font licenses in `fonts/` and scene credits in `places/credits.html`. When distributing other builds, include the licenses and notices for the code, fonts and media they contain.
 
-The installer and [harness recipes](harness) fetch additional software separately. See the [installer template](deploy/relay-cf/install.sh.in), [Windows installer](deploy/install-windows.ps1) and [virtual machine downloads](tools/vm.pins) for sources. The respective upstream terms apply to those downloads.
+The installer and [harness recipes](harness) fetch additional software separately. See the [installer template](deploy/relay-cf/install.sh.in) and [virtual machine downloads](tools/vm.pins) for sources. The respective upstream terms apply to those downloads. The bundled DeepSeek Harness recipes fetch a [pinned subset](docs/supply-chain.md#what-the-bundled-dsh-recipes-install) from npm and adjust local package manifests and plugin lists.
+
+Native Windows workspace installation is unsupported. The [PowerShell entry point](deploy/install-windows.ps1) exits without downloading or installing anything.

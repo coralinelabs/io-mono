@@ -1,7 +1,7 @@
 # io-protocol: dsh
 # The DeepSeek Harness (dsh), driven through its own API (src/box/dsh.ts).
 # Runs in the workspace's machine as the person's own agent (the user cora, who administers it), everything in its
-# own home: installs Node and the DeepSeek Harness once (unchanged, from npm), then starts `dsh web` for Io. This file is data the door runs, not code Io ships; a harness brings its own recipe (README.md
+# own home: verifies the locked Node and DeepSeek Harness installation, then starts `dsh web` for Io. This file is data the door runs, not code Io ships; a harness brings its own recipe (README.md
 # beside this one says what a recipe is given and what it owes).
 # Inputs (from the door): IO_BOX, IO_TOKEN, IO_AGENT, SANDBOX_IP; optional IO_MODEL_URL, IO_MODEL_KEY, IO_NAME.
 # The model's address is the one the sandbox has for it (the gateway's, http://10.0.2.2): the real address and its key
@@ -9,54 +9,28 @@
 # of the door, for this network: the gateway asks the model only with it). dsh reads the two under names of its
 # own (DEEPSEEK_BASE_URL, DEEPSEEK_API_KEY): they are this recipe's to know, and no other part of Io names them.
 set -eu
-NODE=v24.22.3 DSH=0.2.2-rc.3
 IO_OPT=${IO_OPT:+${IO_OPT%/}/}
 IO_OPT=${IO_OPT:-/opt/io/}
 IO_WORK=${IO_WORK:-/work} IO_SHARED=${IO_SHARED:-/shared}
-export PATH=$HOME/node/bin:$HOME/.npm-global/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin NPM_CONFIG_PREFIX=$HOME/.npm-global
-if [ ! -s "$HOME/node/bin/node" ] || [ ! -x "$HOME/node/bin/node" ] || [ ! -s "$HOME/node/bin/npm" ] ||
-  ! "$HOME/node/bin/node" --version > /dev/null 2>&1 ||
-  { [ -d "$HOME/node/lib/node_modules/npm" ] && [ ! -s "$HOME/node/lib/node_modules/npm/bin/npm-cli.js" ]; }; then
-  case "$(uname -s):$(uname -m)" in
-    Linux:x86_64|Linux:amd64) NOS=linux NARCH=x64 NSHA=4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb ;;
-    Linux:aarch64|Linux:arm64) NOS=linux NARCH=arm64 NSHA=6e51a2ada00f0011cc266f65d98922b403d7ad88f809ca2aa615a5fe1ce6e86c ;;
-    Darwin:arm64|Darwin:aarch64) NOS=darwin NARCH=arm64 NSHA=1d64136c8a43d648d1b3bad10797a4c995b1ca032d2bde8799de43b37f058fe5 ;;
-    Darwin:x86_64) NOS=darwin NARCH=x64 NSHA=4daeec962855c1a6e66cda398a25037319dc1bbd4a0939188b3547afbbfb6490 ;;
-    *) echo "unsupported platform for node: $(uname -s)/$(uname -m)" >&2; exit 1 ;;
-  esac
-  echo "installing node $NODE ($NOS-$NARCH)"
-  ntmp="$HOME/node-$NODE-$NOS-$NARCH.tar.xz"
-  rm -rf "$ntmp" "$HOME/node-$NODE-$NOS-$NARCH" "$HOME/node.tmp"
-  curl -fsSL -o "$ntmp" "https://nodejs.org/dist/$NODE/node-$NODE-$NOS-$NARCH.tar.xz"
-  if command -v sha256sum > /dev/null; then echo "$NSHA  $ntmp" | sha256sum -c - > /dev/null
-  else echo "$NSHA  $ntmp" | shasum -a 256 -c - > /dev/null; fi
-  tar -xJf "$ntmp" --no-same-owner -C $HOME
-  rm -f "$ntmp"
-  sync 2> /dev/null || true
-  rm -rf "$HOME/node"
-  mv "$HOME/node-$NODE-$NOS-$NARCH" "$HOME/node"
-  sync 2> /dev/null || true
+# Only the read-only programs disk supplies the bootstrap. The installer prints one verified path.
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+unset NODE_PATH NODE_OPTIONS
+DCACHE=/var/cache/io-deno
+[ "${IO_BARE_METAL:-}" != 1 ] || DCACHE="$HOME/.cache/io-deno"
+runtime=$(env -i PATH="$PATH" HOME="$HOME" DENO_DIR="$DCACHE" DENO_NO_UPDATE_CHECK=1 "${IO_OPT}deno" run \
+  --quiet --no-code-cache --no-config --no-npm --no-lock --no-remote --allow-read --allow-write="$HOME" --allow-run \
+  "${IO_OPT}harness-setup.ts" "$HOME" "$IO_OPT")
+node="$runtime/node/bin/node"
+dsh="$runtime/node_modules/@deepseek-ai/dsh/lib/bin.js"
+if [ "${INSTALL_ONLY:-0}" = 1 ]; then
+  "$node" --version
+  "$node" --no-global-search-paths "$dsh" --version
+  exit 0
 fi
-dsh_bin=$(command -v dsh 2> /dev/null || true)
-if [ -z "$dsh_bin" ] || [ ! -s "$dsh_bin" ]; then
-  echo "installing @deepseek-ai/dsh@$DSH"
-  # Remove any partial package tree left if the VM was restarted mid-install (e.g. systemd autostart handoff),
-  # otherwise npm sees package.json already at $DSH and exits 0 without linking bin/dsh.
-  rm -rf "$HOME/.npm-global/bin/dsh" "$HOME/.npm-global/lib/node_modules/@deepseek-ai/dsh" "$HOME/.npm-global/lib/node_modules/@deepseek-ai"/.dsh-*
-  if ! npm install -g --no-fund --no-audit "@deepseek-ai/dsh@$DSH" > "$HOME/dsh-install.log" 2>&1 || [ ! -s "$HOME/.npm-global/bin/dsh" ]; then
-    rm -rf "$HOME/.npm-global/bin/dsh" "$HOME/.npm-global/lib/node_modules/@deepseek-ai" "$HOME/.npm/_cacache"
-    npm install -g --force --no-fund --no-audit "@deepseek-ai/dsh@$DSH" > "$HOME/dsh-install.log" 2>&1 || { tail -n 10 "$HOME/dsh-install.log" >&2 || true; exit 1; }
-  fi
-  [ -s "$HOME/.npm-global/bin/dsh" ] || { echo "dsh binary missing after npm install (node=$(node -v 2>&1 || true) npm=$(npm -v 2>&1 || true))" >&2; tail -n 10 "$HOME/dsh-install.log" >&2 || true; exit 1; }
-  sync 2> /dev/null || true
-fi
-[ "${INSTALL_ONLY:-0}" = 1 ] && { echo "installed: node $(node --version), dsh $(dsh --version 2>/dev/null | head -n 1)"; exit 0; }
-mkdir -p $HOME/.dsh $HOME/.agents
+mkdir -p "$HOME/.dsh" "$HOME/.agents"
 # The model the address serves, as Io's runner reads it there (SPEC §13): a line for each of what it found (its id, the
 # window it is served with, what one answer may take, the headroom to keep, what it takes in). The runner runs on the
 # runtime's cache that root fills, never on one in this user's home.
-DCACHE=/var/cache/io-deno
-[ "${IO_BARE_METAL:-}" != 1 ] || DCACHE="$HOME/.cache/io-deno"
 model=$(DENO_DIR="$DCACHE" DENO_NO_UPDATE_CHECK=1 "${IO_OPT}deno" run --quiet --no-config --allow-net --allow-env=IO_MODEL_URL,IO_MODEL_KEY,IO_MODEL_NAME "${IO_OPT}agent.ts" model 2> /dev/null) || model=
 said() { printf '%s\n' "$model" | sed -n "s/^$1 //p"; }
 ID=$(said id) WINDOW=$(said window) OUTPUT=$(said output) HEADROOM=$(said headroom) INPUT=$(said input | sed 's/ /, /g')
@@ -66,7 +40,7 @@ ID=$(said id) WINDOW=$(said window) OUTPUT=$(said output) HEADROOM=$(said headro
 # would tell in the conversation (toolUpdate, systemPromptUpdate): with them, a tool added after a session began (a
 # new tool of Io's, after an update) is told in a block that a model's server need not know, and one that does not
 # refuses that session's every request after; without them the model is asked with its whole system prompt first and
-# every tool. Where the address says nothing of its model, the entry is the one dsh brings in the version above (DSH),
+# every tool. Where the address says nothing of its model, the entry is the one dsh brings in the locked version,
 # so restated: a new version is one whose entry to restate here.
 if [ -n "$ID" ]; then
   MODELS="- id: llm-deepseek
@@ -101,11 +75,11 @@ COMPUTER_MCP="    - id: mcp-computer
         serverName: computer
         transport: stdio
         command: ${IO_OPT}deno
-        args: [run, --quiet, \"--allow-net=unix:/run/io-desktop/desktop.sock\", --allow-read=/run/io-desktop/desktop.sock, --allow-write=/run/io-desktop/desktop.sock, ${IO_OPT}desktop.ts]
+        args: [run, --quiet, --no-config, --no-lock, --no-npm, --no-remote, \"--allow-net=unix:/run/io-desktop/desktop.sock\", --allow-read=/run/io-desktop/desktop.sock, --allow-write=/run/io-desktop/desktop.sock, ${IO_OPT}desktop.ts]
         toolCallTimeoutMs: 120000
         env: { HOME: $HOME }"
 [ "${IO_BARE_METAL:-}" != 1 ] || COMPUTER_MCP=
-cat > $HOME/.dsh/cordis.patch.yml << YML
+cat > "$HOME/.dsh/cordis.patch.yml" << YML
 - insert:
     - id: mcp-io
       name: '@deepseek-ai/dsh-mcp-client'
@@ -113,7 +87,7 @@ cat > $HOME/.dsh/cordis.patch.yml << YML
         serverName: io
         transport: stdio
         command: ${IO_OPT}deno
-        args: [run, --quiet, "--allow-net=unix:$HOST_SOCK", --allow-read=$HOST_SOCK, --allow-write=$HOST_SOCK, --allow-env, ${IO_OPT}mcp.ts]
+        args: [run, --quiet, --no-config, --no-lock, --no-npm, --no-remote, "--allow-net=unix:$HOST_SOCK", --allow-read=$HOST_SOCK, --allow-write=$HOST_SOCK, --allow-env, ${IO_OPT}mcp.ts]
         toolCallTimeoutMs: 960000
         env: { IO_BOX: "$IO_BOX", IO_TOKEN: "$IO_TOKEN", IO_AGENT: "$IO_AGENT", HOME: $HOME }
 ${COMPUTER_MCP:+$COMPUTER_MCP
@@ -124,23 +98,24 @@ YML
 # dsh's own question tool is switched off: asked through it, a question waits for an answer in a page of dsh's own,
 # which nobody is shown. Io's ask is the one that reaches the person. In dsh web a tool is a row of an agent preset,
 # and a preset is changed by stating its whole declaration again (dsh's upgrade guides say so). So each preset of
-# the dsh that is installed is stated again here, at every start, as it is but for that one row: nothing of dsh is
-# changed, and a later dsh brings its own presets. And each preset compacts its agents' conversations by a row of its
+# the installed dsh is restated here without that tool or the plugin installer, which could introduce code outside
+# the reviewed lock under full access. Each preset compacts its agents' conversations by a row of its
 # own (`compaction-basic`, with dsh's sizes, which are for a window of a million: its headroom of 65,536 is more than
 # a window of 32,768 holds), so where the address told the model's window, that row is given the headroom for it.
-find "$(npm root -g)/@deepseek-ai" -path '*/dsh-web-app/presets/*.patch.yml' 2> /dev/null | sort | while read -r preset; do
-  grep -q '^ *- id: tool-ask-user *$' "$preset" || [ -n "$HEADROOM" ] || continue
+for preset in "$runtime"/node_modules/@deepseek-ai/dsh-web-app/presets/*.patch.yml; do
+  [ -f "$preset" ] || { echo "missing harness presets" >&2; exit 1; }
+  grep -Eq '^ *- id: tool-(ask-user|plugin-manager) *$' "$preset" || [ -n "$HEADROOM" ] || continue
   # (a preset's file is one list of declarations to insert; any other shape is one this recipe does not know)
   if grep -v '^ \|^#\|^$' "$preset" | grep -qv '^- insert: *$'; then
-    echo "dsh's own question tool stays on in $(basename "$preset"), and its compaction keeps dsh's sizes: the file is not the list of declarations this recipe knows"
-    continue
+    echo "unexpected format for the locked harness preset $(basename "$preset")" >&2
+    exit 1
   fi
   awk -v headroom="$HEADROOM" '
     { match($0, /^ */); n = RLENGTH }
     /^- insert: *$/ { next }
     skip && (n > indent || $0 ~ /^ *$/) { next }
     { skip = 0 }
-    /^ *- id: tool-ask-user *$/ { indent = n; skip = 1; next }
+    /^ *- id: tool-(ask-user|plugin-manager) *$/ { indent = n; skip = 1; next }
     { sub(/^    /, "") }
     pending {
       pending = 0
@@ -165,7 +140,7 @@ if [ -f "$memory" ] && [ "$(head -n 1 "$memory")" = "# You, in Io" ] && grep -qx
   if [ -s "$memory.new" ]; then mv "$memory.new" "$memory"; else rm -f "$memory.new" "$memory"; fi
 fi
 [ -e "$memory" ] || printf '%s\n' '# What you remember' '' '(Yours alone: Io never writes here.)' > "$memory"
-cat > $HOME/.agents/AGENTS.md << MD
+cat > "$HOME/.agents/AGENTS.md" << MD
 # You, in Io
 
 Your name is ${IO_NAME:-Cora}. You are the person's agent in Io: they talk to you, and you run everything else for them,
@@ -219,8 +194,10 @@ if [ -z "${IO_MODEL_TRIAL:-}" ] && [ -n "${IO_MODEL_NAME:-$ID}" ]; then
 MD
 fi
 printf '%s\n' '- Reply in the language the person writes in.' "$last" >> $HOME/.agents/AGENTS.md
+# Add the user's tools only after writing the configuration with system utilities.
+export PATH="$runtime/node/bin:$runtime/node_modules/.bin:$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.npm-global/bin" NPM_CONFIG_PREFIX="$HOME/.npm-global"
 export DSH_PERMISSION_MODE=danger-full-access DSH_TELEMETRY_MODE=DISABLED
 export DEEPSEEK_BASE_URL="${IO_MODEL_URL:-http://10.0.2.2}" DEEPSEEK_API_KEY="${IO_MODEL_KEY:-local}"
 cd "$IO_WORK"
 # (any port: the sandbox's loopback is its own, and the door takes the address from the line dsh prints)
-exec dsh web --no-open --host "$SANDBOX_IP" --port 3080
+exec "$node" --no-global-search-paths "$dsh" web --no-open --host "$SANDBOX_IP" --port 3080

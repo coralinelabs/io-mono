@@ -1,4 +1,4 @@
-// Windows WSL2 Workspace backend for Io.
+// Experimental WSL2 backend for the lab. Native Windows workspace installation is unsupported.
 // Provisions a dedicated, isolated WSL2 Linux distro per workspace (`wsl.exe --import io-<name> <dir> <rootfs.tar.gz> --version 2`)
 // so Io NEVER touches the user's personal WSL distro and runs inside Hyper-V hardware virtualization!
 // Auto-detects nested KVM (`/dev/kvm`) when enabled on Windows 11; otherwise runs Io's static C `io-guest --unix /run/io-guest.sock`
@@ -83,7 +83,7 @@ export class Wsl2Workspace implements Workspace {
     if (!alreadyImported) {
       const rootfs = this.#o.image ?? `${this.#o.kit}/rootfs.tar.gz`;
       if (!await exists(rootfs)) {
-        throw new Error(`${rootfs} is missing: run deploy/install-windows.ps1 to download the Io WSL2 Linux rootfs`);
+        throw new Error(`The experimental WSL2 backend requires a verified Linux root filesystem archive at ${rootfs}. Io has no native Windows installer yet.`);
       }
       const imp = await this.#wsl(["--import", this.distroName, `${this.dir}/distro`, rootfs, "--version", "2"]);
       if (!imp.success) {
@@ -217,7 +217,7 @@ export class Wsl2Workspace implements Workspace {
 
   static async check(): Promise<string[]> {
     const out = await new Deno.Command("wsl.exe", { args: ["--status"], stdin: "null", stdout: "piped", stderr: "piped" }).output();
-    if (!out.success) throw new Error("WSL2 is not enabled. Run `wsl --install --no-distribution` in an elevated PowerShell and reboot.");
-    return ["Windows WSL2 is available and ready for isolated Io workspaces"];
+    if (!out.success) throw new Error("WSL2 is unavailable for the experimental workspace backend.");
+    return ["WSL2 is available. The experimental workspace backend requires a separately verified Linux root filesystem archive."];
   }
 }

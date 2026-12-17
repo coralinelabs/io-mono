@@ -20,21 +20,20 @@ cp -r src deno.json deno.lock "$P/"
 rm -rf "$P/src/lab"
 cp demo/box.sh "$P/demo/"
 cp harness/*.sh harness/README.md "$P/harness/" # (the recipes Io comes with; a box may be given any other, as a file)
+mkdir "$P/harness/locked"
+cp harness/locked/setup.ts harness/locked/package.json harness/locked/package-lock.json "$P/harness/locked/"
 cc -O2 -static -o "$P/tools/io-scope" tools/io-scope.c
 cc -O2 -static -o "$P/tools/io-net" tools/io-net.c
 cp tools/io-scope.c tools/io-net.c "$P/tools/"
 cp tools/vm-fetch.sh tools/vm.pins "$P/tools/" # (what a workspace's machine is made of: where it is fetched from, and its checksums)
 cp tools/io-vm-darwin.swift tools/io-vm-darwin.entitlements "$P/tools/" # (Apple Virtualization.framework launcher, compiled on macOS)
-# (each with the SHA-256 of the source it was built from: the runbook builds a launcher again only where these differ)
-for t in io-scope io-net; do sha256sum "tools/$t.c" | cut -d" " -f1 > "$P/tools/$t.sha256"; done
-# Include prebuilt static Linux aarch64 launchers when present and matching the current source checksums.
-if [ -x tools/aarch64/io-scope ] && [ -x tools/aarch64/io-net ] &&
-  cmp -s "$P/tools/io-scope.sha256" tools/aarch64/io-scope.sha256 2> /dev/null &&
-  cmp -s "$P/tools/io-net.sha256" tools/aarch64/io-net.sha256 2> /dev/null; then
-  mkdir -p "$P/tools/aarch64"
-  cp tools/aarch64/io-scope tools/aarch64/io-net "$P/tools/aarch64/"
-  cp "$P/tools/io-scope.sha256" "$P/tools/io-net.sha256" "$P/tools/aarch64/"
-fi
+# Cover source and executable together. The Linux ARM installer builds from these
+# same sources, without picking up any untracked prebuilt executables.
+for t in io-scope io-net; do
+  src=$(sha256sum "$P/tools/$t.c")
+  bin=$(sha256sum "$P/tools/$t")
+  printf '%s %s\n' "${src%% *}" "${bin%% *}" > "$P/tools/$t.sha256"
+done
 # the same source gives the same bytes when it is built with the same compiler (the launchers are compiled here, static):
 # the installer's hash of the package, and the app's hash of the installer, change only when Io or that compiler does
 tar --sort=name --mtime='2026-01-01 00:00:00 UTC' --owner=0 --group=0 --numeric-owner --mode=u+rwX,go-rwx -cf - -C "$P" . | gzip -n -9 > "$here/io.tgz"

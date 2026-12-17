@@ -1,4 +1,5 @@
 {
+  "lock": { "path": "./deno.lock", "frozen": true },
   "imports": {
     "@noble/hashes/sha3.js": "npm:@noble/hashes@2.0.1/sha3.js",
     "@noble/post-quantum/ml-kem.js": "npm:@noble/post-quantum@0.5.2/ml-kem.js",
@@ -11,8 +12,9 @@
     "@noble/ciphers/aes.js": "npm:@noble/ciphers@2.0.1/aes.js"
   },
   "tasks": {
+    "audit": "sh tools/audit-dependencies.sh",
     "test": "deno test --allow-read --allow-write --allow-net --allow-run --allow-env --allow-sys test/ && deno test --config app/deno.json --allow-read --allow-env app/test/",
-    "check": "deno check src/ test/ demo/ tools/ deploy/deployment.ts deploy/site-cf/ site/build.ts && deno check --config app/deno.json app/src/main.ts app/src/side.ts app/build.ts app/ext/background.ts app/ext/opener.ts app/ext/page.ts app/ext/boot.ts app/test/ deploy/smoke.ts && deno lint src test app/src app/ext app/test tools demo deploy/deployment.ts deploy/site-cf deploy/smoke.ts site/build.ts"
+    "check": "deno check harness/measure.ts src/ test/ demo/ tools/ deploy/deployment.ts deploy/site-cf/ site/build.ts && deno check --config app/deno.json app/src/main.ts app/src/side.ts app/build.ts app/ext/background.ts app/ext/opener.ts app/ext/page.ts app/ext/boot.ts app/test/ deploy/smoke.ts && deno lint harness/measure.ts harness/locked/setup.ts src test app/src app/ext app/test tools demo deploy/deployment.ts deploy/relay-cf/aliases.ts deploy/site-cf deploy/smoke.ts site/build.ts"
   },
   "fmt": {
     "lineWidth": 120

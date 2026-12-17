@@ -5,6 +5,7 @@
 // another installer, say so and fail. And retiring a hash (deploy/retire.sh), which the relay's deploy applies. The
 // builds are this tree's own (they write its ignored build folders).
 import { assert, assertEquals } from "./assert.ts";
+import { recipeFiles } from "../src/door/recipe.ts";
 import { VERSION } from "../app/ext/manifest.ts";
 import { unzip } from "../app/ext/zip.ts";
 import { deployment, retire } from "../deploy/deployment.ts";
@@ -65,6 +66,11 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
     assertEquals(r.code, 0, r.out.slice(-2000));
     assertEquals(await w.log("wrangler.log"), ["deploy relay-cf", "deploy site-cf"]);
     assertEquals(r.out.split("\n").filter((l) => l.startsWith("io.tgz:")).length, 1, "the package is built once");
+    for (const path of Object.values(recipeFiles())) {
+      const file = "./harness/locked/" + path.split("/").at(-1);
+      const packed = await new Deno.Command("tar", { args: ["-xOzf", `${repo}/deploy/relay-cf/io.tgz`, file] }).output();
+      assert(packed.success && new TextDecoder().decode(packed.stdout) === await Deno.readTextFile(path), file);
+    }
     const sha = (await new Deno.Command("sha256sum", { args: [`${repo}/deploy/relay-cf/install.sh`], stdout: "piped" }).output()).stdout;
     const want = new TextDecoder().decode(sha).split(" ")[0];
     assert(r.out.includes(`is the installer the extension vouches for (${want}), and it is kept by its hash`), r.out.slice(-600));

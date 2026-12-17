@@ -30,14 +30,17 @@ export const sudoState = (box: string) => `/var/lib/io-sudo/${box}`;
 export const sudoRule = (box: string) => `/etc/sudoers.d/io-sudo-${box}`;
 
 /** The helper's transitive source dependencies, copied into root-owned storage. */
+export const HELPER_DIRS = ["", "/src", "/src/exec", "/src/box", "/src/core", "/src/core/hqc", "/src/core/frodo"];
 export const HELPER_FILES = [
   "exec/sudo.ts", "exec/door.ts", "exec/authority.ts", "exec/state.ts", "box/journal.ts", "box/pairing.ts",
   "core/bytes.ts", "core/keys.ts", "core/log.ts", "core/suite.ts", "core/note.ts", "core/handshake.ts",
   "core/vault5.ts", "core/door_auth.ts", "core/names5.ts", "core/seal.ts", "core/setup.ts", "core/vault.ts",
   "core/wire.ts", "core/hqc/hqc5.ts", "core/hqc/code.ts", "core/hqc/gf2x.ts", "core/hqc/LICENSE",
+  "core/channel.ts", "core/ws.ts", "core/frodo/frodo1344.ts",
 ];
 
 export const HELPER_CONFIG = {
+  lock: { path: "./deno.lock", frozen: true },
   imports: {
     "@noble/hashes/sha3.js": "npm:@noble/hashes@2.0.1/sha3.js",
     "@noble/hashes/sha2.js": "npm:@noble/hashes@2.0.1/sha2.js",
@@ -49,6 +52,31 @@ export const HELPER_CONFIG = {
     "@noble/ciphers/chacha.js": "npm:@noble/ciphers@2.0.1/chacha.js",
     "@noble/ciphers/aes.js": "npm:@noble/ciphers@2.0.1/aes.js",
   },
+};
+
+// Like the import map, these pins are part of the helper source. The installer writes both into
+// root's stage before populating its empty cache. The door tests compare them with the release.
+const deps = ["npm:@noble/ciphers@2.0.1", "npm:@noble/hashes@2.0.1", "npm:@noble/post-quantum@0.5.2"];
+export const HELPER_LOCK = {
+  version: "5",
+  specifiers: Object.fromEntries(deps.map((dep) => [dep, dep.slice(dep.lastIndexOf("@") + 1)])),
+  npm: {
+    "@noble/ciphers@2.0.1": {
+      integrity: "sha512-xHK3XHPUW8DTAobU+G0XT+/w+JLM7/8k1UFdB5xg/zTFPnFCobhftzw8wl4Lw2aq/Rvir5pxfZV5fEazmeCJ2g==",
+    },
+    "@noble/curves@2.0.1": {
+      integrity: "sha512-vs1Az2OOTBiP4q0pwjW5aF0xp9n4MxVrmkFBxc6EKZc6ddYx5gaZiAsZoq0uRRXWbi3AT/sBqn05eRPtn1JCPw==",
+      dependencies: ["@noble/hashes"],
+    },
+    "@noble/hashes@2.0.1": {
+      integrity: "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw==",
+    },
+    "@noble/post-quantum@0.5.2": {
+      integrity: "sha512-etMDBkCuB95Xj/gfsWYBD2x+84IjL4uMLd/FhGoUUG/g+eh0K2eP7pJz1EmvpN8Df3vKdoWVAc7RxIBCHQfFHQ==",
+      dependencies: ["@noble/curves", "@noble/hashes"],
+    },
+  },
+  workspace: { dependencies: deps },
 };
 
 /** What the helper is pinned to when it is installed. */
@@ -103,7 +131,7 @@ export function helperFlags(pin: Pick<HelperPin, "box" | "logs">): string[] {
   const home = sudoHome(pin.box), state = sudoState(pin.box);
   const read = [pin.logs, home, state, "/usr/bin/timeout", "/bin/timeout"].join(",");
   return [
-    "--quiet", "--config", `${home}/deno.json`, "--cached-only", "--no-remote", "--no-lock", "--no-check", "--no-prompt",
+    "--quiet", "--config", `${home}/deno.json`, "--cached-only", "--no-remote", "--frozen", "--no-check", "--no-prompt",
     `--allow-read=${read}`, `--allow-write=${state}`, "--allow-run", "--allow-env=HOME,LANG", "--allow-sys=uid,osUptime",
   ];
 }
@@ -117,6 +145,7 @@ export function helperLauncher(pin: Pick<HelperPin, "box" | "logs">): string {
   return [
     "#!/bin/sh",
     "# Io's sudo helper for one box. Started by that box's door through sudo; see src/exec/sudo.ts.",
+    `cd ${q(home)} || exit 1`,
     `exec /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 NO_COLOR=1 DENO_NO_UPDATE_CHECK=1 ${q(`DENO_DIR=${home}/cache`)} \\`,
     `  ${q(`${home}/deno`)} run ${helperFlags(pin).map(q).join(" ")} ${q(`${home}/src/exec/sudo.ts`)} "$@"`,
     "",

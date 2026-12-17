@@ -24,24 +24,7 @@ cd "$(dirname "$0")"
 # (the package and its installer, built here; or, from deploy/deploy.sh, the ones it built for both halves)
 [ -n "${IO_PACKAGE_BUILT:-}" ] || ./build-package.sh
 "$DENO" run --quiet --allow-read ../deployment.ts ${IO_DEPLOYMENT:+--file "$IO_DEPLOYMENT"} wrangler relay wrangler.toml > wrangler.deploy.toml
-# Resolve Deno's cached @noble npm modules for Wrangler's esbuild bundler (Rev 5 suite.ts dependencies).
-npm_dir=$("$DENO" info --json | "$DENO" eval --quiet 'const info = JSON.parse(await new Response(Deno.stdin.readable).text()); console.log(info.npmCache);')/registry.npmjs.org
-cat >> wrangler.deploy.toml <<EOF
-
-[alias]
-"@noble/hashes/sha3.js" = "$npm_dir/@noble/hashes/2.0.1/sha3.js"
-"@noble/hashes/sha2.js" = "$npm_dir/@noble/hashes/2.0.1/sha2.js"
-"@noble/hashes/hmac.js" = "$npm_dir/@noble/hashes/2.0.1/hmac.js"
-"@noble/hashes/hkdf.js" = "$npm_dir/@noble/hashes/2.0.1/hkdf.js"
-"@noble/hashes/utils.js" = "$npm_dir/@noble/hashes/2.0.1/utils.js"
-"@noble/ciphers/chacha.js" = "$npm_dir/@noble/ciphers/2.0.1/chacha.js"
-"@noble/ciphers/aes.js" = "$npm_dir/@noble/ciphers/2.0.1/aes.js"
-"@noble/curves/utils.js" = "$npm_dir/@noble/curves/2.0.1/utils.js"
-"@noble/curves/abstract/fft.js" = "$npm_dir/@noble/curves/2.0.1/abstract/fft.js"
-"@noble/post-quantum/ml-dsa.js" = "$npm_dir/@noble/post-quantum/0.5.2/ml-dsa.js"
-"@noble/post-quantum/ml-kem.js" = "$npm_dir/@noble/post-quantum/0.5.2/ml-kem.js"
-"@noble/post-quantum/slh-dsa.js" = "$npm_dir/@noble/post-quantum/0.5.2/slh-dsa.js"
-EOF
+"$DENO" run --quiet --allow-read --allow-run aliases.ts >> wrangler.deploy.toml
 "$DENO" run --quiet --allow-read ../deployment.ts ${IO_DEPLOYMENT:+--file "$IO_DEPLOYMENT"} retired > retired.json
 # (never a relay whose own installer or package is retired: every new setup would stop at its first step)
 for f in install.sh io.tgz; do

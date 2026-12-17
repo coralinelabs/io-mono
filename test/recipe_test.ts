@@ -16,7 +16,7 @@ const recipe = (path: string) => new URL(`../${path.includes("/") ? path : `harn
 
 /**
  * Runs a recipe as the door does (`sh <recipe>`, with nothing of this environment but what a recipe is given), in a
- * home of its own where node, npm and dsh are stand-ins that start nothing, up to where it would start its program:
+ * home of its own with a stand-in for the verified runtime, up to where it would start its program:
  * what it wrote in that home is what is looked at. Io's programs in the machine (`/opt/io/…`) are the runtime this
  * runs on and Io's runner (`src/inside/agent.ts`), in a folder of the test's own in their place.
  */
@@ -25,24 +25,31 @@ async function runIn(home: string, name: string, env: Record<string, string> = {
     await Deno.mkdir(path.slice(0, path.lastIndexOf("/")), { recursive: true });
     await Deno.writeTextFile(path, `#!/bin/sh\n${text}\n`, { mode: 0o755 });
   };
-  await stub(`${home}/node/bin/node`, "exit 0");
-  await stub(`${home}/node/bin/npm`, 'echo "$HOME/no-npm-root"');
-  await stub(`${home}/.npm-global/bin/dsh`, "exit 0");
+  for (const bin of ["awk", "mkdir", "sed", "cat", "dsh"]) await stub(`${home}/.npm-global/bin/${bin}`, 'touch "$HOME/wrong-path"; exit 1');
+  await stub(`${home}/runtime/node/bin/node`, 'echo "$@" > "$HOME/launch"');
+  await Deno.mkdir(`${home}/runtime/node_modules/@deepseek-ai/dsh-web-app/presets`, { recursive: true });
+  await Deno.writeTextFile(`${home}/runtime/node_modules/@deepseek-ai/dsh-web-app/presets/minimal.patch.yml`, "# preset\n");
   const opt = `${home}.opt`;
   await Deno.mkdir(opt, { recursive: true });
+  await Deno.writeTextFile(`${opt}/harness-setup.ts`, 'console.log(Deno.args[0] + "/runtime");');
   // (the runtime, noting which cache each run of it was given)
   await stub(`${opt}/deno`, `echo "\${DENO_DIR:-}" >> '${opt}/deno.dirs'\nexec '${Deno.execPath()}' "$@"`);
   for (const file of ["agent.ts", "env.ts", "lines.ts"]) await Deno.symlink(new URL(`../src/inside/${file}`, import.meta.url).pathname, `${opt}/${file}`).catch(() => {});
+  // The ACP bridge starts a long-lived service in production. Capture its argv here.
+  await Deno.writeTextFile(`${opt}/acp.ts`, 'if (!Deno.args.includes(Deno.env.get("HOME") + "/runtime/node/bin/node")) Deno.exit(2);');
   await Deno.writeTextFile(`${opt}/recipe.sh`, (await Deno.readTextFile(recipe(name))).replaceAll("/opt/io/", `${opt}/`));
-  await new Deno.Command("/bin/sh", {
+  const ran = await new Deno.Command("/bin/sh", {
     args: [`${opt}/recipe.sh`],
     cwd: home,
     clearEnv: true,
-    env: { HOME: home, SANDBOX_IP: "10.0.2.100", IO_BOX: "/run/io/host.sock", IO_TOKEN: "t", IO_AGENT: "lead", IO_NAME: "Cora", ...env },
+    env: { HOME: home, IO_WORK: home, SANDBOX_IP: "10.0.2.100", IO_BOX: "/run/io/host.sock", IO_TOKEN: "t", IO_AGENT: "lead", IO_NAME: "Cora", ...env },
     stdin: "null",
     stdout: "null",
-    stderr: "null",
+    stderr: "piped",
   }).output();
+  assert(ran.success, new TextDecoder().decode(ran.stderr));
+  assert(!await Deno.stat(home + "/wrong-path").catch(() => null));
+  if (name === "dsh.sh") assert((await Deno.readTextFile(home + "/launch")).startsWith(`--no-global-search-paths ${home}/runtime/node_modules/@deepseek-ai/dsh/lib/bin.js web `));
 }
 
 /**
@@ -340,6 +347,7 @@ Deno.test("recipe: dsh's presets are stated again without dsh's own question too
     // a preset as dsh 0.2.2-rc.3 ships them (dsh-web-app/presets/*.patch.yml), its rows cut to the few that matter
     const preset = "# Agent preset standard\n- insert:\n    - id: preset-standard\n      name: '@deepseek-ai/dsh-agent-preset'\n      config:\n" +
       "        id: standard\n        plugins:\n          - id: tool-ask-user\n            name: '@deepseek-ai/dsh-tool-ask-user'\n" +
+      "          - id: tool-plugin-manager\n            name: '@deepseek-ai/dsh-plugin-manager/tools'\n" +
       "          - id: compaction\n            name: cordis:group\n            group: true\n            config:\n" +
       "              - id: compaction-basic\n                name: '@deepseek-ai/dsh-compaction-basic'\n" +
       "              - id: command-compact\n                name: '@deepseek-ai/dsh-command-compact'\n";
@@ -354,7 +362,7 @@ Deno.test("recipe: dsh's presets are stated again without dsh's own question too
       ["silent", preset, `${s.url}/none`, stated("")],
     ] as const;
     for (const [name, text, url, expected] of cases) {
-      const home = `${dir}/${name}`, presets = `${home}/no-npm-root/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-web-app/presets`;
+      const home = `${dir}/${name}`, presets = `${home}/runtime/node_modules/@deepseek-ai/dsh-web-app/presets`;
       await Deno.mkdir(presets, { recursive: true });
       await Deno.writeTextFile(`${presets}/standard.patch.yml`, text);
       await runIn(home, "dsh.sh", { IO_MODEL_URL: url, IO_MODEL_KEY: "the-word" });

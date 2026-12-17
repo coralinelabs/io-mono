@@ -28,7 +28,7 @@
 #       this installer chose. (echo: Io's stand-in, with no model.)
 #   IO_MODEL_URL, IO_MODEL_KEY  the agent's model: an address that is asked the way OpenAI's API is, on the internet
 #       or on this computer, and its key if it needs one (kept for the next start). Io comes with no model.
-#   IO_DENO=<path>  a Deno to use instead of downloading one
+#   IO_DENO=<path>  a Deno you supply and trust instead of the pinned runtime
 #   IO_AUTOSTART=1|0  whether Io starts by itself after a restart of the computer (a user unit of systemd's, with
 #       lingering, launchd on macOS, or a line of the crontab where there is no systemd). A new workspace does unless told 0; an update
 #       changes nothing unless told. `io autostart on|off` changes it later; `io uninstall` stops Io and undoes it.
@@ -52,36 +52,46 @@ case $IO_HOME in /*) ;; *) IO_HOME=$(pwd)/$IO_HOME ;; esac
 case ${IO_HARNESS:-} in '' | /*) ;; */*) IO_HARNESS=$(pwd)/$IO_HARNESS ;; esac
 # If updating a workspace previously installed with --dangerously-bare-metal, remember that choice.
 [ -n "$BARE" ] || { [ -f "$IO_HOME/m/door/bare-metal" ] && BARE=1 && export IO_BARE_METAL=1; } || true
-DENO_VERSION=2.9.8
+DENO_VERSION=2.9.9
+# SHA-256 of each release ZIP, then of its single deno executable after verifying the archive.
 HOST_OS=$(uname -s)
 HOST_ARCH=$(uname -m)
 case "$HOST_OS:$HOST_ARCH" in
 Linux:x86_64 | Linux:amd64)
   DENO_TARGET=x86_64-unknown-linux-gnu
-  DENO_SHA256=e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609
+  DENO_SHA256=96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909
+  DENO_EXE_SHA256=db2a5857522380eb5181819a52be76d0d2dec03145873e0da95a322bf9ebd730
   ;;
 Linux:aarch64 | Linux:arm64)
   DENO_TARGET=aarch64-unknown-linux-gnu
-  DENO_SHA256=d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905
+  DENO_SHA256=038787cef2029b4c8260abfea17bbfd7b7af2d62e023d4d629d0006848c36df1
+  DENO_EXE_SHA256=f09244447cc8b457198f4979fd1533b7ad6d65816ac5260aecbe8d1d508e12a5
   ;;
 Darwin:arm64 | Darwin:aarch64)
   DENO_TARGET=aarch64-apple-darwin
-  DENO_SHA256=9f0bf660393da2eaff044cdc7444cb08c73f235849b61d224d825a194ce6c98e
+  DENO_SHA256=09a92f9c78ae8f6215631156dd5585f038aa81f9e20d185d6f8a7dcfe925e17f
+  DENO_EXE_SHA256=ae2721a7c8ab143131475fe3c28f36ac8b8a0fc0570821cb441e39e2f9e7f98d
   ;;
 Darwin:x86_64)
   DENO_TARGET=x86_64-apple-darwin
-  DENO_SHA256=4b2f5edd2639b7470f034238b321d7002d8dfb4726d8558f52c17afac370eb2c
+  DENO_SHA256=a9b39ef1fb1839eb3a5c37573f3967ce43be4ea0cc0592cacec7a924b2f9e6cb
+  DENO_EXE_SHA256=020cfa102189d8da4f8d4f0b74490edec1d8211033a55af2eba144740b51a9f1
   ;;
 *)
-  printf '%s\n' "io: Io runs on Linux (x86_64, arm64) and Windows (WSL2), and on macOS as bare metal only; this is $HOST_OS ($HOST_ARCH). Nothing was installed"
+  printf '%s\n' "io: This installer supports Linux (x86_64, arm64), including Linux inside WSL2 with KVM, and bare metal on macOS. This is $HOST_OS ($HOST_ARCH). Nothing was installed."
   exit 1
   ;;
 esac
 IO_SHA256=@IO_SHA256@ # of Io's package, as it was built with this installer
 say() { printf '%s\n' "io: $*"; }
+digest_file() {
+  if command -v sha256sum > /dev/null; then sum=$(sha256sum < "$1") || return 1
+  else sum=$(shasum -a 256 < "$1") || return 1; fi
+  printf '%s\n' "${sum%% *}"
+}
 check_sha() {
-  if command -v sha256sum > /dev/null; then echo "$1  $2" | sha256sum -c - > /dev/null 2>&1
-  else echo "$1  $2" | shasum -a 256 -c - > /dev/null 2>&1; fi
+  actual=$(digest_file "$2") || return 1
+  [ "$actual" = "$1" ]
 }
 # Portable GNU / BSD stat helpers (Linux + macOS)
 stat_dev() { stat -c %d -- "$1" 2> /dev/null || stat -f %d -- "$1"; }
@@ -463,18 +473,22 @@ if [ -n "$LINK" ]; then
 fi
 export DENO_DIR="$IO_HOME/deno-cache"
 
-# The runtime: the one this installer names, checked, or it is fetched (again). It is unpacked in this run's folder
-# and takes the place of the one that is there only with the new Io, below: until then nothing that runs is touched.
+# Check the executable itself every time. Older installers recorded the ZIP hash in a sidecar.
 DENO=${IO_DENO:-$IO_HOME/bin/deno}
 NEXT=
-if [ -z "${IO_DENO:-}" ] && { [ ! -x "$DENO" ] || [ "$(cat "$IO_HOME/bin/deno.sha256" 2> /dev/null)" != "$DENO_SHA256" ]; }; then
+if [ -z "${IO_DENO:-}" ] && { [ -L "$DENO" ] || { [ -e "$DENO" ] && [ ! -f "$DENO" ]; }; }; then
+  say "$DENO must be a regular file. Nothing was installed."
+  exit 1
+fi
+if [ -z "${IO_DENO:-}" ] && { [ ! -x "$DENO" ] || ! check_sha "$DENO_EXE_SHA256" "$DENO"; }; then
   say "downloading the runtime (Deno $DENO_VERSION)"
-  curl -fsSL -o "$W/deno.zip" "https://github.com/denoland/deno/releases/download/v$DENO_VERSION/deno-$DENO_TARGET.zip"
+  curl -qfsSL --proto '=https' --proto-redir '=https' -o "$W/deno.zip" "https://github.com/denoland/deno/releases/download/v$DENO_VERSION/deno-$DENO_TARGET.zip"
   verify "$DENO_SHA256" "$W/deno.zip" "the runtime (Deno $DENO_VERSION)"
   mkdir -- "$W/deno"
   if command -v unzip > /dev/null; then unzip -oq "$W/deno.zip" -d "$W/deno"
   else python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$W/deno.zip" "$W/deno"; fi
-  chmod +x "$W/deno/deno"
+  verify "$DENO_EXE_SHA256" "$W/deno/deno" "the unpacked runtime (Deno $DENO_VERSION)"
+  chmod 700 "$W/deno/deno"
   NEXT=$W/deno/deno
 fi
 RUN=${NEXT:-$DENO} # what the checks below run on: the runtime the new Io will have
@@ -483,7 +497,7 @@ RUN=${NEXT:-$DENO} # what the checks below run on: the runtime the new Io will h
 # secret). Its form is checked here, and only the relay and the name are taken from it; Io checks the rest once the
 # package is here and checked.
 if [ -n "$LINK" ]; then
-  ASK=$(IO_LINK="$LINK" "$RUN" eval --quiet "$(cat <<'JS'
+  ASK=$(IO_LINK="$LINK" "$RUN" eval --quiet --no-config "$(cat <<'JS'
 try {
   const prefix = "io-claude://setup?data=";
   const encoded = Deno.env.get("IO_LINK").slice(prefix.length);
@@ -559,13 +573,13 @@ unlink "$W/io.tgz"
 # Activate architecture-appropriate static launchers before running wall checks.
 if [ -z "$BARE" ] && [ "$HOST_OS" = Linux ] && { [ "$HOST_ARCH" = aarch64 ] || [ "$HOST_ARCH" = arm64 ]; }; then
   for t in io-scope io-net; do
-    if [ -x "$NEW/tools/aarch64/$t" ]; then
-      cp "$NEW/tools/aarch64/$t" "$NEW/tools/$t" && chmod +x "$NEW/tools/$t"
-      [ ! -f "$NEW/tools/aarch64/$t.sha256" ] || cp "$NEW/tools/aarch64/$t.sha256" "$NEW/tools/$t.sha256"
-    elif command -v cc > /dev/null && [ -f "$NEW/tools/$t.c" ]; then
+    if command -v cc > /dev/null && [ -f "$NEW/tools/$t.c" ]; then
       cc -O2 -static -o "$NEW/tools/$t" "$NEW/tools/$t.c"
+      src_sum=$(digest_file "$NEW/tools/$t.c")
+      bin_sum=$(digest_file "$NEW/tools/$t")
+      printf '%s %s\n' "$src_sum" "$bin_sum" > "$NEW/tools/$t.sha256"
     else
-      say "tools/$t for aarch64 is missing and no C compiler is installed; install gcc or pass --dangerously-bare-metal on a dedicated sandbox device"
+      say "building $t for aarch64 requires a C compiler and static libc. Install them and run setup again."
       exit 1
     fi
   done
@@ -618,7 +632,7 @@ else
     exit 1
   fi
   # The workspace: what its backend is made of is fetched (from its makers, each held against the checksum this package
-  # names for it; what is there already is kept), and a workspace is started once in a scratch folder and asked to run
+  # names for it; cached files must also match), and a workspace is started once in a scratch folder and asked to run
   # a program as its user. A computer on which that does not work is told why, in the backend's own words, now.
   IO_VM=$IO_HOME/vm
   export IO_VM
@@ -696,9 +710,7 @@ restore() {
     fi
     return
   fi
-  # (here the Io that ran is in its place again, or was never moved: its runtime too, and what it was run with, as it
-  # was before the new one started; then it is started)
-  [ ! -f "$W/deno-old" ] || mv -f -- "$W/deno-old" "$DENO"
+  # Restore the previous settings, keeping the verified runtime even on rollback.
   if [ -n "$BEGUN" ]; then
     for f in env harness; do
       if [ -f "$W/kept-$f" ]; then mv -f -- "$W/kept-$f" "$IO_HOME/$f"; else rm -f -- "$IO_HOME/$f"; fi
@@ -715,6 +727,11 @@ restore() {
   else say "the Io that was here before is running again, with its settings as they were and the workspace's files where they were; what the new one had made at its start ($IO_HOME/m) is taken up again at the next update"; fi
 }
 [ -e "$IO_HOME/m" ] || [ -L "$IO_HOME/m" ] || NOBOX=1
+# The old runbook can call Deno during stop or recovery. Replace an unverified runtime before either can run.
+if [ -n "$NEXT" ]; then
+  mv -f -- "$NEXT" "$DENO"
+  RUN=$DENO
+fi
 STAGE=swapped # (from the stop on: anything that fails from here ends in restore)
 if [ -e "$IO_HOME/app" ] || [ -L "$IO_HOME/app" ]; then
   KEPT=$(stat_dev_ino "$IO_HOME/app")
@@ -759,10 +776,6 @@ if [ -e "$IO_HOME/app" ] || [ -L "$IO_HOME/app" ]; then
   move "$IO_HOME/app" "$W/old"
 fi
 move "$NEW" "$IO_HOME/app"
-if [ -n "$NEXT" ]; then
-  [ ! -e "$DENO" ] || move "$DENO" "$W/deno-old"
-  mv -f -- "$NEXT" "$DENO"
-fi
 # Io's own commands on this computer. The door and the daemon are not among them: they are started by the runbook,
 # each with its own narrow permissions (the daemon must never be able to read the computer's key). The two paths are
 # written as quoted words: whatever a folder is called, it is never read as part of this script.
@@ -825,10 +838,9 @@ case $AUTO in
   say "after a restart of the computer, start Io again with $IO_HOME/bin/io start"
   ;;
 esac
-# (which Io and which runtime are here now is on record; what was replaced goes with this run's folder, last: the
+# (which Io is here now is on record; what was replaced goes with this run's folder, last: the
 # new one is up. The note has done its work, and goes with it: the file that was taken, and nothing else.)
 printf '%s\n' "$IO_SHA256" > "$IO_HOME/version"
-[ -n "${IO_DENO:-}" ] || printf '%s\n' "$DENO_SHA256" > "$IO_HOME/bin/deno.sha256"
 rm -rf -- "$W/old"
 # The last line of a run that worked: where to go now. (A name's address is at the domain whose /relay the note named;
 # a relay of any other shape, one on this computer, says the extension alone.)

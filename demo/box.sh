@@ -47,15 +47,15 @@ here() {
     [ -d "$d" ] && printf '%s/%s\n' "$(cd "$d" && pwd -P)" "$b" || printf '%s\n' "$p"
   }
 }
-D=$(here "${2:?the box's folder}")
+D=$(here "${2:?the workspace folder}")
 M=$D/m
 bare_metal() {
   [ "${IO_BARE_METAL:-}" = 1 ] || [ -f "$M/door/bare-metal" ] || grep -qs "^IO_BARE_METAL='1'$" "$D/env" 2>/dev/null
 }
 hash256() {
-  if command -v sha256sum >/dev/null; then sha256sum "$1" 2>/dev/null | cut -d' ' -f1
-  elif command -v shasum >/dev/null; then shasum -a 256 "$1" 2>/dev/null | cut -d' ' -f1
-  fi
+  if command -v sha256sum >/dev/null; then digest=$(sha256sum < "$1") || return 1
+  else digest=$(shasum -a 256 < "$1") || return 1; fi
+  printf '%s\n' "${digest%% *}"
 }
 detach() {
   if command -v setsid >/dev/null; then printf 'setsid nohup'
@@ -226,32 +226,28 @@ door() {
 # (`contained`: that container, around the program it is given; `inside`, below, runs any other program there, to
 # look at what the daemon is given.)
 BEFORE=
-# Io's two launchers, as their sources beside them say (a launcher built from another source than the one beside it
-# is not the one this Io was written against: run from a checkout that was updated, an old one takes new options for
-# a program to run, and nothing in the sandbox starts). Each is kept with the SHA-256 of the source it was built
-# from, and built again here when that differs; Io's package brings them built, with those sums. Done before the
-# door starts (it is the first to run them) as well as before the daemon's container.
+# The package covers both launchers and their checksums. On a developer checkout these
+# are only local build records. Rebuild if either the source or the executable changed.
 launchers() {
   if bare_metal || [ "$(uname -s)" != Linux ]; then return 0; fi
-  arch=$(uname -m)
   for t in io-scope io-net; do
-    want=$(hash256 "$APP/tools/$t.c")
-    if { [ "$arch" = aarch64 ] || [ "$arch" = arm64 ]; } && [ -n "$want" ] && [ -x "$APP/tools/aarch64/$t" ] &&
-      [ "$(cat "$APP/tools/aarch64/$t.sha256" 2>/dev/null)" = "$want" ] &&
-      ! cmp -s "$APP/tools/aarch64/$t" "$APP/tools/$t" 2>/dev/null; then
-      cp "$APP/tools/aarch64/$t" "$APP/tools/$t.new" && chmod +x "$APP/tools/$t.new" &&
-        mv "$APP/tools/$t.new" "$APP/tools/$t" && echo "$want" > "$APP/tools/$t.sha256"
+    bin=$APP/tools/$t
+    source_hash=$(hash256 "$bin.c") || exit 1
+    if [ -f "$bin" ] && [ ! -L "$bin" ] && [ -x "$bin" ] && [ -f "$bin.sha256" ] && [ ! -L "$bin.sha256" ]; then
+      binary_hash=$(hash256 "$bin") || exit 1
+      [ "$(cat "$bin.sha256")" != "$source_hash $binary_hash" ] || continue
     fi
-    if [ -n "$want" ] && { [ ! -x "$APP/tools/$t" ] || [ "$(cat "$APP/tools/$t.sha256" 2> /dev/null)" != "$want" ]; }; then
-      if command -v cc > /dev/null && cc -O2 -static -o "$APP/tools/$t.new" "$APP/tools/$t.c" 2> /dev/null; then
-        mv "$APP/tools/$t.new" "$APP/tools/$t" && echo "$want" > "$APP/tools/$t.sha256"
-      else
-        rm -f "$APP/tools/$t.new"
-        echo "tools/$t is missing or was built from another tools/$t.c, and cannot be built here: build it with cc -O2 -static -o tools/$t tools/$t.c"
-        exit 1
-      fi
+    build=$(mktemp -d "$APP/tools/.build.XXXXXXXX") || exit 1
+    if ! cc -O2 -static -o "$build/$t" "$bin.c"; then
+      rm -rf -- "$build"
+      echo "tools/$t is missing or changed. Install a C compiler and static libc to rebuild it."
+      exit 1
     fi
-    [ -x "$APP/tools/$t" ] || { echo "tools/$t is missing: build it with cc -O2 -static -o tools/$t tools/$t.c"; exit 1; }
+    binary_hash=$(hash256 "$build/$t") || exit 1
+    printf '%s %s\n' "$source_hash" "$binary_hash" > "$build/$t.sha256"
+    mv -fT "$build/$t" "$bin"
+    mv -fT "$build/$t.sha256" "$bin.sha256"
+    rmdir "$build"
   done
 }
 contained() {
@@ -533,6 +529,7 @@ door)
   shift 2
   start_args "$@"
   needs_deno
+  launchers
   settings "$s1"
   door
   ;;

@@ -35,3 +35,12 @@ export async function readRecipe(path: string): Promise<{ bytes: Uint8Array; sai
     f.close();
   }
 }
+
+/** Fixed companions to the bundled recipes. An operator-supplied recipe cannot select files from the host. */
+export function recipeFiles(): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const name of ["setup.ts", "package.json", "package-lock.json"]) {
+    files[`harness-${name}`] = decodeURIComponent(new URL(`../../harness/locked/${name}`, import.meta.url).pathname);
+  }
+  return files;
+}

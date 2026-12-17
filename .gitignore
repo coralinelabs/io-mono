@@ -46,3 +46,6 @@ __pycache__/
 /app/places/
 /site/io/img/
 /site/io/places/
+
+# Optional local harness verification
+/harness/locked/node_modules/

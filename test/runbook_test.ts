@@ -219,3 +219,34 @@ Deno.test("runbook: a program that is not let reach the door's socket says so, a
     await w.gone();
   }
 });
+
+Deno.test("runbook: stale executable with an unchanged source checksum is rebuilt before the door starts", async () => {
+  if (Deno.build.os !== "linux") return;
+  const w = await before({ env: "", harness: "echo" });
+  try {
+    const app = w.D + "/app";
+    for (const dir of ["demo", "harness", "tools", "bin"]) await Deno.mkdir(app + "/" + dir, { recursive: true });
+    await Deno.copyFile(repo + "/demo/box.sh", app + "/demo/box.sh");
+    await Deno.copyFile(repo + "/harness/echo.sh", app + "/harness/echo.sh");
+    for (const name of ["io-net", "io-scope"]) await Deno.writeTextFile(app + "/tools/" + name + ".c", name);
+    // A deterministic stand-in for cc -O2 -static -o OUTPUT INPUT.
+    await Deno.writeTextFile(app + "/bin/cc", '#!/bin/sh\ncat "$5" > "$4" && chmod +x "$4" && echo build >> "$HOME/count"\n', { mode: 0o700 });
+    const start = async () => {
+      const r = await new Deno.Command("/bin/sh", {
+        args: [app + "/demo/box.sh", "door", w.D],
+        clearEnv: true,
+        env: { PATH: app + "/bin:/usr/bin:/bin", HOME: w.D, DENO: w.D + "/deno", OUT: w.D + "/door" },
+      }).output();
+      assert(r.success, new TextDecoder().decode(r.stderr));
+    };
+    await start();
+    await start();
+    assertEquals(await Deno.readTextFile(w.D + "/count"), "build\nbuild\n");
+    await Deno.writeTextFile(app + "/tools/io-net", "changed");
+    await start();
+    assertEquals(await Deno.readTextFile(w.D + "/count"), "build\nbuild\nbuild\n");
+    assertEquals(await Deno.readTextFile(app + "/tools/io-net"), "io-net");
+  } finally {
+    await w.gone();
+  }
+});

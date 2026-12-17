@@ -7,6 +7,7 @@ import { b64, unb64, unutf8, utf8 } from "../src/core/bytes.ts";
 import { assert, assertEquals } from "./assert.ts";
 import { certify, exportSecret, generate, verify } from "../src/core/keys.ts";
 import { handoffForm, handoffLink, LINK_MOST, NAME, relayOk } from "../src/core/setup.ts";
+import { zip } from "../app/ext/zip.ts";
 
 const repo = new URL("..", import.meta.url).pathname;
 const shells = ["/usr/bin/dash", "/bin/bash"].filter((s) => existsSync(s));
@@ -109,9 +110,32 @@ echo "$url" >> "$FAKE/curl.log"
 if [ -e "$FAKE/curl-wait" ]; then : > "$FAKE/curl-waiting"; while [ -e "$FAKE/curl-wait" ]; do sleep 0.05; done; fi
 # (a relay that says no, where a mark says so: the status the mark holds, and its words as the body)
 if [ -e "$FAKE/says" ]; then cp "$FAKE/says-words" "$out"; [ -z "$said" ] || cat "$FAKE/says"; exit 0; fi
-case $url in */io/*.tgz\\?*) [ -e "$FAKE/io.tgz" ] && cp "$FAKE/io.tgz" "$out" && { [ -z "$said" ] || printf 200; } ;; *) exit 22 ;; esac
+case $url in
+  */io/*.tgz\\?*) [ -e "$FAKE/io.tgz" ] && cp "$FAKE/io.tgz" "$out" && { [ -z "$said" ] || printf 200; } ;;
+  https://github.com/denoland/deno/releases/download/*/deno-*.zip) cp "$FAKE/deno.zip" "$out" ;;
+  *) exit 22 ;;
+esac
 `;
 const BWRAP = `#!/bin/sh\n[ ! -e "$FAKE/bwrap-fails" ]\n`;
+
+// Model a Linux host in the same fixture as the runtime and runbook. Redirect the installer's
+// absolute probes in the test copy only. Its prerequisite checks and VM startup still run.
+async function linuxHost(fake: string, installer: string): Promise<string> {
+  await write(`${fake}/bin/uname`, '#!/bin/sh\ncase "$1" in -s) echo Linux ;; -m) echo x86_64 ;; -r) echo 6.12.0 ;; *) exit 1 ;; esac\n', 0o755);
+  await write(`${fake}/bin/bwrap`, BWRAP, 0o755);
+  // The installer checks these three executables for presence. The fake runtime handles the network and disks.
+  for (const name of ["nft", "ip", "mke2fs"]) await write(`${fake}/bin/${name}`, "#!/bin/sh\nexit 1\n", 0o755);
+  await write(`${fake}/bin/systemctl`, "#!/bin/sh\nexit 1\n", 0o755); // no user session
+  await write(`${fake}/kvm`, "");
+  await write(`${fake}/os-release`, "ID=debian\n");
+  await write(`${fake}/osrelease`, "6.12.0\n");
+  await write(`${fake}/apparmor_restrict_unprivileged_userns`, "1\n");
+  return installer.replaceAll(" /dev/kvm ]", ' "$FAKE/kvm" ]')
+    .replace("stat -c %G /dev/kvm", 'stat -c %G "$FAKE/kvm"')
+    .replace("for d in /usr/sbin /sbin /usr/bin /bin;", 'for d in "$FAKE/bin";')
+    .replaceAll("/proc/sys/kernel/", '"$FAKE"/')
+    .replace("/etc/os-release", '"$FAKE/os-release"');
+}
 
 interface World {
   dir: string;
@@ -136,7 +160,6 @@ export async function world(fresh = false): Promise<World> {
   for (const d of [`${fake}/bin`, `${fake}/pkg/demo`, `${fake}/pkg/src`, `${fake}/pkg/tools`, `${dir}/home`]) await Deno.mkdir(d, { recursive: true });
   await write(`${fake}/deno`, DENO, 0o755);
   await write(`${fake}/bin/curl`, CURL, 0o755);
-  await write(`${fake}/bin/bwrap`, BWRAP, 0o755);
   // the package: the tree "new"
   await write(`${fake}/pkg/VERSION`, "new\n");
   await write(`${fake}/pkg/demo/box.sh`, RUNBOOK, 0o755);
@@ -145,7 +168,8 @@ export async function world(fresh = false): Promise<World> {
   assert((await run("tar", ["-czf", `${fake}/io.tgz`, "-C", `${fake}/pkg`, "."])).code === 0);
   const sha = (await run("sha256sum", [`${fake}/io.tgz`])).out.split(" ")[0];
   const installer = `${dir}/install.sh`;
-  await write(installer, (await Deno.readTextFile(`${repo}/deploy/relay-cf/install.sh.in`)).replaceAll("@IO_SHA256@", sha).replaceAll("@IO_HARNESS@", "echo"), 0o644);
+  const source = await linuxHost(fake, await Deno.readTextFile(`${repo}/deploy/relay-cf/install.sh.in`));
+  await write(installer, source.replaceAll("@IO_SHA256@", sha).replaceAll("@IO_HARNESS@", "echo"), 0o644);
   if (!fresh) {
     // an Io installed earlier, running: the tree "old", and the workspace it serves
     for (const d of [`${home}/app/demo`, `${home}/app/src`, `${home}/m`, `${home}/bin`]) await Deno.mkdir(d, { recursive: true });
@@ -177,6 +201,65 @@ const SETTLED = ["app", "bin", "deno-cache", "m", "version"];
 
 for (const shell of shells) {
   const sh = shell.split("/").at(-1);
+
+  Deno.test(`installer (${sh}): missing KVM or host tools stop an update before any downloads`, async () => {
+    const w = await world();
+    try {
+      await w.mark("kvm", false);
+      const noKvm = await w.install(shell);
+      assert(noKvm.code !== 0 && noKvm.out.includes("no /dev/kvm"), noKvm.out);
+      await w.mark("kvm");
+      await Deno.remove(`${w.fake}/bin/nft`);
+      const noNft = await w.install(shell);
+      assert(noNft.code !== 0 && noNft.out.includes("nft (nftables)"), noNft.out);
+      assertEquals([await w.version(), await w.log("curl.log"), await w.log("box.log")], ["old", [], []]);
+    } finally {
+      await Deno.remove(w.dir, { recursive: true });
+    }
+  });
+
+  Deno.test(`installer (${sh}): verifies the cached runtime and keeps the verified replacement through rollback`, async () => {
+    const w = await world();
+    const managed = { IO_DENO: "" };
+    try {
+      // Pin the stand-in ZIP and executable in this copy of the installer. The legacy marker matches
+      // the archive, but the file on disk cannot be used, even by the previous runbook during stop.
+      const exe = w.home + "/bin/deno", archive = w.fake + "/deno.zip";
+      const bytes = zip([{ name: "deno", data: utf8.encode(DENO) }]);
+      await Deno.writeFile(archive, bytes);
+      const digest = async (file: string) => (await run("sha256sum", [file])).out.split(" ")[0];
+      const zipSha = await digest(archive), exeSha = await digest(w.fake + "/deno");
+      const script = (await Deno.readTextFile(w.installer)).replaceAll(/DENO_SHA256=[0-9a-f]{64}/g, "DENO_SHA256=" + zipSha)
+        .replaceAll(/DENO_EXE_SHA256=[0-9a-f]{64}/g, "DENO_EXE_SHA256=" + exeSha);
+      await write(w.installer, script);
+      await write(exe, '#!/bin/sh\n: > "$FAKE/unverified"\nexit 1\n', 0o755);
+      await write(exe + ".sha256", zipSha + "\n");
+      await write(w.home + "/app/demo/box.sh", RUNBOOK.replace("case $1 in", '"$DENO" probe\ncase $1 in'), 0o755);
+      await w.mark("fails-new");
+      const rolled = await w.install(shell, managed);
+      assert(rolled.code !== 0 && rolled.out.includes("is running again"), rolled.out);
+      assertEquals([await w.version(), await digest(exe)], ["old", exeSha]);
+      assert(!existsSync(w.fake + "/unverified"));
+      await w.mark("fails-new", false);
+      await Deno.remove(archive);
+      await Deno.remove(exe + ".sha256");
+      const cached = await w.install(shell, managed);
+      assertEquals(cached.code, 0, cached.out);
+      assertEquals((await w.log("curl.log")).filter((u) => u.endsWith(".zip")).length, 1);
+
+      await Deno.remove(exe);
+      await write(archive, "not the pinned archive");
+      const wrongArchive = await w.install(shell, managed);
+      assert(wrongArchive.code !== 0 && wrongArchive.out.includes("its checksum differs"), wrongArchive.out);
+      await Deno.writeFile(archive, bytes);
+      await write(w.installer, script.replaceAll(exeSha, "0".repeat(64)));
+      const wrongExe = await w.install(shell, managed);
+      assert(wrongExe.code !== 0 && wrongExe.out.includes("unpacked runtime") && wrongExe.out.includes("its checksum differs"), wrongExe.out);
+      assert(!existsSync(exe));
+    } finally {
+      await Deno.remove(w.dir, { recursive: true });
+    }
+  });
 
   Deno.test(`installer (${sh}): an update puts the new tree in the old one's place, starts it, and leaves nothing of the run behind`, async () => {
     const w = await world();

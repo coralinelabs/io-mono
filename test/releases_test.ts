@@ -6,6 +6,7 @@
 // loaded anew, with another release, over what was kept before; and once under workerd, where this computer has it.
 // (The lines a person runs, against a relay of this tree, are test/lines_test.ts.)
 import { assert, assertEquals } from "./assert.ts";
+import { relayAliases } from "../deploy/relay-cf/aliases.ts";
 import { DatabaseSync } from "node:sqlite";
 import { generate } from "../src/core/keys.ts";
 import { b64 } from "../src/core/bytes.ts";
@@ -420,13 +421,9 @@ Deno.test({
     const dir = await Deno.makeTempDir({ prefix: "io-workerd-" }), log = `${dir}/wrangler.log`;
     const src = (await Deno.readTextFile(new URL("deploy/relay-cf/worker.ts", repo))).replaceAll('from "../../src/', `from "${new URL("src/", repo).pathname}`);
     await Deno.writeTextFile(`${dir}/worker.ts`, src);
-    // (the packages Io's source names are in Deno's cache, where wrangler's bundler does not look: it is told where each
-    // is, by the list the deploy itself gives it, deploy/relay-cf/deploy.sh's, so that the two cannot part)
-    const info = JSON.parse(new TextDecoder().decode((await new Deno.Command(Deno.execPath(), { args: ["info", "--json"], stdout: "piped", stderr: "null" }).output()).stdout)) as { npmCache: string };
-    const listed = (await Deno.readTextFile(new URL("deploy/relay-cf/deploy.sh", repo))).match(/\n\[alias\]\n((?:"[^"\n]+" = "\$npm_dir\/[^"\n]+"\n)+)EOF\n/)?.[1];
-    assert(listed, "deploy.sh no longer lists the packages for wrangler as this test reads them");
-    const alias = listed.replaceAll("$npm_dir", `${info.npmCache}/registry.npmjs.org`);
-    await Deno.writeTextFile(`${dir}/wrangler.toml`, `name = "io-relay-test"\n${await Deno.readTextFile(new URL("deploy/relay-cf/wrangler.toml", repo))}\n[vars]\nRESERVED = ""\nTRIAL = ""\n\n[alias]\n${alias}`);
+    // Use the same frozen graph and paths as a real deployment.
+    const alias = await relayAliases();
+    await Deno.writeTextFile(`${dir}/wrangler.toml`, `name = "io-relay-test"\n${await Deno.readTextFile(new URL("deploy/relay-cf/wrangler.toml", repo))}\n[vars]\nRESERVED = ""\nTRIAL = ""\n${alias}`);
     await Deno.mkdir(`${dir}/home`);
     let child: Deno.ChildProcess | undefined, url = "";
     const stop = async () => {

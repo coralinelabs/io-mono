@@ -1,10 +1,9 @@
 # Harness recipes
 
-Io contains no harness, and no part of its own code names one. A harness comes into the sandbox by a **recipe**: a
-shell script the door runs there (`sh /opt/io/harness.sh`, with nothing of the door's environment but what is listed
-below; the file is the door's own copy of the recipe, made when the door starts, read-only), which
-installs whatever it likes and starts it, unchanged, as its makers ship it. DESIGN.md, "Supporting a harness without
-shipping it", says why; SPEC.md §14 says what holds.
+A **recipe** is a shell script that installs and starts a harness inside the sandbox. The door takes a read-only
+copy when it starts and runs it with `sh /opt/io/harness.sh` and the environment described below. Io supplies
+two recipes for the same pinned subset of DeepSeek Harness (dsh). The upstream executable and plugin code
+come from npm. See DESIGN.md, “Supporting a harness without shipping it”, and SPEC.md §14.
 
 A recipe:
 
@@ -70,3 +69,13 @@ Here:
 - `dsh.sh`: the DeepSeek Harness from npm, driven through its own API (workers, the direct line to one);
 - `dsh-acp.sh`: the same harness behind ACP, as any ACP agent would be (Claude Code, Codex, Gemini CLI);
 - `echo.sh`: none. For trying Io without a model.
+
+## Verifying the bundled recipes
+
+Both recipes use the [bootstrap](locked/setup.ts) on the programs disk. It selects the dependencies needed
+by the web and ACP protocols from the [full lock](locked/package-lock.json) before downloading packages.
+It adjusts the local bundle manifests and plugin lists to match. Each recipe starts its verified Node and
+CLI by absolute path. The default web presets exclude the plugin installer.
+
+See [dependency checks and upgrades](../docs/supply-chain.md) for storage, omitted features of the standalone
+dsh app and the release tests. A custom recipe controls its own dependencies.

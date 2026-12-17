@@ -1,6 +1,10 @@
 # Build and verify Io
 
-Use a clean Linux x86-64 checkout. The reference build used Deno 2.9.8, GCC 15.2.0 with static libc, GNU tar 1.35, gzip, GNU coreutils and Python 3.14.4. Python 3.11 or later works for media restoration. Put `deno`, `git` and `cc` on your path. The first build needs network access for locked dependencies and media. Building does not deploy the service, install the extension or require an inference account.
+Use a clean Linux x86-64 checkout. The reference build used Deno 2.9.9, GCC 15.2.0 with static libc, GNU tar 1.35, gzip, GNU coreutils and Python 3.14.4. Python 3.11 or later works for media restoration. Put `deno`, `git` and `cc` on your path. The first build needs network access for locked dependencies and media. Building does not deploy the service, install the extension or require an inference account.
+
+## Check dependencies
+
+Run `deno task audit` before making a release. The [supply chain guide](docs/supply-chain.md) explains the online checks, the per-platform runtime hashes and what remains trusted. Use a fresh private `DENO_DIR` for the release build. On Linux ARM64, installation builds the two static launchers from the package's C sources and requires a C compiler and static libc.
 
 ## Verify a browser download
 
@@ -20,7 +24,7 @@ sha256sum -c release.sha256
 
 [restore-media.py](restore-media.py) downloads the website assets and extracts pinned media from the Firefox ZIP. It checks every length and SHA-256 digest before writing missing files. It never executes the downloaded extension. If the hosted files have changed, use `--from-home /path/to/matching/dist/home` or `--from-tree /path/to/matching/checkout` instead. A matching home includes `extension/io-firefox.zip`. Keep a local copy if you need to reproduce this revision later.
 
-[release.sha256](release.sha256) records the runtime, installer and both extensions for this snapshot. A different compiler, static library, Deno version or optional ARM launchers can change those hashes. Check the first differing artifact in build order. The scripts to inspect are [runtime and installer](deploy/relay-cf/build-package.sh), [extensions](app/build.ts) and [website](site/build.ts).
+[release.sha256](release.sha256) records the runtime, installer and both extensions for this snapshot. A different compiler, static library or Deno version can change those hashes. Check the first differing artifact in build order. The scripts to inspect are [runtime and installer](deploy/relay-cf/build-package.sh), [extensions](app/build.ts) and [website](site/build.ts).
 
 Compare a download directly with the corresponding rebuilt ZIP, for example with `cmp ~/Downloads/io-firefox.zip deploy/site-cf/dist/home/extension/io-firefox.zip`. A successful comparison produces no output. If the files differ, check the tag and build environment before installing.
 

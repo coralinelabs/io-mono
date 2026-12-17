@@ -915,32 +915,33 @@ Deno.test({
   async fn() {
     const dir = await Deno.makeTempDir({ prefix: "io-vmw-" });
     try {
-      // A machine that cannot answer: its monitor and its firmware are the real ones, and its image is an empty disk
-      // (what is in a kit's folder under its names is taken as it is). The check is run as the installer runs it,
-      // with 25 s for the machine in place of the five minutes the door gives any.
+      const wall = (files: string, ...args: string[]) => new Deno.Command(Deno.execPath(), {
+        args: ["run", "--quiet", "--allow-all", new URL("../src/main.ts", import.meta.url).pathname, "wall", "--vm", files, ...args],
+        env: { ...Deno.env.toObject(), TMPDIR: `${dir}/tmp` }, stdout: "piped", stderr: "piped",
+      }).output();
+      // Even an existing image must match its pin before the trial boot. An empty disk is refused in place.
       await Deno.mkdir(`${dir}/kit`), await Deno.mkdir(`${dir}/tmp`);
       for (const f of ["vmm", "firmware"]) await Deno.copyFile(`${kit}/${f}`, `${dir}/kit/${f}`);
       await Deno.chmod(`${dir}/kit/vmm`, 0o700);
       await (await Deno.open(`${dir}/kit/image.raw`, { create: true, write: true })).close();
       await Deno.truncate(`${dir}/kit/image.raw`, 64 << 20);
+      const refused = await wall(`${dir}/kit`), why = dec.decode(refused.stderr);
+      assert(!refused.success && why.includes("image.raw does not match tools/vm.pins"), why.slice(-600));
+      assertEquals((await Deno.stat(`${dir}/kit/image.raw`)).size, 64 << 20);
+      assertEquals([...Deno.readDirSync(`${dir}/tmp`)].length, 0);
+      // With the verified kit, one second is too short for a fresh Debian first boot.
       const began = Date.now();
-      const ran = await new Deno.Command(Deno.execPath(), {
-        args: ["run", "--quiet", "--allow-all", new URL("../src/main.ts", import.meta.url).pathname, "wall", "--vm", `${dir}/kit`, "--wait", "25"],
-        env: { ...Deno.env.toObject(), TMPDIR: `${dir}/tmp` }, stdout: "piped", stderr: "piped",
-      }).output();
+      const ran = await wall(kit, "--wait", "1");
       const out = dec.decode(ran.stdout), err = dec.decode(ran.stderr);
       assert(ran.code !== 0 && Date.now() - began < 90_000, `exit ${ran.code} after ${Date.now() - began} ms`);
-      assert(/^io wall: a machine was started and did not answer within 25 seconds; its console/m.test(err), err.slice(-600));
+      assert(/^io wall: a machine was started and did not answer within 1 seconds?; its console/m.test(err), err.slice(-600));
       assert(out.includes("a machine's monitor in a container") && !/[^\n\x20-\x7e]/.test(out + err), out.slice(-300));
       // (nothing of the check is left in its scratch folder)
       assertEquals([...Deno.readDirSync(`${dir}/tmp`)].length, 0);
       if (Deno.env.get("IO_TEST_SAY")) console.log(`${out.slice(-700)}\n${err.slice(-700)}`);
       // And a machine that answers (the real image, and no time named): it is given what the door gives any machine,
       // five minutes and not a number of the check's own, and the check says how long it took of them.
-      const real = await new Deno.Command(Deno.execPath(), {
-        args: ["run", "--quiet", "--allow-all", new URL("../src/main.ts", import.meta.url).pathname, "wall", "--vm", kit],
-        env: { ...Deno.env.toObject(), TMPDIR: `${dir}/tmp` }, stdout: "piped", stderr: "piped",
-      }).output();
+      const real = await wall(kit);
       const told = dec.decode(real.stdout);
       assert(real.success, dec.decode(real.stderr).slice(-600));
       assert(/^a workspace's machine starts on this computer, and runs a program as its user \(it answered after \d+ s; it is given five minutes\)$/m.test(told), told.slice(-400));

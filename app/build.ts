@@ -52,7 +52,10 @@ if (address !== undefined && !/^http:\/\/127\.0\.0\.1:\d{1,5}$/.test(address)) t
 
 /** One script from one entry and all it imports. */
 async function bundle(entry: string, to: string): Promise<void> {
-  const args = ["bundle", "--config", `${here}deno.json`, "--platform", "browser", "--format", "iife", "-o", to, entry];
+  const args = [
+    "bundle", "--config", `${here}deno.json`, `--lock=${here}deno.lock`, "--frozen",
+    "--platform", "browser", "--format", "iife", "-o", to, entry,
+  ];
   if (Deno.args.includes("--minify")) args.splice(1, 0, "--minify");
   // (from the repository's own folder: the bundler names each file it took as that folder sees it)
   const r = await new Deno.Command(Deno.execPath(), { args, cwd: repo, stdout: "inherit", stderr: "inherit" }).output();

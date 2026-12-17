@@ -86,7 +86,7 @@ import { EchoHarness, type Harness, type Kept } from "./box/harness.ts";
 import { Logs } from "./box/logs.ts";
 import type { GuestKey } from "./box/gate.ts";
 import { linkRelay, wsUrl } from "./box/relaylink.ts";
-import { readRecipe } from "./door/recipe.ts";
+import { readRecipe, recipeFiles } from "./door/recipe.ts";
 import { Bwrap, HOST_NETWORK, Net, type Sandbox, SHARED, type Started } from "./door/sandbox.ts";
 import { checkWorkspace, openWorkspace, SERVICES, type Workspace } from "./door/workspace/index.ts";
 import { carry, earlier } from "./door/earlier.ts";
@@ -101,7 +101,10 @@ import { failedStart, Model, MODEL_URL, noAgent, type Probed, probedOf } from ".
 import { modelPlace, type ModelSaid, modelWords, possessive } from "./core/seal.ts";
 import { savedChoice, Vault } from "./exec/vault.ts";
 import { forgetText } from "./core/vault.ts";
-import { confirmed, HELPER_CONFIG, HELPER_FILES, helperLauncher, type HelperPin, helperVersion, sudoHome, sudoRule, sudoState } from "./exec/sudo.ts";
+import {
+  confirmed, HELPER_CONFIG, HELPER_DIRS, HELPER_FILES, HELPER_LOCK, helperLauncher, type HelperPin, helperVersion,
+  sudoHome, sudoRule, sudoState,
+} from "./exec/sudo.ts";
 import { Relay, releaseFolder } from "./relay/relay.ts";
 import { RECORDS, reservedList } from "./relay/names.ts";
 import { retiredList, sha256 } from "./relay/releases.ts";
@@ -712,7 +715,7 @@ async function door() {
       const sandboxIp = bare ? "127.0.0.1" : SANDBOX_IP;
       const at = `${dir()}/sandbox`, on = ["--host", sandboxIp, "--port", "0"];
       inside(await Deno.realPath(await Deno.mkdir(at, { recursive: true, mode: 0o700 }).then(() => at)));
-      const opt: Record<string, string> = { deno: Deno.execPath() };
+      const opt: Record<string, string> = { deno: Deno.execPath(), ...recipeFiles() };
       // (and the two files some of them share: one line a message, and the names of an environment that are Io's)
       for (const n of ["guest", "files", "term", "screen", "desktop", "mcp", "acp", "agent", "lines", "env"]) opt[`${n}.ts`] = new URL(`./inside/${n}.ts`, import.meta.url).pathname;
       opt["look.py"] = new URL("./inside/look.py", import.meta.url).pathname; // (the desktop read as text, for the agent)
@@ -2186,13 +2189,15 @@ async function sudoInstall() {
   // The new helper is put together beside the old one and moved into place whole.
   const stage = `${home}.new`;
   await Deno.remove(stage, { recursive: true }).catch(() => {});
-  for (const d of ["", "/src/exec", "/src/box", "/src/core/hqc", "/cache"]) await Deno.mkdir(`${stage}${d}`, { recursive: true });
+  for (const d of [...HELPER_DIRS, "/cache"]) await Deno.mkdir(`${stage}${d}`, { recursive: true });
   await Deno.mkdir(state, { recursive: true });
   await Deno.copyFile(Deno.execPath(), `${stage}/deno`);
   for (const f of HELPER_FILES) await Deno.copyFile(new URL(f, src), `${stage}/src/${f}`);
   await writeSecret(`${stage}/deno.json`, HELPER_CONFIG);
+  await writeSecret(`${stage}/deno.lock`, HELPER_LOCK);
   const cached = await new Deno.Command(`${stage}/deno`, {
-    args: ["cache", "--config", `${stage}/deno.json`, "--no-lock", `${stage}/src/exec/sudo.ts`],
+    args: ["cache", "--config", `${stage}/deno.json`, "--frozen", `${stage}/src/exec/sudo.ts`],
+    cwd: stage,
     clearEnv: true, env: { DENO_DIR: `${stage}/cache`, DENO_NO_UPDATE_CHECK: "1" }, stdout: "inherit", stderr: "inherit",
   }).output();
   if (!cached.success) throw new Error("could not cache the helper's pinned dependencies");
@@ -2200,12 +2205,13 @@ async function sudoInstall() {
   await Deno.writeTextFile(`${stage}/pin.json`, JSON.stringify(helperPin, null, 1));
   await Deno.writeTextFile(`${stage}/io-sudo`, helperLauncher(helperPin));
   const own = async (p: string, mode: number) => (await Deno.chown(p, 0, 0), await Deno.chmod(p, mode));
-  for (const d of ["", "/src", "/src/exec", "/src/box", "/src/core", "/src/core/hqc"]) await own(`${stage}${d}`, 0o755);
+  for (const d of HELPER_DIRS) await own(`${stage}${d}`, 0o755);
   await own(`${stage}/cache`, 0o700);
   await own(`${stage}/deno`, 0o755);
   await own(`${stage}/io-sudo`, 0o755);
   await own(`${stage}/pin.json`, 0o644);
   await own(`${stage}/deno.json`, 0o644);
+  await own(`${stage}/deno.lock`, 0o644);
   for (const f of HELPER_FILES) await own(`${stage}/src/${f}`, 0o644);
   await own("/usr/local/libexec/io", 0o755);
   await own(state.slice(0, state.lastIndexOf("/")), 0o755);

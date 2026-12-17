@@ -1,6 +1,6 @@
 // Runs a recipe's install step inside a sandbox folder ahead of time (downloads take minutes; the door's start
 // should not). Usage: deno run -A demo/install-in-sandbox.ts <sandbox dir> <recipe>
-import { readRecipe } from "../src/door/recipe.ts";
+import { readRecipe, recipeFiles } from "../src/door/recipe.ts";
 import { Bwrap, Net } from "../src/door/sandbox.ts";
 import { Gateway, resolver } from "../src/net/gateway.ts";
 
@@ -16,7 +16,8 @@ const net = new Net(run, { net: tool("io-net"), scope: tool("io-scope") });
 await net.start();
 // (the recipe as the door runs one: read once, shown to the sandbox as a file of its own, read-only, and run by its path)
 await Deno.writeFile(`${run}/harness.sh`, (await readRecipe(recipe)).bytes, { mode: 0o600 });
-const sb = new Bwrap(dir, [{ host: `${run}/harness.sh`, inside: "/opt/io/harness.sh" }], tool("io-scope"), net);
+const programs = { "harness.sh": `${run}/harness.sh`, deno: Deno.execPath(), ...recipeFiles() };
+const sb = new Bwrap(dir, Object.entries(programs).map(([name, host]) => ({ host, inside: `/opt/io/${name}` })), tool("io-scope"), net);
 await sb.prepare();
 const child = sb.spawn(["sh", "/opt/io/harness.sh"], { env: { INSTALL_ONLY: "1" }, stdout: "piped" });
 const out = await child.output();

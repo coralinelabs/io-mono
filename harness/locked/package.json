@@ -1,0 +1,12 @@
+{
+  "name": "io-dsh",
+  "private": true,
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.2-rc.3"
+  },
+  "overrides": {
+    "@modelcontextprotocol/client": "2.3.0",
+    "fflate@0.8.2": "0.8.4",
+    "undici": "8.12.2"
+  }
+}
