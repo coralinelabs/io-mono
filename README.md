@@ -1,2 +1,40 @@
-# io-mono
-coralinelabs' open-source agentic infrastructure stack
+# Io
+
+Io is coralinelabs’ open-source agent infrastructure. Cora works on a virtual computer you control and can give other agents a task, a folder and a place to run.
+
+For example, ask Cora to build a color picker from a private photo. She can sample the photo, give a coding agent six hex values and a brief, then test the result against the original. The photo can stay in Cora’s project throughout.
+
+Each helper runs as a separate Linux user in the workspace. It receives the task and can read files its account has access to, including files in `/shared`. Treat that folder as shared with **all** helpers. Anything sent to an external agent or model is subject to that provider’s policies.
+
+**Pre-alpha** · [Website](https://coralinelabs.io/) · [Security](https://coralinelabs.io/cyber/) · [License](LICENSE)
+
+## Follow a task through Io
+
+| Start here | What to look for |
+| --- | --- |
+| [App](app/src) and [browser extensions](app/ext) | Pair a device, send a prompt and review a request to run a command on the host. |
+| [Protocol](src/core) and [test vectors](test/vectors) | Inspect how devices authenticate each other and encode messages. This snapshot uses revision 6. |
+| [Relay](src/relay) and [Cloudflare Worker](deploy/relay-cf/worker.ts) | Follow a name lookup or an encrypted connection between a device and the workspace. |
+| [Workspace](src/box) and [delegation](src/box/delegate.ts) | See what Cora hands off, which steps reach the conversation and what comes back. |
+| [Agent accounts](src/inside/agent.ts) and [harness recipes](harness) | See how a helper gets its own account, process, environment and task directory. |
+| [Host permissions](src/exec) and [virtual machines](src/door/workspace) | Inspect how Io checks authorizations and starts the workspace. |
+| [Website](site) and [homepage assistant](deploy/welcome) | Review what the homepage sends to the model and how it handles prompt retention. |
+
+The extension, relay, installer and site build together. The installer checks the runtime package hash and the extension checks the installer hash. See [how to reproduce the build](BUILD.md).
+
+## Try the delegation tests
+
+From a Linux checkout with Deno 2.9.8 and Git on your path, run
+
+```sh
+deno test --allow-read --allow-write --allow-run --allow-env --allow-sys --allow-net \
+  test/agent_test.ts test/delegate_test.ts
+```
+
+These tests use local programs and temporary files. They exercise a task, its transcript, cancellation and a follow-up without requiring model credentials. The [workspace demo](demo/real-agents.sh) goes further and uses a real model and a disposable VM. Read [the prerequisites](BUILD.md#workspace-demo) first.
+
+## What’s included
+
+This repository contains the Io clients, host services, agent integrations, both relay implementations, website and the code that connects Io to model providers. The hosted welcome model and its inference service, Ganymede, are separate. You can configure your own provider. The website source reflects the pre-publication deployment.
+
+Io’s own source is licensed under [Apache 2.0](LICENSE). See [third-party notices](THIRD_PARTY.md) for dependencies, test data and credits. The build downloads separately licensed artwork, maps, icons and fonts listed in [media.json](media.json).

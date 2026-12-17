@@ -1,0 +1,180 @@
+// The sudo helper: the door again, owned by root. Installed once for a box (`sudo io sudo-install`), it is the only
+// thing the person's sudo rule lets their user run as root without a password, and it allows nothing by itself: before
+// it runs a script it reads the box's logs, checks every signature back to the computer's own key as pinned when it
+// was installed (a root-owned copy, not the door's), keeps its own root-owned record so nothing runs twice, and runs
+// only a script that asked for root and was approved for it, on its own or inside a sudo window that is still open.
+// The approval must come from one of the person's devices as confirmed at install (or a device those vouch for
+// since): the computer's own key is a file the person's account can read, so it is no authority for root.
+//   io-sudo --request <hash>   prints lines of JSON: {"started":true,"grant"?} once the script is on its own record
+//                              and runs (under that window, if one); then how it ended. Or one line {"refused": why,
+//                              "over"}: its judgement, nothing ran (`over`: the request is finished by it). Or
+//                              {"failed": why}: it could not do its work, and nothing is known from that. Or
+//                              {"already": …}: it ran this before, and that is how it ended. Whoever calls holds its
+//                              input open: when the input ends, the script is stopped
+//   io-sudo --request <hash> --ran   prints one line: {"already": …} as above, or {"none":true}: its record has no
+//                              start of it. It runs and judges nothing (the door asks before its last word that it
+//                              would not run a script: a door before it may have died after root began it)
+//   io-sudo --review           reads the box's log as far as it goes (the door asks for this at its start and
+//                              whenever a device is removed or a window ended, so the helper knows it too); its
+//                              exit status says whether it could
+// It is these few source files, copied at install into root's own folder and run as they are: no bundler, no npm, no
+// network, and nothing of the caller's environment (the launcher starts it with a clean one).
+import { hex, sha256, unb64, unutf8, utf8 } from "../core/bytes.ts";
+import { HASH, ID, type Public, sameKey } from "../core/keys.ts";
+import type { Member, Roster } from "../core/log.ts";
+import { Door, type Mark, Refusal, type RootPermit, rootTrusted } from "./door.ts";
+
+/** Where a box's helper lives: root's own folders, one set for each box on the computer. */
+export const sudoHome = (box: string) => `/usr/local/libexec/io/${box}`;
+export const sudoState = (box: string) => `/var/lib/io-sudo/${box}`;
+export const sudoRule = (box: string) => `/etc/sudoers.d/io-sudo-${box}`;
+
+/** The helper's transitive source dependencies, copied into root-owned storage. */
+export const HELPER_FILES = [
+  "exec/sudo.ts", "exec/door.ts", "exec/authority.ts", "exec/state.ts", "box/journal.ts", "box/pairing.ts",
+  "core/bytes.ts", "core/keys.ts", "core/log.ts", "core/suite.ts", "core/note.ts", "core/handshake.ts",
+  "core/vault5.ts", "core/door_auth.ts", "core/names5.ts", "core/seal.ts", "core/setup.ts", "core/vault.ts",
+  "core/wire.ts", "core/hqc/hqc5.ts", "core/hqc/code.ts", "core/hqc/gf2x.ts", "core/hqc/LICENSE",
+];
+
+export const HELPER_CONFIG = {
+  imports: {
+    "@noble/hashes/sha3.js": "npm:@noble/hashes@2.0.1/sha3.js",
+    "@noble/hashes/sha2.js": "npm:@noble/hashes@2.0.1/sha2.js",
+    "@noble/hashes/hmac.js": "npm:@noble/hashes@2.0.1/hmac.js",
+    "@noble/hashes/hkdf.js": "npm:@noble/hashes@2.0.1/hkdf.js",
+    "@noble/post-quantum/ml-kem.js": "npm:@noble/post-quantum@0.5.2/ml-kem.js",
+    "@noble/post-quantum/ml-dsa.js": "npm:@noble/post-quantum@0.5.2/ml-dsa.js",
+    "@noble/post-quantum/slh-dsa.js": "npm:@noble/post-quantum@0.5.2/slh-dsa.js",
+    "@noble/ciphers/chacha.js": "npm:@noble/ciphers@2.0.1/chacha.js",
+    "@noble/ciphers/aes.js": "npm:@noble/ciphers@2.0.1/aes.js",
+  },
+};
+
+/** What the helper is pinned to when it is installed. */
+export interface HelperPin {
+  box: string;
+  root: Public; // the computer's own key
+  logs: string; // the box's log folder
+  home: string; // the person's home folder: where a script that names no folder runs
+  trusted: Public[]; // the devices the person confirmed (whole keys)
+  head: Mark; // the last entry of the box log they were shown in: the log the helper reads must hold it
+  uid: number; // the person's user: the logs are that user's own plain files, and nothing else is opened
+  v: string; // which source the helper was made from (helperVersion)
+}
+
+/**
+ * Whose yes counts for root after an install, as whole keys: what was confirmed before and is still a device, and
+ * each further device the person says yes to. A device that those let in counts with them and is not asked about.
+ * The others are asked one by one, each after the device that vouches for it: so a no is never undone by a later
+ * yes to something further down, and a yes covers only what is under it.
+ */
+export async function confirmed(roster: Roster, before: Public[], ask: (d: Member) => boolean | Promise<boolean>): Promise<Public[]> {
+  const devices = [...roster.devices.values()], top = (d: Member) => !d.by || d.by === roster.root?.id;
+  const trusted = before.filter((k) => devices.some((d) => sameKey(d.key, k)));
+  // (whoever vouches comes first, level by level, whatever order they were let in or kept in)
+  const order = devices.filter(top);
+  for (let i = 0; i < order.length; i++) order.push(...devices.filter((d) => d.by === order[i].id));
+  for (const d of order) {
+    if (!rootTrusted(roster, trusted).has(d.id) && await ask(d)) trusted.push(d.key);
+  }
+  return trusted;
+}
+
+/**
+ * A path that goes into the helper's launcher and its permissions as it is: plain characters only. (The launcher is
+ * a shell script root runs, and the runtime's permission lists are split at commas: a folder named to be read as
+ * either must not get that far.)
+ */
+export const plainPath = (p: string): boolean => /^\/[A-Za-z0-9._\/+@-]{1,512}$/.test(p) && !p.includes("//");
+
+/**
+ * A name for the helper as it is, its source and the runtime it runs on (root's copy is made from the installing
+ * one): the door compares its own with the installed one's and says when they differ.
+ */
+export async function helperVersion(src: URL | string): Promise<string> {
+  const parts: Uint8Array[] = [utf8.encode(`deno ${Deno.version.deno}\0${JSON.stringify(HELPER_CONFIG)}\0`)];
+  for (const f of HELPER_FILES) parts.push(utf8.encode(`${f}\0`), await Deno.readFile(new URL(f, src)), utf8.encode("\0"));
+  return hex(await sha256(...parts)).slice(0, 32);
+}
+
+/** The runtime's flags for the helper: what it may do, and nothing fetched or asked for (tested as written). */
+export function helperFlags(pin: Pick<HelperPin, "box" | "logs">): string[] {
+  const home = sudoHome(pin.box), state = sudoState(pin.box);
+  const read = [pin.logs, home, state, "/usr/bin/timeout", "/bin/timeout"].join(",");
+  return [
+    "--quiet", "--config", `${home}/deno.json`, "--cached-only", "--no-remote", "--no-lock", "--no-check", "--no-prompt",
+    `--allow-read=${read}`, `--allow-write=${state}`, "--allow-run", "--allow-env=HOME,LANG", "--allow-sys=uid,osUptime",
+  ];
+}
+
+/** How the helper is started: with exactly those permissions, and none of the caller's environment. */
+export function helperLauncher(pin: Pick<HelperPin, "box" | "logs">): string {
+  const home = sudoHome(pin.box);
+  if (!plainPath(pin.logs) || !ID.test(pin.box)) throw new Error("the box's folder has a name the sudo helper cannot be set up for (plain letters, digits, . _ + @ - only)");
+  // every word in single quotes: nothing in a path is ever read as shell
+  const q = (w: string) => `'${w}'`;
+  return [
+    "#!/bin/sh",
+    "# Io's sudo helper for one box. Started by that box's door through sudo; see src/exec/sudo.ts.",
+    `exec /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LANG=C.UTF-8 NO_COLOR=1 DENO_NO_UPDATE_CHECK=1 ${q(`DENO_DIR=${home}/cache`)} \\`,
+    `  ${q(`${home}/deno`)} run ${helperFlags(pin).map(q).join(" ")} ${q(`${home}/src/exec/sudo.ts`)} "$@"`,
+    "",
+  ].join("\n");
+}
+
+if (import.meta.main) {
+  const arg = (n: string) => (Deno.args.indexOf(`--${n}`) >= 0 ? Deno.args[Deno.args.indexOf(`--${n}`) + 1] : undefined);
+  const say = (o: unknown) => console.log(JSON.stringify(o));
+  const review = Deno.args.includes("--review"), request = arg("request");
+  // (a review that could not be done says so with its exit status: whoever asked tries again)
+  const refuse = (why: string) => (say({ failed: why }), Deno.exit(review ? 1 : 0));
+  try {
+    if (Deno.uid() !== 0) refuse("the helper is not running as root");
+    if (!review && (!request || !HASH.test(request))) refuse("bad arguments");
+    const permitText = arg("permit");
+    const permit = !review && permitText && permitText.length < 12_000
+      ? JSON.parse(unutf8.decode(unb64(permitText))) as RootPermit
+      : undefined;
+    const pin = JSON.parse(await Deno.readTextFile(new URL("../../pin.json", import.meta.url))) as HelperPin;
+    const door = await Door.open({
+      logs: pin.logs,
+      own: sudoState(pin.box),
+      boxId: pin.box,
+      root: pin.root,
+      asRoot: true,
+      trusted: Array.isArray(pin.trusted) ? pin.trusted : [],
+      pinned: pin.head,
+      owner: pin.uid,
+      home: pin.home,
+      permit,
+    });
+    // told to stop (a signal sudo passes on, a shutdown): what it runs ends with it, and its record says so
+    for (const sig of ["SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT"] as const) Deno.addSignalListener(sig, () => void door.shutdown().then(() => Deno.exit(1)));
+    if (review) {
+      await door.review();
+      say({ reviewed: true });
+      Deno.exit(0);
+    }
+    // asked a second time for a script it has begun (someone called it without the door): how that ended, by its
+    // record, or that it still runs
+    const before = await door.ran(request!);
+    if (before) (say({ already: before }), Deno.exit(0));
+    if (Deno.args.includes("--ran")) (say({ none: true }), Deno.exit(0));
+    // The caller cannot signal a root process, so it holds this input open instead: when it ends (the person said
+    // stop, or the door is gone), the script is stopped, also if it has only just started.
+    (async () => {
+      const buf = new Uint8Array(64);
+      while (await Deno.stdin.read(buf) !== null) { /* nothing is read from it but its end */ }
+      while (!door.stop(request!)) await new Promise((r) => setTimeout(r, 200));
+    })().catch(() => {});
+    say(await door.execute(request!, (grant) => say({ started: true, grant })));
+    Deno.exit(0);
+  } catch (e) {
+    // its judgement (and whether that ends the request), or trouble: the door reads the two differently
+    if (e instanceof Refusal) (say({ refused: e.message, over: e.over }), Deno.exit(0));
+    // (what the logs say plainly is a judgement too: asked for what was never approved, or was run before)
+    if (/^(not approved|refused|no such request|already run|not a script that asked for root)/.test((e as Error).message)) (say({ refused: (e as Error).message, over: false }), Deno.exit(0));
+    refuse((e as Error).message);
+  }
+}

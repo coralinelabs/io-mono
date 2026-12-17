@@ -1,0 +1,29 @@
+#!/bin/sh
+# io-agent: the agents beside the person's own agent in this workspace (SPEC §13); `io-agent` alone says what it does.
+# What it does is root's (it makes and removes users), which it asks sudo for. Nothing of the caller's environment goes
+# along but what `run` is told by name to give the agent (--env NAME): the caller's value of each name it has, under a
+# name of Io's own (IO_ENV_NAME), so that what reaches the agent is the caller's and never a value sudo set itself.
+# Which names may go is agent.ts's to say, before anything runs; here a name is only looked at for being one.
+keep=
+if [ "${1:-}" = run ]; then
+  n=0 next=
+  for a do
+    n=$((n + 1))
+    [ "$n" -gt 2 ] || continue # (run NAME)
+    if [ "$next" = env ]; then
+      next=
+      case $a in
+      '' | [!A-Za-z_]* | *[!A-Za-z0-9_]*) ;;
+      *) if eval "[ -n \"\${$a+set}\" ]"; then eval "export IO_ENV_$a=\"\$$a\"" && keep="$keep,IO_ENV_$a"; fi ;;
+      esac
+    elif [ "$next" = cwd ]; then
+      next=
+    else
+      case $a in --env) next=env ;; --cwd) next=cwd ;; *) break ;; esac
+    fi
+  done
+fi
+export DENO_DIR=/var/cache/io-deno DENO_NO_UPDATE_CHECK=1 NO_COLOR=1
+set -- /opt/io/deno run --quiet --allow-all /opt/io/agent.ts "$@"
+[ "$(id -u)" = 0 ] || set -- sudo -n ${keep:+"--preserve-env=${keep#,}"} /usr/bin/env DENO_DIR=$DENO_DIR DENO_NO_UPDATE_CHECK=1 NO_COLOR=1 "$@"
+exec "$@"

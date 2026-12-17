@@ -1,0 +1,30 @@
+# The origin of a deployment's trial model (SPEC §18; src/relay/origin.ts), where the computer beside the model uses
+# systemd: the runbook's loop (deploy/origin.sh run) in the foreground, started at boot and again whenever it stops.
+# Where no service manager is to keep it, deploy/origin.sh start runs the same loop in the background.
+# Install, as root, once (its key is root's file, given to the service alone, read-only):
+#   install -d -m 0700 /etc/io-origin
+#   DENO_DIR=/tmp/io-origin-key deno run --allow-write=/etc/io-origin /opt/io-claude/src/relay/origin.ts --new-key /etc/io-origin/key
+#   (the fingerprint it prints goes among the trial's origins in deploy/deployment.json; then deploy the relay)
+#   cp io-origin.service /etc/systemd/system/, set the Environment line below, systemctl enable --now io-origin
+# Status: systemctl status io-origin. Its log: journalctl -u io-origin, and /var/lib/io-origin/origin.log.
+# Stop: systemctl stop io-origin (it says bye, ends what it has, 30 seconds at most). Undo: disable it, remove the
+# unit and /etc/io-origin, and take its key out of the deployment's file.
+[Unit]
+Description=Io trial model origin
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=DENO=/usr/local/bin/deno IO_SRC=/opt/io-claude IO_ORIGIN_RELAY=https://relay.example.org/relay IO_ORIGIN_MODEL=http://127.0.0.1:30000 IO_ORIGIN_MOST=4
+LoadCredential=key:/etc/io-origin/key
+ExecStart=/bin/sh -c 'IO_ORIGIN_KEY="$CREDENTIALS_DIRECTORY/key" exec "$IO_SRC/deploy/origin.sh" run "$STATE_DIRECTORY"'
+DynamicUser=yes
+StateDirectory=io-origin
+StateDirectoryMode=0700
+Restart=always
+RestartSec=2
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=multi-user.target

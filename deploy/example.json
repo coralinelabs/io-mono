@@ -1,0 +1,6 @@
+{
+  "domain": "io.example",
+  "org": "lab.example",
+  "harness": "dsh",
+  "extension": { "gecko": "io@io.example" }
+}

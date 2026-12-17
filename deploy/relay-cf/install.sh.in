@@ -1,0 +1,857 @@
+#!/bin/sh
+# Io's installer: puts someone's Io workspace on this computer, from the setup note they made in the Io app; or, run
+# again without a note where one is, fetches Io anew for it (an update, or a repair); or brings a name its person
+# already has to this computer, when the one it was on is lost, taken or being left (IO_RECOVER, below).
+#   d=$(mktemp -d) && c=$(curl -sSL -o "$d/install.sh" -w '%{http_code}' https://<the service's domain>/relay/install/<sha256>.sh) \
+#     && { [ "$c" = 200 ] || { tr -cd '\11\12\40-\176' < "$d/install.sh"; false; }; } \
+#     && echo "<sha256>  $d/install.sh" | sha256sum -c - && sh "$d/install.sh"
+# At a terminal it then asks for the setup note from the Io app, which is pasted there and not shown. For an agent or
+# a script, the same line with IO_LINK_FILE=~/.io-setup-link (a file only you can read) before `sh` gives it instead.
+# The app gives that line with the hash of this very file in it: it asks the relay for this file by that hash (the
+# relay keeps every one it has served), and checks it against it, so whoever serves the file cannot hand you another
+# one. Where the relay says no (this installer was retired, or the service does not have it: the extension that gave
+# the line is out of date), the line prints what the relay said, and runs and checks nothing.
+#   IO_RECOVER=<name> IO_RELAY=https://<the service's domain>/relay   in place of a note: the name is recovered at
+#       this computer. A workspace is made here, the name's recovery key is asked for (typed here, never given in
+#       the environment or on a command line), the name is pointed at this computer, and a link is printed that
+#       lets the person's first device in. The service's page for recovering a name gives the line of the day.
+# This file in turn names the hash of everything it fetches (the runtime, Io's package, which it asks the relay for by
+# that hash), and checks each before anything of it runs. The setup note is pasted at the terminal when it is asked for
+# (and not shown there), or comes in a file only you can read (IO_LINK_FILE, removed once it has done its work) or in
+# the environment (IO_LINK); never on a command line: it is long, and other users of the computer need not see it.
+# Linux (x86_64) that can run a virtual machine (/dev/kvm, which this user may open: where it may not yet, once,
+# `sudo usermod -aG kvm $(id -un)` and log in again), with bubblewrap, ip and nft (iproute2, nftables) for the wall
+# around the workspace, and mke2fs for its disks. Everything goes
+# in $IO_HOME (default ~/.io). Nothing runs as root.
+#   IO_HARNESS=<name or file>  the harness the agent in the sandbox runs under: one of the recipes Io comes with
+#       (app/harness in $IO_HOME, once fetched), or the path of another. Default: @IO_HARNESS@, which whoever serves
+#       this installer chose. (echo: Io's stand-in, with no model.)
+#   IO_MODEL_URL, IO_MODEL_KEY  the agent's model: an address that is asked the way OpenAI's API is, on the internet
+#       or on this computer, and its key if it needs one (kept for the next start). Io comes with no model.
+#   IO_DENO=<path>  a Deno to use instead of downloading one
+#   IO_AUTOSTART=1|0  whether Io starts by itself after a restart of the computer (a user unit of systemd's, with
+#       lingering, launchd on macOS, or a line of the crontab where there is no systemd). A new workspace does unless told 0; an update
+#       changes nothing unless told. `io autostart on|off` changes it later; `io uninstall` stops Io and undoes it.
+#   --dangerously-bare-metal (or IO_BARE_METAL=1)  explicit VM-less mode for dedicated sandbox devices that cannot
+#       run a virtual machine (e.g. a Raspberry Pi without KVM or Linux < 6.12, or a WSL/VPS without nested virt).
+#       Never enabled automatically: without a VM, the device itself is the sandbox.
+set -eu
+umask 077 # everything Io keeps is the person's alone
+BARE=${IO_BARE_METAL:-0}
+for arg in "$@"; do
+  case $arg in
+  --) ;;
+  --dangerously-bare-metal) BARE=1 ;;
+  *) printf '%s\n' "io: unknown option $arg (supported: --dangerously-bare-metal)"; exit 2 ;;
+  esac
+done
+case $BARE in '' | 0) BARE= ;; 1) export IO_BARE_METAL=1 ;; *) printf '%s\n' "io: IO_BARE_METAL is 1 or 0; nothing was installed"; exit 1 ;; esac
+IO_HOME=${IO_HOME:-$HOME/.io}
+# (a folder, or a recipe, named from where this was run is that one for good, wherever Io's own commands run from later)
+case $IO_HOME in /*) ;; *) IO_HOME=$(pwd)/$IO_HOME ;; esac
+case ${IO_HARNESS:-} in '' | /*) ;; */*) IO_HARNESS=$(pwd)/$IO_HARNESS ;; esac
+# If updating a workspace previously installed with --dangerously-bare-metal, remember that choice.
+[ -n "$BARE" ] || { [ -f "$IO_HOME/m/door/bare-metal" ] && BARE=1 && export IO_BARE_METAL=1; } || true
+DENO_VERSION=2.9.8
+HOST_OS=$(uname -s)
+HOST_ARCH=$(uname -m)
+case "$HOST_OS:$HOST_ARCH" in
+Linux:x86_64 | Linux:amd64)
+  DENO_TARGET=x86_64-unknown-linux-gnu
+  DENO_SHA256=e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609
+  ;;
+Linux:aarch64 | Linux:arm64)
+  DENO_TARGET=aarch64-unknown-linux-gnu
+  DENO_SHA256=d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905
+  ;;
+Darwin:arm64 | Darwin:aarch64)
+  DENO_TARGET=aarch64-apple-darwin
+  DENO_SHA256=9f0bf660393da2eaff044cdc7444cb08c73f235849b61d224d825a194ce6c98e
+  ;;
+Darwin:x86_64)
+  DENO_TARGET=x86_64-apple-darwin
+  DENO_SHA256=4b2f5edd2639b7470f034238b321d7002d8dfb4726d8558f52c17afac370eb2c
+  ;;
+*)
+  printf '%s\n' "io: Io runs on Linux (x86_64, arm64) and Windows (WSL2), and on macOS as bare metal only; this is $HOST_OS ($HOST_ARCH). Nothing was installed"
+  exit 1
+  ;;
+esac
+IO_SHA256=@IO_SHA256@ # of Io's package, as it was built with this installer
+say() { printf '%s\n' "io: $*"; }
+check_sha() {
+  if command -v sha256sum > /dev/null; then echo "$1  $2" | sha256sum -c - > /dev/null 2>&1
+  else echo "$1  $2" | shasum -a 256 -c - > /dev/null 2>&1; fi
+}
+# Portable GNU / BSD stat helpers (Linux + macOS)
+stat_dev() { stat -c %d -- "$1" 2> /dev/null || stat -f %d -- "$1"; }
+stat_dev_ino() { stat -c '%d %i' -- "$1" 2> /dev/null || stat -f '%d %i' -- "$1"; }
+stat_file_meta() {
+  if stat -c '%F' -- "$1" > /dev/null 2>&1; then
+    printf '%s|%s\n' "$(stat -c %F -- "$1")" "$(stat -c '%u %a %s' -- "$1")"
+  else
+    t=$(stat -f %HT -- "$1")
+    case $t in "Regular File") t="regular file" ;; esac
+    printf '%s|%s\n' "$t" "$(stat -f '%u %Lp %z' -- "$1")"
+  fi
+}
+# a fetched file is what this installer was written for, or nothing of it is used
+verify() {
+  check_sha "$1" "$2" || {
+    say "$3 is not the file this installer expects (its checksum differs); nothing of it was used"
+    unlink "$2" 2> /dev/null || true
+    exit 1
+  }
+}
+# A folder (or file) moved to a path where there is nothing, and never into a folder that happens to be there.
+move() {
+  if [ -e "$2" ] || [ -L "$2" ]; then
+    say "$2 is there already: nothing was moved onto it"
+    return 1
+  fi
+  mv -- "$1" "$2"
+}
+
+# The setup note's alphabet and size are checked before it is decoded.
+LOWER=abcdefghijklmnopqrstuvwxyz UPPER=ABCDEFGHIJKLMNOPQRSTUVWXYZ DIGIT=0123456789
+B64=$UPPER$LOWER${DIGIT}_-
+LINK_MOST=65536
+# a name (§9): 3 to 32 lowercase letters, digits and inner hyphens, beginning with a letter
+name_ok() {
+  case $1 in *[!$LOWER$DIGIT-]* | [!$LOWER]* | *-) return 1 ;; esac
+  [ ${#1} -ge 3 ] && [ ${#1} -le 32 ]
+}
+# a relay's address: https://, a host, a port if it has one, a path if it has one; or this computer's loopback, by its
+# number and with a port; at most 1024 characters
+relay_ok() {
+  [ ${#1} -le 1024 ] || return 1
+  case $1 in
+  https://*) hp=${1#https://} ;;
+  http://127.0.0.1:*) hp=${1#http://} ;;
+  *) return 1 ;;
+  esac
+  path=
+  case $hp in */*) path=${hp#*/} hp=${hp%%/*} ;; esac
+  case ${hp%%:*} in '' | *[!$UPPER$LOWER$DIGIT.-]*) return 1 ;; esac
+  case $hp in
+  *:*) case ${hp#*:} in '' | *[!$DIGIT]* | ??????*) return 1 ;; esac ;;
+  *) case $1 in http://*) return 1 ;; esac ;;
+  esac
+  case $path in *[!$UPPER$LOWER$DIGIT._~/-]*) return 1 ;; esac
+}
+link_form() {
+  [ ${#1} -le "$LINK_MOST" ] || { echo "it is longer than a setup note is"; return; }
+  case $1 in
+  io-claude://setup\?data=*) ;;
+  *) echo "it does not begin io-claude://setup?data="; return ;;
+  esac
+  case ${1#io-claude://setup\?data=} in
+  '' | *[!$B64]*) echo "its setup data is not whole" ;;
+  esac
+}
+# What a line or a file ends with around a note (spaces, tabs, line ends) is taken off, and nothing inside it.
+WS=$(printf ' \t\r\nx') WS=${WS%x}
+trimmed() {
+  t=$1
+  t=${t#"${t%%[!$WS]*}"}
+  printf '%s' "${t%"${t##*[!$WS]}"}"
+}
+
+# (as the person whose box it is: everything Io runs, it runs as them, and nothing here needs more)
+[ "$(id -u)" != 0 ] || { say "run this as yourself, not as root: Io runs as you; nothing was installed"; exit 1; }
+
+LINK=$(trimmed "${IO_LINK:-}")
+FILE= # the file the note is in (read once it is taken into this run's own folder, below)
+if [ -z "$LINK" ] && [ -n "${IO_LINK_FILE:-}" ]; then
+  FILE=$IO_LINK_FILE
+  [ -e "$FILE" ] || [ -L "$FILE" ] || { say "there is no file $FILE: save the setup note from the Io app in it first"; exit 1; }
+fi
+unset IO_LINK
+# A name that is to be recovered at this computer: the name, and where it is kept. (The recovery key's code is asked
+# for later, here, by Io itself; it is never given this way.)
+RECOVER=${IO_RECOVER:-}
+RELAY=
+if [ -n "$RECOVER" ]; then
+  [ -z "$LINK" ] && [ -z "$FILE" ] || { say "give it a setup note or a name to recover, not both; nothing was installed"; exit 1; }
+  name_ok "$RECOVER" || {
+    say "IO_RECOVER is the name alone, the first part of its address (3 to 32 lowercase letters, digits and inner hyphens); nothing was installed"
+    exit 1
+  }
+  RELAY=${IO_RELAY:-}
+  relay_ok "$RELAY" || {
+    say "to recover a name, say where it is kept as well: IO_RELAY=https://…/relay, as the page for recovering a name gives it; nothing was installed"
+    exit 1
+  }
+  RELAY=${RELAY%/}
+fi
+# Given no note, no name to recover and no workspace here to update: at a terminal the note is asked for once the
+# computer's own checks are through (below); with no terminal to ask at, what is needed is said.
+ASK=
+if [ -z "$LINK" ] && [ -z "$FILE" ] && [ -z "$RECOVER" ] && [ ! -f "$IO_HOME/m/root.key" ]; then
+  if [ -t 0 ]; then
+    ASK=1
+  else
+    say "it needs the setup note from the Io app: run this at a terminal, and paste the note when it asks for it (from a script: save it in a file only you can read, and give it as IO_LINK_FILE=that file); nothing was installed"
+    say "(or, to bring a name you already have to this computer: IO_RECOVER=<the name> and IO_RELAY=<where it is kept>, as the page for recovering a name says)"
+    exit 1
+  fi
+fi
+
+command -v curl > /dev/null || { say "it needs curl; nothing was installed"; exit 1; }
+command -v sha256sum > /dev/null || command -v shasum > /dev/null || { say "it needs sha256sum (or shasum); nothing was installed"; exit 1; }
+case ${IO_AUTOSTART:-} in '' | 0 | 1) ;; *) say "IO_AUTOSTART is 1 or 0; nothing was installed"; exit 1 ;; esac
+AUTO=${IO_AUTOSTART:-}
+# (a new workspace is one that comes with a note, in the environment, in its file or pasted when it is asked for, both
+# read later, or with a name to recover)
+[ -n "$AUTO" ] || { [ -z "$LINK$FILE$RECOVER$ASK" ] || AUTO=1; }
+
+if [ -n "$BARE" ]; then
+  say "bare metal: Cora runs as your user with no isolation. She can reach everything your account can, including Io itself."
+  say "Use it only on a device dedicated to Cora."
+elif [ "$HOST_OS" = Linux ]; then
+  IS_WSL=
+  grep -qi 'microsoft\|wsl' /proc/sys/kernel/osrelease 2> /dev/null && IS_WSL=1
+  [ -e /dev/kvm ] || {
+    if [ -n "$IS_WSL" ]; then
+      say "this WSL2 instance has no /dev/kvm yet. On Windows 11, add this to %USERPROFILE%\\.wslconfig:"
+      echo
+      echo "  [wsl2]"
+      echo "  nestedVirtualization=true"
+      echo
+      say "then run 'wsl --shutdown' in PowerShell and reopen WSL."
+    else
+      say "this computer can't run a virtual machine yet (it has no /dev/kvm). On a PC, switch on virtualization in its"
+      say "firmware settings (Intel VT-x, AMD-V); on a rented server, ask the provider for nested virtualization."
+    fi
+    say "(Or, on a device dedicated to Cora, add --dangerously-bare-metal: she then runs as your user with no isolation.)"
+    say "Nothing was installed"
+    exit 1
+  }
+  # What this computer is to be given once, by whoever administers it, before Io can go on it: all of it found first and
+  # said in one list, with the commands for the systems Io was tried on (Ubuntu 24.04, Debian 13, Fedora) and the
+  # packages' names for the others. Nothing here changes the computer.
+  os() { sed -n "s/^$1=//p" /etc/os-release 2> /dev/null | tr -d '"' | head -n 1; }
+  OS_NAME=$(os PRETTY_NAME) NOBLE= KOLD= WANT= PKGS= STEPS= AFTER=
+  [ "$(os UBUNTU_CODENAME)" = noble ] && NOBLE=1 # Ubuntu 24.04, and the systems made from it
+  case " $(os ID) $(os ID_LIKE) " in
+    *" debian "* | *" ubuntu "*) PM="sudo apt update && sudo apt install" ;;
+    *" fedora "* | *" rhel "* | *" centos "*) PM="sudo dnf install" ;;
+    *" arch "*) PM="sudo pacman -S" ;;
+    *" suse "* | *" opensuse "*) PM="sudo zypper install" ;;
+    *) PM= ;;
+  esac
+  want() { WANT="$WANT
+io:   - $*"; }
+  step() { STEPS="$STEPS
+  $*"; }
+  has() { for d in /usr/sbin /sbin /usr/bin /bin; do [ -x "$d/$1" ] && return 0; done; return 1; }
+  # The guard on Io's gateway, the one part of its wall on the computer's own network, keeps it from the computer's
+  # abstract sockets (the desktop session's among them) with Landlock's scoping, which is in Linux 6.12 and newer.
+  KV=$(uname -r | cut -d. -f1-2); KMAJ=${KV%%.*}; KMIN=${KV#*.}; KMIN=${KMIN%%[!0-9]*}
+  if [ "$KMAJ" -lt 6 ] || { [ "$KMAJ" -eq 6 ] && [ "${KMIN:-0}" -lt 12 ]; }; then
+    if [ -n "$NOBLE" ]; then
+      want "a newer Linux (this is $(uname -r); Io needs 6.12 or newer): Ubuntu's own newer kernel for 24.04"
+      HWE=linux-generic-hwe-24.04
+      installed() { dpkg-query -W -f '${Status}' "$1" 2> /dev/null | grep -q ' installed$'; }
+      if ! installed linux-generic && installed linux-virtual; then HWE=linux-virtual-hwe-24.04; fi
+      PKGS="$PKGS $HWE" AFTER=restart
+    else
+      want "Linux 6.12 or newer (this is $(uname -r)): a newer kernel from this system's maker, or its newer release"
+      KOLD=1
+    fi
+  fi
+  has bwrap || { want "bubblewrap, which builds the wall around the workspace"; PKGS="$PKGS bubblewrap"; }
+  has nft || { want "nft (nftables), which keeps the workspace's network to itself"; PKGS="$PKGS nftables"; }
+  has ip || { want "ip (iproute2)"; case $PM in *dnf*) PKGS="$PKGS iproute" ;; *) PKGS="$PKGS iproute2" ;; esac; }
+  has mke2fs || { want "mke2fs (e2fsprogs), which makes the workspace's disks"; PKGS="$PKGS e2fsprogs"; }
+  if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2> /dev/null)" = 1 ]; then
+    if has bwrap; then
+      bwrap --unshare-user --ro-bind / / --dev /dev --proc /proc /bin/true 2> /dev/null && ALLOWED=1 || ALLOWED=
+    else
+      grep -qsE '^[[:space:]]*(profile[[:space:]]+[^[:space:]]+[[:space:]]+)?/usr/bin/bwrap([[:space:]]+flags=\([^)]*\))?[[:space:]]*\{' /etc/apparmor.d/* && ALLOWED=1 || ALLOWED=
+    fi
+    if [ -z "$ALLOWED" ]; then
+      want "AppArmor's profile for bubblewrap, which lets it make the workspace's namespaces (Ubuntu's own, as 26.04 has it)"
+      P=usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+      if [ -f "/$P" ]; then
+        step "sudo cp /$P /etc/apparmor.d/"
+      elif [ -n "$NOBLE" ]; then
+        step "(cd \"\$(mktemp -d)\" && apt-get download apparmor-profiles && dpkg-deb -x apparmor-profiles_*.deb . &&"
+        step "  sudo cp $P /etc/apparmor.d/)"
+      else
+        step "(bwrap-userns-restrict, from this system's AppArmor profiles, copied to /etc/apparmor.d/)"
+      fi
+      [ "$AFTER" = restart ] || step "sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict"
+    fi
+  fi
+  if ! { [ -r /dev/kvm ] && [ -w /dev/kvm ]; }; then
+    G=$(stat -c %G /dev/kvm 2> /dev/null || echo kvm)
+    if [ "$G" = root ]; then
+      want "to be let start virtual machines: /dev/kvm is root's alone here, where most systems give it to a group kvm"
+    else
+      want "to be let start virtual machines (to be in the group $G, which may open /dev/kvm)"
+      step "sudo usermod -aG $G $(id -un)"
+      [ -n "$AFTER" ] || AFTER=login
+    fi
+  fi
+  if [ "$AUTO" = 1 ] && command -v systemctl > /dev/null && systemctl --user show-environment > /dev/null 2>&1 &&
+    [ "$(loginctl show-user "$(id -un)" -p Linger --value 2> /dev/null)" != yes ] &&
+    ! pkcheck --action-id org.freedesktop.login1.set-self-linger --process $$ > /dev/null 2>&1; then
+    want "to let Io start by itself after a restart: lingering for $(id -un) (or run this again with IO_AUTOSTART=0, and start Io after a restart with ~/.io/bin/io start)"
+    step "sudo loginctl enable-linger $(id -un)"
+  fi
+  if [ -n "$WANT" ]; then
+    say "before Io can go on this computer, it is to be given these once, by whoever administers it:$WANT"
+    if [ -n "$PKGS$STEPS" ] && [ -z "$KOLD" ]; then
+      say "on ${OS_NAME:-this system}, that is:"
+      echo
+      if [ -n "$PKGS" ]; then
+        if [ -n "$PM" ]; then echo "  $PM$PKGS"; else echo "  (with this system's own package manager:$PKGS)"; fi
+      fi
+      [ -z "$STEPS" ] || printf '%s\n' "$STEPS" | sed 1d
+      [ "$AFTER" != restart ] || echo "  sudo reboot"
+      echo
+      [ "$AFTER" != login ] || say "and once that is done, log out and in again (a group is taken at login)"
+    fi
+    [ -z "$KOLD" ] || say "(Or, on a device dedicated to Cora that can't run Linux 6.12+, add --dangerously-bare-metal: she then runs as your user with no isolation.)"
+    say "then run this again; nothing was installed"
+    exit 1
+  fi
+fi
+
+# The note, asked for at the terminal where none was given (above): pasted there and never shown (the terminal's echo is
+# off while it is read, and set back as it was whatever ends the read), and checked as a file's is: what a line ends
+# with taken off around it, at most 64 KiB, and its form (below). It is in no file and on no command line.
+if [ -n "$ASK" ]; then
+  tty_was=$(stty -g 2> /dev/null) || tty_was=
+  back() { [ -z "$tty_was" ] || stty "$tty_was" 2> /dev/null; tty_was=; }
+  trap 'back; echo; exit 130' INT
+  trap 'back; exit 143' TERM
+  trap 'back; exit 129' HUP
+  # Noncanonical input lets read consume a pasted note beyond the terminal's line buffer.
+  if ! stty -echo -icanon min 1 time 0 2> /dev/null; then
+    back
+    say "could not read a hidden setup note from this terminal; use IO_LINK_FILE"
+    exit 1
+  fi
+  printf '%s' "io: the setup note from the Io app (paste it, then press Enter; it is not shown): "
+  IFS= read -r LINK || LINK=
+  back
+  trap - INT TERM HUP
+  echo
+  # (where a terminal marks a paste at its two ends, as some do, the marks are taken off)
+  ESC=$(printf '\033')
+  LINK=$(trimmed "$LINK")
+  LINK=${LINK#"$ESC[200~"}
+  LINK=${LINK%"$ESC[201~"}
+  LINK=$(trimmed "$LINK")
+  [ -n "$LINK" ] || { say "no setup note was pasted; nothing was installed"; exit 1; }
+  [ ${#LINK} -le "$LINK_MOST" ] || { say "that holds more than a setup note: copy the note from the Io app, alone; nothing was installed"; exit 1; }
+fi
+
+# The Io folder, one installer at a time in it, and this run's own folder there (SPEC §10): everything the run fetches,
+# stages and keeps is in that folder, each at a path of its own, and the folder goes with the run.
+FRESH=  # this run made the Io folder (and takes it away again if it fails before anything of Io is in place)
+LOCKED= # this run holds the lock
+W=      # this run's own folder
+STAGE=before
+KEPT=   # the Io that ran, by the file system's own number for its folder, once it is to be kept
+TAKEN=  # the note's file is in this run's folder
+BEGUN=  # the new Io has been started (from then on it may have changed what the box is run with)
+MACHINE= # the workspace had its machine before this run
+NOBOX=   # there was no workspace here before this run (one that it makes for a note that is over goes again, below)
+REPLACE= # the workspace that is here was left by a setup that came to nothing, and is taken away for this note (below)
+WAITS=   # what says, after a while, that a workspace is being started (below)
+finish() {
+  code=$?
+  set +e # (whatever fails here, the rest is still cleared up)
+  [ -z "$WAITS" ] || kill "$WAITS" 2> /dev/null
+  # (and whatever signal comes from here on: an Io that is being put back is put back and started, and this run's
+  # folder and lock go. A second Ctrl-C undoes none of that.)
+  trap '' HUP INT TERM
+  if [ -n "$LOCKED" ]; then
+    # if the Io that was here had been stopped and replaced and the new one did not come up, the old one is put
+    # back and started again (below)
+    [ "$STAGE" != swapped ] || restore
+    # a note that has not done its work goes back where it was, if nothing has been put under that name since (one
+    # that can do no more, 3, does not: it goes with this run's folder)
+    if [ -n "$TAKEN" ] && [ "$code" != 0 ] && [ "$code" != 3 ] && [ -f "$W/link" ] && [ ! -e "$FILE" ] && [ ! -L "$FILE" ]; then
+      ln -- "$W/link" "$FILE" 2> /dev/null && say "the setup note is back in $FILE, for the next run"
+    fi
+    # This run's folder goes, while it still holds the lock: no other run can be using what is in it. (Unless the
+    # Io that ran could not be put back: then it is still in there, and is said to be.)
+    if [ -n "$W" ] && [ -d "$W/old" ]; then say "the Io that was here is kept in $W/old: put it back as $IO_HOME/app before this is run again"
+    elif [ -n "$W" ]; then rm -rf -- "$W"; fi
+    # A run that stopped before anything of Io was put in place, in a folder it made itself, leaves nothing behind:
+    # "nothing was installed" is then true of the disk as well (what it had fetched, the next run fetches again).
+    [ -z "$FRESH" ] || [ "$STAGE" != before ] || [ "$code" = 0 ] || rm -rf -- "$IO_HOME/deno-cache" "$IO_HOME/bin"
+    # And a run whose note can do no more, in a folder it made itself: what it put there goes with the workspace it
+    # made (above), all of it this run's own. A folder that was there before the run keeps what was in it.
+    if [ -n "$FRESH" ] && [ -n "$NOBOX" ] && [ "$code" = 3 ] && [ ! -e "$IO_HOME/m" ]; then
+      rm -rf -- "$IO_HOME/app" "$IO_HOME/bin" "$IO_HOME/deno-cache" "$IO_HOME/vm" "$IO_HOME/env" "$IO_HOME/harness" "$IO_HOME"/*.log "$IO_HOME/version"
+    fi
+    rmdir -- "$IO_HOME/installing"
+  fi
+  # (an Io folder this run made and left empty: one step, which takes away nothing another run has put there since)
+  [ -z "$FRESH" ] || { [ "$STAGE" != before ] && [ "$code" != 3 ]; } || [ "$code" = 0 ] || rmdir -- "$IO_HOME" 2> /dev/null
+  exit "$code"
+}
+trap finish EXIT
+# (stopped by a signal, it clears up as it would on any other failure: an Io it stopped is put back)
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+mkdir -p -- "$(dirname -- "$IO_HOME")"
+if mkdir -- "$IO_HOME" 2> /dev/null; then FRESH=1; fi
+[ -d "$IO_HOME" ] || { say "$IO_HOME is there, and is not a folder; nothing was installed"; exit 1; }
+chmod 700 "$IO_HOME"
+if ! mkdir -- "$IO_HOME/installing" 2> /dev/null; then
+  say "another installer is at work in $IO_HOME (if none is: rmdir $IO_HOME/installing)"; exit 1
+fi
+LOCKED=1
+mkdir -p -- "$IO_HOME/bin" "$IO_HOME/deno-cache"
+# What a run that died left behind is taken away first, under the lock: its own folder, by its name, and what an
+# earlier installer kept under the names it used. Where such a run had taken the Io that ran away and put nothing in
+# its place, that Io is put back first.
+for left in "$IO_HOME"/install.*; do
+  [ -d "$left" ] || continue
+  if [ ! -e "$IO_HOME/app" ] && [ -d "$left/old" ]; then
+    mv -- "$left/old" "$IO_HOME/app"
+    # (as a restore puts it back: with what the box was run with then, and, for a workspace that had no machine,
+    # without the marks of what a new Io had carried into one)
+    for f in env harness; do [ ! -f "$left/kept-$f" ] || mv -f -- "$left/kept-$f" "$IO_HOME/$f"; done
+    [ ! -e "$left/no-machine" ] || rm -f -- "$IO_HOME/m/sandbox/carried" "$IO_HOME/m/sandbox"/carried.*
+  fi
+  [ -e "$IO_HOME/bin/deno" ] || [ ! -f "$left/deno-old" ] || mv -- "$left/deno-old" "$IO_HOME/bin/deno"
+  rm -rf -- "$left"
+done
+rm -rf -- "$IO_HOME/app.new" "$IO_HOME/bin/next" "$IO_HOME/deno.zip" "$IO_HOME/io.tgz" "$IO_HOME/sandbox-check.log"
+for left in "$IO_HOME"/app.failed.*; do [ ! -d "$left" ] || rm -rf -- "$left"; done
+# (what the earlier installer kept of an Io it replaced is surplus once an Io stands in its place; else it is left)
+if [ -e "$IO_HOME/app" ]; then for left in "$IO_HOME"/app.gone.*; do [ ! -d "$left" ] || rm -rf -- "$left"; done; fi
+[ ! -e "$IO_HOME/bin/deno" ] || rm -f -- "$IO_HOME/bin/deno.gone"
+W=$(mktemp -d "$IO_HOME/install.XXXXXXXX")
+
+# The note's file is taken into this run's folder before anything of it is read: renamed there (one step, on one file
+# system), so that what is checked, read and in the end removed is that one file, and whatever is saved under its
+# name meanwhile (a new note, say) is the person's, and left alone.
+if [ -n "$FILE" ]; then
+  [ "$(stat_dev "$FILE")" = "$(stat_dev "$W")" ] || {
+    say "$FILE is on another disk than $IO_HOME: save the setup note in a file in your home folder (as ~/.io-setup-link) and run this again; nothing was installed"
+    exit 1
+  }
+  TAKEN=1 # (before the move: a run stopped just after it still gives the file back)
+  mv -- "$FILE" "$W/link"
+  # (other users of this computer need not see the note, nor answer it: a file they can read is not where it is kept)
+  meta=$(stat_file_meta "$W/link")
+  kind=${meta%%|*}
+  set -- ${meta#*|}
+  case "$kind $1 $2" in
+  "regular file $(id -u) "[0-7]00 | "regular empty file $(id -u) "[0-7]00) ;;
+  *)
+    say "$FILE is not a file of yours that only you can read: chmod 600 it (or save the note from the Io app in it again); nothing was installed"
+    exit 1
+    ;;
+  esac
+  [ "$3" -le "$LINK_MOST" ] || { say "$FILE holds more than a setup note: save the note from the Io app in it, alone; nothing was installed"; exit 1; }
+  LINK=$(trimmed "$(cat -- "$W/link")")
+fi
+# A note is looked at before anything is fetched: what is not one leaves nothing behind.
+if [ -n "$LINK" ]; then
+  why=$(link_form "$LINK")
+  [ -z "$why" ] || { say "that is not a whole setup note from the Io app: $why. Copy it again, whole; nothing was installed"; exit 1; }
+fi
+export DENO_DIR="$IO_HOME/deno-cache"
+
+# The runtime: the one this installer names, checked, or it is fetched (again). It is unpacked in this run's folder
+# and takes the place of the one that is there only with the new Io, below: until then nothing that runs is touched.
+DENO=${IO_DENO:-$IO_HOME/bin/deno}
+NEXT=
+if [ -z "${IO_DENO:-}" ] && { [ ! -x "$DENO" ] || [ "$(cat "$IO_HOME/bin/deno.sha256" 2> /dev/null)" != "$DENO_SHA256" ]; }; then
+  say "downloading the runtime (Deno $DENO_VERSION)"
+  curl -fsSL -o "$W/deno.zip" "https://github.com/denoland/deno/releases/download/v$DENO_VERSION/deno-$DENO_TARGET.zip"
+  verify "$DENO_SHA256" "$W/deno.zip" "the runtime (Deno $DENO_VERSION)"
+  mkdir -- "$W/deno"
+  if command -v unzip > /dev/null; then unzip -oq "$W/deno.zip" -d "$W/deno"
+  else python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$W/deno.zip" "$W/deno"; fi
+  chmod +x "$W/deno/deno"
+  NEXT=$W/deno/deno
+fi
+RUN=${NEXT:-$DENO} # what the checks below run on: the runtime the new Io will have
+
+# The setup note names the name, where it is kept, and the person's device by its public key (it holds nothing
+# secret). Its form is checked here, and only the relay and the name are taken from it; Io checks the rest once the
+# package is here and checked.
+if [ -n "$LINK" ]; then
+  ASK=$(IO_LINK="$LINK" "$RUN" eval --quiet "$(cat <<'JS'
+try {
+  const prefix = "io-claude://setup?data=";
+  const encoded = Deno.env.get("IO_LINK").slice(prefix.length);
+  const raw = atob(encoded.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat((4 - encoded.length % 4) % 4));
+  const base64url = (text) => btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+  const { name, relay, device, deviceName, until } =
+    JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(raw, (c) => c.charCodeAt(0))));
+  const note = { name, relay, device: { sign: device?.sign, agree: device?.agree }, deviceName, until };
+  const canonical = new TextEncoder().encode(JSON.stringify(note));
+  if (canonical.length !== raw.length || canonical.some((b, i) => b !== raw.charCodeAt(i)) || base64url(raw) !== encoded ||
+      typeof name !== "string" || !/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(name) ||
+      typeof relay !== "string" || relay.length > 1024 ||
+      !/^(https:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?|http:\/\/127\.0\.0\.1:[0-9]{1,5})(\/[A-Za-z0-9._~\/-]*)?$/.test(relay) ||
+      typeof device.sign !== "string" || !/^[A-Za-z0-9_-]{4268}$/.test(device.sign) ||
+      typeof device.agree !== "string" || !/^[A-Za-z0-9_-]{2902}[AEIMQUYcgkosw048]$/.test(device.agree) ||
+      typeof deviceName !== "string" || !deviceName.isWellFormed() || deviceName.length > 80 ||
+      !Number.isSafeInteger(until) || until <= 0) {
+    Deno.exit(1);
+  }
+  console.log(relay.replace(/\/$/, "") + "\n" + name);
+} catch {
+  Deno.exit(1);
+}
+JS
+  )") || { say "that is not a whole setup note from the Io app; nothing was installed"; exit 1; }
+  WHY="is the setup note still good (it lasts a few hours)?"
+elif [ -n "$RECOVER" ]; then
+  ASK=$(printf '%s\n%s\n' "$RELAY" "$RECOVER")
+  WHY="is $RECOVER a name that is set up, and is $RELAY where it is kept?"
+else
+  say "updating Io in $IO_HOME"
+  ASK=$("$RUN" run --quiet --no-prompt --allow-read="$IO_HOME/m" --allow-env=HOME "$IO_HOME/app/src/main.ts" name package --dir "$IO_HOME/m") ||
+    { say "the workspace in $IO_HOME does not say which name it has (it was not made by this installer); nothing was changed"; exit 1; }
+  WHY="is this computer's name still its own?"
+fi
+RELAY=$(printf '%s\n' "$ASK" | sed -n 1p)
+NAME=$(printf '%s\n' "$ASK" | sed -n 2p)
+SIGNED=$(printf '%s\n' "$ASK" | sed -n 3p)
+case $SIGNED in
+name="$NAME"'&at='*'&sig='*)
+  at=${SIGNED#*&at=} sig=${SIGNED##*&sig=}
+  at=${at%%&sig=*}
+  case $at in '' | *[!$DIGIT]*) exit 1 ;; esac
+  case $sig in '' | *[!$B64]*) exit 1 ;; esac
+  SIGNED=$(printf '{"at":%s,"sig":"%s"}' "$at" "$sig")
+  ;;
+esac
+say "downloading Io"
+PACKAGE_URL="$RELAY/io/$IO_SHA256.tgz?name=$NAME"
+if [ -n "$LINK" ]; then
+  got=$(curl -s -o "$W/io.tgz" -w '%{http_code}' "$PACKAGE_URL&setup=1") || got=
+elif [ -n "$RECOVER" ]; then
+  got=$(curl -s -o "$W/io.tgz" -w '%{http_code}' "$PACKAGE_URL&recover=1") || got=
+else
+  got=$(printf '%s' "$SIGNED" | curl -s -H 'content-type: application/json' --data-binary @- -o "$W/io.tgz" -w '%{http_code}' "$PACKAGE_URL") || got=
+fi
+if [ "$got" != 200 ]; then
+  [ -z "$got" ] || [ ! -s "$W/io.tgz" ] || { tr -cd '\11\12\40-\176' < "$W/io.tgz" | head -c 4000; echo; } | sed -e '/^$/d' -e 's/^/io: /' | head -n 8
+  unlink "$W/io.tgz" 2> /dev/null || true
+  # (a package it does not give, retired or not had: the relay's words say why and what to do; anything else is
+  # this run's note or name, which is asked)
+  case $got in
+  404 | 410) say "nothing was changed" ;;
+  *) say "$RELAY would not give Io's package: $WHY Nothing was changed" ;;
+  esac
+  exit 1
+fi
+verify "$IO_SHA256" "$W/io.tgz" "Io's package"
+NEW=$W/new
+mkdir -- "$NEW" && tar -xzf "$W/io.tgz" -C "$NEW"
+unlink "$W/io.tgz"
+
+# Activate architecture-appropriate static launchers before running wall checks.
+if [ -z "$BARE" ] && [ "$HOST_OS" = Linux ] && { [ "$HOST_ARCH" = aarch64 ] || [ "$HOST_ARCH" = arm64 ]; }; then
+  for t in io-scope io-net; do
+    if [ -x "$NEW/tools/aarch64/$t" ]; then
+      cp "$NEW/tools/aarch64/$t" "$NEW/tools/$t" && chmod +x "$NEW/tools/$t"
+      [ ! -f "$NEW/tools/aarch64/$t.sha256" ] || cp "$NEW/tools/aarch64/$t.sha256" "$NEW/tools/$t.sha256"
+    elif command -v cc > /dev/null && [ -f "$NEW/tools/$t.c" ]; then
+      cc -O2 -static -o "$NEW/tools/$t" "$NEW/tools/$t.c"
+    else
+      say "tools/$t for aarch64 is missing and no C compiler is installed; install gcc or pass --dangerously-bare-metal on a dedicated sandbox device"
+      exit 1
+    fi
+  done
+elif [ -z "$BARE" ] && [ "$HOST_OS" = Darwin ] && [ -f "$NEW/tools/io-vm-darwin.swift" ] && command -v swiftc > /dev/null; then
+  swiftc -O -framework Virtualization "$NEW/tools/io-vm-darwin.swift" -o "$NEW/tools/io-vm-darwin" 2> "$W/check.log" &&
+    codesign --entitlements "$NEW/tools/io-vm-darwin.entitlements" --force -s - "$NEW/tools/io-vm-darwin" 2>> "$W/check.log" || true
+fi
+
+# Everything that can say no does so before anything that runs is touched.
+keep_check() {
+  kept=$(mktemp "${TMPDIR:-/tmp}/io-check.XXXXXXXX" 2> /dev/null) && cat -- "$W/check.log" > "$kept" 2> /dev/null &&
+    say "(all that the check said is kept in $kept)"
+}
+if [ -n "$BARE" ]; then
+  if ! "$RUN" run --quiet --allow-all "$NEW/src/main.ts" wall --dangerously-bare-metal > "$W/check.log" 2>&1; then
+    say "bare-metal preflight failed:"
+    sed 's/^/io:   /' "$W/check.log" | head -n 5
+    keep_check
+    exit 1
+  fi
+elif [ "$HOST_OS" = Darwin ]; then
+  IO_VM=$IO_HOME/vm
+  export IO_VM
+  if ! "$RUN" run --quiet --allow-all "$NEW/src/main.ts" wall --vm "$IO_VM" > "$W/check.log" 2>&1; then
+    say "a workspace cannot be started on this Mac yet:"
+    sed 's/^/io:   /' "$W/check.log" | tail -n 12
+    keep_check
+    say "on a Mac, Io runs only as bare metal today: on a Mac dedicated to Cora, add --dangerously-bare-metal (she then runs as your user with no isolation)"
+    say "nothing was changed; fix that and run this again"
+    exit 1
+  fi
+else
+  # The sandbox, tried once: namespaces this kernel lets a user make, and the guard on them.
+  # (with the wall's own flags: a bubblewrap too old for them, before 0.8, says so here)
+  if ! bwrap --unshare-all --unshare-user --disable-userns --die-with-parent --ro-bind / / --dev /dev --proc /proc "$NEW/tools/io-scope" /bin/true 2> "$W/check.log"; then
+    say "this computer does not let Io build the wall around its workspace:"
+    sed 's/^/io:   /' "$W/check.log" | head -n 5
+    say "(on Ubuntu 24.04 and later: unprivileged user namespaces are restricted by AppArmor; bubblewrap needs its profile)"
+    say "nothing was changed; fix that and run this again"
+    exit 1
+  fi
+  # ...and its network: a sandbox is started in a network of its own, which Io sets up from outside with the
+  # computer's own tools (ip, nft). Tried once, whole, the way the door does it.
+  if ! "$RUN" run --quiet --allow-all "$NEW/src/main.ts" wall > "$W/check.log" 2>&1; then
+    say "this computer does not let Io give its workspace a network of its own:"
+    sed 's/^/io:   /' "$W/check.log" | head -n 5
+    keep_check
+    say "(it needs the nft and ip programs: the nftables and iproute2 packages; nothing else is installed for it)"
+    say "nothing was changed; fix that and run this again"
+    exit 1
+  fi
+  # The workspace: what its backend is made of is fetched (from its makers, each held against the checksum this package
+  # names for it; what is there already is kept), and a workspace is started once in a scratch folder and asked to run
+  # a program as its user. A computer on which that does not work is told why, in the backend's own words, now.
+  IO_VM=$IO_HOME/vm
+  export IO_VM
+  (
+    trap 'kill "$nap" 2> /dev/null; exit 0' TERM
+    sleep 20 > /dev/null 2>&1 &
+    nap=$!
+    wait "$nap" && say "checking that Cora's workspace starts on this computer: this can take a few minutes"
+  ) &
+  WAITS=$!
+  checked=0
+  "$RUN" run --quiet --allow-all "$NEW/src/main.ts" wall --vm "$IO_VM" > "$W/check.log" 2>&1 || checked=$?
+  kill "$WAITS" 2> /dev/null || true
+  wait "$WAITS" 2> /dev/null || true
+  WAITS=
+  if [ "$checked" != 0 ]; then
+    say "a workspace cannot be started on this computer yet:"
+    grep -v 'io_uring\|sparse=on' "$W/check.log" | sed 's/^/io:   /' | tail -n 12
+    keep_check
+    say "nothing was changed; fix that and run this again"
+    exit 1
+  fi
+fi
+# And the note: it sets up a computer that has no box, or goes on with the box it made here, and nothing else. And
+# the harness: one of the recipes that came with this Io, or a file that is there and says its protocol.
+# One workspace makes way for a note it was not made for, and Io says which by a status of its own (4): one that a
+# setup which came to nothing left behind. It was made for a setup note, nobody ever connected to it, and nobody that
+# was let into it still can (or its note was given up). It is taken away below, once what runs on it is stopped.
+note_check() {
+  IO_LINK="$LINK" "$RUN" run --quiet --allow-all "$NEW/src/main.ts" setup --check --dir "$IO_HOME/m" --app-dir "$NEW" \
+    --harness "${IO_HARNESS:-@IO_HARNESS@}" > /dev/null
+}
+if [ -n "$LINK" ]; then
+  checked=0
+  note_check || checked=$?
+  case $checked in 0) ;; 4) REPLACE=1 ;; *) exit 1 ;; esac
+elif [ -n "$RECOVER" ]; then
+  # (the name: one that can be recovered, shown in a record that holds together; and no workspace of another name here)
+  "$RUN" run --quiet --allow-all "$NEW/src/main.ts" setup --check --recover "$RECOVER" --relay "$RELAY" --dir "$IO_HOME/m" --app-dir "$NEW" \
+    --harness "${IO_HARNESS:-@IO_HARNESS@}" > /dev/null || exit 1
+fi
+
+# What runs now is stopped, the new Io (and its runtime) takes the old one's place, and everything starts again on
+# it. From here on a step that fails puts back the Io that was here and starts it again, and says which one runs.
+restore() {
+  STAGE=restoring
+  # whatever of the new one came up is stopped first
+  [ ! -x "$IO_HOME/app/demo/box.sh" ] || DENO="$DENO" sh "$IO_HOME/app/demo/box.sh" stop "$IO_HOME" > /dev/null 2>&1
+  if [ -d "$W/old" ]; then
+    say "that did not work: putting back the Io that was here"
+    # (what the box's records need by now, asked of the Io that is taken away, against what the one put back reads:
+    # a box this Io made has a vault of version 5 and records of rules 5, and an Io from before them does not start on
+    # those. Said before it is put back; it is put back all the same: nothing else is there to run)
+    if [ -f "$IO_HOME/app/src/main.ts" ] && [ -d "$IO_HOME/m" ]; then
+      needs=$("$DENO" run --quiet --allow-all "$IO_HOME/app/src/main.ts" needs --dir "$IO_HOME/m" --app-dir "$W/old" 2> /dev/null) || needs=
+      [ -z "$needs" ] || say "$needs"
+    fi
+    # (the new one to a place of its own in this run's folder, and the kept one back from its own: by its path,
+    # and it is the very folder that was kept, or it is not started)
+    if [ -e "$IO_HOME/app" ] && ! move "$IO_HOME/app" "$W/failed"; then return; fi
+    move "$W/old" "$IO_HOME/app" || return
+    if [ "$(stat_dev_ino "$IO_HOME/app")" != "$KEPT" ]; then
+      say "what is in $IO_HOME/app now is not the Io that was here: it is not started; run this again"
+      return
+    fi
+  elif [ -z "$KEPT" ]; then
+    if [ "$code" = 3 ] && [ -n "$NOBOX" ]; then
+      # A setup note that can do no more here (Io said why, above, and ended with 3): the workspace this very run made
+      # for it is of no use to any other note, and would be in the way of the next one. It goes again, and with it
+      # everything else this run put into a folder it made itself (below): the computer is as it was.
+      rm -rf -- "$IO_HOME/m"
+      say "that setup note can do no more here, and the workspace this run made for it was taken away again; nothing is running"
+    else
+      say "that did not work, and nothing is running: when it is put right, run this again (a workspace that was made is kept)"
+    fi
+    return
+  fi
+  # (here the Io that ran is in its place again, or was never moved: its runtime too, and what it was run with, as it
+  # was before the new one started; then it is started)
+  [ ! -f "$W/deno-old" ] || mv -f -- "$W/deno-old" "$DENO"
+  if [ -n "$BEGUN" ]; then
+    for f in env harness; do
+      if [ -f "$W/kept-$f" ]; then mv -f -- "$W/kept-$f" "$IO_HOME/$f"; else rm -f -- "$IO_HOME/$f"; fi
+    done
+    # (a workspace that had no machine before this run: what the new Io carried into the one it made is carried
+    # again, whole, at the next update, with whatever the Io put back does with those files meanwhile)
+    [ -n "$MACHINE" ] || rm -f -- "$IO_HOME/m/sandbox/carried" "$IO_HOME/m/sandbox"/carried.*
+  fi
+  # (a note that can do no more, for a workspace an earlier run made for it: nothing here is of use to another note,
+  # and a new note's run takes the workspace away, as above, if nobody ever connected to it)
+  [ "$code" != 3 ] || say "that setup note can do no more here. The workspace in $IO_HOME was made for it: a new note's setup takes it away and makes its own, unless somebody connected to it (then $IO_HOME/bin/io uninstall says how to remove it)"
+  if ! DENO="$DENO" sh "$IO_HOME/app/demo/box.sh" start "$IO_HOME" > /dev/null 2>&1; then say "and it did not start again: see $IO_HOME/door.log and $IO_HOME/box.log"
+  elif [ -z "$BEGUN" ]; then say "the Io that was here before is running again; nothing else was changed"
+  else say "the Io that was here before is running again, with its settings as they were and the workspace's files where they were; what the new one had made at its start ($IO_HOME/m) is taken up again at the next update"; fi
+}
+[ -e "$IO_HOME/m" ] || [ -L "$IO_HOME/m" ] || NOBOX=1
+STAGE=swapped # (from the stop on: anything that fails from here ends in restore)
+if [ -e "$IO_HOME/app" ] || [ -L "$IO_HOME/app" ]; then
+  KEPT=$(stat_dev_ino "$IO_HOME/app")
+  [ ! -x "$IO_HOME/app/demo/box.sh" ] || DENO="$DENO" sh "$IO_HOME/app/demo/box.sh" stop "$IO_HOME" > /dev/null 2>&1 || true
+fi
+# A workspace that a setup which came to nothing left behind (above) is taken away now. Io is asked once more first:
+# nothing runs on the workspace any more, so what its records say now is what they will say. Somebody who connected
+# to it meanwhile keeps it: this run ends, and the Io that ran is started again (restore). Else it goes, whole and in
+# one step, into this run's folder, and with that folder for good: with the Io that ran it and what it was run with
+# (its settings and what it said), none of which is the new workspace's. From here on this run is one on a computer
+# that had no workspace: what it makes for a note that can do no more goes again, and no Io is put back.
+if [ -n "$REPLACE" ]; then
+  checked=0
+  note_check || checked=$?
+  case $checked in
+  4)
+    # (what ran on it has ended, or it stays: the runbook's stop leaves a process's number only where the process is)
+    for p in door box pair; do
+      [ ! -e "$IO_HOME/$p.pid" ] || {
+        say "what ran on the workspace in $IO_HOME has not ended (see $IO_HOME/$p.pid): nothing was taken away. Look at it, then run this again"
+        exit 1
+      }
+    done
+    was=$(sed -n 's/.*"name": *"\([a-z0-9-]*\)".*/\1/p' "$IO_HOME/m/setup.json" 2> /dev/null | head -n 1)
+    mkdir -- "$W/gone"
+    move "$IO_HOME/m" "$W/gone/m"
+    if [ -e "$IO_HOME/app" ] || [ -L "$IO_HOME/app" ]; then move "$IO_HOME/app" "$W/gone/app"; fi
+    for f in env env.door harness door.log door.log.1 box.log box.log.1; do rm -f -- "$IO_HOME/$f"; done
+    KEPT=
+    NOBOX=1
+    say "the workspace that was in $IO_HOME was left by an earlier setup${was:+ (of $was)} that came to nothing: nobody ever connected to it, and its setup note can do no more. It was taken away, with its settings, and a new one is made for this note"
+    ;;
+  0) ;; # (no workspace is in the way any more)
+  *) exit 1 ;;
+  esac
+fi
+if [ -e "$IO_HOME/app" ] || [ -L "$IO_HOME/app" ]; then
+  # What the box is run with, as it is now, to be put back with the Io that ran if this run ends in restore (a new Io
+  # may take an older one's settings over in its own way at its start); and whether its workspace has its machine yet.
+  for f in env harness; do [ ! -f "$IO_HOME/$f" ] || cp -p -- "$IO_HOME/$f" "$W/kept-$f"; done
+  if [ -e "$IO_HOME/m/sandbox/disk.raw" ]; then MACHINE=1; else : > "$W/no-machine"; fi
+  move "$IO_HOME/app" "$W/old"
+fi
+move "$NEW" "$IO_HOME/app"
+if [ -n "$NEXT" ]; then
+  [ ! -e "$DENO" ] || move "$DENO" "$W/deno-old"
+  mv -f -- "$NEXT" "$DENO"
+fi
+# Io's own commands on this computer. The door and the daemon are not among them: they are started by the runbook,
+# each with its own narrow permissions (the daemon must never be able to read the computer's key). The two paths are
+# written as quoted words: whatever a folder is called, it is never read as part of this script.
+quoted() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+{
+  printf '#!/bin/sh\n# Io on this computer: io pair, io devices, io model, io name, io unlock, io start, io stop, io status; sudo io sudo-install\n'
+  printf 'IO_HOME=%s\nDENO=%s\n' "$(quoted "$IO_HOME")" "$(quoted "$DENO")"
+  cat << 'EOF'
+case ${1:-} in
+start | stop | restart)
+  # (where systemd starts it after a restart, through its unit while the unit runs it, so that the door and the daemon
+  # are always in it; one that runs outside it, as a run of the installer or of the runbook left it, is stopped by the
+  # runbook, and started by the unit)
+  if grep -qs '^systemd' "$IO_HOME/autostart" && systemctl --user cat io.service > /dev/null 2>&1; then
+    if systemctl --user is-active --quiet io.service; then exec systemctl --user "$1" io.service; fi
+    DENO="$DENO" sh "$IO_HOME/app/demo/box.sh" stop "$IO_HOME"
+    [ "$1" != stop ] || exit 0
+    exec systemctl --user start io.service
+  fi
+  DENO="$DENO" exec sh "$IO_HOME/app/demo/box.sh" "$1" "$IO_HOME"
+  ;;
+status | autostart | uninstall) DENO="$DENO" exec sh "$IO_HOME/app/demo/box.sh" "$1" "$IO_HOME" ${2:+"$2"} ;;
+# (each with what it needs and no more: the runbook says what that is)
+pair | devices | model | name | unlock) DENO="$DENO" exec sh "$IO_HOME/app/demo/box.sh" console "$IO_HOME" "$@" ;;
+sudo-install) ;; # (as root, by its nature: it installs root's own copy)
+*)
+  echo "io pair | io devices [list | remove ID] | io model [ADDRESS [NAME] | trial] | io name … | io unlock --forget | io start | io stop | io status | io autostart on|off | io uninstall | sudo $IO_HOME/bin/io sudo-install"
+  exit 2
+  ;;
+esac
+export DENO_DIR="$IO_HOME/deno-cache"
+exec "$DENO" run --quiet --allow-all "$IO_HOME/app/src/main.ts" "$@" --dir "$IO_HOME/m"
+EOF
+} > "$IO_HOME/bin/io"
+chmod 700 "$IO_HOME/bin/io"
+
+BEGUN=1
+if [ -n "$LINK" ]; then
+  say "setting up"
+  IO_LINK="$LINK" DENO="$DENO" "$DENO" run --quiet --allow-all "$IO_HOME/app/src/main.ts" setup --dir "$IO_HOME/m" --app-dir "$IO_HOME/app" \
+    --deno "$DENO" --harness "${IO_HARNESS:-@IO_HARNESS@}" ${BARE:+--dangerously-bare-metal}
+elif [ -n "$RECOVER" ]; then
+  say "setting up"
+  # (it asks for the recovery key's code here, at this terminal or on this program's input)
+  DENO="$DENO" "$DENO" run --quiet --allow-all "$IO_HOME/app/src/main.ts" setup --recover "$RECOVER" --relay "$RELAY" --dir "$IO_HOME/m" \
+    --app-dir "$IO_HOME/app" --deno "$DENO" --harness "${IO_HARNESS:-@IO_HARNESS@}" ${BARE:+--dangerously-bare-metal}
+else
+  # (the recipe, if one is named, as one word: a path is a path, whatever is in it)
+  DENO="$DENO" sh "$IO_HOME/app/demo/box.sh" start "$IO_HOME" ${IO_HARNESS:+"$IO_HARNESS"} ${BARE:+--dangerously-bare-metal}
+fi
+STAGE=done
+# What a setup says last is said after an update as well (a setup says it itself): the model the agent has, or that
+# it has none, and what the vault lacks. Words only: an update that is done is not undone by them.
+[ -n "$LINK$RECOVER" ] || DENO="$DENO" "$DENO" run --quiet --allow-all "$IO_HOME/app/src/main.ts" setup --update --dir "$IO_HOME/m" --app-dir "$IO_HOME/app" || true
+# Starting by itself after a restart: turned on or off where this run was told so, or is a new workspace's.
+case $AUTO in
+1) DENO="$DENO" sh "$IO_HOME/app/demo/box.sh" autostart "$IO_HOME" on | sed 's/^/io: /' || true ;;
+0)
+  DENO="$DENO" sh "$IO_HOME/app/demo/box.sh" autostart "$IO_HOME" off | sed 's/^/io: /' || true
+  say "after a restart of the computer, start Io again with $IO_HOME/bin/io start"
+  ;;
+esac
+# (which Io and which runtime are here now is on record; what was replaced goes with this run's folder, last: the
+# new one is up. The note has done its work, and goes with it: the file that was taken, and nothing else.)
+printf '%s\n' "$IO_SHA256" > "$IO_HOME/version"
+[ -n "${IO_DENO:-}" ] || printf '%s\n' "$DENO_SHA256" > "$IO_HOME/bin/deno.sha256"
+rm -rf -- "$W/old"
+# The last line of a run that worked: where to go now. (A name's address is at the domain whose /relay the note named;
+# a relay of any other shape, one on this computer, says the extension alone.)
+if [ -n "$LINK" ]; then
+  NAME=$(printf '%s\n' "$ASK" | sed -n 2p)
+  SITE=
+  case $RELAY in https://*/relay) SITE=${RELAY#https://} SITE=${SITE%/relay} ;; esac
+  case $SITE in *[!a-z0-9.-]*) SITE= ;; esac
+  printf '\n%s\n' "Done. Open Io in your browser: the Io extension${SITE:+, or https://$NAME.$SITE}"
+elif [ -z "$RECOVER" ]; then
+  printf '\n%s\n' "Done. Io is updated and running."
+fi
+# The first browser uses a link to make its enrollment note. This terminal approves only the note brought back
+# by the person recovering the name. Do not pick up a note left in their environment.
+if [ -n "$RECOVER" ]; then
+  if [ -t 0 ] && [ -t 1 ]; then
+    say "now let your first device in:"
+    unset IO_LET_NOTE
+    trap - EXIT HUP INT TERM
+    rm -rf -- "$W"
+    rmdir -- "$IO_HOME/installing"
+    exec "$IO_HOME/bin/io" pair
+  fi
+  say "to let your first device in, run this in a terminal at the computer: $IO_HOME/bin/io pair"
+  say "paste its link into the Io extension, then bring the extension's enrollment note back to that terminal"
+fi

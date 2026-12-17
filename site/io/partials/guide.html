@@ -1,0 +1,24 @@
+<div class="palette" data-day="{{paletteDay}}" data-night="{{paletteNight}}">
+  <div class="palette-head">
+    <strong>Io Palette</strong>
+    <div class="light-switch" role="group" aria-label="Render">
+      <button data-hour-view="day" aria-pressed="true">Day</button>
+      <button data-hour-view="night" aria-pressed="false">Night</button>
+    </div>
+  </div>
+  <div class="palette-stage">
+    <div class="palette-image" hidden>
+      <canvas width="960" height="540" aria-label="{{viewName}}. Select a color with the arrow keys or by tapping the image." tabindex="0"></canvas>
+      <span class="sample-point" hidden></span>
+    </div>
+  </div>
+  <div data-swatches role="group" aria-label="Colors from the render"></div>
+  <div class="palette-readout">
+    <button data-source>Pick from image</button>
+    <span class="sample-color"></span>
+    <output aria-label="Selected color"></output>
+    <button data-copy-color>Copy hex</button>
+  </div>
+  <p data-error hidden>This render couldn’t load. Try again with the other light setting.</p>
+  <noscript><img alt="{{viewName}}" src="{{paletteDay}}"></noscript>
+</div>

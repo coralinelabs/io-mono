@@ -1,0 +1,145 @@
+<!--
+title: Io · An agent of your own
+description: Cora coordinates AI agents on a computer you control. Give a coding agent a task without handing over your whole project.
+-->
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="next" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 20 20"><path d="M3 10h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="folder" viewBox="0 0 20 20"><path d="M2 6V4.7A1.7 1.7 0 0 1 3.7 3h3.7l2.3 2.2h6.6a1.7 1.7 0 0 1 1.7 1.7v8.4a1.7 1.7 0 0 1-1.7 1.7H3.7A1.7 1.7 0 0 1 2 15.3V6ZM2 8h16"/></symbol>
+  <symbol id="file" viewBox="0 0 20 20"><path d="M5.5 2.1h6L16 6.6v9.8a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 4 16.4V3.6a1.5 1.5 0 0 1 1.5-1.5Zm6 0v4.5H16M7.5 10h5m-5 3h3"/></symbol>
+  <symbol id="close" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></symbol>
+  <symbol id="search" viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.8"/><path d="m13 13 4.5 4.5"/></symbol>
+  <symbol id="screen" viewBox="0 0 20 20"><rect x="1.6" y="3" width="16.8" height="11.2" rx="1.6"/><path d="M6.5 17h7M10 14.2V17"/></symbol>
+  <symbol id="reset" viewBox="0 0 20 20"><path d="M3 8a7 7 0 1 1 1 6M3 3v5h5"/></symbol>
+  <symbol id="os-apple" viewBox="0 0 24 24">
+    <path d="M16.95.8c.18 2.54-1.88 5.16-4.68 5.22C12.03 3.54 14.3.98 16.95.8ZM20.5 8.4c-3.18 1.97-3.49 6.85.63 8.62-.8 2.27-3.02 6.15-5.08 6.15-1.36 0-2.02-.87-3.91-.87-1.7 0-2.6.87-3.8.87-2.24 0-5.72-5.26-5.72-10.19 0-4.18 2.75-6.78 5.7-6.78 1.5 0 2.93.98 3.8.98.95 0 2.51-1.12 4.45-1.03 1.61.07 2.96.8 3.93 2.25Z"/>
+  </symbol>
+  <symbol id="os-windows" viewBox="0 0 24 24"><path d="M2 2h9v9H2zm11 0h9v9h-9zM2 13h9v9H2zm11 0h9v9h-9z"/></symbol>
+  <symbol id="os-android" viewBox="0 0 24 24">
+    <path fill-rule="evenodd" d="m5.72 9.48-2-3.44a.65.65 0 0 1 1.13-.65L6.86 8.8A12.2 12.2 0 0 1 12 7.65c1.82 0 3.56.41 5.14 1.15l2.01-3.41a.65.65 0 0 1 1.13.65l-2 3.44A11.2 11.2 0 0 1 23.6 18H.4a11.2 11.2 0 0 1 5.32-8.52ZM7 12.4a1.12 1.12 0 1 0 0 2.24 1.12 1.12 0 0 0 0-2.24Zm10 0a1.12 1.12 0 1 0 0 2.24 1.12 1.12 0 0 0 0-2.24Z"/>
+  </symbol>
+  <symbol id="os-linux" viewBox="0 0 24 24">
+    <path fill-rule="evenodd" d="M12 1c-3.4 0-4.7 2.4-4.7 5.2 0 4.7-4.6 7.2-4.6 11.1l-1.4 2.9c-.26.57-.01 1.21.6 1.37l5.95 1.5c.89.24 1.75-.23 1.97-1.14h4.35c.2.91 1.07 1.38 1.96 1.14l5.96-1.5c.6-.16.85-.8.59-1.37l-1.4-2.9c0-3.9-4.6-6.4-4.6-11.1C16.68 3.4 15.4 1 12 1ZM9.82 5c-1.65 0-1.65 3.19 0 3.19 1.6 0 1.6-3.19 0-3.19Zm4.33 0c-1.62 0-1.62 3.19 0 3.19 1.66 0 1.66-3.19 0-3.19ZM9.28 9.05q2.72-2 5.44 0L12 10.73Zm-.25 1.47c-.49 2.32-2.62 4.06-2.71 6.78l2.92 3c1.72.3 3.79.3 5.52 0l2.92-3c-.09-2.72-2.22-4.46-2.71-6.78L12 12.23Z"/>
+  </symbol>
+  <symbol id="os-chrome" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="3.45"/><path d="M3.9 5.3A10.5 10.5 0 0 1 21 6.9h-9a5.1 5.1 0 0 0-4.7 3.1ZM21.7 8.4A10.5 10.5 0 0 1 12 22.5l4.45-7.95a5.1 5.1 0 0 0-.8-6.15ZM10.25 22.35A10.5 10.5 0 0 1 2.9 6.8l4.65 7.75a5.1 5.1 0 0 0 5.65 2.42Z"/>
+  </symbol>
+  <symbol id="os-device" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M3 5h18v13H3zM1 20h22"/></symbol>
+</svg>
+<section class="opening" data-view="{{view}}" aria-labelledby="intro">
+  <div class="coast" aria-hidden="true">
+    <div class="coast-film">{{players}}
+    </div>
+  </div>
+  <div class="hero wrap">
+    <h1 id="intro">An agent of your own.</h1>
+    <p>Cora coordinates your AI agents. You decide what to share. <span>Reach her from anywhere at</span></p>
+    {{> access}}
+  </div>
+  <div class="tear" aria-hidden="true"></div>
+  {{> workspace}}
+</section>
+
+<section class="handoff wrap" id="agents" aria-labelledby="agents-title">
+  <div class="explanation">
+    <h2 id="agents-title">Share the task. <br>Keep the project.</h2>
+    <p>Choose a local model for Cora or a provider with zero data retention. She can bring in a frontier agent for a specific job, even if its provider has different retention rules.</p>
+    <p>Take a design you haven’t launched yet. Cora samples the image, asks Claude Code to build a picker from six colors, then checks the result against the original.</p>
+  </div>
+  <figure class="brief glass" hidden>
+    <figcaption><svg class="glyph" aria-hidden="true"><use href="#folder"/></svg> Cora’s project <span>Original image</span></figcaption>
+    <div class="original"><canvas width="960" height="540" role="img" aria-label="Six colors sampled from {{viewName}}"></canvas></div>
+    <div class="dispatch">
+      <h3><svg class="glyph" aria-hidden="true"><use href="#arrow"/></svg> Sent to Claude Code</h3>
+      <p>Build a color picker with these starting colors. Let me click a swatch to copy its hex code.</p>
+      <div data-hex></div>
+    </div>
+  </figure>
+</section>
+
+<section class="story wrap" id="how" aria-labelledby="how-title">
+  <div class="explanation">
+    <h2 id="how-title">How Cora works.</h2>
+    <div class="chapters">
+      <details name="access" open data-chapter="desktop">
+        <summary>Cora’s computer</summary>
+        <p>Cora has her own virtual computer inside yours. She can install tools, write code and test it there. Take control to try the color picker she built.</p>
+      </details>
+      <details name="access" data-chapter="agents">
+        <summary>Other agents</summary>
+        <p>Ask Cora to install an agent like Claude Code. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora assigns the work and brings the results back to your conversation.</p>
+      </details>
+      <details name="access" data-chapter="browser">
+        <summary>Your browser</summary>
+        <p>If your design brief is behind a sign-in, you can lend Cora your browser. She can see open tabs and act as you on those sites. Take back a tab or end access at any time.</p>
+      </details>
+      <details name="access" data-chapter="host">
+        <summary>Your computer</summary>
+        <p>To run a command on your computer outside her virtual machine, Cora asks first. Review the script, then decline, approve it once or grant the same level of access for a limited time.</p>
+      </details>
+    </div>
+  </div>
+  <div class="lab" role="group" aria-label="Permission examples">
+    <div data-scene="desktop" class="desk glass">
+      <div class="desk-head"><svg class="glyph" aria-hidden="true"><use href="#screen"/></svg> Cora’s computer</div>
+      <div class="guide-slot" inert>{{> guide}}</div>
+      <div class="desk-foot"><span><i></i> <span data-control-status>Cora has control</span></span><button class="small-btn" data-control>Take control</button></div>
+    </div>
+    <div data-scene="agents" class="permission glass" hidden>
+      <div class="permission-title"><svg class="glyph" aria-hidden="true"><use href="#folder"/></svg> What can each agent see?</div>
+      <dl class="access-list">
+        <dt>Cora’s projects</dt><dd>Original images, notes and private files stay here unless Cora shares them.</dd>
+        <dt>Claude Code’s task</dt><dd>Cora sends the brief and six hex codes directly to Claude Code.</dd>
+        <dt>The Shared folder</dt><dd>All agents can read and write here. Use it for files everyone needs, such as the finished Palette.html.</dd>
+      </dl>
+    </div>
+    <div data-scene="browser" class="permission glass" hidden>
+      <div class="permission-title"><svg class="glyph" aria-hidden="true"><use href="#screen"/></svg> Let Cora open the design brief in your browser?</div>
+      <div data-prompt>
+        <p>Cora can use open tabs and act as you on sites where you’re signed in. Access lasts up to an hour.</p>
+        <div class="decisions"><button data-lend="task" class="small-btn">For this task</button><button data-lend="hour">For an hour</button><button data-lend="no">Not now</button></div>
+      </div>
+      <div data-result hidden><p role="status"></p><button class="small-btn" data-end>Stop access</button></div>
+    </div>
+    <div data-scene="host" class="permission glass" hidden>
+      <div class="permission-title"><svg class="glyph" aria-hidden="true"><use href="#screen"/></svg> Let Cora check the size of your renders folder?</div>
+      <p>This script will run as you on your computer.</p>
+      <pre>du -sh ~/Pictures/Renders</pre>
+      <div data-prompt>
+        <label><input type="checkbox" data-hour> Allow scripts as you for an hour</label>
+        <div class="decisions"><button class="small-btn" data-run>Run once</button><button data-decline>Decline</button></div>
+      </div>
+      <div data-result hidden><p role="status"></p><button class="small-btn" data-end>End now</button></div>
+    </div>
+    <div class="lab-caption"><span data-caption role="status">Take control to try the color picker.</span><button aria-label="Reset example" title="Reset example" data-reset-lab><svg class="glyph" aria-hidden="true"><use href="#reset"/></svg></button></div>
+  </div>
+</section>
+
+<section class="ownership wrap" aria-labelledby="where">
+  <h2 id="where">You set the rules.</h2>
+  <div class="answers">
+    <h3>Choose how much to delegate</h3>
+    <p>Tell Cora what she can share on her own, or ask her to show you the exact prompt and files first. For now, that check depends on Cora following your instructions. <a href="{{root}}privacy/#other-agents">How sharing works</a></p>
+    <h3>Follow the work from anywhere</h3>
+    <p>See each agent’s steps under its name in one conversation. Stop a task or close the tab and let Cora keep working. You can pick up from any paired browser while the computer running Io stays online.</p>
+    <h3>Files on your machine</h3>
+    <p>Your projects and chat history live on the computer running Io. Connections to your paired browsers are end-to-end encrypted. Our relay sees connection details but can’t read the contents.</p>
+  </div>
+  <a class="text-link" href="{{root}}cyber/">How Io protects your work <svg class="glyph" aria-hidden="true"><use href="#arrow"/></svg></a>
+</section>
+
+<section class="start" aria-labelledby="start">
+  <div class="wrap">
+    <h2 id="start">Choose your Io address.</h2>
+    <p>Your address is public. Only browsers you pair can open your workspace.</p>
+    {{> access}}
+    <p class="requirements">Finish setup in Firefox or Chrome on desktop. During pre-alpha, you’ll also need a Linux computer with KVM. <a href="{{root}}extension/">Installation guide</a></p>
+  </div>
+</section>
+<aside id="film-credits" popover class="inspector" aria-labelledby="film-title">
+  <div class="inspector-head">
+    <h2 id="film-title">{{viewName}}</h2>
+    <button type="button" popovertarget="film-credits" popovertargetaction="hide" aria-label="Close {{creditType}} credits"><svg class="glyph" aria-hidden="true"><use href="#close"/></svg></button>
+  </div>
+{{viewCredits}}
+</aside>

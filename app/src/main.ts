@@ -1,0 +1,976 @@
+// Io in the browser: the page. It puts the parts together and owns none of what matters: which box this browser is on
+// and everything that signs is the session's (session.ts); a press that signs is a control's (press.ts); what is shown
+// of the logs is worked out without a page (model.ts) and drawn by the views (chat.ts, island.ts, gate.ts). Here: what
+// the session says goes to the views, and the composer.
+import { initAppearance } from "./appearance.ts";
+import { RemoteSession } from "./remote.ts";
+import { fingerprint, idOf } from "../../src/core/keys.ts";
+import type { Entry } from "../../src/core/log.ts";
+import { ChatView, hhmm, type Now } from "./chat.ts";
+import { type Command, CommandMenu, ModelPicker, parse } from "./commands.ts";
+import { gate, gateSays } from "./gate.ts";
+import { ICON } from "./icons.ts";
+import { letTarget } from "./link.ts";
+import { initFind } from "./find.ts";
+import { Island } from "./island.ts";
+import { asking, Conversation, type DeviceNote, removal, windows, working } from "./model.ts";
+import { drawLend } from "./lend.ts";
+import { drawNumbers } from "./numbers.ts";
+import { $, el, html, S } from "./page.ts";
+import { explain, Local, Session, type SessionEvents, type SessionLike, type Shown } from "./session.ts";
+import * as store from "./store.ts";
+import { addressOf, EXTENSION, nameIn } from "./target.ts";
+import { esc, hasLetNote } from "./text.ts";
+
+// Io is its own page, never a part of another: inside a frame, someone else's page decides what sits over the
+// buttons that sign. Checked before the key is loaded or anything is shown.
+if (globalThis.top !== globalThis.self) {
+  document.documentElement.textContent = "";
+  throw new Error("Io does not run inside another page");
+}
+
+// What is on screen: the conversation as it was last read whole, and the client it was read from. They stay while a
+// connection is down (nothing can be pressed then) and are replaced together when the next one has read everything.
+let conv = new Conversation(), shown: Shown | undefined;
+let boxSeq = -1; // how far the device list has been taken in here
+let lefts: DeviceNote[] = []; // removals, to say which of them the workspace's door has not confirmed yet
+let work: Promise<unknown> = Promise.resolve(); // the device list's entries, in their order
+let away = 0; // since when there has been no connection
+/** How long a connection may be gone before the pill says "Reconnecting…" (a blip shows nothing). */
+const BLIP = 6000;
+/** How long before one that is still gone is said beside the pill, with the way to try now. */
+const LASTS = 30_000;
+const prints = new Map<string, string>(); // each device's fingerprint, by id
+const online = () => !!shown && session.client === shown;
+const at = (): Now | undefined => shown && { logs: shown, now: session.doorNow(), confirmed: session.confirmed, live: online() };
+const live = (): Shown => session.client ?? (() => {
+  throw new Local("Io is offline. Try again once it reconnects.");
+})();
+const day = (t: number) => new Date(t).toLocaleDateString([], { day: "numeric", month: "short" });
+
+// ---- the session: which box, and what it says ----
+let wanted = wantedName(); // a name the address brought: used once, and only by a browser that has nothing
+// (the served page holds the session itself; the extension's page is a view of the one its background holds, §16)
+const views: SessionEvents = {
+  stage: (s) => {
+    // signed out, moved, or never in: nothing of a box stays on this page
+    if (!["member", "asked", "joining", "failed", "update"].includes(s.at) && shown) leaveWorkspace();
+    // (and said beside the pill once it has lasted: looked at again then, whatever else happens meanwhile)
+    if (s.at === "member" && s.link !== "open" && !away) (away = Date.now(), setTimeout(status, BLIP + 50), setTimeout(status, LASTS + 50));
+    // (while nothing comes through, what the harness said last is not what the agents do now: nobody is shown working)
+    if ((s.at !== "member" || s.link !== "open") && (S.agents.length || S.live.size)) (S.agents = [], S.live.clear(), chat.live());
+    // (a gate is the whole screen: the island folds and the settings close under it, with whatever they said)
+    if (s.at !== "member" && s.at !== "loading") island.rest();
+    gate(s, session, wanted);
+    // (a question about a link that came with the name stands over the first screen for a moment: the name waits for it)
+    if (s.at !== "asked" && s.at !== "loading") wanted = "";
+    status();
+    syncSend();
+    chat.tick();
+    island.connection();
+    island.drawDevices();
+  },
+  open: async (c) => {
+    if (shown && (shown.boxId !== c.boxId || shown.me.id !== c.me.id)) leaveWorkspace();
+    // every device the list ever named, and who was let in or out when: read from the list itself
+    const notes: DeviceNote[] = [];
+    S.devices.clear();
+    S.me = c.me.id;
+    for (const e of c.entries.box) (await device(e, notes), boxSeq = e.seq);
+    lefts = notes.filter((n) => n.what === "left");
+    conv = Conversation.from(c.entries.chat, c.chat, notes);
+    shown = c;
+    away = 0;
+    note(""); // (what was said of a connection that was down is over: the words are still in the composer)
+    S.agents = c.agents;
+    S.live.clear();
+    chat.renderAll(true);
+    // (what was on its way and is in the records now has arrived: it is drawn there)
+    const kept = new Set(c.entries.chat.map((e) => e.body.type === "say" ? e.body.ref : undefined));
+    for (let i = outbox.length - 1; i >= 0; i--) if (kept.has(outbox[i].ref)) outbox.splice(i, 1);
+    chat.pending(outbox.map(shownOut));
+    // (and typing goes to the composer at once, where the screen is not one for fingers, whose keyboard would cover
+    // it: also a moment later, as the composer may still be hidden with the gate in the instant this comes)
+    const typing = () => document.activeElement === document.body && !matchMedia("(pointer: coarse)").matches && input.focus({ preventScroll: true });
+    typing();
+    setTimeout(typing, 120);
+    if (island.state === "open" || island.state === "screen") void c.watchScreen(true);
+    if (island.state === "open") island.open();
+    island.connection();
+    status();
+    syncSend();
+    void marks(c);
+    void island.refreshModel();
+  },
+  entry: (c, log, e) => {
+    if (c !== shown) return;
+    if (log === "box") return void (e.seq > boxSeq && (boxSeq = e.seq, work = work.then(() => listed(c, e))));
+    if (e.seq <= conv.last.seq) return; // (it was read with the rest)
+    // (your own words, on their way until now: the entry takes their place)
+    const ref = e.body.type === "say" && e.by.kind === "you" && e.by.device === S.me ? e.body.ref : undefined, sent = ref ? outbox.findIndex((m) => m.ref === ref) : -1;
+    if (sent >= 0) (outbox.splice(sent, 1), chat.pending(outbox.map(shownOut)));
+    const before = conv.turns.at(-1), was = conv.answering(), t = conv.add(e, c.chat);
+    // what an agent was saying is no longer being said once it is said, or once it was stopped
+    if (e.body.type === "say" && e.by.kind === "agent") (S.live.delete(e.by.name), island.refreshOpen());
+    else if (e.body.type === "stop") S.live.delete(e.body.target);
+    else if (e.body.type === "kept") void island.loadSecrets(); // (Settings lists what is kept, if open)
+    else if (e.body.type === "activity" && e.body.path) island.refreshOpen(e.body.path);
+    else if (e.body.type === "ended") island.refreshOpen();
+    // A replacement, a stop or a written reply can also close cards in earlier, queued turns.
+    const changed = new Set([before, was, conv.answering()]);
+    for (const a of c.chat.asks.values()) if (a.end?.seq === e.seq) changed.add(conv.cards.get(a.hash));
+    for (const x of changed) if (x && x !== t) chat.update(x, false);
+    chat.update(t);
+    status();
+  },
+  delta: (agent, text) => {
+    if (agent !== "lead" || !online()) return; // only the lead's words are shown as they come
+    // (kept from its beginning, up to a size no message has: what is being said is a preview, the message comes as an entry)
+    const all = (S.live.get(agent) ?? "") + text;
+    S.live.set(agent, all.length > LIVE_MAX ? all.slice(0, LIVE_MAX) : all);
+    frame ||= requestAnimationFrame(() => (frame = 0, chat.live()));
+  },
+  agents: (list) => {
+    // what an agent was saying is over when it stops working (not whenever a list comes that calls it idle)
+    for (const a of list) if (a.state !== "working" && working(S.agents, a.name)) S.live.delete(a.name);
+    S.agents = list;
+    chat.live();
+    status();
+    syncSend();
+  },
+  screen: (f) => island.frame(f),
+  refused: (text) => island.refused(text),
+  door: () => (status(), chat.tick(), island.drawDevices()),
+  changed: () => (status(), island.drawDevices()),
+  said: (text) => void (gateSays(text) || island.says(text) || note(text)),
+};
+const session: SessionLike = EXTENSION ? new RemoteSession(views) : new Session(views);
+
+// ---- after a setup by a note: the card that takes the six numbers the installer ended with (numbers.ts) ----
+const numbersBox = el(`<section class="lend in-app" id="numbers" hidden aria-live="polite"></section>`);
+$("composer").before(numbersBox);
+let matched = 0; // (a match is said for a moment before the card goes)
+function drawCheck(): void {
+  const how = session.rec?.how, check = how && "name" in how ? how.check : undefined;
+  if (session.stage.at !== "member" || (check !== "open" && Date.now() >= matched)) return void (numbersBox.hidden = true, html(numbersBox, ""));
+  if (!numbersBox.hidden) return; // (drawn: what is typed there stays)
+  numbersBox.hidden = false;
+  drawNumbers(numbersBox, {
+    check: async (text) => {
+      matched = Date.now() + 2500;
+      try {
+        const same = await session.checkNumbers(text);
+        if (same) setTimeout(drawCheck, 2600);
+        else matched = 0;
+        return same;
+      } catch (error) {
+        matched = 0;
+        throw error;
+      }
+    },
+    leave: (p) => session.forget(p),
+    close: () => void session.closeCheck().then(() => {
+      if (!matchMedia("(pointer: coarse)").matches && document.activeElement === document.body) input.focus({ preventScroll: true });
+    }).catch(() => note("Couldn’t dismiss the check. Please try again.")),
+  });
+}
+
+// ---- browser use (the extension only): the card that asks to lend this browser, and while it is lent, the line that says so ----
+const lendBox = el(`<section class="lend in-app" id="lend" hidden aria-live="polite"></section>`);
+if (session instanceof RemoteSession) {
+  const remote = session;
+  $("composer").before(lendBox); // (above the composer, where the conversation is: never under the pill or the lines beside it)
+  views.lend = () => drawLend(lendBox, remote.lending, { lend: (p, task) => remote.lend(p, task), call: (c) => remote.browser(c) });
+}
+/** The agent's name, as the person gave it: the background says it on the agent's tabs, and on the card. */
+const named = () => session instanceof RemoteSession && void session.browser("agentName", S.name).catch(() => {});
+let frame = 0;
+const LIVE_MAX = 1 << 20;
+
+/** A device let in or out, as the list says it: its name is remembered, and it is a line in the conversation. */
+async function device(e: Entry, notes: DeviceNote[]): Promise<void> {
+  const b = e.body, by = e.by.kind === "you" ? e.by.device : undefined;
+  if (b.type === "device.add") {
+    const id = await idOf(b.key);
+    S.devices.set(id, { name: b.name, at: e.at });
+    notes.push({ seq: e.seq, at: e.at, what: "joined", id, name: b.name, by });
+  } else if (b.type === "device.remove") notes.push({ seq: e.seq, at: e.at, what: "left", id: b.id, name: S.devices.get(b.id)?.name ?? "A device", by });
+}
+
+/** A new entry of the device list, on an open connection (the session kept it first). */
+async function listed(c: Shown, e: Entry): Promise<void> {
+  const notes: DeviceNote[] = [];
+  await device(e, notes);
+  if (c !== shown) return;
+  for (const n of notes) (n.what === "left" && lefts.push(n), chat.update(conv.note(n)));
+  chat.tick(notes.length > 0); // a decision, a window, a device that left: what cards and lines show may have changed
+  status();
+  await marks(c);
+}
+
+/** Every device's fingerprint: what it shows on its own screen, said in the list so that the two can be told apart. */
+async function marks(c: Shown): Promise<void> {
+  for (const d of c.roster.devices.values()) if (!prints.has(d.id)) prints.set(d.id, await fingerprint(d.key));
+  island.drawDevices();
+}
+
+// ---- the views ----
+const chat = new ChatView(() => conv, at, {
+  openFile: (path) => void island.openPath(path),
+  decide: (p, hash, run, minutes) => session.decide(p, hash, run, minutes),
+  revoke: (p, request) => session.revoke(p, request),
+  stop: (request) => live().stop(request),
+  answer: (question, picked) => live().answer(question, picked),
+  giveSecret: (p, request, value) => session.giveSecret(p, request, value),
+  // (the press on the agent's card: what the door says of it, where it does not take it, is said on the card)
+  useModel: async (p, ask) => {
+    const r = await session.model(p, { ask });
+    if (r.refused !== undefined) throw new Local(r.refused.replace(/\s+/g, " ").trim().slice(0, 400));
+    for (const ms of [4_000, 20_000, 65_000]) setTimeout(() => void island.loadSecrets(), ms);
+  },
+  preferences: () => island.openPreferences(),
+  device: (id) => island.showDevice(id),
+  model: () => openModel(),
+  retryTurn: (text) => send(text),
+  explain,
+});
+const island = new Island({
+  files: (op, path, text, rev, as, offset, len) => session.client?.files(op, path, text, rev, as, offset, len) ?? Promise.reject(new Local("Io is offline. Try again once it reconnects.")),
+  say: (text) => send(text),
+  draft: (task) => {
+    const prompt = task === "agent" ? "Bring in another agent to " : "Start a new project for ";
+    const prefix = task === "agent" ? "Bring in another agent to help with this." : "Start a new project for this.";
+    if (!input.value.trim()) input.value = prompt;
+    else if (input.value.startsWith("/") || hasLetNote(input.value)) {
+      note("Finish or clear this draft first.");
+      input.focus();
+      return;
+    } else if (!input.value.startsWith(prompt)) input.value = prefix + "\n\n" + input.value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  },
+  rename: (name) => {
+    S.name = name.replace(/\s+/g, " ").trim().slice(0, 24) || "Cora";
+    store.pref.set("name", S.name);
+    names();
+    named();
+  },
+  retry: () => session.wake(false),
+  connected: online,
+  gone: () => !online() && !!away && Date.now() - away > 30_000,
+  recent: () => conv.recent(),
+  discuss: (path) => {
+    // Treat paths as data, even if the name contains a newline or command.
+    input.value += `${input.value ? " " : "About "}${JSON.stringify(path)}${input.value ? " " : ", "}`;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+  },
+  watch: (on) => void session.client?.watchScreen(on),
+  input: (i) => void session.client?.screenInput(i),
+  stopLead: () => void session.client?.stop("lead").catch(() => {}),
+  boxId: () => shown?.boxId ?? "",
+  how: () => {
+    const how = session.rec?.how;
+    return !how ? "" : "name" in how ? addressOf(how.name) : `Joined by a link on ${day(how.link)}`;
+  },
+  devices: () => !shown ? [] : [...shown.roster.devices.values()].map((d) => {
+    // (one that was kept by a device that left is on its own: nobody that is in ever signed for it)
+    const by = d.by === undefined ? `Kept access when ${S.devices.get(d.kept ?? "")?.name ?? "a device"} signed out` : d.by === shown!.boxId ? "Paired on the computer running Io" : `Paired by ${shown!.roster.devices.get(d.by)?.name ?? "a device"}`;
+    const since = S.devices.get(d.id)?.at;
+    return { id: d.id, name: d.name, me: d.id === S.me, fp: prints.get(d.id) ?? "", from: since ? `${by} on ${day(since)}` : by };
+  }),
+  list: () => shown?.roster.after ?? "",
+  removal: (id) => shown && removal(shown.roster, S.me, id, shown.removal(id)),
+  unconfirmed: () => lefts.filter((n) => n.seq > session.confirmed).map((n) => n.name),
+  opened: () => {
+    // what a new device is given: the served page's own address with the link in its fragment, to be opened there;
+    // from the extension the link itself, to be pasted (a link is never opened as an address there)
+    const o = session.opened;
+    return o && { link: EXTENSION ? o.raw : `${location.origin}${location.pathname}#pair=${encodeURIComponent(o.raw)}`, until: o.until };
+  },
+  offer: (text) => (session.offer(text), session.stage.at === "asked"),
+  promised: () => session.promised,
+  numbers: () => {
+    const how = session.rec?.how;
+    return how && "name" in how ? how.check : undefined;
+  },
+  checkNumbers: (text) => session.checkNumbers(text),
+  letTarget: () => session.client ? letTarget(session.client.boxId) : undefined,
+  doorNow: () => session.doorNow(),
+  submitLetNote: (p, text) => session.submitLetNote(p, text),
+  remove: (p, id) => session.remove(p, id),
+  pair: (p) => session.pair(p),
+  forget: (p) => session.forget(p),
+  revoke: (p, request) => session.revoke(p, request),
+  secrets: () => session.secrets(),
+  forgetSecret: (p, name) => session.forgetSecret(p, name),
+  model: (p, q, shown) => session.model(p, q, shown),
+  lookModel: (q) => session.lookModel(q),
+  onModel: (m) => {
+    $("model-name").textContent = m && "own" in m ? m.name || "Your model" : m && "trial" in m ? "Trial model" : "Model";
+    $("choose-model").title = `Switch model (${$("model-name").textContent})`;
+    status();
+  },
+  explain,
+  status,
+});
+
+/** Everything on screen that carries the lead's name. */
+function names(): void {
+  $("chat").setAttribute("aria-label", `Your conversation with ${S.name}`);
+  island.box.setAttribute("aria-label", S.name);
+  $("input").setAttribute("aria-label", `Message ${S.name}`);
+  syncSend();
+  status();
+  chat.renderAll();
+  island.redraw();
+}
+
+/**
+ * The pill's line: the connection when there is none, then what needs you, then what Cora is doing. And beside the
+ * pill: what runs without asking right now, and the door's silence when it lasts.
+ */
+function status(): void {
+  drawCheck();
+  const now = at(), st = session.stage, link = st.at === "member" ? st.link : undefined, on = online();
+  const open = now ? windows(now.logs, now.now, now.confirmed) : [];
+  const needs = now && on ? conv.pending(now.logs, now.now, open).length + asking(now.logs.chat).length : 0;
+  // (a connection that went is said quietly at first: a blip, a laptop waking, shows nothing; after a few seconds the
+  // pill says it reconnects; one that lasts is said once, in the line beside the pill, with the way to try now)
+  const long = !!away && Date.now() - away >= BLIP, lasts = !!away && Date.now() - away >= LASTS;
+  // (where the connection stands, on the page itself: what its look keys on, and what a check reads)
+  $("app").dataset.link = st.at === "member" ? (on ? "open" : link === "open" ? "connecting" : link) : "";
+  // (a page that has shown nothing yet says at once that it connects: there is nothing else on it to look at)
+  const text = !link ? "" : (link === "connecting" || link === "away") ? (!shown ? "Connecting…" : long ? "Reconnecting…" : "") : link === "resting" ? "Io is open in another tab"
+    : link === "garbled" ? "Reconnecting…"
+    : needs ? "Needs you" : leadComing() ? "Getting ready…" : working(S.agents) ? busy(now?.now) : leadGone() ? "Starting again…" : "";
+  island.pill(text, needs, on);
+  document.title = st.at === "member" && needs ? `${S.name} needs you (Io)` : "Io";
+  const quiet = session.quiet();
+  const door = !on ? "" : session.client?.standing === "behind" && quiet > 20_000 ? "Syncing the latest changes…"
+    : quiet > 60_000 ? `No response from the computer running Io for ${Math.round(quiet / 60_000)} min` : "";
+  // (a connection that is down is dialed again by itself, at pauses that grow: the person can ask for a dial now)
+  // (and what the person can do: start Io at its computer, or, after bringing the name to a new one, open a link from
+  // there, which asks before it moves this browser)
+  const down = link === "away" && lasts ? "Can’t connect to Io. Check that the computer running Io is online." : link === "garbled" && lasts ? "Io couldn’t read the latest changes. Reconnecting…" : "";
+  island.lines(open, (t) => hhmm(Date.now() + t - (now?.now ?? Date.now())), door, on, down);
+  island.atWork(on ? atWork(now?.now) : []);
+  hello(link, on);
+}
+
+/**
+ * The pill while Cora works: for how long ("Working for 4 min"); who works with her is in the agents panel, and what she
+ * does step by step inside her reply.
+ */
+function busy(now = Date.now()): string {
+  const t = conv.answering(), long = t ? span(now - t.first.at) : "";
+  return long ? `Working for ${long}` : "Working";
+}
+
+/** A while, as a person says it: nothing under a minute, then minutes, then hours and minutes. */
+function span(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? "" : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
+}
+
+/** Who is at work now, by name, and on what (the last step each took in the turn under way): for the agents panel. */
+function atWork(now = Date.now()): { name: string; doing: string; since?: string }[] {
+  const t = conv.answering();
+  return S.agents.filter((a) => a.state === "working" && !a.coming).map((a) => {
+    const theirs = t?.steps.filter((s) => s.agent === a.name) ?? [], step = theirs.findLast((s) => s.state === "running") ?? theirs.at(-1);
+    const lead = a.name === "lead", since = lead && t ? span(now - t.first.at) : "";
+    return { name: lead ? S.name : a.name.split("/").pop() || a.name, doing: step?.text ?? (lead ? "Thinking it through" : "Working"), ...(since ? { since: `for ${since}` } : {}) };
+  }).sort((x, y) => Number(y.name === S.name) - Number(x.name === S.name));
+}
+
+// Starters are editable drafts. A draft or attachment of the person's own takes precedence.
+let helloDrawn = "";
+const STARTERS = [
+  [ICON.project, "Start a project", "Start a new project for "],
+  [ICON.research, "Research a topic", "Research both sides and give me a short brief with sources on "],
+  [ICON.watch, "Track a webpage", "Watch this web page and tell me when it changes: "],
+];
+function hello(link: string | undefined, on: boolean): void {
+  const h = $("hello"), chat = $("chat"), starters = $("starters");
+  const said = conv.turns.some((t) => t.you || t.steps.length || t.items.some((i) => i.kind !== "device" || i.note.id !== S.me || i.note.what !== "joined")) || outbox.length > 0;
+  const show = session.stage.at === "member" && !said && link !== "resting";
+  const state = !show ? "" : !on ? "connecting" : leadComing() ? "coming" : "here";
+  if (`${state}:${S.name}` === helloDrawn) return;
+  helloDrawn = `${state}:${S.name}`;
+  h.hidden = !state;
+  chat.classList.toggle("welcome", !!state && on);
+  $("find-toggle").hidden = !said;
+  starters.hidden = !state || !on;
+  // Keep the optional invitation after the welcome actions. In conversation
+  // the dock reserves space for it above the composer.
+  if (!starters.hidden && numbersBox.parentElement !== chat) starters.after(numbersBox);
+  if (starters.hidden && numbersBox.parentElement === chat) $("composer").before(numbersBox);
+  if (!state) return html(h, "");
+  if (!on) return html(h, `<div class="hello-card" data-state="connecting"><p>Connecting to Io…</p></div>`);
+  html(h, `<div class="hello-card" data-state="${state}"><h2>What shall we work on?</h2><p>I’m ${esc(S.name)}, your agent. I have my own virtual computer and browser inside Io.</p></div>`);
+  html(starters, STARTERS.map(([icon, label, text]) => `<button type="button" data-try="${esc(text)}">${icon}${label}</button>`).join(""));
+  for (const b of starters.querySelectorAll<HTMLElement>("[data-try]")) {
+    b.addEventListener("click", () => {
+      if (input.value || attached.length) return;
+      input.value = b.dataset.try ?? "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+  }
+}
+
+/**
+ * Where a new endpoint is connected (the picker or a failed model card): Settings with
+ * the model's switcher open, the keyboard in its first field. Nothing is signed by opening it: Use is the press.
+ */
+function openModel(): void {
+  island.switchModel();
+  setTimeout(() => {
+    const at = $("settings");
+    (at.querySelector<HTMLElement>("#s-model input") ?? at.querySelector<HTMLElement>("#s-model button"))?.focus({ preventScroll: true });
+  }, 60);
+}
+
+// ---- the composer: say, and attach; while Cora works, its button stops her ----
+const input = $<HTMLTextAreaElement>("input"), sendBtn = $<HTMLButtonElement>("send"), chips = $("chips"), fileIn = $<HTMLInputElement>("file");
+type File_ = { id: string; name: string; size: number; text?: string; bytes?: Uint8Array; thumb?: string };
+let reading = 0;
+let attached: File_[] = []; // files picked, dropped or pasted, not yet anywhere but here
+
+/** Something that did not go through, said where it was asked: above the composer, until the next try. */
+function note(text: string): void {
+  const n = $("c-note");
+  n.textContent = text;
+  n.hidden = !text;
+}
+
+const leadGone = () => S.agents.some((a) => a.name === "lead" && a.state === "gone");
+// (it is being set up, started or connected, SPEC §13: what is written waits for it, and there is nothing of it to stop)
+const leadComing = () => S.agents.some((a) => a.name === "lead" && a.coming === true);
+
+function syncSend(): void {
+  const on = online(), has = !!input.value.trim() || attached.length > 0, stops = on && working(S.agents) && !leadComing() && !has;
+  $("chat").classList.toggle("draft", !!input.value || attached.length > 0);
+  html(sendBtn, stops ? ICON.stop : ICON.up);
+  sendBtn.classList.toggle("stop", stops);
+  sendBtn.setAttribute("aria-label", stops ? `Stop ${S.name}` : "Send");
+  sendBtn.disabled = !!reading || !on || (!stops && !has);
+  const st = session.stage;
+  // (one place says where Cora is, the pill: the composer invites, and what is written waits for her. Only before
+  // anything of the workspace was ever on this page does it say that it connects)
+  input.placeholder = on || shown || (st.at === "member" && st.link !== "connecting") ? `Message ${S.name}` : "Connecting…";
+  // (offline, the words can still be written; they are sent once the connection is back, by a press as always)
+  sendBtn.title = !on && st.at === "member" && st.link !== "connecting" ? "You can send this when Io reconnects" : "";
+}
+
+
+/**
+ * What is said leaves the composer at once and shows at the end of the conversation, on its way, until the records
+ * have it; the composer is free for the next thing meanwhile. Messages go one after the other, in their order, each
+ * with a mark of this browser's own, so that one sent again after a lost connection is said once. One that does not
+ * go through comes back to the composer with whatever was to follow it, and why is said there; sent again as it
+ * was, it carries the same mark (and the files it had taken along are not taken again).
+ */
+interface Out {
+  ref: string;
+  text: string;
+  files: File_[];
+  said?: string; // the words as they are sent, with where each file went (once the files are there)
+  slow?: boolean; // it is taking a while
+  sent?: boolean; // the box has it (its entry may still be on its way)
+}
+const outbox: Out[] = [];
+const retry = new Map<string, { ref: string; said?: string }>(); // what came back, by its words and files
+let draining = false, visit = 0;
+
+// Reconnecting to the same workspace keeps the draft. Leaving it discards all
+// pending local work, including any file reads that finish after the switch.
+function leaveWorkspace(): void {
+  visit++;
+  shown = undefined;
+  conv = new Conversation();
+  boxSeq = -1;
+  lefts = [];
+  prints.clear();
+  S.devices.clear();
+  outbox.length = 0;
+  retry.clear();
+  menu.close();
+  modelPicker.reset();
+  island.reset();
+  $("model-name").textContent = "Model";
+  $("choose-model").title = "Switch model";
+  input.value = fileIn.value = "";
+  attached = [];
+  drawChips();
+  note("");
+  grow();
+  chat.pending([]);
+  chat.renderAll();
+}
+
+const mark = () => crypto.randomUUID().replaceAll("-", "");
+// A rejected message may be retried with its previous upload paths only while the same chips remain.
+// Picking a replacement creates a new ID, even for a file with the same name and size.
+const keyOf = (text: string, files: File_[]) => JSON.stringify([text, ...files.map((f) => f.id)]);
+
+/** Says something (the island's way of saying as well): it goes as the next message. */
+function send(text: string, files: File_[] = []): void {
+  if (hasLetNote(text)) return void island.reviewLetNote(text);
+  if (files.some((file) => hasLetNote(file.name) || (file.text !== undefined && hasLetNote(file.text)))) {
+    note("Use Add a device to review an enrollment note.");
+    return;
+  }
+  const key = keyOf(text, files), again = retry.get(key);
+  retry.delete(key);
+  outbox.push({ ref: again?.ref ?? mark(), text, files, said: again?.said });
+  note("");
+  chat.pending(outbox.map(shownOut));
+  status();
+  chat.toEnd();
+  void drain();
+}
+const shownOut = (m: Out) => ({ text: m.said ?? [m.text, ...m.files.map((f) => `Attached: ${f.name}`)].filter(Boolean).join("\n\n"), slow: m.slow });
+
+async function drain(): Promise<void> {
+  if (draining) return;
+  draining = true;
+  for (let m = outbox.find((x) => !x.sent); m; m = outbox.find((x) => !x.sent)) {
+    const here = visit, out = m, slow = setTimeout(() => (out.slow = true, chat.pending(outbox.map(shownOut))), 900);
+    let step = "say";
+    try {
+      if (m.said === undefined) {
+        step = "attach";
+        const paths: string[] = [];
+        for (const f of m.files) {
+          paths.push(await upload(f, here));
+          if (visit !== here) break;
+        }
+        if (visit !== here) continue;
+        m.said = `${m.text}${m.text && paths.length ? "\n\n" : ""}${paths.map((p) => `Attached: \`${p}\``).join("\n")}`;
+        step = "say";
+      }
+      await live().say(m.said, undefined, undefined, m.ref);
+      m.sent = true;
+    } catch (e) {
+      if (visit !== here || !outbox.includes(m)) continue;
+      // not said: this and what was to follow it go back to the composer, in their order, before what is typed there now
+      const back = outbox.splice(outbox.indexOf(m));
+      for (const b of back) retry.set(keyOf(b.text, b.files), { ref: b.ref, said: b.said });
+      input.value = [...back.map((b) => b.text), input.value.trim()].filter(Boolean).join("\n\n");
+      attached = [...back.flatMap((b) => b.files), ...attached];
+      drawChips();
+      grow();
+      note(`${step === "attach" ? "Couldn't attach it." : "Not sent."} ${explain(e)}`);
+    } finally {
+      clearTimeout(slow);
+    }
+    chat.pending(outbox.map(shownOut));
+    status();
+  }
+  draining = false;
+}
+
+const UPLOAD_CHUNK = 1 << 20;
+const UPLOAD_MAX_BYTES = 100 << 20;
+const CHIP_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
+const formatChipSize = (n: number): string =>
+  n < 1024 ? `${Math.round(n)} B` : n < 1 << 20 ? `${Math.round(n / 1024)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;
+function bytesToBase64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/**
+ * A picked file goes to the sandbox when its message is sent, not when it is picked: one taken back was never there.
+ * Under a name of its own: the files service never writes over something it did not read. A long name is cut in its
+ * middle, so that it keeps its ending (the kind of file it is). Supports both text files and arbitrary binaries/images.
+ */
+async function upload(f: File_, here: number): Promise<string> {
+  const clean = f.name.replace(/[\\/\0]/g, "_") || "file", ext = clean.match(/\.[^.]{1,16}$/)?.[0] ?? "";
+  const safe = clean.length <= 120 ? clean : clean.slice(0, 120 - ext.length) + ext;
+  for (let n = 0;; n++) {
+    const path = `/work/uploads/${n ? safe.replace(/(\.[^.]*)?$/, `-${crypto.randomUUID().slice(0, 6)}$1`) : safe}`;
+    try {
+      if (f.text !== undefined) {
+        await live().files("write", path, f.text, "");
+        return path;
+      }
+      const bytes = f.bytes ?? new Uint8Array(0);
+      let offset = 0, rev = "";
+      do {
+        const end = Math.min(bytes.length, offset + UPLOAD_CHUNK);
+        const isFinal = end >= bytes.length;
+        const revArg = offset === 0 ? (isFinal ? "final" : "") : (isFinal ? `${rev}:final` : rev);
+        const res = await live().files("put", path, bytesToBase64(bytes.subarray(offset, end)), revArg, undefined, offset) as { rev: string };
+        if (visit !== here) throw new Local("Workspace changed.");
+        rev = res.rev;
+        offset = end;
+        if (bytes.length > UPLOAD_CHUNK && !isFinal) note(`Uploading ${f.name}… ${formatChipSize(offset)} / ${formatChipSize(bytes.length)}`);
+      } while (offset < bytes.length);
+      note("");
+      return path;
+    } catch (e) {
+      if (visit !== here || n >= 3 || !/changed since/.test((e as Error).message)) throw e;
+    }
+  }
+}
+
+const grow = () => {
+  input.style.height = "auto";
+  input.style.height = `${Math.min(132, input.scrollHeight)}px`;
+  syncSend();
+};
+const finishDraft = "Finish or clear your draft before using this command.";
+input.addEventListener("input", () => {
+  if ($("c-note").textContent === finishDraft) note("");
+  grow();
+});
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) (e.preventDefault(), $<HTMLFormElement>("composer").requestSubmit());
+});
+$("composer").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (reading) return;
+  const text = input.value.trim(), files = attached;
+  if (!text && !files.length) {
+    // (an empty composer sends nothing: only its button stops Cora, never an Enter)
+    if ((e as SubmitEvent).submitter === sendBtn && sendBtn.classList.contains("stop") && online()) stopLead();
+    return;
+  }
+  // (a command typed whole: one that acts here sends nothing; /goal waits for what the goal is)
+  if (hasLetNote(text)) {
+    input.value = "";
+    grow();
+    void island.reviewLetNote(text);
+    return;
+  }
+  const c = parse(text);
+  if (!online() && (!c || c.cmd.sent)) {
+    note("Your draft is here. Send it when Io reconnects.");
+    return;
+  }
+  // Local commands must never send a waiting attachment. Ordinary paths (including absolute paths)
+  // remain message text, and a goal or plan can include files.
+  if (c && (!c.cmd.sent || (!c.rest && c.cmd.name !== "plan"))) return command(c.cmd, c.rest);
+  menu.close();
+  modelPicker.close();
+  input.value = "";
+  attached = [];
+  drawChips();
+  grow();
+  send(text, files);
+  input.focus();
+});
+
+/** The Stop button's own stop (signed by the session as always): of the lead, and so of everything it runs. */
+function stopLead(): void {
+  void session.client?.stop("lead").catch(() => {});
+}
+
+/**
+ * A command picked in the menu, or typed whole. /clear and /compact are said to Cora at once, as the person's message;
+ * /goal waits in the composer for what the goal is; /model opens the inline model picker; /stop and /help act here.
+ */
+function command(c: Command, rest = "", toolbar = false): void {
+  // A click in the command list must not silently replace an unrelated draft.
+  if (reading) return;
+  const draft = toolbar && input.value;
+  if ($("c-note").textContent === finishDraft) note("");
+  menu.close();
+  if (c.name === "settings") {
+    if (!draft && !rest) (input.value = "", grow());
+    return island.openPreferences();
+  }
+  if (c.sent && !online()) return note("Use this command when Io reconnects.");
+  if (draft || (attached.length && c.sent && !c.takes)) {
+    if (c.name === "model") return void modelPicker.open("", true);
+    if (c.name === "help") return menu.showAll();
+    if (c.name === "goal" || c.name === "plan") {
+      input.value = `/${c.name} ${input.value}`;
+      input.focus();
+      return grow();
+    }
+    if (c.name === "stop" && online() && working(S.agents)) return stopLead();
+    return note(finishDraft);
+  }
+  const clear = () => (input.value = "", grow());
+  note("");
+  if (c.name === "goal" || c.name === "plan") {
+    input.value = `/${c.name} `;
+    grow();
+    input.focus();
+    return input.setSelectionRange(input.value.length, input.value.length);
+  }
+  if (c.sent) return void (clear(), send(`/${c.name}`), input.focus());
+  if (c.name === "model") {
+    if (rest && modelPicker.focusMatch(rest)) return;
+    if (!rest) (input.value = "", grow());
+    void modelPicker.open(rest);
+    return;
+  }
+  if (c.name === "help") return void (clear(), input.focus(), menu.showAll());
+  // (/stop: what the Stop button does, when there is something to stop)
+  clear();
+  if (online() && working(S.agents) && !leadComing()) stopLead();
+  else {
+    const idle = `${S.name} isn't working on anything.`;
+    note(idle);
+    setTimeout(() => $("c-note").textContent === idle && note(""), 2500);
+  }
+  input.focus();
+}
+const menu = new CommandMenu(input, $("composer"), (c, toolbar) => command(c, "", toolbar));
+const modelPicker = new ModelPicker(input, $("composer"), {
+  connected: online,
+  current: () => island.modelNow(),
+  secrets: () => session.secrets(),
+  lookModel: (q) => session.lookModel(q),
+  model: (p, q, shown) => session.model(p, q, shown),
+  openPreferences: () => openModel(),
+  explain,
+  note,
+  onSwitched: () => {
+    void island.refreshModel();
+    for (const ms of [4_000, 20_000, 65_000]) setTimeout(() => void island.refreshModel(), ms);
+  },
+});
+
+// The same menus work above the docked composer and the welcome field. A short
+// viewport gets a scrollable list, with the selected row always visible.
+function fitMenus(): void {
+  const form = $("composer"), room = form.getBoundingClientRect().top - $("ihead").getBoundingClientRect().bottom;
+  form.style.setProperty("--menu-space", `${Math.max(56, room - 18)}px`);
+}
+let dockWidth = 0;
+new ResizeObserver(([entry]) => {
+  // A rotation or a sidebar opening can rewrap the draft without an input event.
+  if (dockWidth !== entry.contentRect.width) {
+    dockWidth = entry.contentRect.width;
+    grow();
+  }
+  // When the keyboard leaves room for one line, keep an end caret on that line.
+  if (input.selectionStart === input.value.length) input.scrollTop = input.scrollHeight;
+  fitMenus();
+}).observe($("dock"));
+new MutationObserver(fitMenus).observe($("chat"), { attributes: true, attributeFilter: ["class"] });
+// Some phone keyboards resize only the visible portion of the page. Keep
+// pinch zoom native and move the whole app together while a keyboard is up.
+function fitViewport(): void {
+  const view = visualViewport, app = $("app");
+  const covered = view && view.scale === 1 && view.height + 80 < innerHeight;
+  app.style.setProperty("--view-height", covered ? `${view.height}px` : "");
+  app.style.setProperty("--view-top", covered ? `${view.offsetTop}px` : "");
+  app.classList.toggle("short", !!covered && view.height < 575);
+  $("composer").classList.toggle("compact", (covered ? view.height : innerHeight) <= 410);
+  island.layout();
+  fitMenus();
+  // A change in the visual viewport can shrink just the textarea without resizing the dock.
+  if (input.selectionStart === input.value.length) input.scrollTop = input.scrollHeight;
+}
+visualViewport?.addEventListener("resize", fitViewport);
+visualViewport?.addEventListener("scroll", fitViewport);
+addEventListener("resize", fitViewport);
+fitViewport();
+initFind();
+$("command-toggle").addEventListener("click", () => {
+  modelPicker.close();
+  input.focus();
+  if (menu.open) menu.close();
+  else menu.showAll();
+});
+$("choose-model").addEventListener("click", () => {
+  menu.close();
+  if (modelPicker.openState) return modelPicker.close();
+  void modelPicker.open("", true);
+});
+
+/** Any file picked, dropped or pasted (text, images, PDFs, archives, up to 100 MB): attached to the next message. */
+async function attach(files: Iterable<File>): Promise<void> {
+  const here = visit;
+  reading++;
+  syncSend();
+  note("Reading attachments…");
+  try {
+    await readFiles(files, here);
+  } catch {
+    if (visit === here) note("Couldn't read an attachment. Check the files before sending.");
+  } finally {
+    reading--;
+    if (!reading && $("c-note").textContent === "Reading attachments…") note("");
+    drawChips();
+    syncSend();
+    if (visit === here && !$("chat").inert && $("gate").hidden) input.focus({ preventScroll: true });
+  }
+}
+
+async function readFiles(files: Iterable<File>, here: number): Promise<void> {
+  for (const f of files) {
+    const mime = f.type || "";
+    const defaultExt = mime.startsWith("image/") ? `.${mime.slice(6).replace(/[^a-z0-9]/gi, "").replace("jpeg", "jpg") || "png"}` : ".txt";
+    const name = f.name || (mime.startsWith("image/") ? `screenshot${defaultExt}` : "pasted.txt");
+    if (f.size > UPLOAD_MAX_BYTES) {
+      note(`${name} is over 100 MB.`);
+      continue;
+    }
+    if (hasLetNote(name)) {
+      note("Use Add a device to review an enrollment note.");
+      continue;
+    }
+    const buf = new Uint8Array(await f.arrayBuffer());
+    if (visit !== here) return;
+    const isImage = mime.startsWith("image/") || /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|heic)$/i.test(name);
+    if (!isImage && buf.length <= 4 << 20 && !buf.includes(0)) {
+      try {
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
+        if (hasLetNote(text)) {
+          note("Use Add a device to review an enrollment note.");
+          continue;
+        }
+        attached.push({ id: mark(), name, size: buf.length, text });
+        continue;
+      } catch { /* binary file: keep raw bytes */ }
+    }
+    const thumb = CHIP_IMAGE_TYPES.has(mime) && buf.length <= 4 << 20
+      ? `data:${mime};base64,${bytesToBase64(buf)}`
+      : undefined;
+    attached.push({ id: mark(), name, size: buf.length, bytes: buf, thumb });
+  }
+}
+function drawChips(): void {
+  html(
+    chips,
+    attached.map((f, i) =>
+      `<span class="chip${f.thumb ? " has-img" : ""}">${
+        f.thumb ? `<img class="chip-img" alt="" src="${esc(f.thumb)}">` : ICON.clip
+      }<span class="chip-n">${esc(f.name)}</span>${f.size > 0 ? `<span class="chip-sz">${esc(formatChipSize(f.size))}</span>` : ""}<button type="button" class="chip-x" data-i="${i}" aria-label="Remove ${esc(f.name)}">${ICON.x}</button></span>`
+    ).join(""),
+  );
+}
+chips.addEventListener("click", (e) => {
+  const x = (e.target as HTMLElement).closest<HTMLElement>(".chip-x");
+  if (!x) return;
+  attached.splice(Number(x.dataset.i), 1);
+  drawChips();
+  syncSend();
+  input.focus();
+});
+$("attach").addEventListener("click", () => fileIn.click());
+fileIn.multiple = true;
+fileIn.addEventListener("change", () => {
+  const files = [...fileIn.files ?? []];
+  fileIn.value = "";
+  void attach(files);
+});
+// A file dragged onto the page is attached (or uploaded straight into an open project folder if dropped on the Island).
+const dragged = (e: DragEvent) => [...e.dataTransfer?.types ?? []].includes("Files");
+let dragDepth = 0;
+const setDrop = (on: boolean, onIsland = false) => {
+  if (on && onIsland) island.box.dataset.drop = `Upload to ${island.currentFolder()}`;
+  $("composer").classList.toggle("dropping", on && !onIsland);
+  island.box.classList.toggle("dropping", on && onIsland);
+};
+addEventListener("dragenter", (e) => {
+  if (!dragged(e) || !online() || !$("gate").hidden || !island.settings.hidden) return;
+  dragDepth++;
+  const onIsland = island.box.contains(e.target as Node) && !!island.currentFolder();
+  setDrop(true, onIsland);
+});
+addEventListener("dragleave", (e) => {
+  if (!dragged(e)) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) setDrop(false);
+});
+addEventListener("dragover", (e) => {
+  if (!dragged(e)) return;
+  e.preventDefault();
+  const ok = online() && $("gate").hidden && island.settings.hidden;
+  e.dataTransfer!.dropEffect = ok ? "copy" : "none";
+  if (ok) {
+    const onIsland = island.box.contains(e.target as Node) && !!island.currentFolder();
+    setDrop(true, onIsland);
+  }
+});
+addEventListener("drop", (e) => {
+  if (!dragged(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  setDrop(false);
+  if (!online() || !$("gate").hidden || !island.settings.hidden) return;
+  const files = [...e.dataTransfer!.files];
+  if (!files.length) return;
+  const folder = island.box.contains(e.target as Node) ? island.currentFolder() : undefined;
+  if (folder) void island.uploadFilesTo(folder, files);
+  else void attach(files);
+});
+input.addEventListener("paste", (e) => {
+  const text = e.clipboardData?.getData("text/plain") ?? "";
+  if (hasLetNote(text)) {
+    e.preventDefault();
+    void island.reviewLetNote(text);
+    return;
+  }
+  const files = [...e.clipboardData?.files ?? []];
+  if (!files.length && e.clipboardData?.items) {
+    for (const item of e.clipboardData.items) {
+      if (item.kind === "file") {
+        const f = item.getAsFile();
+        if (f) files.push(f);
+      }
+    }
+  }
+  if (files.length) (e.preventDefault(), void attach(files));
+});
+
+
+/**
+ * The name someone picked on the homepage: the one thing taken from the page's own address (in the extension, the
+ * background put it there from the web address the browser reported). Since anyone can open the page at an address,
+ * the name only fills the field. The address is cleared of it, and the extension's page of whatever else it held,
+ * unread (the page the lab serves keeps its fragment, which is its pairing link: below).
+ */
+function wantedName(): string {
+  const name = nameIn(location.search);
+  if (location.search || (EXTENSION && location.hash)) history.replaceState(null, "", location.pathname + (EXTENSION ? "" : location.hash));
+  return name;
+}
+
+// ---- start ----
+S.name = store.pref.get("name") || "Cora";
+initAppearance();
+names();
+grow();
+/** A pairing link in the address: taken out of it at once, and put to the person as a question. */
+function linked(): void {
+  if (!location.hash.startsWith("#pair=")) return;
+  const pair = location.hash;
+  history.replaceState(null, "", location.pathname);
+  session.offer(pair);
+}
+// (the extension's page takes no link from its address, at its start or later: one is pasted into it)
+if (EXTENSION) {
+  void session.load().then(named);
+  setTimeout(() => {
+    if (session.stage.at !== "loading") return;
+    const g = $("gate");
+    html(g, `<div class="g-card" role="status"><h1>Io is taking longer to start</h1><p>If you just updated Io, restart your browser and open Io again. Keep the extension installed to preserve your keys.</p></div>`);
+    $("app").classList.add("gated");
+    g.hidden = false;
+  }, 6000);
+} else {
+  void session.load().then(linked);
+  // a pairing link opened in a tab that already shows Io changes only the address's #: it counts all the same
+  addEventListener("hashchange", linked);
+}
+document.fonts?.ready.then(() => (chat.drawTear(), island.layout()));
+// Time passes: a window closes, a yes grows too old, a request a window covers is not started. What depends on it is
+// drawn again every few seconds. (Where this device stands with the door, the client keeps current by itself.)
+setInterval(() => shown && (chat.tick(), status()), 5000);
+// back from sleep, or back on a network: the connection this page had may be gone without a word, and a dial that
+// waits need not. A tab that another one replaced dials again when the person uses it.
+addEventListener("online", () => session.wake(false));
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && (session.wake(false), session.wake(true)));
+for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, () => session.wake(true), true);

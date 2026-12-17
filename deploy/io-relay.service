@@ -1,0 +1,30 @@
+# The relay, on any server. NAME is the relay's own name, as it stands in the address boxes and devices use
+# (relay.example.org, or relay.example.org:8443): boxes sign it, and a request for any other name is refused.
+# Behind a proxy (which is where TLS ends): listen on 127.0.0.1, have the proxy pass the Host header on as it came,
+# and add the one header that says who is calling: --trust-proxy cf (Cloudflare's), or --trust-proxy xff (the last
+# address of x-forwarded-for, the one the proxy itself wrote).
+# With the names service and Io's installer as well (a service, SPEC §17): a folder for the names, the folder of Io's
+# package (install.sh and io.tgz, as deploy/relay-cf/build-package.sh makes them), a folder of its own where every
+# installer and package it has served stays by its SHA-256 (it adds its own there when it starts, SPEC §8), and the
+# hashes its deployment retired, a file of the list alone (deno run --allow-read deploy/deployment.ts retired > it).
+# The relay's state is in StateDirectory (/var/lib/io-relay); ExecStart then is:
+#   exec "$DENO" run --quiet --allow-net=0.0.0.0:$PORT --allow-read=/var/lib/io-relay,$IO_SRC/deploy/relay-cf,/etc/io-relay
+#     --allow-write=/var/lib/io-relay "$IO_SRC/src/main.ts" relay --host 0.0.0.0 --port $PORT --name "$NAME"
+#     --names /var/lib/io-relay/names --package "$IO_SRC/deploy/relay-cf" --releases /var/lib/io-relay/releases
+#     --retired /etc/io-relay/retired.json
+# A hash retired (deploy/retire.sh) is applied by writing that file anew and starting the relay again.
+[Unit]
+Description=Io relay
+
+[Service]
+Environment=DENO=/usr/local/bin/deno IO_SRC=/opt/io-claude PORT=7780 NAME=relay.example.org
+ExecStart=/bin/sh -c 'exec "$DENO" run --quiet --allow-net=0.0.0.0:$PORT "$IO_SRC/src/main.ts" relay --host 0.0.0.0 --port $PORT --name "$NAME"'
+Restart=always
+RestartSec=2
+DynamicUser=yes
+StateDirectory=io-relay
+# a descriptor for every socket: well above the 4,096 the relay holds at once unless it is told otherwise
+LimitNOFILE=16384
+
+[Install]
+WantedBy=multi-user.target

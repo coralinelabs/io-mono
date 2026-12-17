@@ -1,0 +1,26 @@
+{
+  "about": "An operator that does not exist: what the tests and the browser labs build for, so that nothing they hold could only be true of one real service.",
+  "domain": "io.example",
+  "org": "lab.example",
+  "reserved": ["example-lab"],
+  "harness": "echo",
+  "extension": { "gecko": "io@io.example" },
+  "moved": { "/old": "/app/", "/old/": "/" },
+  "trial": {
+    "about": "The model this operator lends every new box (SPEC §18): an origin whose seed nobody keeps.",
+    "model": "example-model-1",
+    "context": 32768,
+    "answer": 8192,
+    "tokens": 100000,
+    "minute": 10,
+    "atOnce": 2,
+    "all": 1000000,
+    "days": 14,
+    "origins": ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"]
+  },
+  "cloudflare": {
+    "zones": ["io.example", "lab.example"],
+    "relay": { "worker": "example-relay", "routes": ["io.example/relay/*"] },
+    "site": { "worker": "example-web", "routes": ["io.example/*", "*.io.example/*", "lab.example/*"] }
+  }
+}

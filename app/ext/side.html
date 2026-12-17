@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" class="side">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The menu under the toolbar button, and the side panel: glances of what the background holds (app/src/side.ts). Only
+     their own script and styles run or apply, and markup reaches them through one place only (app/src/page.ts). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types io">
+<title>Io</title>
+<link rel="stylesheet" href="app.css">
+<script src="side.js" defer blocking="render"></script>
+</head>
+<body class="side">
+<header class="side-head"><img src="icons/32.png" alt="" width="20" height="20"><b>Io</b><span id="where" class="side-where"></span></header>
+<nav class="side-nav"><button type="button" id="open">Open Io</button><button type="button" id="side" class="side-beside" aria-label="Open side panel" title="Open side panel"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="4" width="14.4" height="12" rx="2.2"/><path d="M12.2 4v12"/></svg></button></nav>
+<p id="starting" class="side-starting" role="status" hidden>Io is taking longer to start. If you just updated Io, restart your browser and open Io again. Keep the extension installed to preserve your keys.</p>
+<section id="lend" class="lend" hidden></section>
+</body>
+</html>

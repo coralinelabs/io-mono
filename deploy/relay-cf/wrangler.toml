@@ -1,0 +1,63 @@
+# The relay (see worker.ts), as far as it is the same for whoever runs it. The Worker's name, its routes
+# (<domain>/relay/*) and its variables are its deployment's: deploy/relay-cf/deploy.sh puts them around this file
+# (deploy/deployment.ts), and deploys what that makes. This file alone names no Worker.
+main = "worker.ts"
+compatibility_date = "2026-09-01"
+# (a request's signal aborts when its caller goes away, the Worker's and its objects': the trial model stops asking its
+# model then, SPEC §18)
+compatibility_flags = ["enable_request_signal"]
+workers_dev = false
+
+[[durable_objects.bindings]]
+name = "BOXES"
+class_name = "BoxRelay"
+
+[[durable_objects.bindings]]
+name = "NAMES"
+class_name = "NameRecord"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BoxRelay"]
+
+[[durable_objects.bindings]]
+name = "SOURCES"
+class_name = "SourceLimit"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["NameRecord"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["SourceLimit"]
+
+# the trial model, where the deployment lends one (SPEC §18): one object, by one name
+[[durable_objects.bindings]]
+name = "TRIALS"
+class_name = "TrialModel"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["TrialModel"]
+
+# every installer and package the service has served, by its SHA-256 (SPEC §8): one object, by one name
+[[durable_objects.bindings]]
+name = "RELEASES"
+class_name = "Releases"
+
+[[migrations]]
+tag = "v5"
+new_sqlite_classes = ["Releases"]
+
+# Io's installer (text) and package (bytes), imported by worker.ts; io.tgz is built by build-package.sh (and the list
+# of retired hashes, retired.json, is written by deploy.sh from the deployment's file)
+[[rules]]
+type = "Text"
+globs = ["**/*.sh"]
+fallthrough = true
+
+[[rules]]
+type = "Data"
+globs = ["**/*.tgz"]
+fallthrough = true

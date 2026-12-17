@@ -1,0 +1,89 @@
+<!--
+title: Privacy · Io
+description: What Io stores on your devices, what our relay and names service see, and what goes to the model.
+-->
+<div class="doc-page with-toc wrap"><article class="prose">
+  <h1>Privacy</h1>
+  <p class="lede">In the app, your computer keeps your conversation and files. Your devices hold their private keys. The model you use can read what Cora sends it.</p>
+
+  <h2 id="homepage-questions">Homepage prompts</h2>
+  <p>In this pre-alpha preview, we run Qwen4-35B-A3B on our own hardware. It answers from Io’s public guide and the example on the page. It can make mistakes.</p>
+  <p>With each prompt, this tab sends the scene name, day or night setting and the sample palette’s six colors when available. This lets Cora answer questions about the example. The chat can’t see your screen, files or the name you enter in the claim box.</p>
+  <p>Each chat lasts four prompts. For follow-ups, this tab sends an encrypted copy of the earlier exchanges in that chat. Our service decrypts them to answer you. Long messages may be shortened. After the fourth reply, sending another prompt clears the conversation and starts a new one.</p>
+  <p>Choose New chat or reload to clear context sooner. It also expires after 30 minutes of inactivity or if the service restarts. Clearing context doesn’t delete the separate abuse prevention records below.</p>
+  <p><strong>This is the only place we save the full text of your input to train our abuse classifier.</strong> We keep each prompt encrypted for up to 30 days, then delete it. The training records include the time, without your IP address, earlier messages or the reply. Please leave out personal information and secrets.</p>
+  <p>When the homepage is busy, we give priority to networks that have sent fewer prompts today. To manage demand and limit abuse, we count prompts under a code derived from your IPv4 address or IPv6 network. The code changes daily at midnight UTC. The homepage doesn’t use your in-app allowance.</p>
+
+  <h2 id="in-short">Io privacy policy</h2>
+  {{draft}}
+  <p>Io has no account, email sign-in or usage analytics. Your name has a public record. Our relay carries encrypted traffic between your devices and your computer. Our welcome model receives the content Cora sends it.</p>
+
+  <h2 id="what-the-names-service-keeps">What the names service keeps</h2>
+  <p>When you claim <strong>you.{{domain}}</strong>, our names service keeps a public record.</p>
+  <ul>
+    <li>During setup, the record shows a fingerprint of your browser's key, hashes identifying the claim and any replies, and times including the claim's expiry.</li>
+    <li>The service checks a value derived from your setup note and stores up to four encrypted replies per name. It serves replies only during the claim. Encrypted copies can remain until overwritten.</li>
+    <li>Once set up, the signed entry includes the claiming browser's public keys and signature, the computer's public keys, the relay address and the public part of your name's recovery key.</li>
+    <li>We keep signed changes to the name, including changes of computer, relay or recovery key, and any pending replacement key and the time it was requested.</li>
+    <li>The service also keeps a running count of changes and the time the name was connected to a computer.</li>
+    <li>If you cancel setup, the service checks your browser's public keys and signature and keeps a hash of the canceled claim to prevent reuse.</li>
+    <li>Your private recovery code stays with you.</li>
+  </ul>
+  <p>Anyone can look up a name and its public entries. Reusing a browser or computer key can link names to each other.</p>
+
+  <h2 id="what-the-relay-sees">What the relay sees</h2>
+  <p>The relay sees the computer you're reaching, your network address, a device identifier that stays the same across connections, the timing, the amount of data in each direction and how the connection ends. It can recognize repeat visits. It can't read the encrypted content. The relay itself keeps no connection history.</p>
+
+  <h2 id="this-site">This site</h2>
+  <p>These pages set no cookies and load no third-party resources. As you type a name on the homepage, the page sends it to our names service to check availability. Continuing puts the name in the address of the setup page. Io creates your keys in the extension.</p>
+
+  <h2 id="who-runs-it">Who runs it</h2>
+  <p>Cloudflare hosts this site, the names service and the relay. It sees network addresses and keeps its own request logs. To limit abuse, we count requests by IPv4 address or IPv6 network. Limits cover ten seconds for connections and lookups, an hour for changes and downloads, and a day for new and canceled claims. A stored count can remain after its limit resets.</p>
+
+  <h2 id="the-model">The model</h2>
+  <p>Model requests can include your messages, file contents and the results of actions Cora takes. When you connect your own model, those requests go directly from your computer to its provider under their terms. We don’t receive their contents.</p>
+
+  <h2 id="other-agents">Other agents</h2>
+  <p>Each agent Cora installs has a separate Linux account. By default it can’t read Cora’s private projects. It receives the instructions and data Cora gives it, and it can read and write the common Shared folder. Everyone with access to Shared can see what you put there.</p>
+  <p>An agent can send what it can read to its own provider. That provider’s retention rules apply, even if Cora runs locally or uses a provider with zero data retention. You can ask Cora to check with you before sharing, but Io doesn’t enforce an approval step for each handoff.</p>
+
+  <h2 id="the-welcome-model">The in-app welcome model</h2>
+  <p>Inside Io, our service processes requests and replies. We don’t save in-app chats as training examples. The model service can temporarily cache parts of requests for faster replies and keeps usage and diagnostic records.</p>
+  <ul>
+    <li>Io adds instructions to help Cora greet you and connect a model of your own.</li>
+    <li>We keep the trial start time, a hash of the welcome model's access key and usage counts by name and computer. We also count trial starts and tokens per day by IPv4 address or IPv6 network. The last day's counts can remain until updated.</li>
+  </ul>
+  <p>Switching to your own model stops new requests to ours.</p>
+
+  <h2 id="your-browser-when-you-lend-it-to-cora">Your browser, when you lend it to Cora</h2>
+  <p>While you lend Cora your browser, Io can send page addresses, text and screenshots from tabs she can access to your computer over the encrypted connection. Cora can pass them to the model, including our welcome model if you use it. Io tries to mask sensitive fields. Signed-in tabs can still expose private information. <a href="{{root}}extension/#lend">Stopping access</a> doesn't recall anything already shared.</p>
+
+  <h2 id="setting-io-up">Setting Io up</h2>
+  <p>The installer downloads Io from us and other software from its publishers, including GitHub, Debian and the npm registry. These services see your computer's network address when it connects.</p>
+
+  <h2 id="removing-what-we-keep">Removing what we keep</h2>
+  <p>You can delete local data on your computer and devices. This doesn't remove copies already sent to a model or another service.</p>
+  <p>You can release your name with <code>io name release</code>. It stays unavailable for 30 days. If the computer released it, your recovery key can reclaim it during that time. Releasing it with the recovery key is final. The change count and signed history remain. Someone with an entry's identifying hash can still retrieve it.</p>
+
+  <h2 id="changes">Changes</h2>
+  <p>We'll post changes here and date them. Last updated December 17, 2026.</p>
+</article>
+<nav class="toc" aria-label="On this page">
+<p>On this page</p>
+<ul>
+  <li><a href="#homepage-questions">Homepage prompts</a></li>
+  <li><a href="#in-short">Io privacy policy</a></li>
+  <li><a href="#what-the-names-service-keeps">What the names service keeps</a></li>
+  <li><a href="#what-the-relay-sees">What the relay sees</a></li>
+  <li><a href="#this-site">This site</a></li>
+  <li><a href="#who-runs-it">Who runs it</a></li>
+  <li><a href="#the-model">The model</a></li>
+  <li><a href="#other-agents">Other agents</a></li>
+  <li><a href="#the-welcome-model">The welcome model</a></li>
+  <li><a href="#your-browser-when-you-lend-it-to-cora">Your browser, when you lend it to Cora</a></li>
+  <li><a href="#setting-io-up">Setting Io up</a></li>
+  <li><a href="#removing-what-we-keep">Removing what we keep</a></li>
+  <li><a href="#changes">Changes</a></li>
+</ul>
+</nav>
+</div>

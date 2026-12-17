@@ -1,0 +1,12 @@
+<div class="access">
+  <form class="claim" data-claim data-app="{{app}}" novalidate>
+    <label class="claim-field">
+      <span class="sr">Choose your Io name</span>
+      <span class="claim-name"><span class="claim-mirror" aria-hidden="true">you</span><input type="text" name="name" size="1" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" placeholder="you"></span><span class="claim-suffix">.{{domain}}</span>
+    </label>
+    <button class="claim-go" type="submit">Claim</button>
+  </form>
+  <span class="claim-or">or</span>
+  <a class="download" href="{{root}}download/" aria-label="Download Io"><svg aria-hidden="true"><use data-os href="#os-device"/></svg><span>Download Io</span></a>
+  <p class="hint" data-hint aria-live="polite"></p>
+</div>

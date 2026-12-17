@@ -1,0 +1,210 @@
+{
+  "app/dusk.webp": {
+    "bytes": 86214,
+    "sha256": "e619aa5f3ebb338341455fd8853a78c344ab94d3afda0afadf87c697c050e33d"
+  },
+  "app/ext/icons/128.png": {
+    "bytes": 5429,
+    "sha256": "4bd17c2c4a12c45c3c56fd446ac2e3b7c009768648579f6bb3e25ffd64e0f5e5"
+  },
+  "app/ext/icons/16.png": {
+    "bytes": 630,
+    "sha256": "782ca3feaaf29e7a8e810808fc9f1b6164bb8ed43268efc6a00210cf73b2baa3"
+  },
+  "app/ext/icons/32.png": {
+    "bytes": 1365,
+    "sha256": "f359d7695a8d387b206b0ddf0fd93519d0f095aec0e1f7944836387e523ae9be"
+  },
+  "app/ext/icons/48.png": {
+    "bytes": 2051,
+    "sha256": "273c3affebe55781640b775bc2cd7c47fb34c47e93a3dffc91117c4074233de5"
+  },
+  "app/fonts/inter.woff2": {
+    "bytes": 48256,
+    "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62"
+  },
+  "app/fonts/mono.woff2": {
+    "bytes": 40404,
+    "sha256": "18be452724bfdc236c074ca94a249a7f41a86752c7d04ab258ce9ed5651f6a7e"
+  },
+  "app/fonts/serif.woff2": {
+    "bytes": 122360,
+    "sha256": "f2ea9c12d2fe9bd3a9589b02ad2c0909da88f30938c91adc838c4f4098f9f9e0"
+  },
+  "app/morning.webp": {
+    "bytes": 94544,
+    "sha256": "5e909663a7ba4d6be49d26cbe922b3c894c43e257c55efce80daa28259f94f8c"
+  },
+  "site/io/img/golden-gate-day-phone.mp4": {
+    "bytes": 8869486,
+    "sha256": "19f9750113002f93c0aba30ac2501083f63f8d4fe75709864906237c3acfee3d"
+  },
+  "site/io/img/golden-gate-day-phone.webm": {
+    "bytes": 4702209,
+    "sha256": "141b38cce94e7006a42312cea9cc6603edff2cc3fd02860096a7988c80cd156e"
+  },
+  "site/io/img/golden-gate-day-phone.webp": {
+    "bytes": 334492,
+    "sha256": "84eba9f6db672e4b3f8e3255f596b8f45cd59eee53ea5b993e074b580c1c9005"
+  },
+  "site/io/img/golden-gate-day.mp4": {
+    "bytes": 17218431,
+    "sha256": "b3d055b5b87093980c36ae95b7ac4a32b6a9d76922cc3a4c1e2e4dd978fcd9ce"
+  },
+  "site/io/img/golden-gate-day.webm": {
+    "bytes": 10601886,
+    "sha256": "c083fa6703ec7f035ead46b6010e404dfa725bec69c371d1aebbb44fe2c30b84"
+  },
+  "site/io/img/golden-gate-day.webp": {
+    "bytes": 574134,
+    "sha256": "f5fae3309c6f73e471f9048708e58e849e84def82ba97d29e9ef4d2dbeef8a7a"
+  },
+  "site/io/img/golden-gate-night-phone.mp4": {
+    "bytes": 6121929,
+    "sha256": "efc8c98a3acddf220478710056f0d1134bb6805155044090f56355a83c037c4c"
+  },
+  "site/io/img/golden-gate-night-phone.webm": {
+    "bytes": 3220389,
+    "sha256": "71e73a6e5b3fd5effca21409cd6deffc17f054962acf78ede64d3333ed0e31fb"
+  },
+  "site/io/img/golden-gate-night-phone.webp": {
+    "bytes": 184246,
+    "sha256": "52003405f1c2792e94a938e7f76b6003a0b1cea80f646e7c9cc2fcf507e824f7"
+  },
+  "site/io/img/golden-gate-night.mp4": {
+    "bytes": 11750810,
+    "sha256": "d7fe034a16c123937a0634092fae8e885070aeb7b58851c944474a0a902386a2"
+  },
+  "site/io/img/golden-gate-night.webm": {
+    "bytes": 7328545,
+    "sha256": "9654f27b335341d6eb3b230480db9c3c4f60747a27e10ee9bee525f478d1ca12"
+  },
+  "site/io/img/golden-gate-night.webp": {
+    "bytes": 377474,
+    "sha256": "66f6b03868619cf01141ff337482e9730693abeea78d146e9d4541490070d207"
+  },
+  "site/io/img/great-wall-day-phone.webp": {
+    "bytes": 977334,
+    "sha256": "a72df226d496d7059dd225ca3dac367952197ae169801faa8e8bafd194c7e57d"
+  },
+  "site/io/img/great-wall-day.webp": {
+    "bytes": 1314064,
+    "sha256": "1c309bb7f813498f5d8487623754dfb50652f41dbeacf92a32169f2c7aefb101"
+  },
+  "site/io/img/great-wall-night-phone.webp": {
+    "bytes": 525688,
+    "sha256": "cfdd38c39a0eb80d4900b6cfeb9df5c6cc653a8873679acd8fa785b483136a78"
+  },
+  "site/io/img/great-wall-night.webp": {
+    "bytes": 685112,
+    "sha256": "5a68430280c71602e674d572e099efe1023124330cced38d347a66e3faf5a992"
+  },
+  "site/io/img/landwasser-cars-day.webp": {
+    "bytes": 209524,
+    "sha256": "0ee9a51379fabd91c674a7f87001ab62af04742fd73adfce097d0f22f339dd43"
+  },
+  "site/io/img/landwasser-cars-night.webp": {
+    "bytes": 179224,
+    "sha256": "b3d73e0cfa77b36a0368c43dc7c7b8c95d350fbbd6972b53f770582e0ab69b73"
+  },
+  "site/io/img/landwasser-day-phone.webp": {
+    "bytes": 1183226,
+    "sha256": "eefe91b30c9d6ba0328d742c36a3bee1be1141a24c05d6f31657974194af6de3"
+  },
+  "site/io/img/landwasser-day.webp": {
+    "bytes": 2410328,
+    "sha256": "18fd776b7113bef031526e19e3c607d5a1b0a5eede5655d63af46f998da9d3fb"
+  },
+  "site/io/img/landwasser-night-phone.webp": {
+    "bytes": 532090,
+    "sha256": "dc7004ac127aab43d987063519d2128d5f4c43fa9065f31b769828967125afb8"
+  },
+  "site/io/img/landwasser-night.webp": {
+    "bytes": 1173662,
+    "sha256": "410370fc62eae242a9356025237c2abbab029ddbada84399a6983dd47dd0d9a2"
+  },
+  "site/io/img/mont-saint-michel-day-phone.webp": {
+    "bytes": 436526,
+    "sha256": "d19ede816e6957dfb3e21417fcb0d2ef17400e7f0c7067f8427bff047db55d93"
+  },
+  "site/io/img/mont-saint-michel-day.webp": {
+    "bytes": 409918,
+    "sha256": "7314449e6ec73678b2fbcc3685fb06ba404f9c5d80cf81f5010e42cdb8af9f28"
+  },
+  "site/io/img/mont-saint-michel-night-phone.webp": {
+    "bytes": 347416,
+    "sha256": "2f0e2b328b3e826d866bf15038b08b9a4d53398d9c0160f0035f2315dc43a63b"
+  },
+  "site/io/img/mont-saint-michel-night.webp": {
+    "bytes": 391022,
+    "sha256": "4fde46f999ae8a5e253e11d5b3c27ef3a3a5a331e63b7d7ea6631a9a80b33a83"
+  },
+  "site/io/img/old-hero-dark.webp": {
+    "bytes": 565500,
+    "sha256": "7e87e7161ac49fd4e41cb9b69b86a37f610d722858d92ca9a43acfbe7efb23cb"
+  },
+  "site/io/img/old-hero-light.webp": {
+    "bytes": 473406,
+    "sha256": "7e34c3540d24f0486d40ffb2d1063d6ca4edba4732e4d8117f96efe85e356fda"
+  },
+  "site/io/img/old-io-window-dark.webp": {
+    "bytes": 169414,
+    "sha256": "f43d3fb5345ab464dcdbe7ca406451a8ce7fa0f14db85ba06317b5f61e875b2b"
+  },
+  "site/io/img/old-io-window-light.webp": {
+    "bytes": 169834,
+    "sha256": "1e5fe1f91affc078222386f18601bf5faf49e569863c66ae0e3ba0d0319805cb"
+  },
+  "site/io/img/tide-day.webp": {
+    "bytes": 31110,
+    "sha256": "10651732a9b765ff7bf0ad0ed266f8a55579eb68cc05f6ed5a6251d06e5a6b2a"
+  },
+  "site/io/img/tide-night.webp": {
+    "bytes": 33414,
+    "sha256": "5a7054d80f6aa5f2af0d54e0dd0f6b34c283825bb38afa9938d4c388479f6968"
+  },
+  "site/io/img/wall-arch-ember.webp": {
+    "bytes": 13070,
+    "sha256": "68f7ea5f03368c3fe4e326d9c629fde9c0ca40c099ffebc6529f9e6e0d8fbe51"
+  },
+  "site/io/img/wall-arch-flare.webp": {
+    "bytes": 17398,
+    "sha256": "363b2ae5c11e89039b7a4606ba8e16b75e6bdb9e0edcedbf56f38265726c62ff"
+  },
+  "site/io/img/wall-copper-ember.webp": {
+    "bytes": 29368,
+    "sha256": "3aa177e25328f5dc8e29f104bc40de0761362884c7fb1b3cfd50080d41198ae9"
+  },
+  "site/io/img/wall-copper-flare.webp": {
+    "bytes": 33868,
+    "sha256": "9ddcf89de317b3e96414ff48e8275dafb385936b228d4aa2fd796f20839c2bcb"
+  },
+  "site/io/img/wall-ridge-ember.webp": {
+    "bytes": 5846,
+    "sha256": "a2a3bd3ff8516d680eb385d5acafd59870c48dbc5916d55d261c223ac6499487"
+  },
+  "site/io/img/wall-ridge-flare.webp": {
+    "bytes": 7348,
+    "sha256": "5399703f8a0596a46f8b3159308618b8b56069d4d2f09744a0a8c8dbd119b4ce"
+  },
+  "site/io/img/wall-watch-ember.webp": {
+    "bytes": 20086,
+    "sha256": "3487702ea373ab5e079a73d2cb4b5a0b5f6a573ddcc78a7fcda7ef63dc4a4fc8"
+  },
+  "site/io/img/wall-watch-flare.webp": {
+    "bytes": 22146,
+    "sha256": "d43b92b9ff0e2c555404f932304db5d56a99d65101d63bd7aa4432ac7d189a67"
+  },
+  "site/io/places/alignment.geojson": {
+    "bytes": 4599,
+    "sha256": "f37b73bbabbf68948e71f149ff2f74b951a3675fff1adeedaf0891d8cc398ba1"
+  },
+  "site/io/places/jinshanling-osm.json": {
+    "bytes": 14990,
+    "sha256": "39465aa09bc7798512e4b7c81b135b67b358d62749cdae45f234fb7b30ce3cee"
+  },
+  "site/io/places/stone.json": {
+    "bytes": 206272,
+    "sha256": "670973f157d0bfac9657a3a3fc34e423b7860b3382a9c7980af9fd5e1e9b2007"
+  }
+}

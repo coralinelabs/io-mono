@@ -1,0 +1,25 @@
+# Io's pages (see worker.ts), as far as they are the same for whoever runs them. The Worker's name, its
+# routes and what it is told (its domain, its operator's own site, the addresses that moved) are its deployment's:
+# deploy/site-cf/deploy.sh puts them around this file (deploy/deployment.ts), and deploys what that makes. This file
+# alone names no Worker.
+# The routes a deployment gives it: the homepage's whole address (the relay's <domain>/relay/* is more specific and
+# stays the relay's), every name's address, and its operator's own site.
+main = "worker.ts"
+compatibility_date = "2026-09-01"
+workers_dev = false
+
+# the Worker answers first (it chooses the file and gives it its policy); files go by their own names
+[assets]
+directory = "dist"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+# One isolated documentation channel for anonymous homepage questions.
+[[durable_objects.bindings]]
+name = "WELCOME"
+class_name = "Homepage"
+
+[[migrations]]
+tag = "home-1"
+new_sqlite_classes = ["Homepage"]

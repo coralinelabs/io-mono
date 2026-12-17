@@ -1,0 +1,55 @@
+<!--
+title: Get the extension · Io
+description: Add Io to Firefox or Chrome, pair another browser, and choose when Cora can use your tabs.
+-->
+<div class="doc-page with-toc wrap"><article class="prose">
+  <h1>Get the extension</h1>
+  <p class="lede">The extension keeps your keys in your desktop browser and connects you to Cora. During pre-alpha, install and <a href="#changes">update it by hand</a>.</p>
+  {{> transition}}
+  {{> install}}
+
+  <h2 id="start">Set up your first workspace</h2>
+  <ol class="steps-of">
+    <li><strong>Choose an Io address.</strong> Your name at {{domain}} points to your workspace. It becomes yours when you finish setup.</li>
+    <li><strong>Save your recovery key.</strong> Store it somewhere safe outside the computer that runs Io. The key lets you move your name to a new computer. You'll need a separate backup for your files.</li>
+    <li><strong>Install Io on your computer.</strong> Give the setup note to an AI agent you trust there, or choose Terminal and follow the instructions. For the standard setup, use a Linux host with KVM. If several computers answer, use the six numbers on your installer's screen to choose yours.</li>
+  </ol>
+
+  <details id="requirements"><summary>Computer requirements</summary>
+    <p>Run Io on an x86_64 or ARM64 Linux computer with kernel 6.12 or newer and KVM. You’ll need curl, bubblewrap, nftables and the ip command. Your browser can be on a different computer.</p>
+  </details>
+
+  <h2 id="link">Pair another browser</h2>
+  <ol class="steps-of">
+    <li><strong>On a connected device</strong> go to Settings, then Devices. Choose <strong>Create a pairing link</strong>.</li>
+    <li><strong>In the new browser</strong> open Io and choose <strong>Already have Io? Pair this browser</strong>. If it's connected elsewhere, go to Settings, then This browser. Paste the link, select Open and confirm the workspace. Choose <strong>Copy enrollment note</strong>.</li>
+    <li><strong>Back on the connected device</strong> paste the private note under Add a device. Select Review. Approve only if the safety codes on both browsers match.</li>
+  </ol>
+  <p>Keep the link and note between your devices. If you just <a href="{{root}}recover/#how">recovered your name</a>, return the first note to the waiting terminal.</p>
+
+  <h2 id="lend">When Cora uses your browser</h2>
+  <p>Cora has her own browser on her virtual computer. If she needs yours, Io shows you what she wants to do. You can decline, lend it for one task (up to an hour), or lend it for an hour.</p>
+  <p>While you lend it, Cora can use open tabs and sites where you're signed in. Page addresses, text and screenshots can reach your computer and <a href="{{root}}privacy/#your-browser-when-you-lend-it-to-cora">the model you chose</a>.</p>
+  <p>Firefox asks for access to sites when you first lend your browser. Chrome asks for broad permissions when you install Io, including access to the debugger and site data. You still decide when to lend your browser.</p>
+  <p>Use <strong>Take over</strong> to take one tab back. Choose <strong>Stop access</strong> to end the whole session, or press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd>.</p>
+
+  <h2 id="changes">Update Io</h2>
+  <p>Within R6, update the extension and the computer running Io together. Keep your browser profile and the extension installed to preserve your keys.</p>
+  <p><strong>Firefox</strong> · Load the latest ZIP using the <a href="#firefox">Firefox instructions</a>. If asked, <a href="#link">pair it again</a>, then remove the previous device in Settings.</p>
+  <p><strong>Chrome</strong> · Replace the files in the original folder and press Reload for Io at <code>chrome://extensions</code>. If the toolbar stays on the loading screen, restart Chrome.</p>
+
+  <h2 id="checksums">Check your download</h2>
+  {{> sums}}
+</article>
+<nav class="toc" aria-label="On this page">
+<p>On this page</p>
+<ul>
+  <li><a href="#download">Install Io</a></li>
+  <li><a href="#start">First workspace</a></li>
+  <li><a href="#link">Pair a browser</a></li>
+  <li><a href="#lend">Browser access</a></li>
+  <li><a href="#changes">Updates</a></li>
+  <li><a href="#checksums">Checksums</a></li>
+</ul>
+</nav>
+</div>

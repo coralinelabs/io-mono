@@ -1,0 +1,30 @@
+{
+  "revision": 6,
+  "log": {
+    "boxId": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA",
+    "prev": "nqYGosNW3FCbjlNZIZifBKebFjx81rybcaoOqMZ2ENKcJ5Ay994zy5z_DoAyx6EktZilwq5_4bt0exsbPcVs3g",
+    "raw": "[0,\"nqYGosNW3FCbjlNZIZifBKebFjx81rybcaoOqMZ2ENKcJ5Ay994zy5z_DoAyx6EktZilwq5_4bt0exsbPcVs3g\",1800000000000,{\"kind\":\"agent\",\"name\":\"lead\"},\"{\\\"type\\\":\\\"say\\\",\\\"text\\\":\\\"hello\\\"}\",null,\"gYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6A\"]",
+    "hash": "6BKwrAdkjpmuKqNT6CJjEcVme-wVMpHVTSbcExDAjfcNwTgDUlBU6b0rKW3cot-iAmY69f-H3KP8tDhObkmb_g"
+  },
+  "enrollment": {
+    "token": "oaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-v8A",
+    "rootFp": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8wMTIzNDU2Nzg5Ojs8PT4_QA",
+    "deviceFp": "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVpbXF1eX2BhYmNkZWZnaGlqa2xtbm9wcXJzdHV2d3h5ent8fX5_gA",
+    "requestId": "gYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6A",
+    "channel": "H3T4npdGbqiVyPY_K96d7xqonuN_A13l7-pQDO6YD8GN5FshKyxRKd2QanC4lUznMlYlTrFT9jjeLxww0XB0OQ",
+    "door": "5QPc0HNAQSMzhO5ueExMsCHi8dL68-PqthD-Uu30jGvpn8JZYRbeuYA4JkSCBhfxazMBcxpRX9--L4LHvqHn3Q"
+  },
+  "stop": {
+    "target": "lead",
+    "nonce": "gYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6A",
+    "signedBytes": "aW8vNSBzdG9wAAAAACABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fIAAAAARsZWFkAAAAIIGCg4SFhoeIiYqLjI2Oj5CRkpOUlZaXmJmam5ydnp-g"
+  },
+  "transport": {
+    "counter": 0,
+    "ciphertext": "plONARX0rSWc-FTPxUG_YGr0A4y0eRZp0lOzeCkRhgV1UWCZpHLMpecAo2_eUjKzx3o2NdOgmxUeE0QHo0WtZlzMTibXt4NNasC4yl_bJoD4qZGa2rJsRogrgXXGXbFtxrJH1dF1geCnMcEKm6-7VfiZJLva8PCmEdU-YBVQhxb-iE4v63Fp4YAqFGTEfEhGUzwBMnwxNAKiD1WN6xx8TC832e8NTMduDegBKg6OBVXFlGDvka708rOw7qDt9Y73HKy0tP5ecSN3Oz1TagloJk6nWSLSpTJh5AZl5YWs5S8TnJDKfTom9yd8KvFcgUWH6W9LmDK36Ub5vtduoRAWvB3aGRA"
+  },
+  "recovery": {
+    "seed": "oaKjpKWmp6ipqqusra6vsLGys7S1tre4ubq7vL2-v8A",
+    "code": "M6HA-7955-MTKT-HADA-NEPA-VBNF-P2RV-5CXM-PPVB-FE5S-QAXV-SFDY-QZ00-E04P"
+  }
+}

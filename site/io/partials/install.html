@@ -1,0 +1,30 @@
+<div class="install" id="download" data-install>
+  <div class="browser-choice" hidden>
+    <div class="browser-tabs" role="tablist" aria-label="Browser">
+      <button type="button" role="tab" id="tab-firefox" aria-controls="firefox">Firefox</button>
+      <button type="button" role="tab" id="tab-chrome" aria-controls="chrome">Chrome</button>
+    </div>
+    <span class="build-no">Io {{version}}</span>
+  </div>
+  <section id="firefox" class="browser-guide">
+    <h2>Firefox</h2>
+    <a class="btn solid" href="{{downloadRoot}}io-firefox.zip" download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4M3 14v3h14v-3"/></svg>Download for Firefox</a>
+    <p><strong>Temporary add-on.</strong> Firefox removes it when you quit. Keep another browser paired so you can get back in.</p>
+    <ol class="install-steps">
+      <li>Keep <strong>io-firefox.zip</strong> zipped.</li>
+      <li>Open <code>about:debugging#/runtime/this-firefox</code> in Firefox. <button type="button" class="copy-url" hidden>Copy address</button></li>
+      <li>Choose <strong>Load Temporary Add-on…</strong> and select the ZIP file.</li>
+    </ol>
+  </section>
+  <section id="chrome" class="browser-guide">
+    <h2>Chrome</h2>
+    <a class="btn solid" href="{{downloadRoot}}io-chrome.zip" download><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4M3 14v3h14v-3"/></svg>Download for Chrome</a>
+    <p>These steps also work in Edge, Brave and other Chromium browsers.</p>
+    <ol class="install-steps">
+      <li>Unzip <strong>io-chrome.zip</strong> into a folder you can keep.</li>
+      <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>. <button type="button" class="copy-url" hidden>Copy address</button></li>
+      <li>Choose <strong>Load unpacked</strong> and select the folder containing <code>manifest.json</code>.</li>
+    </ol>
+  </section>
+  <div class="next-up">Select the Io icon in your toolbar, then <strong>Open Io</strong>. If you chose a name on the homepage, reload the tab with your name in its address.</div>
+</div>

@@ -1,0 +1,15 @@
+# The box daemon: the one process strangers reach. The runbook (demo/box.sh) starts it in a container of its own
+# that holds its folder, the network, and nothing else of the person's; this unit starts that in the foreground.
+# Install: see io-door.service.
+[Unit]
+Description=Io box daemon (channels, logs, the conversation)
+After=io-door.service
+Requires=io-door.service
+
+[Service]
+ExecStart=/bin/sh %h/.io/app/demo/box.sh box %h/.io
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

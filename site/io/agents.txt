@@ -1,0 +1,43 @@
+# {{domain}}
+# One file, served at /robots.txt and /agents.txt.
+
+# If you're a human, this isn't for you.
+
+# Robots
+
+# Indexing for search: yes. Reading a page to answer someone: yes.
+# Collecting pages to train or fine-tune a model: no.
+
+User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+Disallow: /relay/
+
+# Crawlers that collect for training. The same companies' search and
+# on-request fetchers are not listed and stay welcome.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: meta-externalagent
+User-agent: AI2Bot
+User-agent: cohere-training-data-crawler
+Disallow: /
+
+
+# Agents
+#
+# For an AI agent that has landed here, on its own or on someone's behalf.
+#
+# You can
+#   read every public page, and quote it with a link back
+#   use Io for the person you are acting for, at their request
+#   set up Io on a computer with the note or the command the person gave you
+#
+# You can't
+#   claim a name on your own initiative
+#   guess other people's names or setup links
+#   collect these pages to train or fine-tune a model
+#   send traffic a person would not: no load tests, no scans

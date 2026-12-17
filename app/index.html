@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!-- Only this page's own script and styles run or apply: no inline script, no inline style, nothing from elsewhere. So
+     if text from an agent ever got into the page as markup, it could not run, restyle a card, or load anything. And
+     markup reaches the page through one place only (page.ts): a string assigned as markup anywhere else is refused. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https: wss: http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types io">
+<title>Io</title>
+<link rel="icon" type="image/png" href="icons/32.png">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer blocking="render"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="backdrop" aria-hidden="true"><div class="sky"></div></div>
+
+  <main class="chat" id="chat" aria-label="Your conversation">
+    <div id="finder" role="search" hidden>
+      <input id="query" aria-label="Find in conversation" placeholder="Find a message" autocomplete="off" spellcheck="false" maxlength="160">
+      <span id="count" role="status"></span>
+      <button type="button" id="previous" aria-label="Previous result"><svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg></button>
+      <button type="button" id="next" aria-label="Next result"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button>
+      <button type="button" id="end-find" aria-label="Close search"><svg viewBox="0 0 16 16"><path d="M4 4l8 8M4 12l8-8"/></svg></button>
+    </div>
+    <div class="scroller" id="scroller">
+      <div class="column" id="column">
+        <div class="history" id="history"></div>
+        <div class="tear" id="tear" role="separator" hidden><svg viewBox="0 0 620 16" aria-hidden="true"><path></path></svg><span></span></div>
+        <div class="now" id="now" aria-live="polite"></div>
+        <div class="room" id="room"></div>
+      </div>
+    </div>
+    <section class="hello" id="hello" hidden aria-live="polite"></section>
+    <div class="edge top" aria-hidden="true"></div><div class="edge bottom" aria-hidden="true"></div>
+    <div class="bar" id="bar" hidden></div>
+    <div class="dock" id="dock">
+      <form class="composer" id="composer" data-drop="Attach to your message" autocomplete="off">
+        <div class="c-note" id="c-note" role="status" hidden></div>
+        <div class="chips" id="chips"></div>
+        <div class="compose-field"><textarea id="input" rows="1" placeholder="Connecting…"></textarea><span class="cmd-filter" aria-hidden="true">Type to filter</span></div>
+        <div class="crow">
+          <button type="button" class="c-icon" id="attach" title="Attach files" aria-label="Attach a file"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
+          <input type="file" id="file" hidden>
+          <button type="button" id="command-toggle" class="c-icon" aria-label="Commands" title="Commands (/)" aria-haspopup="listbox" aria-controls="cmds"><svg viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="15" height="15" rx="4"/><path d="m8.5 13.5 3-7"/></svg></button>
+          <button type="button" id="choose-model" title="Switch model" aria-haspopup="dialog" aria-controls="mpick"><span id="model-name">Model</span><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button>
+          <button type="submit" class="send" id="send" aria-label="Send"></button>
+        </div>
+      </form>
+    </div>
+    <div id="starters" hidden></div>
+  </main>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="island" id="island" data-state="rest" aria-label="Cora">
+    <div class="irow" id="irow">
+      <span class="mark" id="io-mark" aria-hidden="true"></span>
+      <button class="rename" id="rename" type="button" title="Edit name">
+        <span class="iname" id="iname">Cora</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 13.5 10.3-10.3a2.5 2.5 0 0 1 3.5 3.5L6.5 17l-4 .5zM11.5 5l3.5 3.5"/></svg>
+      </button>
+      <form id="name-editor" hidden>
+        <input id="quick-name" aria-label="Agent name" maxlength="24" autocomplete="off" spellcheck="false">
+        <button type="submit" title="Save name" aria-label="Save name"><svg viewBox="0 0 20 20"><path d="m4 10 4 4 8-9"/></svg></button>
+      </form>
+      <span class="istatus" id="istatus"></span>
+      <span class="iresume" id="iresume"></span>
+      <button type="button" class="review" id="review" data-go="review" aria-controls="column" hidden></button>
+      <button type="button" class="idots" id="idots" popovertarget="agent-panel" aria-haspopup="dialog" aria-label="Agents"></button>
+      <div id="agent-panel" popover="auto" role="dialog" aria-labelledby="team-state">
+        <strong id="team-state"></strong>
+        <div class="atwork" id="atwork"></div>
+        <p id="team-copy"></p>
+        <button type="button" id="add-agent">Ask for another agent</button>
+      </div>
+      <button type="button" class="find-toggle" id="find-toggle" aria-label="Find in conversation" title="Find in conversation (Ctrl / ⌘ K)" aria-expanded="false" aria-controls="finder" hidden><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.75"/><path d="m13 13 4 4"/></svg></button>
+      <button class="ihead" id="ihead" type="button" aria-expanded="false" aria-controls="ibody">
+        <svg class="ifold" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M12.5 3v14"/></svg>
+      </button>
+    </div>
+    <div class="ibody" id="ibody">
+      <section class="face" data-face="open" id="face-open" aria-label="Your projects"></section>
+      <section class="face" data-face="file" id="face-file" aria-label="The open file"></section>
+      <section class="face" data-face="screen" id="face-screen" aria-label="Agent’s computer"></section>
+    </div>
+  </aside>
+  <span id="team-hint" aria-hidden="true"></span>
+
+  <dialog class="settings" id="settings" hidden aria-label="Settings"></dialog>
+  <div class="gate" id="gate" hidden></div>
+</div>
+</body>
+</html>

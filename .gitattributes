@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Preserve exact upstream test data, including line endings and whitespace.
+test/vectors/** -text -whitespace

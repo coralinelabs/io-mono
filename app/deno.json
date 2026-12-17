@@ -1,0 +1,18 @@
+{
+  "imports": {
+    "@noble/hashes/sha3.js": "npm:@noble/hashes@2.0.1/sha3.js",
+    "@noble/post-quantum/ml-kem.js": "npm:@noble/post-quantum@0.5.2/ml-kem.js",
+    "@noble/post-quantum/ml-dsa.js": "npm:@noble/post-quantum@0.5.2/ml-dsa.js",
+    "@noble/post-quantum/slh-dsa.js": "npm:@noble/post-quantum@0.5.2/slh-dsa.js",
+    "@noble/hashes/sha2.js": "npm:@noble/hashes@2.0.1/sha2.js",
+    "@noble/hashes/hmac.js": "npm:@noble/hashes@2.0.1/hmac.js",
+    "@noble/hashes/hkdf.js": "npm:@noble/hashes@2.0.1/hkdf.js",
+    "@noble/ciphers/chacha.js": "npm:@noble/ciphers@2.0.1/chacha.js",
+    "@noble/ciphers/aes.js": "npm:@noble/ciphers@2.0.1/aes.js"
+  },
+  "compilerOptions": {
+    "strict": true,
+    "lib": ["dom", "dom.iterable", "dom.asynciterable", "esnext", "deno.ns"]
+  },
+  "fmt": { "lineWidth": 120 }
+}

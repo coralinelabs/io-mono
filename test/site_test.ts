@@ -1,0 +1,233 @@
+// The Worker that serves Io's pages (deploy/site-cf/worker.ts): which file an address is, where the addresses that
+// hold no page lead, and the policy every answer carries. It serves no app: at Io's own address is a page of the
+// site's for a browser without the extension. Whose pages they are, the Worker is told (its deployment's): here, an
+// operator that does not exist.
+import site, { fileOf, NAME } from "../deploy/site-cf/worker.ts";
+import { NAME as SPELLED } from "../src/core/setup.ts";
+import { assert, assertEquals } from "./assert.ts";
+
+const HOME = "io.example", ORG = "lab.example", HOSTS = { home: HOME, org: ORG };
+/** What a deployment tells its Worker: its domain, its operator's own site, and the addresses that moved. */
+const TOLD = { HOME, ORG, MOVED: JSON.stringify({ "/setup": "/app/", "/zh/": "/", "/ru": "/", "/out": "https://elsewhere.example/", "//elsewhere.example": "/", "__proto__": "/" }) };
+
+/** The files' store, as the platform gives it: a file by its exact path, or 404. It notes what it was asked. */
+function store(files: Record<string, string>) {
+  const asked: string[] = [];
+  return {
+    asked,
+    env: {
+      ...TOLD,
+      ASSETS: {
+        fetch(request: Request): Promise<Response> {
+          const path = new URL(request.url).pathname;
+          asked.push(`${request.method} ${path}`);
+          const body = files[path];
+          if (body === undefined) return Promise.resolve(new Response("no such file", { status: 404 }));
+          const type = path.endsWith(".html") ? "text/html; charset=utf-8" : path.endsWith(".js") ? "text/javascript" : path.endsWith(".woff2") ? "font/woff2" : "text/plain";
+          return Promise.resolve(new Response(request.method === "HEAD" ? null : body, { headers: { "Content-Type": type, ETag: '"1"' } }));
+        },
+      },
+    },
+  };
+}
+const FILES = {
+  "/home/index.html": "home",
+  "/home/cyber/index.html": "cyber",
+  "/home/site.js": "js",
+  "/home/fonts/a.woff2": "font",
+  "/home/robots.txt": "robots",
+  "/org/index.html": "org",
+  "/home/app/index.html": "add",
+};
+const get = (s: ReturnType<typeof store>, url: string, method = "GET") => site.fetch(new Request(url, { method }), s.env);
+
+Deno.test("site: the homepage's pages are at the root, Io's own address among them, the lab's page at its own address, each from its own folder; no app is served", async () => {
+  const s = store(FILES);
+  assertEquals([fileOf(HOSTS, HOME, "/"), fileOf(HOSTS, HOME, "/cyber/"), fileOf(HOSTS, HOME, "/app/"), fileOf(HOSTS, HOME, "/app/app.js"), fileOf(HOSTS, ORG, "/")], ["/home/index.html", "/home/cyber/index.html", "/home/app/index.html", "/home/app/app.js", "/org/index.html"]);
+  for (const [url, body] of [[`https://${HOME}/`, "home"], [`https://${HOME}/cyber/`, "cyber"], [`https://${HOME}/site.js`, "js"], [`https://${HOME}/app/`, "add"], [`https://${HOME}/app/?name=ada`, "add"], [`https://${ORG}/`, "org"], [`https://${HOME}/robots.txt`, "robots"]]) {
+    const r = await get(s, url);
+    assertEquals([r.status, await r.text()], [200, body], url);
+  }
+  // (what the app was made of when one was served is nowhere: a page that still asks for it finds nothing there)
+  for (const gone of ["/app/app.js", "/app/app.css", "/app/icons/32.png", "/app/fonts/inter.woff2"]) assertEquals((await get(s, `https://${HOME}${gone}`)).status, 404, gone);
+  // a folder asked for without its slash leads to it, only where it has a page; a file that is not there is not there
+  const folder = await get(s, `https://${HOME}/cyber?x=1`);
+  assertEquals([folder.status, folder.headers.get("Location")], [308, "/cyber/?x=1"]);
+  assertEquals([(await get(s, `https://${HOME}/nothing`)).status, (await get(s, `https://${HOME}/nothing/`)).status, (await get(s, `https://${HOME}/a.png`)).status], [404, 404, 404]);
+  // one site's files are not the other's, and the app's are nobody's but the homepage's address
+  assertEquals([(await get(s, `https://${ORG}/cyber/`)).status, (await get(s, `https://${ORG}/app/`)).status, (await get(s, `https://${HOME}/org/index.html`)).status, (await get(s, `https://${HOME}/home/index.html`)).status], [404, 404, 404, 404]);
+  const app = await get(s, `https://${HOME}/app?x=1#pair=abc`);
+  assertEquals([app.status, app.headers.get("Location")], [308, "/app/?x=1"]);
+});
+
+Deno.test("site: a name's address holds no page yet and leads to Io's own address with the name; the site before this one's addresses lead where they went", async () => {
+  const s = store(FILES);
+  const at = `https://${HOME}/app/?name=ada`;
+  for (const [url, where] of [[`https://ada.${HOME}/`, at], [`https://ada.${HOME}/anything?x=1`, at], [`https://ada.${HOME}/app`, at], [`https://ada.${HOME}/app/x#y`, at], [`https://www.${HOME}/cyber/`, `https://${HOME}/`], [`https://ADA.${HOME}/`, at], [`https://ada-2.${HOME}/`, `https://${HOME}/app/?name=ada-2`]]) {
+    const r = await get(s, url);
+    assertEquals([r.status, r.headers.get("Location")], [302, where], url);
+  }
+  // (what is not spelled as a name leads there with none: the address carries nothing it was not given as a name)
+  for (const host of [`ab.${HOME}`, `a.b.${HOME}`, `ada-.${HOME}`, `1ada.${HOME}`, `${"a".repeat(33)}.${HOME}`]) {
+    const r = await get(s, `https://${host}/`);
+    assertEquals([r.status, r.headers.get("Location")], [302, `https://${HOME}/app/`], host);
+  }
+  assertEquals(NAME.source, SPELLED.source, "a name's address is read by the one spelling of a name, src/core/setup.ts's");
+  const www = await get(s, `https://www.${ORG}/x`);
+  assertEquals([www.status, www.headers.get("Location")], [308, `https://${ORG}/x`]);
+  for (const [path, where] of [["/setup", "/app/"], ["/zh/", "/"], ["/ru", "/"]]) {
+    const r = await get(s, `https://${HOME}${path}`);
+    assertEquals([r.status, r.headers.get("Location")], [302, where], path);
+  }
+  const clear = await get(s, `http://${HOME}/cyber/?x=1`), clearName = await get(s, `http://ada.${HOME}/`);
+  assertEquals([clear.status, clear.headers.get("Location"), clearName.headers.get("Location")], [301, `https://${HOME}/cyber/?x=1`, `https://ada.${HOME}/`], "asked in the clear, an address answers only with itself over TLS");
+  assertEquals(s.asked, [], "none of these asks the files' store for anything");
+  // What moved is the deployment's to say, and only from a path of this site to a path of this site: an entry that
+  // would lead to another origin leads nowhere, and neither does a word that is no path. And a Worker that was told
+  // no domain serves nothing.
+  assertEquals([(await get(s, `https://${HOME}/out`)).status, (await get(s, `https://${HOME}//elsewhere.example`)).status, (await get(s, `https://${HOME}/__proto__`)).status], [404, 404, 404]);
+  assertEquals((await site.fetch(new Request(`https://${HOME}/`), { ASSETS: s.env.ASSETS, HOME: "" })).status, 500);
+  // nothing is taken but a reading
+  for (const method of ["POST", "PUT", "DELETE", "OPTIONS"]) {
+    const r = await get(s, `https://${HOME}/`, method);
+    assertEquals([r.status, r.headers.get("Allow")], [405, "GET, HEAD"], method);
+  }
+});
+
+Deno.test("site: every answer carries its policy: never framed, only the site's own script and styles, no type guessed; Io's own address has the pages' policy too", async () => {
+  const s = store(FILES);
+  const home = await get(s, `https://${HOME}/`);
+  assert(!home.headers.get("Content-Security-Policy")!.includes("media-src"));
+  const page = await get(s, `https://${HOME}/cyber/`), app = await get(s, `https://${HOME}/app/`), js = await get(s, `https://${HOME}/site.js`), font = await get(s, `https://${HOME}/fonts/a.woff2`), none = await get(s, `https://${HOME}/nothing`), org = await get(s, `https://${ORG}/`);
+  for (const r of [page, app, js, font, none, org]) {
+    const csp = r.headers.get("Content-Security-Policy")!;
+    assert(!csp.includes("media-src"), "Only the Io homepage uses video");
+    assert(csp.includes("frame-ancestors 'none'") && csp.includes("script-src 'self'") && csp.includes("base-uri 'none'") && !csp.includes("unsafe"), csp);
+    assertEquals([r.headers.get("X-Content-Type-Options"), r.headers.get("X-Frame-Options"), r.headers.get("Cross-Origin-Opener-Policy"), r.headers.get("Referrer-Policy")], ["nosniff", "DENY", "same-origin", "no-referrer"]);
+    assert(r.headers.get("Strict-Transport-Security")!.startsWith("max-age="));
+  }
+  // the pages, the one at Io's own address among them: nothing from anywhere else at all (it asks the names service
+  // at its own origin, as the homepage's claim bar does)
+  for (const r of [page, app, org]) assert(r.headers.get("Content-Security-Policy")!.startsWith("default-src 'none'") && r.headers.get("Content-Security-Policy")!.includes("connect-src 'self'"));
+  assertEquals([page.headers.get("Cache-Control"), font.headers.get("Cache-Control"), app.headers.get("Cache-Control")], ["no-cache", "public, max-age=604800", "no-cache"]);
+  // what the store said of the file itself is kept (its type, its mark for asking again)
+  assertEquals([page.headers.get("Content-Type"), page.headers.get("ETag")], ["text/html; charset=utf-8", '"1"']);
+});
+
+Deno.test("site: an address that holds no page is said as a page of the site's own, and is still a 404; the tab's icon is answered where a browser asks for one by itself", async () => {
+  const s = store({ ...FILES, "/home/404.html": "lost", "/home/favicon.svg": "<svg/>" });
+  for (const url of [`https://${HOME}/nothing`, `https://${HOME}/nothing/`, `https://${HOME}/app/nothing.js`, `https://${HOME}/cyber/x/y`]) {
+    const r = await get(s, url);
+    assertEquals([r.status, r.headers.get("Content-Type"), await r.text()], [404, "text/html; charset=utf-8", "lost"], url);
+    // (with the pages' policy, whatever the address was)
+    assert(r.headers.get("Content-Security-Policy")!.startsWith("default-src 'none'") && r.headers.get("X-Frame-Options") === "DENY", url);
+  }
+  // the operator's own site has no such page here, and a build without one says it plainly, as before
+  for (const r of [await get(s, `https://${ORG}/nothing`), await get(store(FILES), `https://${HOME}/nothing`)]) {
+    assertEquals([r.status, (await r.text()).trim()], [404, "Nothing is at this address."]);
+  }
+  const icon = await get(s, `https://${HOME}/favicon.ico`);
+  assertEquals([icon.status, icon.headers.get("Content-Type"), icon.headers.get("X-Content-Type-Options"), await icon.text()], [200, "image/svg+xml", "nosniff", "<svg/>"]);
+  assertEquals([(await get(s, `https://${ORG}/favicon.ico`)).status, (await get(store(FILES), `https://${HOME}/favicon.ico`)).status], [404, 404]);
+  // every feature the policy names is one browsers know by name: one they do not know is a warning in the console of every page
+  assertEquals(icon.headers.get("Permissions-Policy"), "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
+});
+
+Deno.test("site: the player can probe and seek in a film even when the file store sends all bytes", async () => {
+  const file = "/img/golden-gate-day.mp4";
+  const phone = "/img/golden-gate-night-phone.mp4";
+  const fallback = "/img/golden-gate-day-phone.webm";
+  const s = store({ ...FILES, ["/home" + file]: "0123456789", ["/home" + phone]: "abcde", ["/home" + fallback]: "vwxyz" });
+  const read = (range: string, path = file, method = "GET", extra = {}) =>
+    site.fetch(new Request("https://" + HOME + path, { method, headers: { Range: range, ...extra } }), s.env);
+  for (const [range, result, body] of [
+    ["0-1", "0-1", "01"], ["0-", "0-9", "0123456789"], ["2-4", "2-4", "234"], ["7-", "7-9", "789"],
+    ["-2", "8-9", "89"], ["-19", "0-9", "0123456789"], ["9-20", "9-9", "9"],
+  ]) {
+    const r = await read("bytes=" + range);
+    assertEquals([r.status, r.headers.get("Accept-Ranges"), r.headers.get("Content-Range"), await r.text()],
+      [206, "bytes", "bytes " + result + "/10", body]);
+  }
+  for (const range of ["10-", "-0", "4-2"]) {
+    const r = await read("bytes=" + range);
+    assertEquals([r.status, r.headers.get("Content-Range"), await r.text()], [416, "bytes */10", ""]);
+  }
+  assertEquals((await read("bytes=0-1", file, "GET", { "If-Range": '"old"' })).status, 200);
+  assertEquals((await read("bytes=0-1", file, "HEAD")).status, 200);
+  assertEquals(await (await read("bytes=0-1", "/")).text(), "home");
+  assertEquals(await (await read("bytes=1-3", phone)).text(), "bcd");
+  assertEquals(await (await read("bytes=1-3", fallback)).text(), "wxy");
+  assertEquals(await (await read("bytes=1-3,5-7")).text(), "0123456789");
+});
+
+Deno.test("site: the homepage changes globally at UTC midnight and reuses the same four scenes", async () => {
+  const s = store({
+    ...FILES,
+    "/scenes/great-wall.html": "wall",
+    "/scenes/crossing.html": "bridge",
+    "/scenes/landwasser.html": "rail",
+  });
+  const clock = Date.now;
+  try {
+    const first = Date.UTC(2026, 11, 17), day = 86_400_000;
+    const order = ["home", "wall", "bridge", "rail"];
+    for (let i = -1; i < 8; i++) {
+      const expected = order[(i + order.length) % order.length];
+      for (const offset of [0, day - 1]) {
+        Date.now = () => first + i * day + offset;
+        const r = await get(s, `https://${HOME}/?campaign=hello`);
+        assertEquals([r.status, await r.text(), r.headers.get("Cache-Control")], [200, expected, "no-cache"]);
+        assertEquals(r.headers.get("Content-Security-Policy")!.includes("media-src 'self'"), expected === "bridge");
+        assertEquals(r.headers.get("X-Robots-Tag"), null);
+        const head = await get(s, `https://${HOME}/`, "HEAD");
+        assertEquals([head.status, await head.text()], [200, ""]);
+        assertEquals(s.asked.at(-1), s.asked.at(-2)!.replace("GET ", "HEAD "));
+      }
+    }
+    // A missing film falls back to Mont-Saint-Michel with the still scene policy.
+    Date.now = () => first + 2 * day;
+    const fallback = store(FILES);
+    const r = await get(fallback, `https://${HOME}/`);
+    assertEquals(fallback.asked, ["GET /scenes/crossing.html", "GET /home/index.html"]);
+    assertEquals([r.status, await r.text()], [200, "home"]);
+    assert(!r.headers.get("Content-Security-Policy")!.includes("media-src"));
+    assertEquals(await (await get(s, `https://${ORG}/`)).text(), "org");
+  } finally {
+    Date.now = clock;
+  }
+});
+
+Deno.test("site: old previews redirect to the homepage and alternate HTML files have no public route", async () => {
+  const s = store({ ...FILES, "/scenes/crossing.html": "bridge" });
+  for (const n of [1, 2, 3, 5, 7]) {
+    for (const suffix of ["", "/", ".html"]) {
+      const r = await get(s, `https://${HOME}/${n}${suffix}?x=1`);
+      assertEquals([r.status, r.headers.get("Location")], [308, "/?x=1"]);
+    }
+    assertEquals((await get(s, `https://${ORG}/${n}`)).status, 404);
+  }
+  assertEquals((await get(s, `https://${HOME}/index.html`)).headers.get("Location"), "/");
+  for (const path of ["/0", "/4", "/4/", "/6", "/6/", "/8", "/12", "/1/x", "/scenes/crossing.html"]) {
+    assertEquals((await get(s, `https://${HOME}${path}`)).status, 404);
+  }
+});
+
+Deno.test("site: the October archive is read-only, script-free and separate from the live app", async () => {
+  const s = store({ ...FILES, "/home/old/index.html": "historic", "/home/img/old-hero-dark.webp": "art" });
+  const at = `https://${HOME}/old`;
+  const bare = await get(s, `${at}?compare`);
+  assertEquals([bare.status, bare.headers.get("Location")], [308, "/old/?compare"]);
+  for (const path of ["/", "/index.html"]) {
+    const page = await get(s, at + path);
+    assertEquals(await page.text(), "historic");
+    assertEquals(page.headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive");
+    const policy = page.headers.get("Content-Security-Policy")!;
+    assert(policy.includes("default-src 'none'") && policy.includes("form-action 'none'") && !policy.includes("script-src"));
+  }
+  assertEquals((await get(s, at + "/", "HEAD")).status, 200);
+  assertEquals((await get(s, at + "/", "POST")).status, 405);
+  assertEquals((await get(s, `https://${ORG}/old/`)).status, 404);
+  assertEquals((await get(s, at + "/setup")).status, 404);
+  assertEquals((await get(s, `https://${HOME}/img/old-hero-dark.webp`)).headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive");
+  assertEquals((await get(s, `https://${HOME}/`)).headers.get("X-Robots-Tag"), null);
+});

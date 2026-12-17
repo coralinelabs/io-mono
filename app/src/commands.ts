@@ -1,0 +1,454 @@
+// The composer's commands. "/" at the start of the composer opens a small menu above it, filtered as one types; ↑/↓
+// move, Enter picks, Tab completes, Esc closes. Four of them are said to Cora as the person's message (Cora's software takes
+// them as its own commands: /clear, /compact, /goal, /plan); the others act here and send nothing (/model, /stop, /settings, /help).
+import type { ModelSaid } from "../../src/core/seal.ts";
+import type { ModelAnswer } from "../../src/core/wire.ts";
+import { ICON } from "./icons.ts";
+import { html, S } from "./page.ts";
+import { onPress, type Press } from "./press.ts";
+import type { ModelPress } from "./session.ts";
+import { esc, hostOf } from "./text.ts";
+
+export interface Command {
+  name: string;
+  /** What it does, in one line (the agent's name is put in where it says Cora). */
+  about: (name: string) => string;
+  /** What is typed after it, when it takes something (shown as a hint). */
+  takes?: string;
+  /** It is said to Cora as a message; otherwise it acts here and sends nothing. */
+  sent: boolean;
+}
+
+export const COMMANDS: readonly Command[] = [
+  { name: "model", about: (n) => `Switch ${n}'s model`, takes: "name", sent: false },
+  { name: "clear", about: (n) => `Start fresh with ${n}. Earlier messages stay visible.`, sent: true },
+  { name: "compact", about: (n) => `${n} summarizes earlier messages to make room for more`, sent: true },
+  { name: "plan", about: (n) => `Enter or leave plan mode with ${n}`, takes: "off | task", sent: true },
+  { name: "goal", about: (n) => `Give ${n} a goal to keep working toward`, takes: "goal", sent: true },
+  { name: "stop", about: (n) => `Stop what ${n} is doing`, sent: false },
+  { name: "settings", about: () => "Open Settings", sent: false },
+  { name: "help", about: () => "List these commands", sent: false },
+];
+
+/** A command as it was typed whole: its name and what follows it. Anything else is a message like any other. */
+export function parse(text: string): { cmd: Command; rest: string } | undefined {
+  const m = /^\/([a-z]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
+  const cmd = m && COMMANDS.find((c) => c.name === m[1]);
+  return cmd ? { cmd, rest: (m[2] ?? "").trim() } : undefined;
+}
+
+/**
+ * A message of the person's that is one of the commands said to Cora (as the records keep it: the person's words),
+ * drawn in the conversation as a small chip rather than a bubble. `/goal` requires text; `/plan` takes none, `off`,
+ * or a task; `/clear` and `/compact` take nothing.
+ */
+export function said(text: string): { name: "clear" | "compact" | "goal" | "plan"; rest: string } | undefined {
+  const p = parse(text);
+  if (!p || !p.cmd.sent) return undefined;
+  if (p.cmd.name === "goal" && !p.rest) return undefined;
+  if ((p.cmd.name === "clear" || p.cmd.name === "compact") && p.rest) return undefined;
+  return { name: p.cmd.name as "clear" | "compact" | "goal" | "plan", rest: p.rest };
+}
+
+/**
+ * The menu above the composer. It opens while what is in the composer is a "/" and the start of a command's name, and
+ * on /help with all of them; `pick` is told the command chosen. The composer's own Enter is taken only while it is open.
+ */
+export class CommandMenu {
+  readonly el: HTMLElement;
+  #input: HTMLTextAreaElement;
+  #pick: (c: Command, toolbar: boolean) => void;
+  #hint = document.createElement("div");
+  #shown: Command[] = [];
+  #at = 0;
+  #all = false; // opened by /help: every command, until the composer changes
+
+  constructor(input: HTMLTextAreaElement, place: HTMLElement, pick: (c: Command, toolbar: boolean) => void) {
+    this.#input = input;
+    this.#pick = pick;
+    this.el = document.createElement("div");
+    this.el.className = "cmds";
+    this.el.id = "cmds";
+    this.el.setAttribute("role", "listbox");
+    this.el.setAttribute("aria-label", "Commands");
+    this.el.hidden = true;
+    this.#hint.className = "cmd-hint";
+    this.#hint.setAttribute("aria-hidden", "true");
+    this.#hint.hidden = true;
+    place.prepend(this.el, this.#hint);
+    this.el.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch") return;
+      const option = (e.target as HTMLElement).closest<HTMLElement>("[data-cmd]");
+      const at = this.#shown.findIndex((c) => c.name === option?.dataset.cmd);
+      if (at >= 0 && at !== this.#at) this.#select(at, false);
+    });
+    this.el.addEventListener("scroll", () => this.#positionHint());
+    new ResizeObserver(() => this.open && this.#select(this.#at, true)).observe(this.el);
+    input.setAttribute("aria-controls", "cmds");
+    input.addEventListener("input", () => (this.#all = false, this.sync()));
+    // (taken before the composer's own Enter, which would send what is typed)
+    input.addEventListener("keydown", (e) => this.#key(e), true);
+    input.addEventListener(
+      "blur",
+      () =>
+        setTimeout(
+          () => !this.el.contains(document.activeElement) && document.activeElement !== input && this.close(),
+          120,
+        ),
+    );
+    // (a press on an option: chosen at once; the composer keeps the keyboard)
+    this.el.addEventListener("pointerdown", (e) => e.preventDefault());
+    this.el.addEventListener("click", (e) => {
+      const o = (e.target as HTMLElement).closest<HTMLElement>("[data-cmd]");
+      const c = o && COMMANDS.find((x) => x.name === o.dataset.cmd);
+      if (c) this.#choose(c);
+    });
+  }
+
+  get open(): boolean {
+    return !this.el.hidden;
+  }
+
+  /** What the composer holds decides whether the menu shows, and what is in it. */
+  sync(): void {
+    const v = this.#input.value, m = /^\/([a-z]*)$/.exec(v);
+    const list = this.#all ? [...COMMANDS] : m ? COMMANDS.filter((c) => c.name.startsWith(m[1])) : [];
+    if (!list.length) return this.close();
+    if (list.map((c) => c.name).join() !== this.#shown.map((c) => c.name).join()) this.#at = 0;
+    this.#shown = list;
+    this.#draw();
+  }
+
+  /** Every command, listed (/help). */
+  showAll(): void {
+    this.#all = true;
+    this.#shown = [];
+    this.sync();
+  }
+
+  close(): void {
+    if (this.el.hidden) return;
+    this.el.hidden = this.#hint.hidden = true;
+    this.#input.classList.remove("filtering");
+    this.#all = false;
+    this.#shown = [];
+    this.#input.removeAttribute("aria-activedescendant");
+    this.#input.setAttribute("aria-expanded", "false");
+    document.getElementById("command-toggle")?.setAttribute("aria-expanded", "false");
+  }
+
+  #draw(): void {
+    html(this.el, this.#shown.map((c) => {
+      const help = esc(c.about(S.name));
+      return `<button type="button" class="cmd" role="option" id="cmd-${c.name}" data-cmd="${c.name}" aria-selected="false"
+        aria-label="${c.name}" aria-description="${help}" tabindex="-1">${c.name}<span>${help}</span></button>`;
+    }).join(""));
+    this.el.hidden = false;
+    this.#input.classList.toggle("filtering", this.#input.value === "/");
+    this.#input.setAttribute("aria-expanded", "true");
+    document.getElementById("command-toggle")?.setAttribute("aria-expanded", "true");
+    this.#select(this.#at, true);
+  }
+
+  #select(at: number, reveal: boolean): void {
+    this.el.children[this.#at]?.setAttribute("aria-selected", "false");
+    this.#at = at;
+    const row = this.el.children[at];
+    row.setAttribute("aria-selected", "true");
+    if (reveal) row.scrollIntoView({ block: "nearest" });
+    this.#input.setAttribute("aria-activedescendant", row.id);
+    this.#hint.textContent = this.#shown[at].about(S.name);
+    this.#positionHint();
+  }
+
+  // The help sits outside the scrolling list. Keep it clear of the composer at the bottom.
+  #positionHint(): void {
+    const row = this.el.children[this.#at] as HTMLElement | undefined;
+    if (!row || !this.open) return;
+    const top = row.offsetTop - this.el.scrollTop;
+    this.#hint.hidden = top + row.offsetHeight <= 0 || top >= this.el.clientHeight;
+    const above = Math.max(this.#hint.offsetHeight, this.el.clientHeight - Math.max(0, top));
+    this.#hint.style.bottom = `calc(100% + ${8 + above}px)`;
+  }
+
+  #key(e: KeyboardEvent): void {
+    if (!this.open || e.isComposing) return;
+    const n = this.#shown.length, choice = this.#shown[this.#at];
+    const partialClear = choice.name === "clear" && this.#input.value !== "/clear";
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      this.#select((this.#at + (e.key === "ArrowDown" ? 1 : n - 1)) % n, true);
+    } else if (!e.shiftKey && !this.#all && (e.key === "Tab" || (e.key === "Enter" && partialClear))) {
+      // An ambiguous prefix such as /c must not clear the conversation on a single Enter.
+      // Tab completes a typed command but navigates normally when the toolbar opened the list.
+      this.close();
+      this.#input.value = `/${choice.name} `;
+      this.#input.dispatchEvent(new Event("input", { bubbles: true }));
+    } else if (e.key === "Enter" && !e.shiftKey) this.#choose(choice);
+    else if (e.key === "Escape") this.close();
+    else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+
+  #choose(c: Command): void {
+    const toolbar = this.#all;
+    this.close();
+    this.#pick(c, toolbar);
+  }
+}
+
+export interface ModelPickerActions {
+  connected(): boolean;
+  current(): ModelSaid | undefined;
+  secrets(): Promise<{ model?: ModelSaid }>;
+  lookModel(q: { url: string; name?: string }): Promise<ModelAnswer>;
+  model(p: Press, q: ModelPress, shown?: number): Promise<ModelAnswer>;
+  openPreferences(): void;
+  explain(e: unknown, signed: boolean): string;
+  note(text: string): void;
+  onSwitched(): void;
+}
+
+/**
+ * Inline `/model` switcher above the composer: shows the models offered by the current endpoint (plus trial and a link
+ * to Settings for another server/key), filtered live as one types. Every switch is wired through `onPress` so the
+ * device only signs on an explicit, rested press.
+ */
+export class ModelPicker {
+  readonly el: HTMLElement;
+  #input: HTMLTextAreaElement;
+  #act: ModelPickerActions;
+  #filter = "";
+  #model?: ModelSaid;
+  #loading = false;
+  #busy = false;
+  #err = "";
+  #cache?: { url: string; as: string; models: { id: string; window?: number }[]; wants?: boolean; at: number };
+  #seq = 0;
+  #toolbar = false;
+  #focusAfterLoad = false;
+
+  constructor(input: HTMLTextAreaElement, place: HTMLElement, act: ModelPickerActions) {
+    this.#input = input;
+    this.#act = act;
+    this.el = document.createElement("div");
+    this.el.className = "mpick";
+    this.el.id = "mpick";
+    this.el.setAttribute("role", "dialog");
+    this.el.setAttribute("aria-label", "Switch model");
+    this.el.hidden = true;
+    place.prepend(this.el);
+
+    const toggle = document.getElementById("choose-model")!;
+    const outside = (target: Node) => !this.el.contains(target) && target !== this.#input && !toggle.contains(target);
+    document.addEventListener("keydown", (e) => {
+      if (this.el.hidden || e.isComposing || outside(e.target as Node)) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        this.close();
+        this.#input.focus();
+      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        const items = [...this.el.querySelectorAll<HTMLElement>(".mp-i:not([disabled]), .mp-act:not([disabled])")];
+        if (!items.length) return;
+        e.preventDefault();
+        const at = items.indexOf(document.activeElement as HTMLElement);
+        const next = at < 0
+          ? (e.key === "ArrowDown" ? 0 : items.length - 1)
+          : (at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+        items[next]?.focus();
+      }
+    }, true);
+    for (const event of ["pointerdown", "focusin"]) {
+      document.addEventListener(event, (e) => {
+        if (!this.el.hidden && outside(e.target as Node)) this.close();
+      });
+    }
+    input.addEventListener("input", () => {
+      this.#focusAfterLoad = false;
+      const m = /^\/model\s+([\s\S]*)$/.exec(input.value);
+      if (m) {
+        this.#toolbar = false;
+        this.#filter = m[1].trim();
+        if (this.el.hidden) void this.open(this.#filter);
+        else this.#draw();
+      } else this.close();
+    });
+  }
+
+  get openState(): boolean {
+    return !this.el.hidden;
+  }
+
+  /** Enter on a typed filter moves to the result. Only a separate press there can switch the model. */
+  focusMatch(filter: string): boolean {
+    if (this.el.hidden || this.#toolbar || this.#filter !== filter) return false;
+    this.#focusAfterLoad = this.#loading;
+    if (!this.#loading) {
+      const result = this.el.querySelector<HTMLElement>(".mp-i:not([disabled]), [data-mp-trial]:not([disabled])");
+      result?.focus();
+    }
+    return true;
+  }
+
+  close(): void {
+    if (this.el.hidden) return;
+    this.el.hidden = true;
+    this.#focusAfterLoad = false;
+    document.getElementById("choose-model")?.setAttribute("aria-expanded", "false");
+    this.#filter = "";
+    this.#err = "";
+  }
+
+  reset(): void {
+    this.close();
+    this.#seq++;
+    this.#cache = this.#model = undefined;
+    this.el.replaceChildren();
+  }
+
+  async open(filter = "", toolbar = false): Promise<void> {
+    this.#toolbar = toolbar;
+    document.getElementById("choose-model")?.setAttribute("aria-expanded", "true");
+    this.#filter = filter.trim();
+    this.#err = "";
+    this.#model = this.#act.current();
+    this.el.hidden = false;
+    const seq = ++this.#seq;
+    if (!this.#act.connected()) {
+      this.#loading = false;
+      this.#draw();
+      return;
+    }
+    this.#loading = true;
+    this.#draw();
+    try {
+      const s = await this.#act.secrets();
+      if (seq !== this.#seq || this.el.hidden) return;
+      this.#model = s.model;
+      const own = s.model && "own" in s.model ? s.model : undefined;
+      if (own) {
+        const fresh = this.#cache && this.#cache.url === own.own && Date.now() - this.#cache.at < 60_000;
+        if (!fresh) {
+          const r = await this.#act.lookModel({ url: own.own });
+          if (seq !== this.#seq || this.el.hidden) return;
+          if (r.refused !== undefined) this.#err = r.refused;
+          else {
+            this.#cache = {
+              url: own.own,
+              as: r.as ?? own.as ?? "public",
+              models: r.models ?? [],
+              wants: r.wants === true,
+              at: Date.now(),
+            };
+          }
+        }
+      }
+    } catch (e) {
+      if (seq === this.#seq) this.#err = this.#act.explain(e, false);
+    } finally {
+      if (seq === this.#seq) {
+        this.#loading = false;
+        this.#draw();
+        if (this.#focusAfterLoad && document.activeElement === this.#input) this.focusMatch(this.#filter);
+        this.#focusAfterLoad = false;
+      }
+    }
+  }
+
+  #draw(): void {
+    const m = this.#model, own = m && "own" in m ? m : undefined;
+    const activeName = own ? (own.name ?? "Your model") : m && "trial" in m ? `Trial model from ${m.trial.by}` : "None";
+    const cached = own && this.#cache?.url === own.own ? this.#cache : undefined;
+    const q = this.#filter.toLowerCase();
+    const list = (cached?.models ?? []).filter((x) => !q || x.id.toLowerCase().includes(q));
+    const head = `<div class="mp-h"><b>Switch model</b><span class="mp-now">${esc(activeName)}</span><button class="mp-x" type="button" aria-label="Close">${ICON.x}</button></div>`;
+    let body = "";
+    if (!this.#act.connected()) {
+      body = `<p class="mp-note">Io is offline. Try again once it reconnects.</p>`;
+    } else if (this.#loading && !list.length) {
+      body = `<p class="mp-note">Checking models…</p>`;
+    } else if (own) {
+      if (list.length) {
+        body = `<div class="mp-list">${
+          list.map((x) => {
+            const isCur = x.id === own.name;
+            const win = x.window ? `${x.window >= 1000 ? `${Math.round(x.window / 1000)}k` : x.window}` : "";
+            return `<button class="mp-i${isCur ? " cur" : ""}" type="button" data-mp="${esc(x.id)}"${isCur || this.#busy ? " disabled" : ""}><span class="mp-id">${esc(x.id)}</span>${win ? `<span class="mp-win" title="Context window">${esc(win)} tokens</span>` : ""}${isCur ? '<span class="mp-tag">Current</span>' : ""}</button>`;
+          }).join("")
+        }</div>`;
+      } else if (this.#err) {
+        body = `<p class="mp-note err">${esc(this.#err)}</p>`;
+      } else if (cached?.models.length && q) {
+        body = `<p class="mp-note">No model matching “${esc(this.#filter)}” on ${esc(hostOf(own.own))}.</p>`;
+      } else if (cached?.wants) {
+        body = `<p class="mp-note">${esc(hostOf(own.own))} requires an API key to list models. Enter it in Settings.</p>`;
+      } else {
+        body = `<p class="mp-note">Using ${esc(activeName)} at ${esc(hostOf(own.own))}.</p>`;
+      }
+    } else if (m && "trial" in m) {
+      body = `<p class="mp-note">${m.trial.ends !== undefined && m.trial.ends <= Date.now() ? "Your trial has ended. Connect a model in Settings to continue." : "To switch models, connect your own model server in Settings."}</p>`;
+    } else {
+      body = `<p class="mp-note">No model is set yet. Connect one in Settings.</p>`;
+    }
+    const trialBtn = own && own.lends && (!q || "trial model".includes(q) || "welcome".includes(q))
+      ? `<button class="mp-act" type="button" data-mp-trial${this.#busy ? " disabled" : ""}>Use trial model</button>`
+      : "";
+    const foot = `<div class="mp-f">${trialBtn}<button class="mp-act" type="button" data-mp-prefs>${own ? "Change server or API key…" : "Connect a model…"}</button></div>`;
+    const errLine = this.#err && list.length ? `<p class="mp-note err">${esc(this.#err)}</p>` : "";
+    html(this.el, `${head}${body}${errLine}${foot}`);
+    this.el.querySelector(".mp-x")?.addEventListener("click", () => (this.close(), this.#input.focus()));
+    this.el.querySelector("[data-mp-prefs]")?.addEventListener("click", () => (this.close(), this.#act.openPreferences()));
+    if (own && cached) {
+      const as = cached.as;
+      for (const btn of this.el.querySelectorAll<HTMLElement>(".mp-i[data-mp]:not([disabled])")) {
+        const id = btn.dataset.mp!;
+        onPress(btn, `mp:${own.own}:${id}`, {
+          still: () => this.#act.connected() && !this.#busy,
+          stale: () => this.#draw(),
+          act: (p) => void this.#switch(p, { url: own.own, name: id, as, ...(own.key === "kept" ? { kept: true } : {}) }, `Selected ${id}.`),
+        });
+      }
+    }
+    const tb = this.el.querySelector<HTMLElement>("[data-mp-trial]:not([disabled])");
+    if (tb) {
+      onPress(tb, "mp:trial", {
+        still: () => this.#act.connected() && !this.#busy,
+        stale: () => this.#draw(),
+        act: (p) => void this.#switch(p, { trial: true }, "Trial model selected."),
+      });
+    }
+  }
+
+  async #switch(p: Press, q: ModelPress, okMsg: string): Promise<void> {
+    const draft = this.#input.value, toolbar = this.#toolbar;
+    this.#busy = true;
+    this.#err = "";
+    this.#draw();
+    try {
+      const r = await this.#act.model(p, q, this.#model?.set?.n ?? 0);
+      if (r.refused !== undefined) {
+        this.#err = r.refused.replace(/\s+/g, " ").trim().slice(0, 300);
+        return;
+      }
+      if (!toolbar && draft === this.#input.value && /^\/model(?:\s|$)/.test(draft.trim())) {
+        this.#input.value = "";
+        this.#input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      this.close();
+      this.#act.onSwitched();
+      const msg = `${okMsg} ${S.name} will restart with this model after the current task.`;
+      this.#act.note(msg);
+      setTimeout(() => {
+        const n = document.getElementById("c-note");
+        if (n?.textContent === msg) this.#act.note("");
+      }, 4500);
+      this.#input.focus();
+    } catch (e) {
+      this.#err = this.#act.explain(e, true);
+    } finally {
+      this.#busy = false;
+      if (!this.el.hidden) this.#draw();
+    }
+  }
+}

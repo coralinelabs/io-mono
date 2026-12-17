@@ -1,0 +1,341 @@
+// The store: the box's two logs on disk and their folds. An entry is judged by the same rules devices and the door
+// use, written, made durable, and only then does it count: the folds anyone here reads (`roster`, `chat`) hold
+// nothing the disk does not. What waits to be stored waits in two lanes. What a device signed or said and what the
+// door signed go first, always; what agents, guests and the box's own notes have to say waits behind them, within
+// bounds: how much of each may wait, and how much of each is kept (stored bytes and entries: in an hour, and for a
+// guest box also in a day and in all). What is kept is read back from the logs at start: a restart is no new allowance.
+import { utf8 } from "../core/bytes.ts";
+import { type BoxPublic, idOf } from "../core/keys.ts";
+import { type Author, type Body, Chat, type Entry, FIRST_RULES, type LogName, makeEntry, parseEntry, Roster, spell } from "../core/log.ts";
+import { RECORD_OVERHEAD, Journal } from "./journal.ts";
+
+/** A source that is neither the person nor the door: all of this box's agents together, one guest box, the box's own notes. */
+type Kind = "agents" | "guest" | "box";
+interface Limit {
+  bytes: number;
+  entries: number;
+}
+
+/**
+ * The bounds, each with its one owner here (tests lower them). `waiting`: what may wait to be stored from a source,
+ * in entries and characters. `kept`: what is stored from it: in an hour, and for a guest box in a day and in all (a
+ * row counts as its bytes and its journal header: a one-letter message costs what it costs). `open`: requests of
+ * the sandbox's agents that wait for a decision at once.
+ */
+export const bounds = {
+  waiting: { agents: { bytes: 1 << 20, entries: 256 }, guest: { bytes: 1 << 20, entries: 16 }, box: { bytes: 1 << 16, entries: 64 } } as Record<Kind, Limit>,
+  kept: {
+    agents: { hour: { bytes: 64 << 20, entries: 60_000 } },
+    guest: { hour: { bytes: 2 << 20, entries: 600 }, day: { bytes: 16 << 20, entries: 4_000 }, all: { bytes: 256 << 20, entries: 100_000 } },
+    box: { hour: { bytes: 1 << 20, entries: 600 } },
+  } as Record<Kind, { hour: Limit; day?: Limit; all?: Limit }>,
+  open: 32,
+};
+
+/** What the chat is told, once, when something of a source was left out. (The box's own notes are left out without a word.) */
+const LEFT_OUT: Partial<Record<Kind, string>> = {
+  agents: "The agents wrote more than Io takes at once or keeps in an hour; some of what they said and did is not in the record.",
+  guest: "A guest wrote more than Io keeps from a guest; some of it is not in the record.",
+};
+
+/** Its source has no room: more of it waits, or more of it was kept, than Io takes. Nothing was stored. */
+export class Full extends Error {}
+
+// what was kept is counted in ten-minute steps: the hour and the day are the step under way and as many before it as make them whole
+const STEP = 600_000, HOUR = 7, DAY = 145;
+
+/** What was stored from one source: in each ten minutes of the past day, and in all. */
+class Use {
+  #steps = new Map<number, Limit>();
+  #all: Limit = { bytes: 0, entries: 0 };
+
+  add(at: number, bytes: number): void {
+    const step = Math.floor(at / STEP), s = this.#steps.get(step) ?? { bytes: 0, entries: 0 };
+    this.#steps.set(step, { bytes: s.bytes + bytes, entries: s.entries + 1 });
+    this.#all = { bytes: this.#all.bytes + bytes, entries: this.#all.entries + 1 };
+    for (const k of this.#steps.keys()) if (k <= step - DAY) this.#steps.delete(k);
+  }
+
+  /** Whether one more row of `bytes` is within what `allowed` says, as of `now`. */
+  fits(allowed: { hour: Limit; day?: Limit; all?: Limit }, now: number, bytes: number): boolean {
+    const step = Math.floor(now / STEP);
+    const past = (steps: number): Limit => {
+      const sum = { bytes: 0, entries: 0 };
+      for (const [k, s] of this.#steps) if (k > step - steps && k <= step) (sum.bytes += s.bytes, sum.entries += s.entries);
+      return sum;
+    };
+    const ok = (limit: Limit | undefined, used: Limit) => !limit || (used.bytes + bytes <= limit.bytes && used.entries < limit.entries);
+    return ok(allowed.hour, past(HOUR)) && ok(allowed.day, past(DAY)) && ok(allowed.all, this.#all);
+  }
+}
+
+interface Job {
+  log: LogName;
+  by: Author;
+  text: string;
+  sig: string | null;
+  from?: { kind: Kind; key: string };
+  placed: boolean; // it holds a place among the open requests until it is stored, or is not
+  done: (e: Entry) => void;
+  fail: (e: Error) => void;
+}
+
+/** Whose allowance an entry counts against; nobody's when it is the person's own or the door's (those go first). */
+function sourceOf(by: Author, sig: string | null): Job["from"] {
+  if (by.kind === "agent") return { kind: "agents", key: "agents" };
+  if (by.kind === "guest") return { kind: "guest", key: `guest ${by.box}` };
+  if (by.kind === "box" && sig === null) return { kind: "box", key: "box" };
+}
+
+export class Logs {
+  readonly dir: string;
+  readonly boxId: string;
+  /** The folds as far as the disk holds them: what anyone here reads, and decides by. */
+  readonly roster: Roster;
+  readonly chat: Chat;
+  /** Settles, with the reason, if a write ever fails. From then on nothing more is stored; whoever owns the store says so and stops. */
+  readonly failed: Promise<Error>;
+  #fail!: (why: Error) => void;
+  #broken?: Error;
+  // where an entry is judged before it is written: one step ahead of the folds above while a write is under way
+  #staged: { roster: Roster; chat: Chat };
+  #journals: Record<LogName, Journal>;
+  #listeners = new Set<(log: LogName, e: Entry) => void>();
+  #first: Job[] = []; // what a device signed or said, and what the door signed
+  #after: Job[] = []; // what agents, guests and the box itself have to say
+  #storing = false;
+  #idle: (() => void)[] = [];
+  #closed = false;
+  #count: Record<LogName, number> = { box: 0, chat: 0 }; // how many entries of each log count (are stored, and announced)
+  // each chat entry as a guest is given it: what people and agents said as stored, of anything else its place in the chain
+  #views: string[] = [];
+  #waiting = new Map<string, Limit>();
+  #kept = new Map<string, Use>();
+  #said = new Map<string, number>(); // the box's notes of the past hour, and when: one that is said once is not said again
+  #open = new Set<string>(); // agents' requests that wait for a decision
+  #taking = 0; // ...and those on their way into the chat
+
+  private constructor(dir: string, boxId: string, folds: { roster: Roster; chat: Chat }[], journals: Record<LogName, Journal>) {
+    this.dir = dir;
+    this.boxId = boxId;
+    [{ roster: this.roster, chat: this.chat }, this.#staged] = folds;
+    this.#journals = journals;
+    this.failed = new Promise((r) => this.#fail = r);
+  }
+
+  /** Opens a box's logs and reads them through. `journal`: how a log's file is opened (a test puts something between the store and the disk). */
+  static async open(dir: string, boxId: string, journal: (path: string) => Promise<Journal> = (path) => Journal.open(path)): Promise<Logs> {
+    const opened: Journal[] = [];
+    try {
+      for (const log of ["box", "chat"]) opened.push(await journal(`${dir}/${log}.log`));
+      const folds = [];
+      for (let i = 0; i < 2; i++) folds.push({ roster: await Roster.create(boxId), chat: await Chat.create(boxId) });
+      const logs = new Logs(dir, boxId, folds, { box: opened[0], chat: opened[1] });
+      for (const log of ["box", "chat"] as const) {
+        for (const raw of logs.#journals[log].records) {
+          const e = await parseEntry(raw);
+          for (const f of folds) await (log === "box" ? f.roster.apply(e) : f.chat.apply(e, f.roster));
+          logs.#counted(log, e);
+        }
+      }
+      for (const r of logs.chat.requests.values()) {
+        if (r.by.kind === "agent" && !r.result && !r.over && !r.started && !r.stopped && !logs.roster.decisions.has(r.hash)) logs.#open.add(r.hash);
+      }
+      return logs;
+    } catch (e) {
+      for (const j of opened) j.close(); // (a log that could not be read is not left locked)
+      throw e;
+    }
+  }
+
+  /**
+   * A new box: its log starts with the computer's own key (whose id is the box's), and that key vouching for the one
+   * the daemon answers with.
+   */
+  static async create(dir: string, box: BoxPublic): Promise<Logs> {
+    const logs = await Logs.open(dir, await idOf(box.root));
+    try {
+      if (logs.roster.seq >= 0) throw new Error("this box already exists");
+      await logs.append("box", { kind: "box" }, spell({ type: "genesis", v: FIRST_RULES, root: box.root, box: box.key, cert: box.cert }));
+      return logs;
+    } catch (e) {
+      await logs.close();
+      throw e;
+    }
+  }
+
+  /** One more entry counts: what is kept of it for reading, and against its source. (At start, for every entry there is.) */
+  #counted(log: LogName, e: Entry): void {
+    this.#count[log]++;
+    if (log === "box") return;
+    const said = e.body.type === "say" && e.by.kind !== "box";
+    this.#views.push(said ? e.raw : JSON.stringify({ hidden: [e.seq, e.prev, e.hash] }));
+    const from = sourceOf(e.by, e.sig);
+    if (!from) return;
+    let use = this.#kept.get(from.key);
+    if (!use) this.#kept.set(from.key, use = new Use());
+    use.add(e.at, utf8.encode(e.raw).length + RECORD_OVERHEAD);
+    if (from.kind === "box" && e.body.type === "say") {
+      this.#said.set(e.body.text, e.at);
+      for (const [text, at] of this.#said) if (at < e.at - HOUR * STEP || this.#said.size > 256) this.#said.delete(text);
+    }
+  }
+
+  /** How many entries of `log` count: a sync covers exactly these, whoever listens is told of each one after. */
+  length(log: LogName): number {
+    return this.#count[log];
+  }
+
+  /** One stored entry, or nothing. */
+  record(log: LogName, i: number): string | undefined {
+    return i >= 0 && i < this.#count[log] ? this.#journals[log].records[i] : undefined;
+  }
+
+  /** One chat entry as a guest is given it: what was said as stored, of anything else only its place in the chain. */
+  guestRecord(i: number): string | undefined {
+    return i >= 0 && i < this.#count.chat ? this.#views[i] : undefined;
+  }
+
+  /** The chat's entries from `from` on, read again from what is stored (for whoever has to look something up at start). */
+  async *read(from: number): AsyncGenerator<Entry> {
+    for (let i = Math.max(0, from); i < this.#count.chat; i++) yield await parseEntry(this.#journals.chat.records[i]);
+  }
+
+  /** ...and from the newest one back, for whoever needs only the end of it. */
+  async *back(): AsyncGenerator<Entry> {
+    for (let i = this.#count.chat - 1; i >= 0; i--) yield await parseEntry(this.#journals.chat.records[i]);
+  }
+
+  /** `fn` is told of every entry once it counts, in order. What it throws is its own trouble: the entry is stored all the same. */
+  listen(fn: (log: LogName, e: Entry) => void): () => void {
+    this.#listeners.add(fn);
+    return () => this.#listeners.delete(fn);
+  }
+
+  /** How many requests of the sandbox's agents wait for a decision, those on their way into the chat included. */
+  get asked(): number {
+    return this.#open.size + this.#taking;
+  }
+
+  /**
+   * Checks one entry by the rules and stores it. Resolves once it is on disk and counts, never before; rejects, with
+   * nothing changed, when the rules refuse it, and with `Full` when its source has no room (the chat is told once).
+   */
+  append(log: LogName, by: Author, text: string, sig: string | null = null): Promise<Entry> {
+    return this.#take(log, by, text, sig, false);
+  }
+
+  /** Something said or done in the chat by whoever does not sign: its body is spelled here, in its one way. */
+  write(by: Author, body: Body): Promise<Entry> {
+    return this.#take("chat", by, spell(body), null, false);
+  }
+
+  /**
+   * An agent's request for the host. Its place among the requests that wait for a decision is taken now, when the
+   * request is taken, not when it is stored (requests that arrive together cannot all pass); and the places are the
+   * sandbox's, whatever names its agents go by.
+   */
+  request(by: Author, body: Extract<Body, { type: "request" }>): Promise<Entry> {
+    if (this.asked >= bounds.open) return Promise.reject(new Full(`${bounds.open} requests are already waiting for the person's decision; wait for those first`));
+    return this.#take("chat", by, spell(body), null, true);
+  }
+
+  #take(log: LogName, by: Author, text: string, sig: string | null, placed: boolean): Promise<Entry> {
+    if (this.#closed) return Promise.reject(new Error("the logs are closed"));
+    if (this.#broken) return Promise.reject(this.#broken);
+    if (log !== "box" && log !== "chat") return Promise.reject(new Error("no such log"));
+    const from = sourceOf(by, sig);
+    if (from) {
+      const w = this.#waiting.get(from.key) ?? { bytes: 0, entries: 0 }, most = bounds.waiting[from.kind];
+      if (w.entries >= most.entries || w.bytes + text.length > most.bytes) return Promise.reject(this.#leftOut(from.kind));
+      this.#waiting.set(from.key, { bytes: w.bytes + text.length, entries: w.entries + 1 });
+    }
+    if (placed) this.#taking++;
+    return new Promise((done, fail) => {
+      (from ? this.#after : this.#first).push({ log, by, text, sig, from, placed, done, fail });
+      void this.#run();
+    });
+  }
+
+  /**
+   * A note from the box itself in the chat. Its words are always Io's own: a note that quoted a harness or another
+   * box would let them speak as the box. With `once`, the same words are not said again within the hour.
+   */
+  note(text: string, once = false): void {
+    if (once && Date.now() - (this.#said.get(text) ?? 0) < HOUR * STEP) return;
+    this.#said.set(text, Date.now()); // (from now, not from when it is stored: two that come together are one)
+    this.write({ kind: "box" }, { type: "say", text }).catch((e) => this.#closed || console.error(`io-box: a note was not stored (${text}):`, e));
+  }
+
+  #leftOut(kind: Kind): Full {
+    if (LEFT_OUT[kind]) this.note(LEFT_OUT[kind], true);
+    return new Full(kind === "guest" ? "that is more than this box keeps from a guest" : "more than Io takes at once, or keeps in an hour");
+  }
+
+  /** One entry at a time, the person's and the door's before anyone else's. */
+  async #run(): Promise<void> {
+    if (this.#storing) return;
+    this.#storing = true;
+    for (let job = this.#first.shift() ?? this.#after.shift(); job; job = this.#first.shift() ?? this.#after.shift()) {
+      if (job.from) {
+        const w = this.#waiting.get(job.from.key)!;
+        if (w.entries <= 1) this.#waiting.delete(job.from.key);
+        else this.#waiting.set(job.from.key, { bytes: w.bytes - job.text.length, entries: w.entries - 1 });
+      }
+      await this.#store(job).then(job.done, job.fail);
+    }
+    this.#storing = false;
+    for (const f of this.#idle.splice(0)) f();
+  }
+
+  async #store({ log, by, text, sig, from, placed }: Job): Promise<Entry> {
+    try {
+      if (this.#broken) throw this.#broken;
+      const staged = this.#staged, fold = log === "box" ? staged.roster : staged.chat;
+      // Whose words these may still be is asked when their turn comes, not when they were taken: a device that was
+      // removed, or a guest that was uninvited, while its words waited here has no words in the conversation (the
+      // rules of the chat cannot say so themselves: who is in is the other log's to say).
+      if (log === "chat" && by.kind === "you" && !staged.roster.devices.has(by.device)) throw new Error("that device is not one of this box's any more");
+      if (log === "chat" && by.kind === "guest" && !staged.roster.guests.has(`${by.box}/${by.agent}`)) throw new Error("that agent is not invited here any more");
+      const e = await makeEntry(fold.head, fold.seq + 1, by, text, sig);
+      if (from && !(this.#kept.get(from.key) ?? new Use()).fits(bounds.kept[from.kind], e.at, utf8.encode(e.raw).length + RECORD_OVERHEAD)) throw this.#leftOut(from.kind);
+      await (log === "box" ? staged.roster.apply(e) : staged.chat.apply(e, staged.roster)); // the rules judge it: an entry they refuse changes nothing
+      try {
+        await this.#journals[log].append(e.raw);
+        // on disk: now it counts. (The same entry by the same rules on the same records: it cannot be refused here.)
+        await (log === "box" ? this.roster.apply(e) : this.chat.apply(e, this.roster));
+      } catch (err) {
+        // the disk, or this program: what is stored and what was judged no longer agree, and nothing more is taken
+        this.#broken = new Error(`this computer cannot write Io's records (${(err as Error).message})`);
+        for (const job of [...this.#first.splice(0), ...this.#after.splice(0)]) job.fail(this.#broken);
+        this.#fail(this.#broken);
+        throw this.#broken;
+      }
+      this.#counted(log, e);
+      const b = e.body;
+      // (a request waits for a decision until it has one, or has begun under a window, or is over)
+      if (b.type === "request" && e.by.kind === "agent") this.#open.add(e.hash);
+      else if (b.type === "result" || b.type === "decide" || b.type === "start" || (b.type === "declined" && b.over)) this.#open.delete(b.request);
+      // (one that was stopped before it began waits for nobody: it is withdrawn, and keeps no place among them)
+      else if (b.type === "stop" && log === "chat") this.#open.delete(b.target);
+      for (const fn of this.#listeners) {
+        try {
+          fn(log, e);
+        } catch (err) {
+          console.error("io-box: a listener failed on a stored entry:", err);
+        }
+      }
+      return e;
+    } finally {
+      if (placed) this.#taking--; // (in the same step as it is counted among the open ones, or given up)
+    }
+  }
+
+  /** Closes after what is already waiting has been stored; later appends are refused. */
+  async close(): Promise<void> {
+    this.#closed = true;
+    if (this.#storing) await new Promise<void>((r) => this.#idle.push(r));
+    this.#journals.box.close();
+    this.#journals.chat.close();
+  }
+}

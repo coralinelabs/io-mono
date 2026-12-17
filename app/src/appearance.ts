@@ -1,0 +1,88 @@
+import { pref } from "./store.ts";
+import { dailyIndex, places, untilTomorrow } from "./places.ts";
+
+type Theme = "sky" | "places" | "horizon";
+type Mode = "system" | "light" | "dark";
+
+let theme: Theme = "sky";
+let mode: Mode = "system";
+let system: MediaQueryList;
+let pinned: number | undefined;
+let midnight: number | undefined;
+
+function syncPlace(): void {
+  const now = new Date();
+  const place = places[pinned ?? dailyIndex(now)];
+  document.documentElement.dataset.place = place.id;
+  const label = document.getElementById("place-name");
+  if (label && label.textContent !== place.name) {
+    label.textContent = place.name;
+    document.getElementById("place-region")!.textContent = place.region;
+  }
+  document.getElementById("place-daily")?.setAttribute("aria-checked", String(pinned === undefined));
+  clearTimeout(midnight);
+  if (pinned === undefined && theme === "places") midnight = setTimeout(syncPlace, untilTomorrow(now));
+}
+
+export function choosePlace(action: "previous" | "next" | "daily"): void {
+  const current = pinned ?? dailyIndex(new Date());
+  if (action === "daily") {
+    pinned = pinned === undefined ? current : undefined;
+  } else {
+    pinned = (current + (action === "next" ? 1 : -1) + places.length) % places.length;
+  }
+  if (pinned === undefined) pref.del("place");
+  else pref.set("place", places[pinned].id);
+  syncPlace();
+}
+
+// The page uses the resolved color scheme. The control stays on System across OS changes.
+export function syncAppearance(): void {
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.dataset.bg = mode === "system" ? (system.matches ? "dark" : "light") : mode;
+  syncPlace();
+  for (const button of document.querySelectorAll<HTMLElement>(".swatches [data-theme]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.theme === theme));
+  }
+  for (const button of document.querySelectorAll<HTMLElement>(".modes [data-mode]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+  }
+}
+
+export function chooseTheme(next: Theme): void {
+  theme = next;
+  pref.set("theme", next);
+  syncAppearance();
+}
+
+export function chooseMode(next: Mode): void {
+  mode = next;
+  if (next === "system") pref.del("bg");
+  else pref.set("bg", next);
+  syncAppearance();
+}
+
+export function initAppearance(): void {
+  system = matchMedia("(prefers-color-scheme: dark)");
+  const restore = () => {
+    const saved = pref.get("bg");
+    const family = pref.get("theme");
+    const id = pref.get("place");
+    const index = places.findIndex((place) => place.id === id);
+    pinned = index < 0 ? undefined : index;
+    theme = family === "places" || family === "horizon" ? family : "sky";
+    mode = saved === "sky" || saved === "canvas" ? "dark"
+      : saved === "light" || saved === "dark" ? saved : "system";
+    syncAppearance();
+  };
+  restore();
+  system.addEventListener("change", syncAppearance);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncPlace();
+  });
+  addEventListener("pageshow", syncPlace);
+  addEventListener("storage", (e) => {
+    if (e.key === "io-app.bg" || e.key === "io-app.theme" || e.key === "io-app.place" || e.key === null) restore();
+  });
+}

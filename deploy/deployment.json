@@ -1,0 +1,31 @@
+{
+  "about": "Who runs this deployment of Io (SPEC §17, deploy/deployment.ts): the one file in the repository that names an operator. Another operator changes this file and nothing else.",
+  "domain": "coralinelabs.io",
+  "org": "coralinelabs.org",
+  "reserved": ["coraline", "coralinelabs"],
+  "harness": "dsh",
+  "extension": { "gecko": "io@coralinelabs.io" },
+  "moved": { "/setup": "/app/", "/zh/": "/", "/ru/": "/", "/zh": "/", "/ru": "/" },
+  "trial": {
+    "about": "The built-in welcome model coralinelabs lends every new box (SPEC §18): no hard cutoff — 100k priority tokens, 500k fast standard tokens, then best-effort behind newer users, gently steering toward model setup.",
+    "by": "coralinelabs",
+    "model": "inkling-2-mini",
+    "context": 65536,
+    "answer": 8192,
+    "tokens": 600000,
+    "priority": 100000,
+    "standard": 500000,
+    "soft": true,
+    "steer": true,
+    "minute": 30,
+    "atOnce": 3,
+    "all": 100000000,
+    "origins": ["GDLtlV8R12IsM9k_5Hkpugb5Z0WKB3derwEf_Avcpighyz29yr8iXWLlQrnLsMl7Rw8j9R87BwD3gLv7Flel7w"]
+  },
+  "retired": [],
+  "cloudflare": {
+    "zones": ["coralinelabs.io", "coralinelabs.org"],
+    "relay": { "worker": "io-relay", "routes": ["coralinelabs.io/relay/*"] },
+    "site": { "worker": "io-web", "routes": ["coralinelabs.io/*", "*.coralinelabs.io/*", "coralinelabs.org/*"] }
+  }
+}

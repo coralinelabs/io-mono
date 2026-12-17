@@ -1,0 +1,52 @@
+<!--
+title: Recover your name · Io
+description: Bring your Io name to a new computer with its recovery key, when the computer it was on is lost, taken or replaced.
+-->
+<div class="doc-page with-toc wrap"><article class="prose">
+  <h1>Recover your name</h1>
+  <p class="lede">Move your Io address to a new computer. You’ll get a fresh workspace. Your old conversation, files and saved secrets stay on the old computer.</p>
+  <p class="note warm"><strong>Recovery is for R6 names.</strong> R6 starts a fresh registry. Upgrading an R5 installation doesn't carry over its name. Keep your extension and browser keys. R5 names are open to new claims, and an R5 recovery key can't reclaim them.</p>
+  <p>Have your recovery key ready. Enter it only in the installer on your new Linux computer. If you just want to use another browser, <a href="{{root}}extension/#link">pair it instead</a>.</p>
+
+  <h2 id="how">On the new computer</h2>
+  <ol class="steps-of">
+    <li><strong>Copy the command for your name.</strong> Run it yourself in a terminal on the new computer. It checks the installer against the checksum in the line before running it.
+      <div class="line-card">
+      <p class="manual">Replace <code>you</code> with your Io name in the command below before you run it.</p>
+      <form class="recover" data-recover novalidate>
+        <label class="recover-field"><span>Your name</span><input type="text" name="name" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" placeholder="you" aria-describedby="hint-recover"></label>
+        <button class="btn solid" type="submit" data-copy disabled>Copy the line</button>
+      </form>
+      <p class="hint left" id="hint-recover" data-hint aria-live="polite"></p>
+      <pre class="line" data-line>{{recoverLine}}</pre>
+      </div>
+    </li>
+    <li><strong>Enter your recovery key when Io asks.</strong> The terminal hides the code as you type. Keep it off web pages and out of chats, even with an agent helping you.</li>
+    <li><strong>Open the pairing link in Io.</strong> Keep the terminal open. In <a href="{{root}}extension/">Io's extension</a>, choose <strong>Already have Io? Pair this browser</strong>. If you're still connected to the old computer, open Settings, then <strong>This browser</strong>. Paste the terminal's link, select <strong>Open</strong> and confirm the new workspace.</li>
+    <li><strong>Choose Copy enrollment note.</strong> Paste the private note back into the waiting terminal. Pressing Enter approves that browser. If you closed the terminal, run <code>~/.io/bin/io pair</code> on the new computer to start again.</li>
+  </ol>
+
+  <h2 id="after">After recovery</h2>
+  <ul>
+    <li>Your recovery key still works. If someone may have seen it, replace <code>you</code> with your name in <code>~/.io/bin/io name recovery you --by code</code>. Run it on the new computer and save the new key.</li>
+    <li>Connect your model again in Settings. Where we offer a welcome model, Cora starts there.</li>
+    <li>Your other browsers still connect to the old computer. Use the first browser on the new workspace to <a href="{{root}}extension/#link">pair each one</a>. Check the new workspace before choosing <strong>Move this browser</strong>.</li>
+    <li>The old computer no longer answers for your name. Recovery doesn't erase it or revoke credentials saved there.</li>
+  </ul>
+
+  <h2 id="needs">What you need</h2>
+  <ul>
+    <li><strong>Your recovery key.</strong> We can't move the name for you. If you still have the old computer, you can request a new key there. It takes a week to take effect. See <a href="{{root}}cyber/#limits">What you trust</a>.</li>
+    <li><strong>A computer of your own</strong> running Linux on x86_64 or ARM64 with kernel 6.12 or newer and KVM. See the <a href="{{root}}extension/#requirements">setup requirements</a>.</li>
+  </ul>
+  <p class="small">This page always uses the current installer's checksum. If the line in your recovery file refers to a retired installer, use the line above.</p>
+</article>
+<nav class="toc" aria-label="On this page">
+<p>On this page</p>
+<ul>
+  <li><a href="#how">On the new computer</a></li>
+  <li><a href="#after">After recovery</a></li>
+  <li><a href="#needs">What you need</a></li>
+</ul>
+</nav>
+</div>

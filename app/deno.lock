@@ -1,0 +1,36 @@
+{
+  "version": "5",
+  "specifiers": {
+    "npm:@noble/ciphers@2.0.1": "2.0.1",
+    "npm:@noble/hashes@2.0.1": "2.0.1",
+    "npm:@noble/post-quantum@0.5.2": "0.5.2"
+  },
+  "npm": {
+    "@noble/ciphers@2.0.1": {
+      "integrity": "sha512-xHK3XHPUW8DTAobU+G0XT+/w+JLM7/8k1UFdB5xg/zTFPnFCobhftzw8wl4Lw2aq/Rvir5pxfZV5fEazmeCJ2g=="
+    },
+    "@noble/curves@2.0.1": {
+      "integrity": "sha512-vs1Az2OOTBiP4q0pwjW5aF0xp9n4MxVrmkFBxc6EKZc6ddYx5gaZiAsZoq0uRRXWbi3AT/sBqn05eRPtn1JCPw==",
+      "dependencies": [
+        "@noble/hashes"
+      ]
+    },
+    "@noble/hashes@2.0.1": {
+      "integrity": "sha512-XlOlEbQcE9fmuXxrVTXCTlG2nlRXa9Rj3rr5Ue/+tX+nmkgbX720YHh0VR3hBF9xDvwnb8D2shVGOwNx+ulArw=="
+    },
+    "@noble/post-quantum@0.5.2": {
+      "integrity": "sha512-etMDBkCuB95Xj/gfsWYBD2x+84IjL4uMLd/FhGoUUG/g+eh0K2eP7pJz1EmvpN8Df3vKdoWVAc7RxIBCHQfFHQ==",
+      "dependencies": [
+        "@noble/curves",
+        "@noble/hashes"
+      ]
+    }
+  },
+  "workspace": {
+    "dependencies": [
+      "npm:@noble/ciphers@2.0.1",
+      "npm:@noble/hashes@2.0.1",
+      "npm:@noble/post-quantum@0.5.2"
+    ]
+  }
+}

@@ -1,0 +1,423 @@
+[
+  {
+    "id": "what-is-io",
+    "question": "What is Io?",
+    "answer": "Io gives Cora, your lead AI agent, a virtual computer on a machine you control. She coordinates other agents, shares tasks and brings results back to one conversation.",
+    "href": "/download/",
+    "label": "Download Io"
+  },
+  {
+    "id": "cora",
+    "question": "Who is Cora and what can she do?",
+    "answer": "In the app you choose Cora’s model. She works with files, writes and tests code, and can install agents like Claude Code, Codex or Gemini CLI to help.",
+    "href": "/cyber/",
+    "label": "Inside Cora’s workspace"
+  },
+  {
+    "id": "get-started",
+    "question": "How do I set up Io for the first time?",
+    "answer": "Add the extension to your desktop browser, open Io and choose an address. Save your recovery key somewhere private, separate from the computer that will run Io. Then follow the Terminal instructions or give the setup note to an AI agent you trust on that computer.",
+    "href": "/extension/",
+    "label": "Setup guide"
+  },
+  {
+    "id": "io-address",
+    "question": "Do I need an account, email address or password to sign in?",
+    "answer": "Io uses keys in your paired browsers instead of an email login and password. Your Io address is public. Knowing it doesn’t give someone access to your workspace.",
+    "href": "/cyber/",
+    "label": "How access works"
+  },
+  {
+    "id": "claim-name",
+    "question": "How do I choose or claim an Io name?",
+    "answer": "Choose 3 to 32 lowercase letters, numbers or hyphens. Start with a letter and end with a letter or number. Check availability on the homepage, then claim the name in the extension and finish setup.",
+    "href": "/app/",
+    "label": "Open Io"
+  },
+  {
+    "id": "requirements",
+    "question": "What computer do I need to run Io?",
+    "answer": "The standard setup needs an x86_64 or ARM64 Linux computer with kernel 6.12 or newer and KVM virtualization. The installer also needs curl, bubblewrap, nftables and the ip command. You can use a browser on a different computer.",
+    "href": "/extension/",
+    "label": "Computer requirements"
+  },
+  {
+    "id": "mac-windows",
+    "question": "Can I use Io on a Mac or Windows PC?",
+    "answer": "Yes. You can use the desktop browser extension on a Mac or PC while a Linux computer runs Cora’s workspace. On Windows, WSL2 can also host the workspace if it meets the Linux requirements and has KVM access through nested virtualization.",
+    "href": "/extension/",
+    "label": "Setup requirements"
+  },
+  {
+    "id": "downloads",
+    "question": "Where do I download Io and which browsers does it support?",
+    "answer": "The browser extension is available for desktop Chrome and Firefox. The Chrome package also works in Chromium browsers such as Edge and Brave. During pre-alpha, you install and update it by hand.",
+    "href": "/download/",
+    "label": "Download Io"
+  },
+  {
+    "id": "install-chrome",
+    "question": "How do I install the Chrome extension?",
+    "answer": "Unzip io-chrome.zip into a folder you can keep. Open Chrome’s Extensions page, turn on Developer mode and choose Load unpacked. Select the folder that contains manifest.json.",
+    "href": "/extension/",
+    "label": "Chrome installation"
+  },
+  {
+    "id": "install-firefox",
+    "question": "How do I install Io in Firefox, and why does it disappear after a restart?",
+    "answer": "Keep io-firefox.zip zipped and use Load Temporary Add-on on Firefox’s debugging page. Firefox removes temporary add-ons when you quit. Keep another browser paired so you can get back in.",
+    "href": "/extension/",
+    "label": "Firefox installation"
+  },
+  {
+    "id": "extension-permissions",
+    "question": "Why does Io need a browser extension and broad permissions?",
+    "answer": "The extension holds your device keys and connects you to your workspace. Chrome requests broad site and debugger permissions at install so Cora can work in your tabs when you lend her the browser. You choose whether to grant that access to Cora.",
+    "href": "/extension/",
+    "label": "Browser permissions"
+  },
+  {
+    "id": "welcome-model",
+    "question": "Do I need an API key or my own AI model to get started?",
+    "answer": "The shared in-app welcome model works without an API key and can help connect your own model. Newer workspaces have priority under load.",
+    "href": "/privacy/",
+    "label": "What the model sees"
+  },
+  {
+    "id": "change-model",
+    "question": "Can I switch providers or run a local model?",
+    "answer": "Io supports providers and local servers that use the OpenAI API format. In Settings, select Switch beside Model, or Choose if you haven’t connected a model yet. Enter the server URL and any required API key, then select Use.",
+    "href": "/cyber/",
+    "label": "Connecting a model"
+  },
+  {
+    "id": "provider-data",
+    "question": "What can my model provider read?",
+    "answer": "Your computer sends prompts, file contents and results directly to your chosen provider. For Cora you can use a local model or a provider offering zero data retention (ZDR). Each agent’s own provider rules apply to data it receives.",
+    "href": "/privacy/",
+    "label": "Model privacy"
+  },
+  {
+    "id": "storage",
+    "question": "Where are my conversations, files and keys stored?",
+    "answer": "The computer running Io stores your conversation and project files. Each paired browser keeps its own private keys in the extension. Back up your files separately because your recovery key only recovers the name.",
+    "href": "/cyber/",
+    "label": "Where your data lives"
+  },
+  {
+    "id": "encryption",
+    "question": "Is Io encrypted and what can the relay see?",
+    "answer": "Paired browsers and the Io computer communicate with end-to-end encryption. The relay sees addresses, device IDs, timing and traffic volume but can’t read chats.",
+    "href": "/privacy/",
+    "label": "What the relay sees"
+  },
+  {
+    "id": "project-files",
+    "question": "How do I upload files or download a project?",
+    "answer": "Open the project in Io’s sidebar and choose Upload files to add files from your computer. To save a copy of the entire folder, use the .zip button inside the project.",
+    "href": "/app/",
+    "label": "Open Io"
+  },
+  {
+    "id": "desktop",
+    "question": "How do I watch Cora work or take control of her computer?",
+    "answer": "Open Cora’s computer in the sidebar. It’s a virtual computer with its own browser and files. Choose Take control to use its mouse and keyboard yourself. When you’re ready for Cora to continue, choose Give back control.",
+    "href": "/app/",
+    "label": "Open Io"
+  },
+  {
+    "id": "host-commands",
+    "question": "Can Cora run commands directly on my computer?",
+    "answer": "In the standard setup, Cora works inside a virtual machine. For a command on the host computer, Io shows the script and lets you choose Run once or Decline. You can also allow more scripts at the same permission level for a limited time.",
+    "href": "/cyber/",
+    "label": "Host permissions"
+  },
+  {
+    "id": "lend-browser",
+    "question": "Can Cora use my browser or websites where I’m signed in?",
+    "answer": "Cora has her own browser. You can lend her yours for one task lasting up to an hour, or for a full hour. While you lend it, Cora can use open tabs and act as you on signed-in sites, and page contents can reach the model.",
+    "href": "/extension/",
+    "label": "Lending your browser"
+  },
+  {
+    "id": "stop-browser",
+    "question": "How do I stop Cora using my browser?",
+    "answer": "Choose Take over to reclaim just the current tab. To end access to the whole browser, choose Stop access or press Alt + Shift + X.",
+    "href": "/extension/",
+    "label": "Browser controls"
+  },
+  {
+    "id": "keep-working",
+    "question": "Will Cora keep working if I close the Io tab?",
+    "answer": "Yes, as long as the computer running Io stays on and connected. You can check progress from another paired browser. If a step needs your approval, Cora waits for you.",
+    "href": "/extension/",
+    "label": "Pair another browser"
+  },
+  {
+    "id": "pair-browser",
+    "question": "How do I add a second device or pair another browser?",
+    "answer": "On a connected device, open Settings, then Devices, and choose Create a pairing link. In the new browser, open Io, choose Pair this browser and paste the link. Copy the enrollment note back to the connected device and approve only if both safety codes match.",
+    "href": "/extension/",
+    "label": "Pairing instructions"
+  },
+  {
+    "id": "lost-device",
+    "question": "What should I do if a paired device is lost or stolen?",
+    "answer": "From another connected browser, open Settings, then Devices, and select Remove beside the lost device. Review any devices, secrets and model settings it added. Replace credentials it could have seen.",
+    "href": "/cyber/",
+    "label": "Device access"
+  },
+  {
+    "id": "recover-name",
+    "question": "How do I move my Io name to a new computer?",
+    "answer": "Follow the recovery instructions on the new computer. Enter your recovery key only in the installer, and keep it out of chats and web forms. Recovery moves your name to a fresh workspace, leaving your old files, conversation and secrets on the original computer.",
+    "href": "/recover/",
+    "label": "Recover your name"
+  },
+  {
+    "id": "lost-recovery-key",
+    "question": "What if I lost my recovery key?",
+    "answer": "If you still have the computer running Io, you can request a replacement key there. It takes a week to take effect. If you’ve lost both the computer and the key, we can’t move the name for you.",
+    "href": "/recover/",
+    "label": "Recovery options"
+  },
+  {
+    "id": "other-agents",
+    "question": "Can Cora work with other agents like Claude Code and review what they see?",
+    "answer": "Each installed agent runs under its own unprivileged Linux account with its own provider login. Cora’s home and projects are private by default. All helpers can access the network and read and write the Shared folder. Asking Cora to check before sharing relies on her judgment. Io doesn’t enforce per-task approval.",
+    "href": "/privacy/#other-agents",
+    "label": "How agents share a workspace"
+  },
+  {
+    "id": "pre-alpha",
+    "question": "Is Io ready for production or critical work?",
+    "answer": "Io is in pre-alpha. Expect changes and occasional breakage. Keep independent backups and start with work you could redo if needed.",
+    "href": "/terms/",
+    "label": "Pre-alpha terms"
+  },
+  {
+    "id": "home-privacy",
+    "question": "Does the homepage remember earlier messages or log my prompts for training?",
+    "answer": "A homepage chat lasts four prompts. The next prompt starts fresh. New chat, reload or 30 minutes idle also clears context. We keep each homepage prompt separately for up to 30 days for abuse prevention and classifier training.",
+    "href": "/privacy/#homepage-questions",
+    "label": "Homepage privacy"
+  },
+  {
+    "id": "source",
+    "question": "Is Io open source and where is the code or license?",
+    "answer": "We’re preparing the source for the Io app, extension, workspace, relay and website. We haven’t published the release or chosen its license yet. The hosted welcome model and the service that runs it will stay private.",
+    "href": "/open-source/",
+    "label": "Open Source"
+  },
+  {
+    "id": "ios",
+    "question": "Is there a mobile app for iOS, iPhone, iPad or Android?",
+    "answer": "The extension is available for supported desktop browsers. There’s no native mobile download yet.",
+    "href": "/download/",
+    "label": "Download options"
+  },
+  {
+    "id": "app-privacy",
+    "question": "Does coralinelabs keep in-app welcome model chats for training?",
+    "answer": "The in-app welcome service doesn’t keep chat transcripts for training. It can temporarily cache requests and keeps usage and diagnostic records.",
+    "href": "/privacy/#the-welcome-model",
+    "label": "Welcome model privacy"
+  },
+  {
+    "id": "first-project",
+    "question": "What should I try first? Can I use Io without coding?",
+    "answer": "Try Start a project in Io and describe the result in plain language. For example, “Compare three venues for a workshop. Save a table of costs and source links, and flag any missing prices.”",
+    "href": "/app/",
+    "label": "Start in Io"
+  },
+  {
+    "id": "agent-dots",
+    "question": "What do the green dots mean and how do I add another agent?",
+    "answer": "The two green dots here illustrate Cora and one helper, and the grey dot is an empty spot. The homepage dots are decorative. In the app you can select the dots and choose Ask for an agent.",
+    "href": "/app/",
+    "label": "Open Io"
+  },
+  {
+    "id": "delegate-example",
+    "question": "How would I delegate a coding task without sharing private customer data?",
+    "answer": "Try asking Cora in Io, “Make a tiny example with invented customer records. Give the coding agent the example and the bug description. Check its fix yourself.” Keep private files out of Shared, which all helpers can read.",
+    "href": "/privacy/#other-agents",
+    "label": "What other agents see"
+  },
+  {
+    "id": "agent-results",
+    "question": "How do I track what another agent did and what does it send back?",
+    "answer": "In Io, each agent’s steps appear under its name in the conversation. Cora gets its answer, a list of changed files and the location of its transcript. Ask her to review the changes and explain what she verified.",
+    "href": "/cyber/#wall",
+    "label": "Inside the workspace"
+  },
+  {
+    "id": "stop-work",
+    "question": "How do I stop or cancel a running task?",
+    "answer": "While Cora is working in Io, the send button becomes Stop when the prompt box is empty. You can also type /stop. Stopping Cora stops the work she delegated too. Changes already made can remain.",
+    "href": "/app/",
+    "label": "Open Io"
+  },
+  {
+    "id": "commands",
+    "question": "Which slash commands can I use for a plan or a longer goal?",
+    "answer": "Type /help in the app to list commands. Use /plan followed by a task to ask for a plan, /plan off to leave plan mode, or /goal followed by an outcome to give Cora a goal to work toward.",
+    "href": "/app/",
+    "label": "Open Io"
+  },
+  {
+    "id": "app-context",
+    "question": "Can I start fresh or summarize a long conversation in the app?",
+    "answer": "In the app, /compact asks Cora to summarize earlier messages to make room. Use /clear to start fresh with earlier messages still visible. Both are context controls. Neither deletes your saved conversation.",
+    "href": "/app/",
+    "label": "Open Io"
+  },
+  {
+    "id": "open-extension",
+    "question": "I installed the extension. How do I open Io or finish claiming my name?",
+    "answer": "Select Io in your browser’s toolbar, then Open Io. If you already picked an address, reload the tab with your name in its address. Finish setup in that same browser to complete the claim.",
+    "href": "/extension/#start",
+    "label": "Set up your first workspace"
+  },
+  {
+    "id": "setup-note",
+    "question": "What is a setup note and why does the installer show six numbers?",
+    "answer": "The setup note lets an installer reply to the browser that claimed your name. Keep it private because anyone with a copy can reply. If multiple computers answer, choose the six numbers you see on your installer’s screen.",
+    "href": "/cyber/#setup",
+    "label": "How setup works"
+  },
+  {
+    "id": "name-busy",
+    "question": "Why does my chosen address say busy or taken?",
+    "answer": "Busy means setup is underway. If you started it, continue in the original browser. If the address is taken and belongs to you, pair the new browser from a connected device. Otherwise choose another name.",
+    "href": "/extension/#link",
+    "label": "Pair a browser"
+  },
+  {
+    "id": "extension-update",
+    "question": "How do I update Io without losing my browser keys?",
+    "answer": "Update the R6 extension and host together. Keep the browser profile. In Chrome replace the files in the original folder and press Reload at chrome://extensions. In Firefox load the latest ZIP and pair again if asked.",
+    "href": "/extension/#changes",
+    "label": "Update instructions"
+  },
+  {
+    "id": "r5-transition",
+    "question": "Can I upgrade an R5 name or use an old recovery key on R6?",
+    "answer": "R6 uses a fresh name registry. R5 recovery keys can’t reclaim names there. Keep your old workspace and browser profile intact. Start R6 with a separate browser profile and a fresh installation on a computer without Io.",
+    "href": "/recover/",
+    "label": "R6 names and recovery"
+  },
+  {
+    "id": "recovery-pair",
+    "question": "I recovered my name. How do I pair the first browser if I closed the terminal?",
+    "answer": "After recovery, run ~/.io/bin/io pair on the new computer to get a fresh link. Choose Pair this browser in the extension, paste the link and confirm the workspace. Return the enrollment note to that terminal.",
+    "href": "/recover/#how",
+    "label": "Finish recovery"
+  },
+  {
+    "id": "public-name",
+    "question": "What information about my Io address is public?",
+    "answer": "Anyone can look up your Io name, public keys, relay address and signed changes. Your private recovery code stays with you. Choose an address you’re comfortable making public.",
+    "href": "/privacy/#what-the-names-service-keeps",
+    "label": "Public name records"
+  },
+  {
+    "id": "secret-entry",
+    "question": "Where should I enter a password, API key or token? Can Cora read it?",
+    "answer": "Use the dedicated secret or model field in Io. Chat text reaches the model. The gateway adds service credentials for the named host. A command given a secret directly can read it. Review saved entries in Settings under Secrets.",
+    "href": "/cyber/#secrets",
+    "label": "Passwords and keys"
+  },
+  {
+    "id": "vault-restart",
+    "question": "Why are my saved secrets unavailable after a restart?",
+    "answer": "After the computer restarts, reconnect a paired device that can unlock the vault. It unlocks automatically on connection. Cora may be waiting for the model’s API key. The name recovery key can’t unlock this vault.",
+    "href": "/cyber/#secrets",
+    "label": "How the vault unlocks"
+  },
+  {
+    "id": "browser-login",
+    "question": "Can I sign in on Cora’s computer without lending her my browser?",
+    "answer": "Open Cora’s computer in Io and choose Take control. Her browser starts signed out. While you have control Cora can’t see or use that screen. If you stay signed in when you hand it back, she can use the session.",
+    "href": "/cyber/#model",
+    "label": "Cora’s browser"
+  },
+  {
+    "id": "model-billing",
+    "question": "Can I set a spending limit or budget for my model provider?",
+    "answer": "Set a spending limit with your provider. Io’s model gateway limits request counts per hour. It doesn’t calculate what those requests cost. Agents using their own provider logins may incur separate charges.",
+    "href": "/cyber/#model",
+    "label": "Model access and limits"
+  },
+  {
+    "id": "home-model",
+    "brandWords": ["coraline", "labs"],
+    "question": "Which AI model powers the homepage preview? Is Cora in-house?",
+    "answer": "This pre-alpha preview runs Qwen4-35B-A3B hosted by coralinelabs via Ganymede. An in-house Cora model is in development. No release date announced.",
+    "href": "/privacy/#homepage-questions",
+    "label": "About this preview"
+  },
+  {
+    "id": "home-scene",
+    "question": "What is the background? How does the scenery and wallpaper change?",
+    "answer": "The homepage rotates globally at midnight UTC between Mont-Saint-Michel, Jinshanling on the Great Wall, the Golden Gate Bridge and Landwasser Viaduct. The day or night scene follows the system color scheme. Scene credits are at the bottom.",
+    "href": "/#agents",
+    "label": "See today’s colors"
+  },
+  {
+    "id": "home-palette",
+    "question": "What hex codes or colors are in Palette.html? How can I try the color picker?",
+    "answer": "Palette.html in the example is illustrative. To try it scroll down to How Cora works, select Cora’s computer and Take control, then choose a swatch or Pick from image. Use Copy hex. Day and Night switch the sample.",
+    "href": "/#how",
+    "label": "Try the picker"
+  },
+  {
+    "id": "home-brief",
+    "question": "What’s the brief? What exactly did Claude Code see in the example above?",
+    "answer": "The brief says “Build a color picker with these starting colors. Let me click a swatch to copy its hex code.” The example gives Claude Code the brief and six hex codes, keeping the original image with Cora.",
+    "href": "/#agents",
+    "label": "See what was shared"
+  },
+  {
+    "id": "home-privacy-details",
+    "question": "Can you see my screen, my files, the address I typed or previous prompts?",
+    "answer": "The preview gets a public page description, scene name, lighting and six sampled colors when available. Each follow-up includes encrypted chat context the service decrypts. The preview can’t see the claim field or access your screen, other tabs or files. Name availability is checked separately.",
+    "href": "/privacy/#homepage-questions",
+    "label": "What the preview receives"
+  },
+  {
+    "id": "home-actions",
+    "question": "What does the Claim button do? Can I download Io first?",
+    "answer": "You can start with Claim or Download Io. Claim carries your chosen address to setup. The browser extension finishes the claim. Download Io shows client options and setup instructions.",
+    "href": "/download/",
+    "label": "Download Io"
+  },
+  {
+    "id": "home-projects",
+    "question": "What are the folders in the sidebar? Are they my projects?",
+    "answer": "The desktop preview shows example projects io-palette, kiln-and-clay, lisbon-trip and taxes-2026. Its sidebar, search, project folders and attachment are illustrative. The chat is live. The working color picker is farther down the page.",
+    "href": "/#how",
+    "label": "Try the example"
+  },
+  {
+    "id": "agent-trust",
+    "question": "Why use agents with different retention policies? Do all agents get ZDR?",
+    "answer": "A local or zero data retention (ZDR) model can coordinate a job and give a specialist a smaller task, such as a bug report with invented data. Each service sets its own retention policy. Cora’s provider terms never carry over to another agent’s provider.",
+    "href": "/privacy/#other-agents",
+    "label": "About other agents"
+  },
+  {
+    "id": "pricing",
+    "question": "How much does Io cost? Is it free? What is the monthly price?",
+    "answer": "Io’s pricing hasn’t been announced. Don’t assume a price or a free plan. A provider you connect may charge separately. The Io source release and license are pending.",
+    "href": "/terms/#pre-alpha",
+    "label": "Pre-alpha terms"
+  },
+  {
+    "id": "home-controls",
+    "question": "What can I click here? What are the controls below the chat?",
+    "answer": "On this page Take control enables the sample color picker only. Choose a color, then Copy hex. Browser and host buttons simulate access requests. They don’t connect to a real workspace. The dots, project tiles and Palette.html attachment here are examples.",
+    "href": "/#how",
+    "label": "Try the controls"
+  }
+]

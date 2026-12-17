@@ -1,0 +1,22 @@
+<!--
+title: Add Io to your browser · Io
+description: Io runs in its browser extension, for Chrome and Firefox. Add it, then claim your name or let this browser into your workspace.
+flags: noindex
+-->
+<div class="doc-page center wrap"><article class="prose" data-add>
+  <h1>Open Io in your browser</h1>
+  <p class="lede">Add the extension to open your workspace or set up a new one. Your private keys stay in the extension.</p>
+  <p class="note" data-for="claim" hidden>To claim <b data-name="{{domain}}"></b>, open this page in desktop Firefox or Chrome, add the extension and reload. The name is yours once you finish setup.</p>
+  <p class="note warm" data-for="taken" hidden><b data-name="{{domain}}"></b> is already taken. If it's yours, add the extension and <a href="{{root}}extension/#link">pair this browser</a> from a connected device.</p>
+  <p class="note warm" data-for="busy" hidden>Someone is setting up <b data-name="{{domain}}"></b> right now. If that's you, carry on in the browser you started in.</p>
+  <p class="note" data-for="pair" hidden>Add the extension and open Io. Choose <strong>Already have Io? Pair this browser</strong>, paste the link, then <a href="{{root}}extension/#link">return the enrollment note</a> to the device that gave you the link.</p>
+  <p class="note" data-for="unknown" hidden>Io couldn't check <b data-name="{{domain}}"></b> just now. Open the extension to try again.</p>
+  <p class="note" data-for="reserved" hidden><b data-name="{{domain}}"></b> isn't available. <a href="{{root}}">Choose another address</a>.</p>
+  {{> transition}}
+  {{> install}}
+  <h2 id="then">Once you're in</h2>
+  <p><strong>New to Io?</strong> Choose your address, save your recovery key, then <a href="{{root}}extension/#start">set up your computer</a>. You'll need a Linux host with KVM for the standard setup.</p>
+  <p><strong>Already have Io?</strong> <a href="{{root}}extension/#link">Pair this browser</a> from a connected device. If you've just recovered your name, <a href="{{root}}recover/#how">finish pairing in the terminal</a>.</p>
+  <p class="more-link"><a href="{{root}}extension/#lend">Browser permissions</a> · <a href="{{root}}cyber/#app">Why an extension?</a></p>
+  <details class="check"><summary>Check your download</summary>{{> sums}}</details>
+</article></div>

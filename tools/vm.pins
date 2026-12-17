@@ -1,0 +1,29 @@
+# What a workspace's machine is made of, by where its makers publish it and by its checksum (SPEC §12). Read by
+# tools/vm-fetch.sh, which the installer runs: nothing of these is used that does not match.
+# Supports Linux x86_64, Linux aarch64 (DGX Spark, ARM64 servers, Raspberry Pi 64-bit KVM), and macOS (image only).
+VMM_VERSION=v55.0
+IMAGE_BUILD=20261116-2664
+
+# Linux x86_64 (also kept as unsuffixed aliases for compatibility)
+VMM_URL_X86_64=https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/v55.0/cloud-hypervisor-static
+VMM_SHA256_X86_64=ce7133bf535ed5a4e2a63ea1f26025445a5b1241f73ddfb81ff2fbcb2e803a59
+FIRMWARE_URL_X86_64=https://github.com/cloud-hypervisor/edk2/releases/download/ch-97eeb7b09/CLOUDHV.fd
+FIRMWARE_SHA256_X86_64=dc2fc8f0e43b96712d9fccc52a3a590769606412b3e1bc911d217addd3bef624
+IMAGE_URL_X86_64=https://cloud.debian.org/images/cloud/trixie/20261116-2664/debian-13-generic-amd64-20261116-2664.tar.xz
+IMAGE_SHA512_X86_64=36b618e77533a7b40e4f75333865492ee7470865825dcbae394b9da121dbf56772d201f3230955dc71a7bd52a52a7d1aaf66daf2434c7669f96f7e63c0f090e1
+
+# Linux aarch64 / arm64 (DGX Spark, ARM64 workstations, Raspberry Pi 4/400/5 with 64-bit KVM)
+VMM_URL_AARCH64=https://github.com/cloud-hypervisor/cloud-hypervisor/releases/download/v55.0/cloud-hypervisor-static-aarch64
+VMM_SHA256_AARCH64=446de7552dacc83bc86d1137e7ffa7c2d204cdda4850eac4f2d2666d63c0f697
+FIRMWARE_URL_AARCH64=https://github.com/cloud-hypervisor/edk2/releases/download/ch-97eeb7b09/CLOUDHV_EFI.fd
+FIRMWARE_SHA256_AARCH64=13cf4eddc44f3fac4e223b54bcf958de99539297fee8b61cca2605ab5b5009fb
+IMAGE_URL_AARCH64=https://cloud.debian.org/images/cloud/trixie/20261116-2664/debian-13-generic-arm64-20261116-2664.tar.xz
+IMAGE_SHA512_AARCH64=2f47555037f3b1e977e6a8f04d7bc21ae92da53b94d6a0529760fba628c0ab0b2c48f6e3f1aa3e8f01c6f054ff1c62b0ac219b39149b08a166b280db4b183f25
+
+# Backwards-compatible default aliases (x86_64)
+VMM_URL=$VMM_URL_X86_64
+VMM_SHA256=$VMM_SHA256_X86_64
+FIRMWARE_URL=$FIRMWARE_URL_X86_64
+FIRMWARE_SHA256=$FIRMWARE_SHA256_X86_64
+IMAGE_URL=$IMAGE_URL_X86_64
+IMAGE_SHA512=$IMAGE_SHA512_X86_64
