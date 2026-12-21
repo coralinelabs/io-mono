@@ -86,7 +86,7 @@ export type LinkEnd =
   | { why: "storage"; text: string }; // the browser would not keep how far this device has read
 
 /** What a connection needs of whoever owns it (session.ts). */
-export interface LinkHost extends Pick<ClientEvents, "delta" | "agents" | "screen" | "error" | "confirmed" | "standing" | "browse" | "browser" | "browsers"> {
+export interface LinkHost extends Pick<ClientEvents, "delta" | "agents" | "screen" | "error" | "confirmed" | "standing" | "browse" | "browser" | "browsers" | "studio"> {
   /** The last entries this browser has verified, read anew before every dial. */
   seen(): Promise<Heads | undefined>;
   /** What is kept of the pairing, read anew before every dial as this device: another tab's connection moves its key on too. */
@@ -200,7 +200,7 @@ export class Link {
           }, {
             entry: tell((log: LogName, e: Entry) => h.entry(c!, log, e)),
             delta: tell(h.delta), agents: tell(h.agents), screen: tell(h.screen), error: tell(h.error), confirmed: tell(h.confirmed), standing: tell(h.standing),
-            browse: tell(h.browse), browser: tell(h.browser), browsers: tell(h.browsers),
+            browse: tell(h.browse), browser: tell(h.browser), browsers: tell(h.browsers), studio: tell(h.studio),
             closed: (why) => (bye = why, ended()),
           });
         } finally {

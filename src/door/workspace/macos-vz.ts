@@ -12,7 +12,7 @@ const MAC = "02:10:00:00:00:01";
 
 const LAUNCH = `#!/bin/sh
 ARGS="--port ${GUEST_PORT} ${
-  Object.entries(WAYS).map(([name, w]) => `--way ${name}:${w.path}:${w.user}`).join(" ")
+  Object.entries(WAYS).map(([name, w]) => `--way ${name}:${w.path}:${w.user}${"group" in w && w.group ? `:${w.group}` : ""}`).join(" ")
 } ${Object.entries(SERVICES).map(([name, s]) => `--service ${name}:${s.path}:${s.user}`).join(" ")}"
 if [ -x /opt/io/io-guest ]; then
   exec /opt/io/io-guest $ARGS

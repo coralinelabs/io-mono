@@ -227,6 +227,15 @@ export class Authority {
     });
   }
 
+  /** Authorizes a mutating Agent Graph Studio operation bound to the device's rested Press grant. */
+  async studio(roster: Roster, device: string, payloadBytes: Uint8Array, wire: unknown): Promise<void> {
+    await this.#serial(async () => {
+      const grant = await this.#grant(roster, device, "model", await grantArgs("model", utf8.encode("studio"), payloadBytes), wire);
+      if (grant.replay) throw new Error("studio intent already accepted");
+      await this.#save(this.#enrollments, grant);
+    });
+  }
+
   async offer(roster: Roster, device: string, request: string, purpose: SealPurpose): Promise<SealKey> {
     return await this.#serial(async () => {
       const challenge = await sealChallenge(request, purpose);

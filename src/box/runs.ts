@@ -191,6 +191,11 @@ export class Runs {
   model(q: Record<string, unknown>): Promise<Record<string, unknown>> {
     return this.#door.model ? this.#door.model(q) : Promise.reject(new Error("this computer's door sets no model"));
   }
+  studio(q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.#door.studio
+      ? this.#door.studio(q)
+      : Promise.resolve({ error: "this computer does not support Agent Graph Studio", code: "unsupported" });
+  }
   rules(): Promise<{ text: string; sig: string } | undefined> {
     return this.#door.rules ? this.#door.rules() : Promise.reject(new Error("this computer's door sets no model"));
   }

@@ -654,6 +654,34 @@ export function cut(question: Uint8Array, answer: Uint8Array): Uint8Array {
   return out;
 }
 
+export interface ModelProfile {
+  id: string;
+  token: string;
+  url: string;
+  keyed?: "door" | "trial" | "missing";
+  key?: string;
+  as?: string;
+  local?: boolean;
+  maxConcurrent?: number;
+  hourly?: number;
+}
+
+interface ProfileState {
+  id: string;
+  token: string;
+  base: URL;
+  later: boolean;
+  trial: boolean;
+  missing?: true;
+  as?: string;
+  key?: string;
+  local: boolean;
+  maxConcurrent: number;
+  hourly: number;
+  asking: number;
+  asked: { minute: number; times: number }[];
+}
+
 export class Gateway {
   #o: GatewayOptions;
   #own: Set<string>;
@@ -692,6 +720,8 @@ export class Gateway {
 
   /** The words the door gave the harnesses in the model's key's place, one for each network: one of them, or no question for the model. */
   #words: string[] = [];
+  /** Multi-provider credential-less model profiles keyed by profile id (routed by per-profile capability token). */
+  #profiles = new Map<string, ProfileState>();
   /** The model's key: as the gateway was started with it, or as the door said it since (§6.9). */
   #key?: string;
   #came?: { promise: Promise<void>; done: () => void }; // (what waits for the door to say the key)
@@ -787,6 +817,65 @@ export class Gateway {
     this.#target = { base, later, trial, ...(missing ? { missing } : {}), ...(found ? { as: found } : {}) };
     this.#setKey(key);
     if (trial) this.trialAgain(true);
+  }
+
+  /**
+   * Multi-provider model profiles from the door (SPEC: Agent Graph Studio): each profile has its own 128-bit
+   * capability token, upstream URL, pin, optional in-memory API key, and per-provider concurrency/hourly caps.
+   * Preserves unchanged profiles so keep-alive connections stay warm across edits to unrelated providers.
+   */
+  async setProfiles(list: ModelProfile[]): Promise<void> {
+    if (!Array.isArray(list) || list.length > 64) throw new Error("invalid model profiles");
+    const next = new Map<string, ProfileState>();
+    for (const p of list) {
+      if (
+        !p || typeof p.id !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(p.id) ||
+        typeof p.token !== "string" || !WORD.test(p.token) ||
+        typeof p.url !== "string" || !URL.canParse(p.url) || !/^https?:\/\//i.test(p.url) ||
+        (p.keyed !== undefined && p.keyed !== "door" && p.keyed !== "trial" && p.keyed !== "missing") ||
+        (p.key !== undefined && (p.keyed !== "door" || typeof p.key !== "string" || !/^[\x21-\x7e]{1,4096}$/.test(p.key))) ||
+        (p.as !== undefined && (typeof p.as !== "string" || !MODEL_AS.test(p.as) || p.keyed === "trial"))
+      ) {
+        throw new Error("invalid model profile entry");
+      }
+      const base = new URL(p.url);
+      const later = p.keyed !== undefined, trial = p.keyed === "trial", missing = p.keyed === "missing";
+      const local = p.local === true || (p.as !== undefined && p.as !== "public");
+      const maxConcurrent = Number.isSafeInteger(p.maxConcurrent) && (p.maxConcurrent as number) >= 1 && (p.maxConcurrent as number) <= 256
+        ? (p.maxConcurrent as number)
+        : (local ? 128 : LIMITS.model);
+      const hourly = Number.isSafeInteger(p.hourly) && (p.hourly as number) >= 1 && (p.hourly as number) <= 600_000
+        ? (p.hourly as number)
+        : (local ? 60_000 : LIMITS.hourly);
+      const prev = this.#profiles.get(p.id);
+      if (
+        prev && prev.token === p.token && prev.base.href === base.href &&
+        prev.later === later && prev.trial === trial && !!prev.missing === missing &&
+        prev.as === p.as && prev.key === p.key && prev.maxConcurrent === maxConcurrent && prev.hourly === hourly
+      ) {
+        next.set(p.id, prev);
+      } else {
+        if (prev) this.#letGoFor(prev);
+        next.set(p.id, {
+          id: p.id,
+          token: p.token,
+          base,
+          later,
+          trial,
+          ...(missing ? { missing: true as const } : {}),
+          ...(p.as ? { as: p.as } : {}),
+          ...(p.key !== undefined ? { key: p.key } : {}),
+          local,
+          maxConcurrent,
+          hourly,
+          asking: prev ? prev.asking : 0,
+          asked: prev ? prev.asked : [],
+        });
+      }
+    }
+    for (const [id, prev] of this.#profiles) if (!next.has(id)) this.#letGoFor(prev);
+    this.#profiles = next;
+    if (next.size > 0) await this.#serveModel();
   }
 
   /**
@@ -946,9 +1035,16 @@ export class Gateway {
    * was judged to be; one is used only for the choice it was made under (`for`), and all of them end when the door
    * says another model.
    */
+  #isLiveTarget(t: object): boolean {
+    if (this.#target === t) return true;
+    for (const p of this.#profiles.values()) if (p === t) return true;
+    return false;
+  }
+
   #kept: { up: Deno.Conn; for: object; timer: ReturnType<typeof setTimeout> }[] = [];
   #keep(up: Deno.Conn, t: object): void {
-    if (this.#target !== t || this.#kept.length >= LIMITS.kept) return shut(up);
+    const cap = this.#profiles.size ? LIMITS.kept * Math.min(8, this.#profiles.size + 1) : LIMITS.kept;
+    if (!this.#isLiveTarget(t) || this.#kept.length >= cap) return shut(up);
     const k = { up, for: t, timer: setTimeout(() => (this.#kept.splice(this.#kept.indexOf(k), 1), shut(up)), LIMITS.keep) };
     Deno.unrefTimer(k.timer);
     this.#kept.push(k);
@@ -962,6 +1058,15 @@ export class Gateway {
   }
   #letGo(): void {
     for (const k of this.#kept.splice(0)) (clearTimeout(k.timer), shut(k.up));
+  }
+  #letGoFor(t: object): void {
+    for (let i = this.#kept.length - 1; i >= 0; i--) {
+      if (this.#kept[i].for === t) {
+        const [k] = this.#kept.splice(i, 1);
+        clearTimeout(k.timer);
+        shut(k.up);
+      }
+    }
   }
 
   #setKey(key?: string): void {
@@ -1060,7 +1165,101 @@ export class Gateway {
     return this.#key ?? null;
   }
 
+  #profileFull(p: ProfileState, now: number): number {
+    const cutoff = Math.floor(now / MINUTE) - 60;
+    while (p.asked.length && p.asked[0].minute <= cutoff) p.asked.shift();
+    const total = p.asked.reduce((n, b) => n + b.times, 0);
+    if (total < p.hourly) return 0;
+    const oldest = p.asked[0]?.minute ?? Math.floor(now / MINUTE);
+    return Math.max(MINUTE, (oldest + 61) * MINUTE - now);
+  }
+
+  #matchProfile(keys: string[]): ProfileState | undefined {
+    if (!keys.length || !this.#profiles.size) return undefined;
+    for (const p of this.#profiles.values()) {
+      if (keys.every((k) => same(k, p.token))) return p;
+    }
+    return undefined;
+  }
+
+  async #askProfile(p: ProfileState, req: Request, answered: Promise<void>): Promise<Response> {
+    if (req.method === "TRACE" || req.method === "CONNECT") return new Response("a model is not asked with TRACE or CONNECT", { status: 405 });
+    const reqSize = req.headers.get("content-length");
+    if (reqSize !== null && !/^[0-9]{1,15}$/.test(reqSize)) return new Response("a request says its length once, or not at all", { status: 400 });
+    const base = p.base;
+    let from: URL;
+    try {
+      from = new URL(req.url);
+    } catch {
+      return new Response("not an address", { status: 400 });
+    }
+    const typed = base.pathname.replace(/\/$/, ""), under = p.trial || /\/v[0-9]/.test(typed) ? typed : `${typed}/v1`, path = from.pathname;
+    const plain = !/[%\\;]/.test(path) && !path.split("/").some((part) => /^\.+$/.test(part)) && !path.includes("//");
+    const atRoot = typed === "" || /^\/v[0-9]+$/.test(typed);
+    const served = !p.trial && atRoot && req.method === "GET" && from.search === "" && (path === "/props" || path === "/api/ps");
+    if (!served && (!plain || (path !== under && !path.startsWith(under + "/")))) return new Response("not the model's address", { status: 404 });
+    const now = this.#now(), wait = this.#profileFull(p, now);
+    if (wait) {
+      return new Response(`provider ${p.id} reached its hourly limit (${p.hourly}): ask again in ${minutes(wait)}`, { status: 429, headers: { "retry-after": `${Math.ceil(wait / 1000)}` } });
+    }
+    if (p.asking >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
+    if (p.missing) return new Response(`the key for provider ${p.id} is no longer kept on this computer: update it in Model settings`, { status: 503 });
+    let key: string | undefined;
+    if (p.trial) {
+      const refused = this.#trialRefusal(path);
+      if (refused) return refused;
+      const got = await this.#keyNow();
+      if (got === null) return (this.trialAgain(), new Response("the trial model's key has not come yet: ask again in a minute", { status: 503, headers: { "retry-after": "60" } }));
+      key = got;
+    } else if (p.later && p.key === undefined) {
+      return new Response("locked: the provider's key is in this computer's vault, which is locked", { status: 503 });
+    } else {
+      key = p.key;
+    }
+    if (!this.#isLiveTarget(p)) return new Response("the provider configuration changed just now: ask again", { status: 503, headers: { "retry-after": "1" } });
+    if (p.asking >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
+    const headers = new Headers(req.headers);
+    const ways = ["authorization", "x-api-key", "api-key"].filter((h) => headers.has(h));
+    for (const h of ["host", "authorization", "x-api-key", "api-key", "cookie", "connection", "content-length", "accept-encoding"]) headers.delete(h);
+    headers.set("accept-encoding", "identity");
+    if (key) for (const h of ways.length ? ways : ["authorization"]) headers.set(h, h === "authorization" ? `Bearer ${key}` : key);
+    const gone = new AbortController();
+    p.asking++;
+    void answered.catch(() => gone.abort()).finally(() => p.asking--);
+    const minute = Math.floor(now / MINUTE), last = p.asked.at(-1);
+    if (last?.minute === minute) last.times++;
+    else p.asked.push({ minute, times: 1 });
+    this.#use().asked++;
+    if (!p.trial) return await this.#askOwn(p, req, path + from.search, key, ways, gone.signal);
+    const to = new URL(base);
+    to.pathname = path;
+    to.search = from.search;
+    try {
+      const r = await fetch(to, { method: req.method, headers, body: req.body, redirect: "manual", signal: gone.signal });
+      if (r.status === 401 && r.headers.get("io-trial") === "unknown") {
+        void r.body?.cancel().catch(() => {});
+        if (this.#key === key) this.#key = undefined;
+        this.trialAgain(true);
+        return new Response("the trial model's key is being renewed: ask again in a moment", { status: 503, headers: { "retry-after": "2" } });
+      }
+      const out = new Headers(r.headers);
+      for (const h of ["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"]) out.delete(h);
+      const counted = new TransformStream<Uint8Array, Uint8Array>({ transform: (piece, on) => (this.#use().bytes += piece.length, on.enqueue(piece)) });
+      return new Response(r.body?.pipeThrough(counted), { status: r.status, headers: out });
+    } catch (e) {
+      return new Response(`the model at ${base.host} could not be reached (${(e as Error).message.slice(0, 80)})`, { status: 502 });
+    }
+  }
+
   async #ask(req: Request, answered: Promise<void>): Promise<Response> {
+    // Check multi-provider profile capability tokens first (credential-less Tier 0/1/2 routing).
+    const preKeys = ["authorization", "x-api-key", "api-key"].flatMap((h) => {
+      const v = req.headers.get(h);
+      return v === null ? [] : [h === "authorization" ? /^Bearer (\S+)$/i.exec(v)?.[1] ?? "" : v];
+    });
+    const prof = this.#matchProfile(preKeys);
+    if (prof) return await this.#askProfile(prof, req, answered);
+
     const t = this.#target;
     if (!t) return new Response("no model is set for this box", { status: 404 });
     if (req.method === "TRACE" || req.method === "CONNECT") return new Response("a model is not asked with TRACE or CONNECT", { status: 405 });
@@ -1202,7 +1401,7 @@ export class Gateway {
       const asked = () => new Request(req.url, { method: req.method, headers: req.headers, body });
       again = asked();
       try {
-        return answered(await exchange(kept, asked(), target, to, gone, () => this.#target === t));
+        return answered(await exchange(kept, asked(), target, to, gone, () => this.#isLiveTarget(t)));
       } catch (e) {
         shut(kept);
         if (!(e instanceof Ended) || gone.aborted) return failed(e);
@@ -1214,9 +1413,9 @@ export class Gateway {
       return new Response(`the model at ${base.host} could not be reached${moved}: start it again, or choose another model in the app's settings`, { status: 502 });
     }
     // (an address the computer was told: what was found for it now is its pin from here on)
-    if (t.as === undefined && this.#target === t) t.as = way.as;
+    if (t.as === undefined && this.#isLiveTarget(t)) t.as = way.as;
     try {
-      return answered(await exchange(way.up, again, target, to, gone, () => this.#target === t));
+      return answered(await exchange(way.up, again, target, to, gone, () => this.#isLiveTarget(t)));
     } catch (e) {
       shut(way.up);
       return failed(e instanceof Ended ? new Error("it ended the connection") : e);
@@ -1662,6 +1861,16 @@ if (import.meta.main) {
             console.log(`point ${pointing[1]}`);
           } catch {
             console.error("gateway: invalid model choice"); // the line may contain a credential
+          }
+          continue;
+        }
+        const profiling = /^profiles ([0-9]{1,15}) (\[.*\])$/.exec(line);
+        if (profiling) {
+          try {
+            await gateway.setProfiles(JSON.parse(profiling[2]));
+            console.log(`profiles ${profiling[1]}`);
+          } catch {
+            console.error("gateway: invalid model profiles"); // the line may contain credentials
           }
           continue;
         }

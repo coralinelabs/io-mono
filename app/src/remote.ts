@@ -9,6 +9,7 @@ import { Changed, Decided, DoorSilent, NoAnswer, NotSent, removalOf, Said, type 
 import type { Public } from "../../src/core/keys.ts";
 import { Chat, type Entry, type LogName, parseEntry, Roster } from "../../src/core/log.ts";
 import type { KeptSecret, ModelSaid, VaultState } from "../../src/core/seal.ts";
+import { type AgentGraph, type ModelStudioState, type ProviderInput, StudioError, type StudioErrorCode } from "../../src/core/studio.ts";
 import { type AgentInfo, type ModelAnswer, type PairLink, parsePairLink, type ScreenFrame, type ScreenInput } from "../../src/core/wire.ts";
 import { type Belongs, whatLinkDoes } from "./model.ts";
 import { type Press, spend } from "./press.ts";
@@ -35,12 +36,14 @@ export interface State {
   silent: number; // since when the door has not confirmed where this device stands (0: it has)
   name: string;
   connected: boolean; // a connection is open, and its logs are in
+  hasStudio?: boolean;
 }
 
 /** A failure as it crosses: its kind, so that the view says it in its own words (`explain`), and what that needs. */
 export interface Failure {
-  kind: "Local" | "Unfit" | "DoorSilent" | "Decided" | "Changed" | "NoAnswer" | "NotSent" | "Said" | "Error";
+  kind: "Local" | "Unfit" | "StudioError" | "DoorSilent" | "Decided" | "Changed" | "NoAnswer" | "NotSent" | "Said" | "Error";
   message: string;
+  code?: StudioErrorCode;
   behind?: boolean;
   stored?: boolean;
   long?: { size: number; limit: number };
@@ -60,6 +63,7 @@ export type ToView =
   | { t: "door"; door: Door }
   | { t: "said"; text: string }
   | { t: "refused"; text: string } // the box's own no to something that carried no number (a step on the desktop)
+  | { t: "studio"; n: number }
   | { t: "lend"; lending: Lending }
   | { t: "re"; id: number; ok: true; value?: unknown }
   | { t: "re"; id: number; ok: false; error: Failure };
@@ -84,12 +88,12 @@ export interface Lending {
 /** What a view may ask, by name: the session's own calls, those of its open connection, and browser use's. */
 export const CALLS = [
   "wake", "offer", "stay", "go", "again", "back", "claim", "savedRecovery", "choose", "checkNumbers", "closeCheck", "forget", "decide", "revoke", "giveSecret", "secrets",
-  "forgetSecret", "model", "lookModel", "remove", "pair", "submitLetNote", "say", "stop", "answer", "files", "watchScreen", "screenInput",
+  "forgetSecret", "model", "lookModel", "studio", "saveProvider", "removeProvider", "saveGraph", "activateGraph", "deleteGraph", "remove", "pair", "submitLetNote", "say", "stop", "answer", "files", "watchScreen", "screenInput",
   "lend", "notNow", "stopBrowser", "take", "handBack", "showTab", "showApp", "agentName",
 ] as const;
 export type Call = typeof CALLS[number];
 /** The calls that take a press: their first argument is `{press: true}` as it crosses. */
-export const PRESSED: ReadonlySet<Call> = new Set(["go", "choose", "forget", "decide", "revoke", "giveSecret", "forgetSecret", "model", "remove", "pair", "submitLetNote", "lend"]);
+export const PRESSED: ReadonlySet<Call> = new Set(["go", "choose", "forget", "decide", "revoke", "giveSecret", "forgetSecret", "model", "saveProvider", "removeProvider", "saveGraph", "activateGraph", "deleteGraph", "remove", "pair", "submitLetNote", "lend"]);
 /** The calls a glance (the menu, the panel) may make: browser use's, and the way to the app. */
 export const GLANCE: ReadonlySet<Call> = new Set(["wake", "lend", "notNow", "stopBrowser", "take", "handBack", "showTab", "showApp"]);
 export type ToHost = { t: "call"; id: number; call: Call; args: unknown[] };
@@ -99,6 +103,7 @@ export function failure(e: unknown): Failure {
   const message = e instanceof Error ? e.message : String(e);
   if (e instanceof Local) return { kind: "Local", message };
   if (e instanceof Unfit) return { kind: "Unfit", message };
+  if (e instanceof StudioError) return { kind: "StudioError", code: e.code, message };
   if (e instanceof DoorSilent) return { kind: "DoorSilent", message, behind: e.behind, stored: e.stored };
   if (e instanceof Decided) return { kind: "Decided", message };
   if (e instanceof Changed) return { kind: "Changed", message };
@@ -115,6 +120,8 @@ export function rebuilt(f: Failure): Error {
       return new Local(f.message);
     case "Unfit":
       return new Unfit(f.message);
+    case "StudioError":
+      return new StudioError(f.code ?? "invalid", f.message);
     case "DoorSilent":
       return new DoorSilent(f.message, !!f.behind, !!f.stored);
     case "Decided":
@@ -231,6 +238,7 @@ export class RemoteSession implements SessionLike {
   confirmed = -1;
   opened?: { raw: string; until: number };
   name = deviceName();
+  hasStudio?: boolean;
   lending?: Lending; // browser use, as the background last said it (app/ext/browse.ts)
   #port?: Port;
   #calls = new Map<number, { ok: (v: unknown) => void; no: (e: Error) => void }>();
@@ -331,6 +339,8 @@ export class RemoteSession implements SessionLike {
         return this.ev.said(m.text);
       case "refused":
         return this.ev.refused(m.text);
+      case "studio":
+        return this.ev.studio?.(m.n);
       case "lend":
         this.lending = m.lending;
         return this.ev.lend?.();
@@ -351,6 +361,7 @@ export class RemoteSession implements SessionLike {
     this.opened = s.opened;
     this.#silent = s.silent;
     this.name = s.name;
+    this.hasStudio = s.hasStudio;
     // (an open connection is shown once its records are folded here: the background sends them right after this)
     this.#connected = s.connected;
     this.#said = s.stage;
@@ -468,8 +479,26 @@ export class RemoteSession implements SessionLike {
   model(p: Press, q: ModelPress, shown?: number): Promise<ModelAnswer> {
     return this.#pressed("model", p, q, shown) as Promise<ModelAnswer>;
   }
-  lookModel(q: { url: string; name?: string }): Promise<ModelAnswer> {
+  lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer> {
     return this.#call("lookModel", [q]) as Promise<ModelAnswer>;
+  }
+  studio(): Promise<ModelStudioState> {
+    return this.#call("studio", []) as Promise<ModelStudioState>;
+  }
+  saveProvider(p: Press, input: ProviderInput, shown: number): Promise<ModelStudioState> {
+    return this.#pressed("saveProvider", p, input, shown) as Promise<ModelStudioState>;
+  }
+  removeProvider(p: Press, providerId: string, shown: number): Promise<ModelStudioState> {
+    return this.#pressed("removeProvider", p, providerId, shown) as Promise<ModelStudioState>;
+  }
+  saveGraph(p: Press, graph: AgentGraph, opts: { activate?: boolean; shown: number }): Promise<ModelStudioState> {
+    return this.#pressed("saveGraph", p, graph, opts) as Promise<ModelStudioState>;
+  }
+  activateGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState> {
+    return this.#pressed("activateGraph", p, graphId, shown) as Promise<ModelStudioState>;
+  }
+  deleteGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState> {
+    return this.#pressed("deleteGraph", p, graphId, shown) as Promise<ModelStudioState>;
   }
   async remove(p: Press, id: string): Promise<void> {
     // (with the device list as this page had it: what goes with a removal was worked out from that list)

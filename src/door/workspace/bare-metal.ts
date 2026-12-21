@@ -141,6 +141,7 @@ export class BareMetal implements Workspace {
     if (a.startsWith("/shared/")) return `${this.#shared}${a.slice("/shared".length)}`;
     if (a === "/run/io/host.sock" && this.#o.ways?.host) return this.#o.ways.host;
     if (a === "/run/io-visits/shared.sock" && this.#o.ways?.shared) return this.#o.ways.shared;
+    if (a === "/run/io-delegate/delegate.sock" && this.#o.ways?.delegate) return this.#o.ways.delegate;
     if (a === "/run/io-desktop/desktop.sock") return `${this.#run}/desktop.sock`;
     if (a === "/run/io-desktop") return this.#run;
     return a;
@@ -163,6 +164,7 @@ export class BareMetal implements Workspace {
     for (const [k, v] of Object.entries(given)) {
       if (k === "IO_BOX" && this.#o.ways?.host) out[k] = this.#o.ways.host;
       else if (k === "IO_ABROAD" && this.#o.ways?.shared) out[k] = this.#o.ways.shared;
+      else if (k === "IO_DELEGATE_SOCK" && this.#o.ways?.delegate) out[k] = this.#o.ways.delegate;
       else out[k] = v;
     }
     return out;
@@ -249,13 +251,13 @@ export class BareMetal implements Workspace {
 
   async end(user: string): Promise<number> {
     if (user === "root") throw new Error("refusing to end root");
-    const set = this.#procs.get(user);
-    if (!set || !set.size) return 0;
-    const list = [...set];
+    const sets = [this.#procs.get(user), this.#procs.get(`agent-${user}`)].filter((s): s is Set<Tracked> => !!s && s.size > 0);
+    if (!sets.length) return 0;
+    const list = sets.flatMap((s) => [...s]);
     for (const p of list) p.kill("SIGTERM");
     await new Promise((r) => setTimeout(r, 400));
     for (const p of list) p.kill("SIGKILL");
-    set.clear();
+    for (const s of sets) s.clear();
     return list.length;
   }
 

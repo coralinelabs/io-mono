@@ -269,6 +269,12 @@ export class Keeper {
     return k ? { value: k.value, request: k.request, bound: k.host !== undefined } : undefined;
   }
 
+  /** Names of non-host-bound kept secrets when the vault is unlocked; undefined while locked (never returns values). */
+  unboundNames(): string[] | undefined {
+    if (this.locked) return undefined;
+    return [...this.#kept.values()].filter((k) => k.host === undefined).map((k) => k.name).sort();
+  }
+
   /** `fn` is told when what the vault holds has changed in a way the model may depend on: a secret was let go of, the vault was given up. */
   changed(fn: () => unknown): void {
     this.#changes.add(fn);

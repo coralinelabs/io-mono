@@ -16,6 +16,7 @@ import type { Pipe } from "../core/channel.ts";
 import type { Identity } from "../core/keys.ts";
 import { APPROVAL_MINUTES, type Author, type Body, type Entry, isRunning, RULES, STATEMENTS, verifyRunning } from "../core/log.ts";
 import { type KeptSecret, modelWords } from "../core/seal.ts";
+import { type ModelStudioState, type StudioErrorCode } from "../core/studio.ts";
 import type { ToBox } from "../core/wire.ts";
 import { DoorAway, type DoorLink, Kept } from "../exec/link.ts";
 import { Agents, under, why } from "./agents.ts";
@@ -43,6 +44,7 @@ export class BoxServer {
   #agents: Agents;
   #visits: Visits;
   #browse: Browse;
+  #studioCache?: ModelStudioState;
   #working = false; // the person's own agent (or one of its workers) is at work: its task is under way
   #expectsVisits: boolean;
   #forgetSession?: () => void; // (the session its own agent had is not to be given back: a model of another name answers now)
@@ -138,6 +140,15 @@ export class BoxServer {
         const said = await logs.write({ kind: "box" }, { type: "kept", secret: m.request, device: by }).catch((e) => {
           if (logs.chat.asks.get(m.request)?.end?.how !== "kept") throw e;
         });
+        if (door.studio) {
+          void this.#runs.studio({ op: "get" }).then((r) => {
+            if (r && typeof r === "object" && "state" in r && r.state) {
+              const st = r.state as ModelStudioState;
+              this.#studioCache = st;
+              this.#gate.studio(st.n);
+            }
+          }).catch(() => {});
+        }
         return said?.hash;
       },
       // The vault (§6.9): each device's copy of its key, and the key sealed for the door; passed on as they are, for
@@ -156,6 +167,14 @@ export class BoxServer {
         this.#deviceModel(device, m).catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
         }),
+      ...(door.studio
+        ? {
+          studio: (device: string, m: Extract<ToBox, { t: "studio" }>) =>
+            this.#deviceStudio(device, m).catch((e) => {
+              throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
+            }),
+        }
+        : {}),
       rules: () =>
         this.#rules().catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
@@ -169,7 +188,18 @@ export class BoxServer {
         const list = await this.#runs.secrets(m.nonce, m.forget).catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
         });
-        if (list.forgot) logs.note(`The secret ${m.forget} was removed: this computer keeps it no more.`);
+        if (list.forgot) {
+          logs.note(`The secret ${m.forget} was removed: this computer keeps it no more.`);
+          if (door.studio) {
+            void this.#runs.studio({ op: "get" }).then((r) => {
+              if (r && typeof r === "object" && "state" in r && r.state) {
+                const st = r.state as ModelStudioState;
+                this.#studioCache = st;
+                this.#gate.studio(st.n);
+              }
+            }).catch(() => {});
+          }
+        }
         return { text: list.text, sig: list.sig };
       },
       ask: (device, m) =>
@@ -224,6 +254,15 @@ export class BoxServer {
     };
     // (a task for an agent beside the person's own is the door's to run, as that agent, in the workspace)
     this.#agents.tasks = (t, line, gone) => this.#runs.agent(t, line, gone);
+    this.#agents.activeGraphId = () => this.#studioCache?.activeGraphId || undefined;
+    this.#agents.seatPolicy = (agentName) => {
+      const st = this.#studioCache;
+      if (!st || !st.activeGraphId) return undefined;
+      const g = st.graphs.find((x) => x.id === st.activeGraphId);
+      const seat = g?.subagents.find((s) => s.agent === agentName);
+      if (!g || !seat) return undefined;
+      return { graphId: g.id, seatId: seat.id, ...(seat.subsub ? { subsub: seat.subsub } : {}) };
+    };
     // (the box's model, as its agent asks the door: in effect once its turn is over, and said in the conversation, SPEC §18)
     // (its agent's `set_model`: the door looks at an address, without a key and counted; nothing here sets a model)
     this.#agents.model = (q) => this.#runs.model({ look: q.look });
@@ -255,6 +294,9 @@ export class BoxServer {
       await this.#unfinished();
       this.#runs.start();
       await this.#agents.recall();
+      void this.#runs.studio({ op: "get" }).then((r) => {
+        if (r && typeof r === "object" && "state" in r && r.state) this.#studioCache = r.state as ModelStudioState;
+      }).catch(() => {});
     })();
     this.#visits.ready();
     return this.#recalled;
@@ -327,6 +369,11 @@ export class BoxServer {
     return this.#agents.host(path, token);
   }
 
+  /** Scoped Tier 1 -> Tier 2 subsubagent delegation broker socket (`/run/io-delegate/delegate.sock`). */
+  delegateSocket(path: string): Promise<void> {
+    return this.#agents.delegateSocket(path);
+  }
+
   /** Something the person should know, said in the chat by the box itself. */
   notice(text: string): void {
     this.logs.note(text);
@@ -339,7 +386,18 @@ export class BoxServer {
    * box's agents are at work no more.
    */
   async #deviceModel(device: string, m: Extract<ToBox, { t: "model" }>): Promise<Record<string, unknown>> {
-    if (m.look) return await this.#runs.model({ look: { url: m.look.url, ...(m.look.name ? { name: m.look.name } : {}) }, device, time: m.look.time, sig: m.look.sig });
+    if (m.look) {
+      return await this.#runs.model({
+        look: {
+          ...(m.look.url ? { url: m.look.url } : {}),
+          ...(m.look.providerId ? { providerId: m.look.providerId } : {}),
+          ...(m.look.name ? { name: m.look.name } : {}),
+        },
+        device,
+        time: m.look.time,
+        sig: m.look.sig,
+      });
+    }
     if (m.set === undefined) throw new Error("not a question about the model");
     const r = await this.#runs.model({ set: m.set, device, grant: m.grant, ...(m.sealed ? { sealed: m.sealed } : {}) });
     if (r.ok) {
@@ -349,6 +407,37 @@ export class BoxServer {
       void this.#switch();
     }
     return r;
+  }
+
+  async #deviceStudio(
+    device: string,
+    m: Extract<ToBox, { t: "studio" }>,
+  ): Promise<{ state?: ModelStudioState; error?: string; code?: StudioErrorCode }> {
+    const r = await this.#runs.studio({
+      op: m.op,
+      device,
+      ...(m.input !== undefined ? { input: m.input } : {}),
+      ...(m.providerId !== undefined ? { providerId: m.providerId } : {}),
+      ...(m.graph !== undefined ? { graph: m.graph } : {}),
+      ...(m.activate !== undefined ? { activate: m.activate } : {}),
+      ...(m.graphId !== undefined ? { graphId: m.graphId } : {}),
+      ...(m.shown !== undefined ? { shown: m.shown } : {}),
+      ...(m.sealed !== undefined ? { sealed: m.sealed } : {}),
+      ...(m.secretRequest !== undefined ? { secretRequest: m.secretRequest } : {}),
+      ...(m.grant !== undefined ? { grant: m.grant } : {}),
+    });
+    if (r && typeof r === "object" && "state" in r && r.state) {
+      const state = r.state as ModelStudioState;
+      this.#studioCache = state;
+      if (m.op !== "get") this.#gate.studio(state.n);
+      return { state };
+    }
+    return {
+      error: typeof r?.error === "string" ? r.error : "studio request failed",
+      code: (r?.code === "conflict" || r?.code === "unsupported" || r?.code === "locked" || r?.code === "invalid"
+        ? r.code
+        : "invalid") as StudioErrorCode,
+    };
   }
 
   /** The box's records are moved to the rules this Io reads (SPEC §5.2), by the computer's own statement, which the door signs: before a model is first stated. */

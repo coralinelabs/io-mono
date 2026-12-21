@@ -4,17 +4,43 @@
 // sees on the one page what it does. What the person's own agent is told back is short on purpose: how it ended, its
 // answer within a measure (and how long it was), the files it changed, where all of it is. That is the tool's point:
 // a task costs the person's own agent a few hundred words, not everything the other program printed.
+import { b64, random } from "../core/bytes.ts";
 import type { Ended } from "../core/log.ts";
+import type { SubSubPool } from "../core/studio.ts";
 import type { AgentInfo } from "../core/wire.ts";
 import { DoorAway, type DoorLink, type Task } from "../exec/link.ts";
 import type { Logs } from "./logs.ts";
 import { clip } from "./sandbox.ts";
 
 /**
- * How long a call waits unless told (and at most); what of an answer is told; how many files; how many runs are kept;
- * steps followed of one run at a time, and its steps in the records in all; agents in the list.
+ * How long a call waits unless told (and at most); Tier 2 wait bounds (<=45s to stay under ACP's 60s MCP limit);
+ * what of an answer is told; how many files; how many runs are kept; steps followed of one run at a time; agents listed.
  */
-export const DELEGATE = { wait: 600, most: 900, answer: 4_000, files: 50, kept: 64, steps: 256, records: 4_096, listed: 32 };
+export const DELEGATE = {
+  wait: 600,
+  most: 900,
+  subWait: 30,
+  subMost: 45,
+  answer: 4_000,
+  files: 50,
+  kept: 128,
+  steps: 256,
+  records: 4_096,
+  listed: 64,
+};
+
+export interface SeatPolicy {
+  graphId: string;
+  seatId: string;
+  subsub?: SubSubPool;
+}
+
+function sameToken(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
 /** A name an agent beside the person's own has (src/inside/agent.ts makes them so). */
 const NAME = /^[a-z][a-z0-9-]{0,30}$/;
 // deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
@@ -51,6 +77,15 @@ interface Run {
   handle: string;
   agent: string;
   by: string; // who handed it on (its tool call's agent)
+  tier: 1 | 2;
+  parentHandle?: string;
+  parentAgent?: string;
+  graphId?: string;
+  seatId?: string;
+  delegateToken?: string;
+  subsubMax: number;
+  subsubProfile?: SubSubPool;
+  childSeq: number;
   cwd?: string;
   began: number;
   steps: number; // its steps and activities, as the runner said them
@@ -69,21 +104,29 @@ export class Delegations {
   #door: Door;
   #show: () => void;
   #owe: (to: string, text: string) => void;
+  #seatPolicy?: (agent: string) => SeatPolicy | undefined;
   #runs = new Map<string, Run>(); // by handle, the newest last
-  // (the tasks under way, by handle, kept in a file of the daemon's from the moment each is handed on: one a restart of
-  // the daemon ended, whether its call was answered early or still waited, is told so to whoever handed it on, and its
-  // handle says the same)
   #latePath?: string;
   #gone = new Map<string, string>();
-  #known = new Set<string>(); // agents that have had a task since the daemon started: in the list of agents
+  #known = new Set<string>(); // Tier 1 agents that have had a task since the daemon started
   #halted = new Set<string>(); // agents the person stopped: no task until the person writes again
 
-  constructor(logs: Logs, o: { door: Door; show: () => void; owe: (to: string, text: string) => void; dir?: string }) {
+  constructor(
+    logs: Logs,
+    o: {
+      door: Door;
+      show: () => void;
+      owe: (to: string, text: string) => void;
+      dir?: string;
+      seatPolicy?: (agent: string) => SeatPolicy | undefined;
+    },
+  ) {
     this.#logs = logs;
     this.#door = o.door;
     this.#show = o.show;
     this.#owe = o.owe;
     this.#latePath = o.dir ? `${o.dir}/tasks.json` : undefined;
+    this.#seatPolicy = o.seatPolicy;
   }
 
   /**
@@ -114,7 +157,7 @@ export class Delegations {
    */
   #keepLate(): void {
     if (!this.#latePath) return;
-    const late = [...this.#runs.values()].filter((r) => !r.told).map((r) => ({ handle: r.handle, agent: r.agent, by: r.by }));
+    const late = [...this.#runs.values()].filter((r) => !r.told && r.tier === 1).map((r) => ({ handle: r.handle, agent: r.agent, by: r.by }));
     try {
       Deno.writeTextFileSync(`${this.#latePath}.new`, JSON.stringify(late), { mode: 0o600 });
       Deno.renameSync(`${this.#latePath}.new`, this.#latePath);
@@ -123,30 +166,67 @@ export class Delegations {
     }
   }
 
-  /** The agents beside the person's own, as the list of agents shows them: working while a task of theirs runs. */
+  /** Tier 1 agents and their active Tier 2 subsubagents, enriched with live graph/seat/parent telemetry. */
   list(): AgentInfo[] {
-    return [...this.#known].map((name): AgentInfo => {
-      const run = [...this.#runs.values()].find((r) => r.agent === name && !r.told);
-      return run ? { name, state: "working", note: clip(`a task for ${run.by}`, 200) } : { name, state: "idle" };
-    });
+    const out: AgentInfo[] = [];
+    for (const name of this.#known) {
+      const run = [...this.#runs.values()].find((r) => r.tier === 1 && r.agent === name && !r.told);
+      const latest = run ?? [...this.#runs.values()].findLast((r) => r.tier === 1 && r.agent === name);
+      const children = run ? [...this.#runs.values()].filter((c) => c.tier === 2 && c.parentHandle === run.handle) : [];
+      const activeChildren = children.filter((c) => !c.told);
+      const subsubMax = run ? run.subsubMax : (this.#seatPolicy?.(name)?.subsub?.count ?? 0);
+      out.push({
+        name,
+        state: run ? "working" : "idle",
+        ...(run ? { note: clip(`a task for ${run.by}`, 200) } : {}),
+        tier: 1,
+        ...(latest?.graphId ? { graphId: latest.graphId } : {}),
+        ...(latest?.seatId ? { seatId: latest.seatId } : {}),
+        ...(subsubMax > 0 ? { subsubActive: activeChildren.length, subsubMax } : {}),
+      });
+      for (const c of activeChildren) {
+        out.push({
+          name: c.agent,
+          state: "working",
+          note: clip(c.newest || `subtask for ${name}`, 200),
+          tier: 2,
+          parent: name,
+          ...(c.graphId ? { graphId: c.graphId } : {}),
+          ...(c.seatId ? { seatId: c.seatId } : {}),
+        });
+      }
+    }
+    return out.slice(0, DELEGATE.listed);
   }
 
-  /** Whether `name` is one of them (a stop of it is a stop of its task, not of anything the harness has). */
+  /** Whether `name` is one of them (Tier 1 or active Tier 2 child). */
   has(name: string): boolean {
-    return this.#known.has(name);
+    if (this.#known.has(name)) return true;
+    return [...this.#runs.values()].some((r) => r.tier === 2 && r.agent === name && !r.told);
   }
 
-  /**
-   * Stops what is under way: everything, for a stop of the person's own agent (`lead`, or one of its workers: all of
-   * the tasks were handed on by it), or that agent's task. Such an agent takes no task until the person writes again.
-   */
+  /** Stops target run(s) and cascades cancellation to all Tier 2 children of any stopped Tier 1 run. */
   stop(target: string): void {
     const all = target === "lead" || target.startsWith("lead/");
+    const stoppedParents = new Set<string>();
     for (const r of this.#runs.values()) {
-      if (r.told || !(all || r.agent === target)) continue;
-      this.#halted.add(r.agent);
-      r.stopped = true;
-      r.stop.abort();
+      if (r.told) continue;
+      if (all || r.agent === target || (r.tier === 2 && r.parentAgent === target)) {
+        if (r.tier === 1) {
+          this.#halted.add(r.agent);
+          stoppedParents.add(r.handle);
+        }
+        r.stopped = true;
+        r.stop.abort();
+      }
+    }
+    if (stoppedParents.size) {
+      for (const c of this.#runs.values()) {
+        if (!c.told && c.parentHandle && stoppedParents.has(c.parentHandle)) {
+          c.stopped = true;
+          c.stop.abort();
+        }
+      }
     }
     if (this.#known.has(target)) this.#halted.add(target);
   }
@@ -185,30 +265,178 @@ export class Delegations {
     // (an agent beside the person's own uses a model of its own, as it was logged in: Io gives it none, SPEC §13)
     if (a.model !== undefined) throw new Error(`model: Io gives a helper no model; ${agent} uses its own, as it was logged in (io-agent run ${agent} -- …)`);
     if (this.#halted.has(agent)) throw new Error(`the person stopped ${agent}: it takes no task until they write again`);
-    const busy = [...this.#runs.values()].find((r) => r.agent === agent && !r.told);
+    const busy = [...this.#runs.values()].find((r) => r.tier === 1 && r.agent === agent && !r.told);
     if (busy) throw new Error(`${agent} is at work on a task already (handle ${busy.handle}): wait for it with delegate {handle}, or hand this one to another agent`);
+    const policy = this.#seatPolicy?.(agent);
+    const subsub = policy?.subsub && policy.subsub.count > 0 ? policy.subsub : undefined;
+    const delegateToken = subsub ? b64(random(16)) : undefined;
     const run: Run = {
-      handle: crypto.randomUUID().replaceAll("-", "").slice(0, 12), agent, by, cwd: a.cwd as string | undefined, began: Date.now(), steps: 0, recorded: 0,
-      running: new Map(), stop: new AbortController(), stopped: false, waiting: new Set(), late: false,
+      handle: crypto.randomUUID().replaceAll("-", "").slice(0, 12),
+      agent,
+      by,
+      tier: 1,
+      graphId: policy?.graphId,
+      seatId: policy?.seatId,
+      delegateToken,
+      subsubMax: subsub?.count ?? 0,
+      subsubProfile: subsub,
+      childSeq: 0,
+      cwd: a.cwd as string | undefined,
+      began: Date.now(),
+      steps: 0,
+      recorded: 0,
+      running: new Map(),
+      stop: new AbortController(),
+      stopped: false,
+      waiting: new Set(),
+      late: false,
     };
     this.#runs.set(run.handle, run);
+    this.#pruneRuns();
+    this.#known.delete(agent);
+    this.#known.add(agent);
+    for (const name of [...this.#known]) {
+      if (this.#known.size <= DELEGATE.listed) break;
+      if (![...this.#runs.values()].some((x) => x.tier === 1 && x.agent === name && !x.told)) this.#known.delete(name);
+    }
+    this.#show();
+    const t: Task = {
+      user: agent,
+      run: run.handle,
+      task,
+      cwd: run.cwd,
+      continue: a.continue === true ? true : undefined,
+      tier: 1,
+      ...(delegateToken && subsub ? { delegateToken, subsubMax: subsub.count, subsubModel: subsub.model } : {}),
+    };
+    this.#keepLate();
+    void this.#go(run, t);
+    return await this.#wait(run, wait, gone);
+  }
+
+  #pruneRuns(): void {
     while (this.#runs.size > DELEGATE.kept) {
       const old = [...this.#runs.values()].find((r) => r.told);
       if (!old) break;
       this.#runs.delete(old.handle);
     }
-    // (the list of agents holds so many: one that has no task under way makes room)
-    this.#known.delete(agent);
-    this.#known.add(agent);
-    for (const name of [...this.#known]) {
-      if (this.#known.size <= DELEGATE.listed) break;
-      if (![...this.#runs.values()].some((x) => x.agent === name && !x.told)) this.#known.delete(name);
+  }
+
+  #findParentByToken(token: string): Run | undefined {
+    if (!token) return undefined;
+    for (const r of this.#runs.values()) {
+      if (r.tier === 1 && !r.told && !r.stopped && r.delegateToken && sameToken(r.delegateToken, token)) return r;
     }
-    this.#show();
-    const t: Task = { user: agent, run: run.handle, task, cwd: run.cwd, continue: a.continue === true ? true : undefined };
-    this.#keepLate();
-    void this.#go(run, t);
-    return await this.#wait(run, wait, gone);
+    return undefined;
+  }
+
+  /**
+   * Scoped Tier 1 -> Tier 2 subsubagent broker called via /run/io-delegate/delegate.sock.
+   * Authenticates caller via per-run ephemeral IO_DELEGATE_TOKEN; strictly enforces depth <= 2,
+   * per-parent count N, CLOSED paths, and <=45s wait chunks (safe for ACP's 60s MCP deadline).
+   */
+  async subdelegate(token: string, req: Record<string, unknown>, gone?: AbortSignal): Promise<string> {
+    const parent = this.#findParentByToken(token);
+    if (!parent || !parent.subsubProfile || parent.subsubMax <= 0) {
+      throw new Error("subsubagent delegation is not authorized for this run");
+    }
+    const op = typeof req.op === "string" ? req.op : "";
+    const clampWait = (w: unknown) => {
+      const sec = typeof w === "number" && Number.isFinite(w) ? Math.round(w) : DELEGATE.subWait;
+      return Math.max(1, Math.min(sec, DELEGATE.subMost)) * 1000;
+    };
+
+    if (op === "status") {
+      const h = typeof req.handle === "string" ? req.handle : undefined;
+      const kids = [...this.#runs.values()].filter((c) => c.tier === 2 && c.parentHandle === parent.handle && (!h || c.handle === h));
+      const active = kids.filter((c) => !c.told).length;
+      if (h && !kids.length) throw new Error("no subsubagent with that handle belongs to this run");
+      const lines = [`Subsubagents for ${parent.agent}: ${active}/${parent.subsubMax} active (${parent.subsubProfile.model}).`];
+      for (const c of kids) {
+        lines.push(`- ${c.handle} (${c.agent}): ${c.told ? (c.stopped ? "stopped" : "finished") : `working (${c.steps} steps${c.newest ? `, ${c.newest}` : ""})`}`);
+      }
+      return lines.join("\n");
+    }
+
+    if (op === "stop") {
+      const h = typeof req.handle === "string" ? req.handle : undefined;
+      const kids = [...this.#runs.values()].filter((c) => c.tier === 2 && c.parentHandle === parent.handle && !c.told && (!h || c.handle === h));
+      if (h && !kids.length) return `Subsubagent ${h} is not running.`;
+      for (const c of kids) {
+        c.stopped = true;
+        c.stop.abort();
+      }
+      this.#show();
+      return kids.length ? `Stopped ${kids.length} subsubagent${kids.length === 1 ? "" : "s"}.` : "No running subsubagents to stop.";
+    }
+
+    if (op === "wait") {
+      const h = typeof req.handle === "string" ? req.handle : "";
+      const c = this.#runs.get(h);
+      if (!c || c.tier !== 2 || c.parentHandle !== parent.handle) {
+        throw new Error("no subsubagent with that handle belongs to this run");
+      }
+      if (c.told) return c.told;
+      return await this.#wait(c, clampWait(req.wait), gone);
+    }
+
+    if (op === "spawn") {
+      if (typeof req.task !== "string" || !req.task.trim()) throw new Error("task: non-empty subtask instructions required");
+      // deno-lint-ignore no-control-regex -- single-line sanitization
+      const task = req.task.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ");
+      if (task.length > 16_000) throw new Error("task: at most 16,000 characters");
+      if (req.cwd !== undefined && (typeof req.cwd !== "string" || !req.cwd.startsWith("/") || /(^|\/)\.\.(\/|$)/.test(req.cwd))) {
+        throw new Error("cwd: normalized absolute path in /shared");
+      }
+      if (typeof req.cwd === "string" && CLOSED.test(req.cwd)) {
+        throw new Error(`subsubagent may not enter ${req.cwd}: use a folder in /shared`);
+      }
+      const activeKids = [...this.#runs.values()].filter((c) => c.tier === 2 && c.parentHandle === parent.handle && !c.told);
+      if (activeKids.length >= parent.subsubMax) {
+        throw new Error(`all ${parent.subsubMax} dedicated subsubagent slots for ${parent.agent} are busy: wait for or stop one first`);
+      }
+      const idx = ++parent.childSeq;
+      const childName = `${parent.agent}/sub-${idx}`;
+      const child: Run = {
+        handle: crypto.randomUUID().replaceAll("-", "").slice(0, 12),
+        agent: childName,
+        by: parent.agent,
+        tier: 2,
+        parentHandle: parent.handle,
+        parentAgent: parent.agent,
+        graphId: parent.graphId,
+        seatId: parent.seatId,
+        subsubMax: 0,
+        childSeq: 0,
+        cwd: typeof req.cwd === "string" ? req.cwd : parent.cwd,
+        began: Date.now(),
+        steps: 0,
+        recorded: 0,
+        running: new Map(),
+        stop: new AbortController(),
+        stopped: false,
+        waiting: new Set(),
+        late: false,
+      };
+      this.#runs.set(child.handle, child);
+      this.#pruneRuns();
+      this.#show();
+      const t: Task = {
+        user: "pool",
+        run: child.handle,
+        task,
+        cwd: child.cwd,
+        tier: 2,
+        parentAgent: parent.agent,
+        providerId: parent.subsubProfile.providerId,
+        model: parent.subsubProfile.model,
+        subsubHarness: parent.subsubProfile.harness,
+      };
+      void this.#go(child, t);
+      return await this.#wait(child, clampWait(req.wait), gone);
+    }
+
+    throw new Error("unknown subsubagent op (expected spawn, wait, status, or stop)");
   }
 
   /** Waits for a run's end, at most `ms`: then it is told where it stands, and its end comes later as a message. */
@@ -230,6 +458,10 @@ export class Delegations {
 
   #standing(r: Run): string {
     const newest = r.newest ? ` Its newest step: ${r.newest}.` : "";
+    if (r.tier === 2) {
+      return `${r.agent} is still at work (${minutes(Date.now() - r.began)}, ${r.steps} step${r.steps === 1 ? "" : "s"} so far).${newest} ` +
+        `Its handle is ${r.handle}: call subagent_wait({handle: "${r.handle}"}) to keep waiting.`;
+    }
     return `${r.agent} is still at work (${minutes(Date.now() - r.began)}, ${r.steps} step${r.steps === 1 ? "" : "s"} so far).${newest} ` +
       `Its handle is ${r.handle}: delegate {handle: "${r.handle}"} waits for it again, and you are told in a message when it has ended.`;
   }
@@ -238,16 +470,22 @@ export class Delegations {
   async #go(r: Run, t: Task): Promise<void> {
     const by = { kind: "agent" as const, name: r.agent };
     let end: End | undefined, exit: number | undefined, said: string | undefined, away: string | undefined, refused: string | undefined, timeout: true | undefined;
-    // (one line after another, the next read once this one is in the records: what the runner says is stored in its
-    // order, and a slow journal slows the runner, which waits in the door's bounded pipes, rather than piling up here)
     const line = (text: string) => this.#line(r, text, (e) => end = e).catch(() => {});
     try {
       ({ exit, said, timeout } = await this.#door(t, line, r.stop.signal));
     } catch (e) {
       if (e instanceof DoorAway) away = "this computer's door could not be reached, or went away: nothing more is known of the task";
-      else refused = words((e as Error)?.message ?? e, 300) || "the door would not run it"; // (the door's own reason: nothing ran)
+      else refused = words((e as Error)?.message ?? e, 300) || "the door would not run it";
     }
-    // (what was under way when it ended: stopped, or not followed to its end)
+    // Cascade-abort any still-running Tier 2 children when their Tier 1 parent finishes or exits.
+    if (r.tier === 1) {
+      for (const c of this.#runs.values()) {
+        if (!c.told && c.tier === 2 && c.parentHandle === r.handle) {
+          c.stopped = true;
+          c.stop.abort();
+        }
+      }
+    }
     for (const of of r.running.values()) {
       if (of) await this.#logs.write(by, { type: "ended", of, how: (r.stopped ? "stopped" : "lost") as Ended }).catch(() => {});
     }
@@ -258,7 +496,7 @@ export class Delegations {
     if (r.waiting.size) {
       for (const done of [...r.waiting]) done(r.told);
       r.late = false;
-    } else if (r.late && !r.stopped) {
+    } else if (r.late && !r.stopped && r.tier === 1) {
       r.late = false;
       this.#owe(r.by, `[Io] The task you handed ${r.agent} (handle ${r.handle}) has ended.\n${r.told}`);
     }

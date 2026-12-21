@@ -9,8 +9,8 @@ import { type BoxPublic, idOf } from "../core/keys.ts";
 import { type Author, type Body, Chat, type Entry, FIRST_RULES, type LogName, makeEntry, parseEntry, Roster, spell } from "../core/log.ts";
 import { RECORD_OVERHEAD, Journal } from "./journal.ts";
 
-/** A source that is neither the person nor the door: all of this box's agents together, one guest box, the box's own notes. */
-type Kind = "agents" | "guest" | "box";
+/** A source that is neither the person nor the door: Cora/Tier 1 agents, Tier 2 subsubagents, one guest box, the box's own notes. */
+type Kind = "agents" | "subsub" | "guest" | "box";
 interface Limit {
   bytes: number;
   entries: number;
@@ -23,9 +23,15 @@ interface Limit {
  * the sandbox's agents that wait for a decision at once.
  */
 export const bounds = {
-  waiting: { agents: { bytes: 1 << 20, entries: 256 }, guest: { bytes: 1 << 20, entries: 16 }, box: { bytes: 1 << 16, entries: 64 } } as Record<Kind, Limit>,
+  waiting: {
+    agents: { bytes: 1 << 20, entries: 256 },
+    subsub: { bytes: 512 << 10, entries: 128 },
+    guest: { bytes: 1 << 20, entries: 16 },
+    box: { bytes: 1 << 16, entries: 64 },
+  } as Record<Kind, Limit>,
   kept: {
     agents: { hour: { bytes: 64 << 20, entries: 60_000 } },
+    subsub: { hour: { bytes: 16 << 20, entries: 20_000 } },
     guest: { hour: { bytes: 2 << 20, entries: 600 }, day: { bytes: 16 << 20, entries: 4_000 }, all: { bytes: 256 << 20, entries: 100_000 } },
     box: { hour: { bytes: 1 << 20, entries: 600 } },
   } as Record<Kind, { hour: Limit; day?: Limit; all?: Limit }>,
@@ -35,6 +41,7 @@ export const bounds = {
 /** What the chat is told, once, when something of a source was left out. (The box's own notes are left out without a word.) */
 const LEFT_OUT: Partial<Record<Kind, string>> = {
   agents: "The agents wrote more than Io takes at once or keeps in an hour; some of what they said and did is not in the record.",
+  subsub: "Subsubagents wrote more than Io keeps in an hour; some of their steps are only in their transcripts.",
   guest: "A guest wrote more than Io keeps from a guest; some of it is not in the record.",
 };
 
@@ -82,7 +89,10 @@ interface Job {
 
 /** Whose allowance an entry counts against; nobody's when it is the person's own or the door's (those go first). */
 function sourceOf(by: Author, sig: string | null): Job["from"] {
-  if (by.kind === "agent") return { kind: "agents", key: "agents" };
+  if (by.kind === "agent") {
+    if (!by.name.startsWith("lead") && by.name.includes("/")) return { kind: "subsub", key: "subsub" };
+    return { kind: "agents", key: "agents" };
+  }
   if (by.kind === "guest") return { kind: "guest", key: `guest ${by.box}` };
   if (by.kind === "box" && sig === null) return { kind: "box", key: "box" };
 }

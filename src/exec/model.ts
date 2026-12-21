@@ -178,6 +178,8 @@ export interface ModelDeps {
   stated(hash: string): Promise<Judged | undefined>;
   /** Whether a device that is in signed this look just now (domain `model look`). */
   lookSigned(device: unknown, url: string, name: string | undefined, time: unknown, sig: unknown): Promise<boolean>;
+  /** Probes a saved Studio provider using its stored URL, pin, and Vault-kept key. */
+  lookProvider?(providerId: string, name?: string): Promise<Record<string, unknown>>;
   /** A kept secret by its name: its value, the request it was sealed for, whether it is bound to a host. Throws while the vault is locked. */
   secret(name: string): { value: string; request: string; bound: boolean } | undefined;
   /** Opens a key a device sealed for this door, for this address and name and no other. */
@@ -344,11 +346,26 @@ export class Model {
 
   /** What an address lists, asked without a key (SPEC §18): the daemon's own are counted, a device's signed one is not. */
   async #look(q: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const l = q.look as { url?: unknown; name?: unknown } | null;
-    const url = l && typeof l.url === "string" ? normalizeModelUrl(l.url) : "";
-    if (!MODEL_URL.test(url) || url.length > 2000) return { refused: NOT_AN_ADDRESS };
+    const l = q.look as { url?: unknown; providerId?: unknown; name?: unknown } | null;
+    const hasUrl = l && typeof l.url === "string" && l.url.trim() !== "";
+    const hasProvider = l && typeof l.providerId === "string" && l.providerId.trim() !== "";
+    if (hasUrl && hasProvider) return { refused: "Specify either url or providerId, not both." };
     const name = l && typeof l.name === "string" && l.name ? l.name.slice(0, 200) : undefined;
     const signed = q.sig !== undefined, began = performance.now();
+
+    if (hasProvider) {
+      const providerId = (l!.providerId as string).trim();
+      if (!signed || typeof q.sig !== "string" || this.#seen.has(q.sig) || !await this.#d.lookSigned(q.device, `provider:${providerId}`, name, q.time, q.sig)) {
+        return { refused: "That look was not signed by one of this computer's devices just now: look again." };
+      }
+      this.#seen.add(q.sig);
+      if (this.#seen.size > 512) this.#seen.delete(this.#seen.values().next().value!);
+      if (!this.#d.lookProvider) return { refused: "This computer does not support probing saved providers yet." };
+      return await this.#d.lookProvider(providerId, name);
+    }
+
+    const url = hasUrl ? normalizeModelUrl(l!.url as string) : "";
+    if (!MODEL_URL.test(url) || url.length > 2000) return { refused: NOT_AN_ADDRESS };
     if (signed) {
       if (typeof q.sig !== "string" || this.#seen.has(q.sig) || !await this.#d.lookSigned(q.device, url, name, q.time, q.sig)) {
         return { refused: "That look was not signed by one of this computer's devices just now: look again." };

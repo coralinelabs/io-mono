@@ -13,15 +13,16 @@ import {
   type VaultRecord,
 } from "../core/vault5.ts";
 import { type Choice, isChoice, readChoice } from "./model.ts";
+import { isStoredStudio, type KeptProviderKey, type StoredStudio } from "../core/studio.ts";
 import { clock } from "./door.ts";
 import { FileSecrets, type Holding, holding, lasting, Locked, type SecretStore } from "./secrets.ts";
 import { clearReplaced, inTurn, readState, replaceFile } from "./state.ts";
 
-type Metadata = { choice?: Choice; model?: true; rotate?: true };
+type Metadata = { choice?: Choice; model?: true; rotate?: true; studio?: StoredStudio; providerKeyIds?: string[] };
 type Kept = VaultRecord & Metadata;
 type MetadataRow = { record: string; fields: Metadata };
 const recordId = async (record: VaultRecord): Promise<string> => b64(await hash2(utf8.encode(JSON.stringify(record))));
-type Held = Holding & { model?: { key: string; url?: string } };
+type Held = Holding & { model?: { key: string; url?: string }; providerKeys?: Record<string, KeptProviderKey> };
 type Offer = {
   request: UnlockRequest;
   recipient: DoorRecipientPrivate;
@@ -101,12 +102,14 @@ export class Vault implements SecretStore {
       const id = await recordId(record);
       v.#metadata = rows?.find((row) => row.record === id);
       if (rows && !v.#metadata) throw new Error("vault metadata does not match its record");
-      const { choice, model, rotate } = v.#metadata?.fields ?? {};
+      const { choice, model, rotate, studio, providerKeyIds } = v.#metadata?.fields ?? {};
       if (
         (choice !== undefined && !isChoice(choice)) || (model !== undefined && model !== true) ||
-        (rotate !== undefined && rotate !== true)
+        (rotate !== undefined && rotate !== true) ||
+        (studio !== undefined && !isStoredStudio(studio)) ||
+        (providerKeyIds !== undefined && (!Array.isArray(providerKeyIds) || !providerKeyIds.every((x) => typeof x === "string")))
       ) throw new Error("invalid vault metadata");
-      v.#kept = { ...record, choice, model, rotate };
+      v.#kept = { ...record, choice, model, rotate, ...(studio ? { studio } : {}), ...(providerKeyIds ? { providerKeyIds } : {}) };
     }
     const former = v.#dir + "/model.json";
     const was = v.choice ? undefined : await readChoice(former);
@@ -143,6 +146,113 @@ export class Vault implements SecretStore {
   /** The one record of the model chosen (SPEC §18): none until a choice is kept. */
   get choice(): Choice | undefined {
     return this.#kept?.choice;
+  }
+
+  /** Multi-provider & graph studio cleartext metadata kept beside the vault. */
+  get studio(): StoredStudio | undefined {
+    return this.#kept?.studio;
+  }
+
+  /** Whether a saved key exists in the vault for `providerId` (known while locked too). */
+  hasProviderKey(providerId: string): boolean {
+    if (this.#held) return this.#held.providerKeys?.[providerId] !== undefined;
+    return this.#kept?.providerKeyIds?.includes(providerId) ?? false;
+  }
+
+  /** Returns the decrypted key for `providerId` only when unlocked and matching `url` (and optional `as` pin). */
+  providerKey(providerId: string, url: string, as?: string): string | undefined {
+    const entry = this.#held?.providerKeys?.[providerId];
+    if (!entry || entry.url !== url) return undefined;
+    if (as !== undefined && entry.as !== undefined && entry.as !== as) return undefined;
+    return entry.key;
+  }
+
+  /**
+   * Atomically updates multi-provider/graph studio state, optional encrypted provider key mutations,
+   * and optional synced legacy `choice`/`model` under the single vault lock.
+   */
+  setStudio(
+    studio: StoredStudio,
+    opts: {
+      keyUpdate?: { providerId: string; url: string; as?: string; key: string | null };
+      dropProviderIds?: string[];
+      choiceSync?: { choice: Choice; key?: string };
+    } = {},
+  ): Promise<void> {
+    if (!isStoredStudio(studio)) return Promise.reject(new Error("Invalid studio state."));
+    if (opts.keyUpdate?.key !== undefined && opts.keyUpdate.key !== null && !MODEL_KEY.test(opts.keyUpdate.key)) {
+      return Promise.reject(new Error("That is not a model's key: one line of printable characters, at most 4,096."));
+    }
+    if (opts.choiceSync) {
+      const { choice, key } = opts.choiceSync;
+      if (!isChoice(choice) || takesKey(choice) !== (key !== undefined)) {
+        return Promise.reject(new Error("The model choice and its key do not agree."));
+      }
+      if (key !== undefined && !MODEL_KEY.test(key)) {
+        return Promise.reject(new Error("That is not a model's key: one line of printable characters, at most 4,096."));
+      }
+    }
+    return this.#locked(async () => {
+      await this.#rotateIfNeeded();
+      const needsKeyWrite = (opts.keyUpdate && opts.keyUpdate.key !== null) ||
+        (opts.choiceSync?.key !== undefined);
+      const next: Kept = {
+        ...this.#kept,
+        studio,
+        ...(opts.choiceSync ? { choice: opts.choiceSync.choice } : {}),
+      };
+      if (this.#key && this.#held) {
+        if (needsKeyWrite && !this.#openable()) {
+          throw new Error(
+            "No device has a copy of the vault's key yet. Pair a device before saving a model with a key.",
+          );
+        }
+        const providerKeys: Record<string, KeptProviderKey> = { ...(this.#held.providerKeys ?? {}) };
+        for (const dropId of opts.dropProviderIds ?? []) delete providerKeys[dropId];
+        if (opts.keyUpdate) {
+          if (opts.keyUpdate.key === null) delete providerKeys[opts.keyUpdate.providerId];
+          else {
+            providerKeys[opts.keyUpdate.providerId] = {
+              key: opts.keyUpdate.key,
+              url: opts.keyUpdate.url,
+              ...(opts.keyUpdate.as !== undefined ? { as: opts.keyUpdate.as } : {}),
+            };
+          }
+        }
+        // Keep only provider keys whose providers still exist in studio.providers
+        const liveIds = new Set(studio.providers.map((p) => p.id));
+        for (const id of Object.keys(providerKeys)) if (!liveIds.has(id)) delete providerKeys[id];
+
+        const { model: prevModel, providerKeys: _pk, ...rest } = this.#held;
+        const nextModel = opts.choiceSync
+          ? (opts.choiceSync.key !== undefined && "url" in opts.choiceSync.choice
+            ? { key: opts.choiceSync.key, url: opts.choiceSync.choice.url }
+            : undefined)
+          : prevModel;
+        const held: Held = {
+          ...rest,
+          ...(nextModel !== undefined ? { model: nextModel } : {}),
+          ...(Object.keys(providerKeys).length ? { providerKeys } : {}),
+        };
+        this.#kept = await this.#sealed(this.#key, next, held);
+        this.#held = held;
+      } else {
+        if (needsKeyWrite) throw new Locked();
+        // Keyless studio update while locked: keep existing providerKeyIds minus dropped/cleared ones.
+        const remainingIds = (this.#kept.providerKeyIds ?? []).filter((id) =>
+          studio.providers.some((p) => p.id === id) &&
+          !(opts.dropProviderIds ?? []).includes(id) &&
+          !(opts.keyUpdate?.key === null && opts.keyUpdate.providerId === id)
+        );
+        const stored: Kept = {
+          ...next,
+          ...(remainingIds.length ? { providerKeyIds: remainingIds } : { providerKeyIds: undefined }),
+        };
+        await this.#store(stored);
+        this.#kept = stored;
+      }
+      if (opts.choiceSync) this.#given = undefined;
+    });
   }
 
   /**
@@ -219,8 +329,37 @@ export class Vault implements SecretStore {
       // (a model's key that was copied from a secret goes with that secret: SPEC §18)
       const c = this.choice,
         gone = !!c && "url" in c && c.secret !== undefined && !all.kept.some((k) => k.name === c.secret);
-      const held: Held = { ...all, ...(this.#held!.model !== undefined && !gone ? { model: this.#held!.model } : {}) };
-      this.#kept = await this.#sealed(this.#key!, this.#kept, held);
+      const liveSecrets = new Set(all.kept.map((k) => k.name));
+      const prevSecrets = new Set(this.#held!.kept.map((k) => k.name));
+      const secretListChanged = liveSecrets.size !== prevSecrets.size || [...liveSecrets].some((n) => !prevSecrets.has(n));
+      let providerKeys = this.#held!.providerKeys;
+      let droppedAnyProviderKey = false;
+      if (providerKeys && this.#kept.studio) {
+        const filtered: Record<string, KeptProviderKey> = {};
+        const secById = new Map(this.#kept.studio.providers.filter((p) => p.secret).map((p) => [p.id, p.secret!]));
+        for (const [id, pk] of Object.entries(providerKeys)) {
+          const sec = secById.get(id);
+          if (!sec || liveSecrets.has(sec)) filtered[id] = pk;
+          else droppedAnyProviderKey = true;
+        }
+        providerKeys = Object.keys(filtered).length ? filtered : undefined;
+      }
+      const nextMeta: Kept = this.#kept.studio && (droppedAnyProviderKey || secretListChanged)
+        ? {
+          ...this.#kept,
+          studio: { ...this.#kept.studio, n: this.#kept.studio.n + 1 },
+          providerKeyIds: providerKeys ? Object.keys(providerKeys).sort() : undefined,
+        }
+        : {
+          ...this.#kept,
+          providerKeyIds: providerKeys ? Object.keys(providerKeys).sort() : this.#kept.providerKeyIds,
+        };
+      const held: Held = {
+        ...all,
+        ...(this.#held!.model !== undefined && !gone ? { model: this.#held!.model } : {}),
+        ...(providerKeys !== undefined ? { providerKeys } : {}),
+      };
+      this.#kept = await this.#sealed(this.#key!, nextMeta, held);
       this.#held = held;
     });
   }
@@ -296,7 +435,11 @@ export class Vault implements SecretStore {
             const plain = await openVaultData(this.#root.party.fp, unb64(this.id, SIZE.id), dek, this.#kept.data);
             try {
               const value = JSON.parse(unutf8.decode(plain));
-              this.#held = { ...holding(value), model: value.model };
+              this.#held = {
+                ...holding(value),
+                model: value.model,
+                ...(value.providerKeys && typeof value.providerKeys === "object" ? { providerKeys: value.providerKeys } : {}),
+              };
             } finally {
               plain.fill(0);
             }
@@ -348,7 +491,9 @@ export class Vault implements SecretStore {
       }
       if (!this.#key || !this.#held || this.#kept.rotate) return;
       let held = this.#held;
-      if (this.choice && !takesKey(this.choice) && held.model) held = { kept: held.kept, taken: held.taken };
+      if (this.choice && !takesKey(this.choice) && held.model) {
+        held = { kept: held.kept, taken: held.taken, ...(held.providerKeys ? { providerKeys: held.providerKeys } : {}) };
+      }
       if (!this.choice && this.#given && held.model?.key !== this.#given) {
         held = { ...held, model: { key: this.#given } };
       }
@@ -377,10 +522,10 @@ export class Vault implements SecretStore {
   async #copies(anew?: string): Promise<void> {
     const owed = [...this.#devices].filter(([fp]) => fp === anew || !this.#kept.wraps.some((w) => w.deviceFp === fp));
     if (!this.#key || !owed.length) return;
-    const { choice, model, rotate, ...record } = this.#kept;
+    const { choice, model, rotate, studio, providerKeyIds, ...record } = this.#kept;
     let next: VaultRecord = record;
     for (const [fp, v] of owed) next = await addOrReplaceWrap(next, this.#root.party.fp, this.#key, unb64(fp, SIZE.hash), v);
-    const kept = { ...next, choice, model, rotate };
+    const kept = { ...next, choice, model, rotate, ...(studio ? { studio } : {}), ...(providerKeyIds ? { providerKeyIds } : {}) };
     await this.#store(kept);
     this.#kept = kept;
   }
@@ -394,7 +539,13 @@ export class Vault implements SecretStore {
     const plain = this.#plain(this.#held);
     try {
       const { record, dek } = await rotateVault(this.#root.party.fp, plain, this.#devices);
-      const next = { ...record, choice: this.choice, model: this.#kept.model };
+      const next = {
+        ...record,
+        choice: this.choice,
+        model: this.#kept.model,
+        ...(this.#kept.studio ? { studio: this.#kept.studio } : {}),
+        ...(this.#kept.providerKeyIds ? { providerKeyIds: this.#kept.providerKeyIds } : {}),
+      };
       try {
         await this.#store(next);
       } catch (e) {
@@ -462,7 +613,13 @@ export class Vault implements SecretStore {
     const plain = this.#plain(held);
     try {
       const data = await sealVaultData(this.#root.party.fp, unb64(kept.epoch, SIZE.id), key, plain);
-      const next = { ...kept, data, model: held.model ? true as const : undefined };
+      const keyIds = held.providerKeys ? Object.keys(held.providerKeys).sort() : [];
+      const next: Kept = {
+        ...kept,
+        data,
+        model: held.model ? true as const : undefined,
+        providerKeyIds: keyIds.length ? keyIds : undefined,
+      };
       await this.#store(next);
       return next;
     } finally {
@@ -471,9 +628,16 @@ export class Vault implements SecretStore {
   }
 
   async #store(kept: Kept): Promise<void> {
-    const { choice, model, rotate, ...body } = kept;
+    const { choice, model, rotate, studio, providerKeyIds, ...body } = kept;
     const record = validateVaultRecord(body, this.#root.party.fp);
-    const next = { record: await recordId(record), fields: { choice, model, rotate } };
+    const fields: Metadata = {
+      choice,
+      model,
+      rotate,
+      ...(studio !== undefined ? { studio } : {}),
+      ...(providerKeyIds !== undefined ? { providerKeyIds } : {}),
+    };
+    const next = { record: await recordId(record), fields };
     // Either version of the record can be read after an interrupted update.
     const rows = this.#metadata && this.#metadata.record !== next.record ? [this.#metadata, next] : [next];
     // (under the file's own lock, `vault.json.lock`, as every writing of it and the clearing at a start: §6.9)

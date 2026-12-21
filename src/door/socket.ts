@@ -11,6 +11,8 @@
 //   {"agent": task}                -> {"line": text} for each line an agent's runner prints, then {"exit", "said"?, "timeout"?} | {"refused": why}
 // Asking never waits for a script to end and never for a sandbox program to come up, so nothing that runs or stalls
 // can keep the person from stopping it: every request is answered at once, and only so many may stay.
+import { isSealed, sealHash } from "../core/seal.ts";
+import { studioGrantBytes } from "../core/studio.ts";
 import type { UnlockRequest } from "../core/vault.ts";
 import type { Door } from "../exec/door.ts";
 import { type Begun, DoorAway, type DoorLink, Kept, type Signed } from "../exec/link.ts";
@@ -181,6 +183,8 @@ export interface DoorInside {
   end?: () => Promise<number>;
   /** The box's model set (or the trial again, or an address's list looked at): SPEC §18, "The person's own model". */
   model?: (q: Record<string, unknown>) => Promise<Record<string, unknown>>;
+  /** Multi-provider & 3-tier Agent Graph Studio operations. */
+  studio?: (device: string, q: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
 
 export function serveDoor(door: Door, path: string, services: DoorServices = {}, listening?: () => void, signal?: AbortSignal, secrets?: DoorInside): Promise<void> {
@@ -255,6 +259,34 @@ export function serveDoor(door: Door, path: string, services: DoorServices = {},
         return refused(e);
       }
     }
+    if (m.studio !== undefined) {
+      if (!secrets?.studio || !m.studio || typeof m.studio !== "object") {
+        return { error: "this computer does not support Agent Graph Studio", code: "unsupported" };
+      }
+      try {
+        const s = m.studio as Record<string, unknown>;
+        const device = typeof s.device === "string" ? s.device : "";
+        if (s.op !== "get") {
+          if (!device) throw new Error("invalid studio grant");
+          const sHash = s.sealed && isSealed(s.sealed, "model-key") ? await sealHash(s.sealed) : undefined;
+          const bytes = studioGrantBytes({
+            op: String(s.op ?? ""),
+            shown: Number(s.shown ?? -1),
+            ...(s.input ? { input: s.input as never } : {}),
+            ...(typeof s.providerId === "string" ? { providerId: s.providerId } : {}),
+            ...(s.graph ? { graph: s.graph as never } : {}),
+            ...(typeof s.activate === "boolean" ? { activate: s.activate } : {}),
+            ...(typeof s.graphId === "string" ? { graphId: s.graphId } : {}),
+            ...(sHash ? { sealHash: sHash } : {}),
+            ...(typeof s.secretRequest === "string" ? { secretRequest: s.secretRequest } : {}),
+          });
+          await door.authorizeStudio(device, bytes, s.grant);
+        }
+        return await secrets.studio(device, s);
+      } catch (e) {
+        return { error: String((e as Error)?.message ?? e).slice(0, 500), code: "invalid" };
+      }
+    }
     // (the computer's own statement that moves the records to the rules this Io reads: for the daemon to store)
     if (m.rules === true) return await door.rules().then((ok) => ok ? { ok } : {}, refused);
     if (m.modelkey !== undefined) {
@@ -291,12 +323,14 @@ export function serveDoor(door: Door, path: string, services: DoorServices = {},
     if (m.agent !== undefined) {
       const inside = secrets?.agent;
       if (!inside) return { refused: "this box has no workspace to run an agent in" };
-      if (inside.full) return { refused: `${TASKS.atOnce} tasks of agents run already: ask again when one has ended` };
       let task: Task;
       try {
         task = taskOf(m.agent);
       } catch (e) {
         return refused(e);
+      }
+      if (task.tier === 2 ? inside.fullTier2 : inside.full) {
+        return { refused: task.tier === 2 ? `${TASKS.tier2AtOnce} subsubagent tasks run already: wait for one to finish` : `${TASKS.atOnce} tasks of agents run already: ask again when one has ended` };
       }
       const line = stay();
       // (an asker that keeps its connection and does not read holds the task up, as a slow one does, but not past its
@@ -452,6 +486,11 @@ export function doorClient(path: string): DoorLink {
     model: async (q) => {
       const r = await ask({ model: q });
       // (what it set, what an address lists, why not, or why no harness is started: nothing, where one would be)
+      if (r && typeof r === "object" && !Array.isArray(r)) return r;
+      throw new Error("the door answered something else");
+    },
+    studio: async (q) => {
+      const r = await ask({ studio: q });
       if (r && typeof r === "object" && !Array.isArray(r)) return r;
       throw new Error("the door answered something else");
     },

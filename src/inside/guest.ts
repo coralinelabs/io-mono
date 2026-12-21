@@ -37,8 +37,9 @@ const arg = (n: string) => Deno.args.flatMap((a, i) => a === `--${n}` ? [Deno.ar
 const PORT = +(arg("port")[0] ?? 0), LINE = 256 << 10, PIECE = 36 << 10, COMPUTER = 2, WAITING = 64, TAKEN_MS = 10_000;
 /** How many connections one way announces in a second at most: one user's crowd is not the door's whole work. */
 const ANNOUNCED = 64;
-/** The numbers of the agents the person's own agent sets up beside itself (SPEC §12). */
+/** The numbers of the agents the person's own agent sets up beside itself (2000-2999), and reusable Tier 2 worker pool (3000-3031). */
 const AGENTS = { first: 2000, last: 2999 };
+const SUBAGENTS = { first: 3000, last: 3031 };
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = (b: Uint8Array) => {
   let s = "";
@@ -63,7 +64,14 @@ async function userOf(name: unknown): Promise<User> {
   throw new Error("no such user");
 }
 
-/** A connection's first line (at most `LINE` long), and what was read beyond it. */
+async function groupOf(name: string): Promise<number> {
+  if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(name)) throw new Error("no such group");
+  for (const line of (await Deno.readTextFile("/etc/group")).split("\n")) {
+    const f = line.split(":");
+    if (f[0] === name && f.length >= 3) return +f[2];
+  }
+  throw new Error("no such group");
+}
 async function first(conn: Deno.Conn): Promise<{ line: string; rest: Uint8Array } | undefined> {
   let all = new Uint8Array(0);
   const buf = new Uint8Array(65536);
@@ -128,8 +136,10 @@ async function run(conn: Deno.Conn, m: Record<string, unknown>, rest: Uint8Array
   const say = teller(conn);
   const user = await userOf(m.user), argv = m.argv, given = m.env ?? {};
   if (!setUp && user.uid !== 0) throw new Error(NOT_SET_UP);
-  // (an agent the person's own agent set up is a user of these numbers, and a program for one runs as no other)
-  if (m.agent === true && !(user.uid >= AGENTS.first && user.uid <= AGENTS.last)) throw new Error("not an agent's user");
+  // (an agent the person's own agent set up is a user of these numbers, or a reusable Tier 2 pool slot)
+  const isTier1 = user.uid >= AGENTS.first && user.uid <= AGENTS.last;
+  const isTier2 = user.uid >= SUBAGENTS.first && user.uid <= SUBAGENTS.last;
+  if (m.agent === true && !(isTier1 || isTier2)) throw new Error("not an agent's user");
   if (!Array.isArray(argv) || !argv.length || argv.some((a) => typeof a !== "string")) throw new Error("argv is a list of words");
   if (typeof given !== "object" || given === null || Object.values(given).some((v) => typeof v !== "string")) throw new Error("env is names and their words");
   const cwd = typeof m.cwd === "string" ? m.cwd : user.home;
@@ -223,15 +233,25 @@ let told: ((o: unknown) => Promise<unknown>) | undefined;
  * folder is root's, which that user's group may pass through and nobody but root may change: what root makes there,
  * and gives that user, is what that user is given, and no link put in its place.
  */
-async function way(name: string, path: string, user: User): Promise<void> {
+async function way(name: string, path: string, user: User, groupGid?: number): Promise<void> {
   const dir = path.slice(0, path.lastIndexOf("/"));
   await Deno.remove(dir, { recursive: true }).catch(() => {}); // (one an earlier agent made, whoever's it was)
   await Deno.mkdir(dir, { mode: 0o700 });
-  await Deno.chown(dir, 0, user.gid);
-  await Deno.chmod(dir, 0o710);
+  if (groupGid !== undefined) {
+    await Deno.chown(dir, 0, groupGid);
+    await Deno.chmod(dir, 0o750);
+  } else {
+    await Deno.chown(dir, 0, user.gid);
+    await Deno.chmod(dir, 0o710);
+  }
   const l = Deno.listen({ transport: "unix", path });
-  await Deno.chown(path, user.uid, user.gid);
-  await Deno.chmod(path, 0o600);
+  if (groupGid !== undefined) {
+    await Deno.chown(path, 0, groupGid);
+    await Deno.chmod(path, 0o660);
+  } else {
+    await Deno.chown(path, user.uid, user.gid);
+    await Deno.chmod(path, 0o600);
+  }
   const mine = new Set<string>();
   ways.set(name, mine);
   let second = 0, said = 0;
@@ -320,9 +340,10 @@ if (import.meta.main) {
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 1023) throw new Error("--port: a vsock port that is root's to take (1 to 1023)");
   // (a way's socket is in a folder of its own, right under /run: the folder is made anew here, as root's)
   for (const w of arg("way")) {
-    const [name, path, user] = w.split(":");
-    if (!/^[a-z]{1,16}$/.test(name) || !/^\/run\/[a-z][a-z-]{0,30}\/[a-z][a-z.-]{0,30}$/.test(path ?? "") || !user) throw new Error("--way <name>:/run/<folder>/<socket>:<user>");
-    way(name, path, await userOf(user)).catch((e) => console.error(`io-guest: ${path}: ${e.message}`));
+    const [name, path, user, group] = w.split(":");
+    if (!/^[a-z]{1,16}$/.test(name) || !/^\/run\/[a-z][a-z-]{0,30}\/[a-z][a-z.-]{0,30}$/.test(path ?? "") || !user) throw new Error("--way <name>:/run/<folder>/<socket>:<user>[:<group>]");
+    const gid = group ? await groupOf(group) : undefined;
+    way(name, path, await userOf(user), gid).catch((e) => console.error(`io-guest: ${path}: ${e.message}`));
   }
   for (const s of arg("service")) {
     const [name, path, user] = s.split(":");

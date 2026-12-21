@@ -1,0 +1,60 @@
+#!/bin/sh
+# io-subagent: CLI interface for Tier 1 events/text agents to spawn, wait, inspect, or stop
+# their dedicated Tier 2 subsubagents over IO_DELEGATE_SOCK using IO_DELEGATE_TOKEN.
+set -eu
+exec /opt/io/deno run --quiet --no-config \
+  --allow-net=unix: --allow-read=/run/io-delegate --allow-write=/run/io-delegate \
+  --allow-env=IO_DELEGATE_SOCK,IO_DELEGATE_TOKEN \
+  - "$@" <<'EOF'
+const sock = Deno.env.get("IO_DELEGATE_SOCK") ?? "/run/io-delegate/delegate.sock";
+const token = Deno.env.get("IO_DELEGATE_TOKEN") ?? "";
+if (!token) {
+  console.error("io-subagent: no subsubagents are assigned to this run");
+  Deno.exit(1);
+}
+const [op, ...rest] = Deno.args;
+const req: Record<string, unknown> = { token, op };
+if (op === "spawn") {
+  let cwd: string | undefined, wait = 30;
+  const parts: string[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--cwd" && rest[i + 1]) cwd = rest[++i];
+    else if (rest[i] === "--wait" && rest[i + 1]) wait = Math.max(1, Math.min(45, +rest[++i] || 30));
+    else parts.push(rest[i]);
+  }
+  req.task = parts.join(" ");
+  if (cwd) req.cwd = cwd;
+  req.wait = wait;
+} else if (op === "wait") {
+  req.handle = rest[0] ?? "";
+  if (rest[1] === "--wait" && rest[2]) req.wait = Math.max(1, Math.min(45, +rest[2] || 30));
+} else if (op === "status" || op === "stop") {
+  if (rest[0]) req.handle = rest[0];
+} else {
+  console.error("Usage: io-subagent spawn [--cwd DIR] [--wait SEC] TASK | wait HANDLE [--wait SEC] | status [HANDLE] | stop [HANDLE]");
+  Deno.exit(2);
+}
+const conn = await Deno.connect({ transport: "unix", path: sock });
+try {
+  const bytes = new TextEncoder().encode(JSON.stringify(req) + "\n");
+  for (let at = 0; at < bytes.length;) at += await conn.write(bytes.subarray(at));
+  let text = "", nl = -1;
+  const buf = new Uint8Array(65536), dec = new TextDecoder();
+  while (nl < 0 && text.length < (4 << 20)) {
+    const n = await conn.read(buf);
+    if (n === null) break;
+    const piece = dec.decode(buf.subarray(0, n), { stream: true });
+    nl = piece.indexOf("\n") < 0 ? -1 : text.length + piece.indexOf("\n");
+    text += piece;
+  }
+  const reply = JSON.parse(text.slice(0, nl >= 0 ? nl : text.length));
+  if (typeof reply?.text === "string") {
+    console.log(reply.text);
+    Deno.exit(0);
+  }
+  console.error(reply?.error ?? reply?.refused ?? "subsubagent request failed");
+  Deno.exit(1);
+} finally {
+  conn.close();
+}
+EOF

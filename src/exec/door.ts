@@ -337,6 +337,12 @@ export class Door {
     }
   }
 
+  async authorizeStudio(device: string, payloadBytes: Uint8Array, grant: unknown): Promise<void> {
+    if (!this.authority) throw new Error("door has no grant authority");
+    const { roster } = await this.reading();
+    await this.authority.studio(roster, device, payloadBytes, grant);
+  }
+
   /**
    * A statement that names the box's model, by its entry, as this door has verified the box log by now (SPEC §18),
    * with what the door judges of it: whether its signer is in, whether who is in is as it was signed against,

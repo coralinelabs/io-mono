@@ -34,6 +34,7 @@ import {
   verifyCheckpoint,
 } from "./log.ts";
 import { type KeptSecret, type ModelSaid, readList, seal, type SealContext, type Sealed, type SealPurpose, sealHash, type SealKey, signLook, unfit } from "./seal.ts";
+import { type AgentGraph, type ModelStudioState, type ProviderInput, StudioError, type StudioErrorCode, studioGrantBytes } from "./studio.ts";
 import { type AgentInfo, type BrowserCall, type BrowserGrant, type BrowserImage, type BrowserInfo, type DoorChallenge, encodeSignedGrant, fromBox, grantArgs, letRequest, type ModelAnswer, SAY_MAX, type ScreenFrame, type ScreenInput, type SignedGrantWire, stopText, type ToBox } from "./wire.ts";
 
 export type Heads = Partial<Record<LogName, { seq: number; hash: string }>>;
@@ -141,6 +142,8 @@ export interface ClientEvents {
   browser?(m: { want?: { agent: string; doing: string } | null; end?: "stopped" | "done" | "elsewhere" | "agent" }): void;
   /** Who lends a browser to the agent now. */
   browsers?(list: BrowserInfo[]): void;
+  /** Another device updated Agent Graph Studio state to version `n`. */
+  studio?(n: number): void;
 }
 
 /** How long a request to the box may go unanswered before it counts as failed. */
@@ -191,6 +194,7 @@ export class Client {
   #opening?: { resolve: () => void; reject: (e: Error) => void };
   #own: boolean; // the computer's own key: it reads the device list and nothing else
   #phase: "hello" | "box" | "chat" | "live" = "hello";
+  #hasStudio = false;
   #stopped = false;
   #bye?: string;
   #keep = Infinity;
@@ -314,6 +318,11 @@ export class Client {
     return this.#ch.revision;
   }
 
+  /** Whether the connected box advertises Agent Graph Studio support. */
+  get hasStudio(): boolean {
+    return this.#hasStudio;
+  }
+
   /** The last entry of each log this device has seen; keep it, and pass it as `seen` next time. */
   heads(): Heads {
     const h: Heads = {};
@@ -334,6 +343,7 @@ export class Client {
           if (msg.t === "hello") {
             // the device list first, whole: nothing in the conversation is read before it (a guest never sees it)
             if (this.#phase !== "hello") continue;
+            this.#hasStudio = msg.studio === true;
             this.#phase = this.guest ? "chat" : "box";
             await this.#sync(this.guest ? "chat" : "box");
           } else if (msg.t === "entries") await this.#apply(msg.log, msg.from, msg.records, !!msg.more, msg.prev);
@@ -388,6 +398,10 @@ export class Client {
           } else if (msg.t === "vaultkey") {
             this.#answers.get(msg.id)?.("open" in msg ? { open: true } : { epoch: msg.epoch, wrap: msg.wrap, offer: msg.offer });
           } else if (msg.t === "model") this.#answers.get(msg.id)?.({ ok: msg.ok, models: msg.models, count: msg.count, wants: msg.wants, as: msg.as, n: msg.n, refused: msg.refused });
+          else if (msg.t === "studio") {
+            if (msg.id === undefined && typeof msg.n === "number") this.#tell("studio", msg.n);
+            else if (msg.id !== undefined) this.#answers.get(msg.id)?.({ state: msg.state, error: msg.error, code: msg.code });
+          }
         }
       } catch (e) {
         this.#opening?.reject(e as Error);
@@ -884,8 +898,8 @@ export class Client {
     }
   }
 
-  /** Asks the door something through the box (`sealkey`, `secrets`, `vaultkey`): its answer under this request's number, or the box's no. */
-  #fromDoor<T>(m: Record<string, unknown> & { t: "sealkey" | "secrets" | "vaultkey" | "model" | "modelkey" | "letkey" | "door.challenge" }): Promise<T> {
+  /** Asks the door something through the box (`sealkey`, `secrets`, `vaultkey`, `studio`): its answer under this request's number, or the box's no. */
+  #fromDoor<T>(m: Record<string, unknown> & { t: "sealkey" | "secrets" | "vaultkey" | "model" | "modelkey" | "letkey" | "door.challenge" | "studio" }): Promise<T> {
     const id = ++this.#callId;
     return new Promise<T>((resolve, reject) => {
       if (this.#ch.closed) return reject(new NoAnswer("disconnected"));
@@ -904,12 +918,140 @@ export class Client {
    * look`), with the door's running time it was given, so that the door knows the question is the person's own and
    * does not count it against their agent's. Made from the two named fields and nothing else that was handed over.
    */
-  async lookModel(q: { url: string; name?: string }): Promise<ModelAnswer> {
-    const url = String(q?.url ?? "").trim().replace(/\/+$/, ""), name = typeof q?.name === "string" && q.name ? q.name : undefined;
+  async lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer> {
+    const rawUrl = typeof q?.url === "string" ? q.url.trim().replace(/\/+$/, "") : "";
+    const providerId = typeof q?.providerId === "string" ? q.providerId.trim() : "";
+    if ((rawUrl !== "") === (providerId !== "")) {
+      throw new Unfit("Specify either a server URL or a saved providerId, not both.");
+    }
+    const name = typeof q?.name === "string" && q.name ? q.name : undefined;
     const { time } = await this.#level();
     if (this.#ch.closed) throw new NoAnswer("disconnected");
-    const sig = await signLook(this.me, this.boxId, url, name, time);
-    return await this.#fromDoor<ModelAnswer>({ t: "model", look: { url, ...(name ? { name } : {}), time, sig } });
+    const target = providerId ? `provider:${providerId}` : rawUrl;
+    const sig = await signLook(this.me, this.boxId, target, name, time);
+    return await this.#fromDoor<ModelAnswer>({
+      t: "model",
+      look: {
+        ...(providerId ? { providerId } : { url: rawUrl }),
+        ...(name ? { name } : {}),
+        time,
+        sig,
+      },
+    });
+  }
+
+  #requireStudio(): void {
+    if (!this.#hasStudio) {
+      throw new StudioError("unsupported", "This computer runs an older Io that does not support Agent Graph Studio yet.");
+    }
+  }
+
+  async #studioCall(m: Record<string, unknown>): Promise<ModelStudioState> {
+    this.#requireStudio();
+    const res = await this.#fromDoor<{ state?: ModelStudioState; error?: string; code?: StudioErrorCode }>({ t: "studio", ...m });
+    if (res.state) return res.state;
+    const code: StudioErrorCode = res.code === "conflict" || res.code === "unsupported" || res.code === "locked" ? res.code : "invalid";
+    throw new StudioError(code, res.error || "Agent Graph Studio request failed.");
+  }
+
+  /** Fetches the complete authenticated Agent Graph Studio snapshot. */
+  studio(): Promise<ModelStudioState> {
+    return this.#studioCall({ op: "get" });
+  }
+
+  /** Creates or updates a provider, PQ-sealing any typed API key via `modelkey` and binding a Door grant. */
+  async saveProvider(input: ProviderInput, shown: number): Promise<ModelStudioState> {
+    this.#requireStudio();
+    if ([input.key !== undefined && input.key !== "", input.secret !== undefined && input.secret !== "", input.clearKey === true].filter(Boolean).length > 1) {
+      throw new Unfit("Choose at most one of API key, saved secret, or clearKey.");
+    }
+    const typed = input.key ? input.key : undefined;
+    if (typed !== undefined) {
+      const why = unfit(typed, true);
+      if (why) throw new Unfit(why);
+    }
+    this.#requireDoorKey();
+    let sealed: Sealed<"model-key"> | undefined;
+    let sHash: string | undefined;
+    let secretRequest: string | undefined;
+    if (input.secret) {
+      const list = await this.secrets();
+      const k = list.secrets.find((x) => x.name === input.secret);
+      if (!k) {
+        throw new StudioError(
+          "locked" in list.vault ? "locked" : "invalid",
+          "locked" in list.vault
+            ? "Your computer's vault is locked: unlock it before using a saved secret."
+            : `No secret ${input.secret} is kept on your computer.`,
+        );
+      }
+      secretRequest = k.request;
+    } else if (typed !== undefined) {
+      const door = await this.#fromDoor<SealKey>({ t: "modelkey" });
+      await this.#level();
+      sealed = await seal(this.me, door, typed, this.#sealing("model-key"));
+      sHash = await sealHash(sealed);
+    }
+    const wireInput: ProviderInput = {
+      ...(input.id !== undefined ? { id: input.id } : {}),
+      label: input.label,
+      url: input.url,
+      ...(input.as !== undefined ? { as: input.as } : {}),
+      ...(input.secret !== undefined ? { secret: input.secret } : {}),
+      ...(input.clearKey === true ? { clearKey: true } : {}),
+    };
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "saveProvider", shown, input: wireInput, ...(sHash ? { sealHash: sHash } : {}), ...(secretRequest ? { secretRequest } : {}) });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({
+      op: "saveProvider",
+      input: wireInput,
+      shown,
+      ...(sealed ? { sealed } : {}),
+      ...(secretRequest ? { secretRequest } : {}),
+      grant,
+    });
+  }
+
+  async removeProvider(providerId: string, shown: number): Promise<ModelStudioState> {
+    this.#requireStudio();
+    this.#requireDoorKey();
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "removeProvider", shown, providerId });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({ op: "removeProvider", providerId, shown, grant });
+  }
+
+  async saveGraph(graph: AgentGraph, opts: { activate?: boolean; shown: number }): Promise<ModelStudioState> {
+    this.#requireStudio();
+    this.#requireDoorKey();
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "saveGraph", shown: opts.shown, graph, ...(opts.activate !== undefined ? { activate: opts.activate } : {}) });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({ op: "saveGraph", graph, ...(opts.activate !== undefined ? { activate: opts.activate } : {}), shown: opts.shown, grant });
+  }
+
+  async activateGraph(graphId: string, shown: number): Promise<ModelStudioState> {
+    this.#requireStudio();
+    this.#requireDoorKey();
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "activateGraph", shown, graphId });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({ op: "activateGraph", graphId, shown, grant });
+  }
+
+  async deleteGraph(graphId: string, shown: number): Promise<ModelStudioState> {
+    this.#requireStudio();
+    this.#requireDoorKey();
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "deleteGraph", shown, graphId });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({ op: "deleteGraph", graphId, shown, grant });
   }
 
   /**

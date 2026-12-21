@@ -141,7 +141,7 @@ const plainOf = (text: string) => text.replace(ESCAPES, "").replace(/\r\n?/g, "\
 const LAUNCH = `#!/bin/sh
 # Io's agent in this machine, started the way the Io on the computer says (this disk is made by its door).
 exec /opt/io/deno run --quiet --unstable-vsock --allow-net --allow-run --allow-read --allow-write --allow-env --allow-sys /opt/io/guest.ts --port ${GUEST_PORT} ${
-  Object.entries(WAYS).map(([name, w]) => `--way ${name}:${w.path}:${w.user}`).join(" ")
+  Object.entries(WAYS).map(([name, w]) => `--way ${name}:${w.path}:${w.user}${"group" in w && w.group ? `:${w.group}` : ""}`).join(" ")
 } ${Object.entries(SERVICES).map(([name, s]) => `--service ${name}:${s.path}:${s.user}`).join(" ")}
 `;
 
@@ -150,7 +150,7 @@ exec /opt/io/deno run --quiet --unstable-vsock --allow-net --allow-run --allow-r
 const LAUNCH_STATIC = `#!/bin/sh
 # Io's agent in this machine, started the way the Io on the computer says (this disk is made by its door).
 ARGS="--port ${GUEST_PORT} ${
-  Object.entries(WAYS).map(([name, w]) => `--way ${name}:${w.path}:${w.user}`).join(" ")
+  Object.entries(WAYS).map(([name, w]) => `--way ${name}:${w.path}:${w.user}${"group" in w && w.group ? `:${w.group}` : ""}`).join(" ")
 } ${Object.entries(SERVICES).map(([name, s]) => `--service ${name}:${s.path}:${s.user}`).join(" ")}"
 if [ -x /opt/io/io-guest ]; then
   exec /opt/io/io-guest $ARGS

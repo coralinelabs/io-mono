@@ -13,6 +13,7 @@ import { typedNumbers } from "../../src/core/setup.ts";
 import { decodeLetNote, encodeLetNote } from "../../src/core/note.ts";
 import type { Entry, LogName } from "../../src/core/log.ts";
 import type { KeptSecret, ModelSaid, VaultState } from "../../src/core/seal.ts";
+import { type AgentGraph, type ModelStudioState, type ProviderInput, StudioError } from "../../src/core/studio.ts";
 import { type AgentInfo, type BrowserInfo, type ModelAnswer, pairLink, type PairLink, parsePairLink, type ScreenFrame } from "../../src/core/wire.ts";
 import { boxKeys, letTarget, Link, type LinkEnd, type LinkState, Moved, Parted, provision, type Saved, Stepped, Unkept } from "./link.ts";
 import { mergeHeads, whatLinkDoes } from "./model.ts";
@@ -73,6 +74,7 @@ export interface SessionLike {
   readonly opened?: { raw: string; until: number };
   readonly name: string;
   readonly client?: Shown;
+  readonly hasStudio?: boolean;
   doorNow(): number;
   quiet(): number;
   wake(used: boolean): void;
@@ -94,7 +96,13 @@ export interface SessionLike {
   secrets(): Promise<{ at: number; vault: VaultState; model?: ModelSaid; secrets: KeptSecret[] }>;
   forgetSecret(p: Press, name: string): Promise<{ at: number; vault: VaultState; secrets: KeptSecret[] }>;
   model(p: Press, q: ModelPress, shown?: number): Promise<ModelAnswer>;
-  lookModel(q: { url: string; name?: string }): Promise<ModelAnswer>;
+  lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer>;
+  studio(): Promise<ModelStudioState>;
+  saveProvider(p: Press, input: ProviderInput, shown: number): Promise<ModelStudioState>;
+  removeProvider(p: Press, providerId: string, shown: number): Promise<ModelStudioState>;
+  saveGraph(p: Press, graph: AgentGraph, opts: { activate?: boolean; shown: number }): Promise<ModelStudioState>;
+  activateGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState>;
+  deleteGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState>;
   remove(p: Press, id: string): Promise<void>;
   pair(p: Press): Promise<void>;
   submitLetNote(p: Press, text: string): Promise<void>;
@@ -117,6 +125,8 @@ export interface SessionEvents {
   browse?(call: Parameters<NonNullable<ClientEvents["browse"]>>[0]): void;
   browser?(m: Parameters<NonNullable<ClientEvents["browser"]>>[0]): void;
   browsers?(list: BrowserInfo[]): void;
+  /** Another device updated Agent Graph Studio state to version `n`. */
+  studio?(n: number): void;
 }
 
 /** A sentence of the page's own, for the person. */
@@ -135,7 +145,7 @@ export function explain(e: unknown, signed = false, until?: string): string {
   const m = e instanceof Error ? e.message : String(e);
   // (someone else's words, for showing: on one line, nothing unseen, and not much of it)
   const words = m.replace(UNSEEN_ALL, " ").replace(/\s+/g, " ").trim().slice(0, 160);
-  if (e instanceof Local || e instanceof Unfit) return m; // (Io's own sentences)
+  if (e instanceof Local || e instanceof Unfit || e instanceof StudioError) return m; // (Io's own sentences)
   if (e instanceof DoorSilent) {
     return e.stored ? "Io saved your request. The computer running Io hasn’t confirmed it yet, so it may not be in effect."
       : e.behind ? "This tab is missing recent changes. Nothing was signed. Wait for it to sync and try again."
@@ -189,6 +199,9 @@ export class Session implements SessionLike {
 
   get client(): Client | undefined {
     return this.#link?.client;
+  }
+  get hasStudio(): boolean | undefined {
+    return this.client?.hasStudio;
   }
   /** Where this browser is, whatever question about a link stands over it (the stage that is shown is the question then). */
   get under(): Stage {
@@ -355,6 +368,7 @@ export class Session implements SessionLike {
       browse: (m) => this.ev.browse?.(m),
       browser: (m) => this.ev.browser?.(m),
       browsers: (l) => this.ev.browsers?.(l),
+      studio: (n) => this.ev.studio?.(n),
       confirmed: () => this.#door(true),
       standing: () => this.#door(false),
       ended: (end) => void (this.#link === link && this.#ended(end)),
@@ -790,11 +804,45 @@ export class Session implements SessionLike {
   }
 
   /**
-   * What an address lists, asked of the door without a key (§18): it changes nothing and takes no press. Made of
-   * its two named fields: whatever else was handed over with them is left out (a look sets nothing, the trial neither).
+   * What an address or saved provider lists, asked of the door (§18): it changes nothing and takes no press.
+   * `url` and `providerId` are mutually exclusive; whatever else was handed over is left out.
    */
-  async lookModel(q: { url: string; name?: string }): Promise<ModelAnswer> {
-    return await this.#live().lookModel({ url: String(q?.url ?? ""), ...(typeof q?.name === "string" && q.name ? { name: q.name } : {}) });
+  async lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer> {
+    return await this.#live().lookModel({
+      ...(typeof q?.url === "string" && q.url ? { url: q.url } : {}),
+      ...(typeof q?.providerId === "string" && q.providerId ? { providerId: q.providerId } : {}),
+      ...(typeof q?.name === "string" && q.name ? { name: q.name } : {}),
+    });
+  }
+
+  /** Complete authenticated Agent Graph Studio snapshot (read-only; takes no press). */
+  async studio(): Promise<ModelStudioState> {
+    return await this.#live().studio();
+  }
+
+  async saveProvider(p: Press, input: ProviderInput, shown: number): Promise<ModelStudioState> {
+    spend(p);
+    return await this.#live().saveProvider(input, shown);
+  }
+
+  async removeProvider(p: Press, providerId: string, shown: number): Promise<ModelStudioState> {
+    spend(p);
+    return await this.#live().removeProvider(providerId, shown);
+  }
+
+  async saveGraph(p: Press, graph: AgentGraph, opts: { activate?: boolean; shown: number }): Promise<ModelStudioState> {
+    spend(p);
+    return await this.#live().saveGraph(graph, opts);
+  }
+
+  async activateGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState> {
+    spend(p);
+    return await this.#live().activateGraph(graphId, shown);
+  }
+
+  async deleteGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState> {
+    spend(p);
+    return await this.#live().deleteGraph(graphId, shown);
   }
 
   /** Has the door let go of the secret of that name; resolves with what it keeps after. */

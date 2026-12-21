@@ -12,12 +12,18 @@ export const USERS = { cora: 1000, desk: 1001, visits: 1002, guests: 1003 } as c
 export const AGENTS = "agents";
 /** The numbers of the agents the person's own agent sets up beside itself (src/inside/agent.ts makes them). */
 export const FIRST_AGENT = 2000, LAST_AGENT = 2999;
+/** Pre-provisioned reusable Tier 2 subsubagent worker pool UIDs (`sub01..sub32`). */
+export const FIRST_SUBAGENT = 3000, LAST_SUBAGENT = 3031;
 /** Made in the machine when its first start is done, after what that start did is on its disk. */
 export const FIRST_DONE = "/var/lib/io/first-start-done";
 /** Where Io's agent in the machine listens (vsock; a port below 1024 is root's to take there). */
 export const GUEST_PORT = 700;
 /** The box's sockets a user of the machine may call: where each is in the machine, and whose it is there. */
-export const WAYS = { host: { path: "/run/io/host.sock", user: "cora" }, shared: { path: "/run/io-visits/shared.sock", user: "visits" } } as const;
+export const WAYS = {
+  host: { path: "/run/io/host.sock", user: "cora" },
+  shared: { path: "/run/io-visits/shared.sock", user: "visits" },
+  delegate: { path: "/run/io-delegate/delegate.sock", user: "root", group: AGENTS },
+} as const;
 /**
  * Io's services that listen in the machine itself, on a socket of their own, and not at its address: where each is.
  * The door reaches one through Io's agent there (`dial`), which is told these at its start; the door names no path.

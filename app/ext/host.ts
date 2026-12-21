@@ -70,6 +70,7 @@ const session = new Session({
   changed: () => moved(),
   said: (text) => tell({ t: "said", text }),
   refused: (text) => tell({ t: "refused", text }),
+  studio: (n) => tell({ t: "studio", n }),
   // what the box says of browser use: a call of the agent's, the card that asks, the end of a grant, who lends one
   browse: (m) => browse.call(m.id, m),
   browser: (m) => {
@@ -186,6 +187,7 @@ function state(): ToView {
     silent: quiet ? Date.now() - quiet : 0,
     name: session.name,
     connected: connected(),
+    hasStudio: session.hasStudio,
   };
   return { t: "state", state: now };
 }
@@ -238,6 +240,47 @@ const fields = (of: Record<string, Is>): Is => (v) => {
 const list = (is: Is, most: number): Is => (v) => Array.isArray(v) && v.length <= most && v.every(is);
 const either = (...of: Is[]): Is => (v) => of.some((is) => is(v));
 const point = { x: whole(-1, 32767), y: whole(-1, 32767) };
+const seatBinding = either(
+  fields({ kind: (v) => v === "own-login" }),
+  fields({ kind: (v) => v === "provider", providerId: text(64), model: text(200) }),
+);
+const subsubPool = fields({
+  count: whole(0, 64),
+  providerId: text(64),
+  model: text(200),
+  "harness?": (v) => v === "dsh" || v === "acp",
+  "label?": text(128),
+});
+const KNOWN_SEAT = new Set(["id", "agent", "label", "color", "binding", "subsub"]);
+const BAD_KEY = new Set(["__proto__", "constructor", "prototype"]);
+const seatShape: Is = (v) => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  if (!text(64)(o.id) || !text(64)(o.agent) || !maybe(text(128))(o.label) || !maybe(whole(0, 7))(o.color) || !seatBinding(o.binding) || !maybe(subsubPool)(o.subsub)) return false;
+  const extra: Record<string, unknown> = {};
+  let extraCount = 0;
+  for (const [k, val] of Object.entries(o)) {
+    if (KNOWN_SEAT.has(k) || val === undefined) continue;
+    if (BAD_KEY.has(k) || k.length > 64 || ++extraCount > 16) return false;
+    extra[k] = val;
+  }
+  if (extraCount > 0) {
+    try {
+      if (JSON.stringify(extra).length > 4096) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+};
+const graphShape = fields({
+  id: text(64),
+  name: text(128),
+  orchestrator: fields({ providerId: text(64), model: text(200) }),
+  subagents: list(seatShape, 16),
+  "updatedAt?": whole(0, Number.MAX_SAFE_INTEGER),
+  "updatedBy?": text(128),
+});
 /**
  * The arguments each call takes after its press, if it takes one: their kinds and bounds, and nothing beside them.
  * What the session and the client then make of them is theirs; nothing reaches either in another form.
@@ -271,7 +314,16 @@ const FORMS: Record<Call, Is[]> = {
     ),
     maybe(whole(0, Number.MAX_SAFE_INTEGER)),
   ],
-  lookModel: [fields({ url: text(2000), "name?": text(200) })],
+  lookModel: [fields({ "url?": text(2000), "providerId?": text(64), "name?": text(200) })],
+  studio: [],
+  saveProvider: [
+    fields({ "id?": text(64), label: text(128), url: text(2000), "as?": text(45), "key?": text(4096), "secret?": text(64), "clearKey?": flag }),
+    whole(0, Number.MAX_SAFE_INTEGER),
+  ],
+  removeProvider: [text(64), whole(0, Number.MAX_SAFE_INTEGER)],
+  saveGraph: [graphShape, fields({ "activate?": flag, shown: whole(0, Number.MAX_SAFE_INTEGER) })],
+  activateGraph: [text(64), whole(0, Number.MAX_SAFE_INTEGER)],
+  deleteGraph: [text(64), whole(0, Number.MAX_SAFE_INTEGER)],
   remove: [id, text(128)], // the device, and the device list as the page had it
   pair: [],
   submitLetNote: [text(16_384)],

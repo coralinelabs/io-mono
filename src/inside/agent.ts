@@ -22,6 +22,8 @@ const ENTRIES = "/etc/io-agents", RUNS = "/var/lib/io-agents";
 const GIVEN = `${ENTRIES}/.given`;
 /** The numbers an agent's user may have: below are Io's own users, above is nobody's. */
 export const FIRST = 2000, LAST = 2999;
+/** Pre-provisioned reusable Tier 2 subsubagent pool UIDs (`sub01..sub32`). */
+export const SUB_FIRST = 3000, SUB_LAST = 3031;
 /** A name an agent is made under: a user's name in the machine, and a name the records take as it is. */
 export const NAME = /^[a-z][a-z0-9-]{0,30}$/;
 /** Names that are never an agent's: Io's own users, the lead's name in the records, and nobody. */
@@ -56,6 +58,7 @@ export type Protocol = typeof PROTOCOLS[number];
 export interface Way {
   protocol: Protocol;
   command: string[];
+  managedModel?: boolean;
 }
 /** What a command may be: so many words, each so long, all of them so long. */
 const COMMAND = { words: 64, word: 4_096, all: 16_384 };
@@ -74,7 +77,11 @@ export function wayOf(text: string): Way | undefined {
   const w = parsed(text);
   if (!w || !PROTOCOLS.includes(w.protocol) || !Array.isArray(w.command) || !w.command.every((x: unknown) => typeof x === "string")) return undefined;
   try {
-    return { protocol: w.protocol, command: commandOf(w.command) };
+    return {
+      protocol: w.protocol,
+      command: commandOf(w.command),
+      ...(typeof w.managedModel === "boolean" ? { managedModel: w.managedModel } : {}),
+    };
   } catch {
     return undefined;
   }
@@ -418,15 +425,33 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
   });
   const until = <T>(p: Promise<T>) => Promise.race([p, stop]);
   let result: any, failed: unknown, stage = "it did not begin to speak ACP";
+  const subMcp = r.env.IO_DELEGATE_TOKEN && r.env.IO_DELEGATE_SOCK
+    ? [{
+      name: "io-subagents",
+      command: "/opt/io/deno",
+      args: [
+        "run", "--quiet", "--no-config",
+        "--allow-net=unix:", "--allow-read=/run/io-delegate", "--allow-write=/run/io-delegate",
+        "--allow-env=IO_DELEGATE_SOCK,IO_DELEGATE_TOKEN,IO_SUBSUB_MAX,IO_SUBSUB_MODEL",
+        "/opt/io/sub-mcp.ts",
+      ],
+      env: [
+        { name: "IO_DELEGATE_SOCK", value: r.env.IO_DELEGATE_SOCK },
+        { name: "IO_DELEGATE_TOKEN", value: r.env.IO_DELEGATE_TOKEN },
+        ...(r.env.IO_SUBSUB_MAX ? [{ name: "IO_SUBSUB_MAX", value: r.env.IO_SUBSUB_MAX }] : []),
+        ...(r.env.IO_SUBSUB_MODEL ? [{ name: "IO_SUBSUB_MODEL", value: r.env.IO_SUBSUB_MODEL }] : []),
+      ],
+    }]
+    : [];
   try {
     const hello = await until(call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } }, patience.start));
     if (hello !== "stopped" && r.session && hello?.agentCapabilities?.loadSession === true) {
-      const loaded = await until(call("session/load", { sessionId: r.session, cwd: r.cwd, mcpServers: [] }, patience.call).then(() => true, () => false));
+      const loaded = await until(call("session/load", { sessionId: r.session, cwd: r.cwd, mcpServers: subMcp }, patience.call).then(() => true, () => false));
       if (loaded === true) sid = r.session; // (else a new one: it says so, `anew`)
     }
     if (hello !== "stopped" && !r.stop.aborted && !sid) {
       stage = "it made no session (an agent that must be logged in first is logged in as its user: io-agent run)";
-      const made = await until(call("session/new", { cwd: r.cwd, mcpServers: [] }, patience.call));
+      const made = await until(call("session/new", { cwd: r.cwd, mcpServers: subMcp }, patience.call));
       if (made !== "stopped") sid = line(made?.sessionId);
       if (made !== "stopped" && !sid) throw new Error("it gave no session's id");
     }
@@ -766,10 +791,15 @@ async function remove(name: string): Promise<void> {
  */
 async function set(name: string, args: string[]): Promise<void> {
   const u = await agentOf(name);
+  let managedModel: boolean | undefined;
+  while (args[0] === "--own-login" || args[0] === "--managed-model") {
+    managedModel = args[0] === "--managed-model";
+    args = args.slice(1);
+  }
   const protocol = args[0] === "--protocol" ? PROTOCOLS.find((p) => p === args[1]) : undefined;
-  if (!protocol) throw new Error(`io-agent set ${name} --protocol acp|events|text -- COMMAND… (io-agent alone says what each is)`);
+  if (!protocol) throw new Error(`io-agent set ${name} [--own-login|--managed-model] --protocol acp|events|text -- COMMAND… (io-agent alone says what each is)`);
   const words = commandOf(args[2] === "--" ? args.slice(3) : args.slice(2));
-  await entry(u, { protocol, command: words });
+  await entry(u, { protocol, command: words, ...(managedModel !== undefined ? { managedModel } : {}) });
   // (whether the agent finds its program, as it will when it is handed a task: said, and set either way)
   const found = await as(u, ["/bin/sh", "-c", 'command -v -- "$1"', "sh", words[0]], { io: "piped" }).output();
   const where = dec.decode(found.stdout).trim().split("\n")[0];
@@ -779,8 +809,23 @@ async function set(name: string, args: string[]): Promise<void> {
   );
 }
 
-async function list(): Promise<void> {
+async function list(asJson = false): Promise<void> {
   const names = (await Array.fromAsync(Deno.readDir(ENTRIES)).catch(() => [])).map((e) => e.name).filter((n) => NAME.test(n)).sort();
+  if (asJson) {
+    const out: { name: string; protocol: "acp" | "events" | "text" | "unset"; command?: string[]; supportsManagedModel: boolean }[] = [];
+    for (const n of names) {
+      const u = await agentOf(n).catch(() => undefined);
+      if (!u) continue;
+      out.push({
+        name: n,
+        protocol: u.way ? u.way.protocol : "unset",
+        ...(u.way ? { command: u.way.command.slice(0, 16).map((c) => line(c, 160)) } : {}),
+        supportsManagedModel: u.way ? u.way.managedModel !== false : false,
+      });
+    }
+    said(JSON.stringify(out));
+    return;
+  }
   const rows: string[] = [];
   for (const n of names) {
     const u = await agentOf(n).catch(() => undefined);
@@ -789,6 +834,23 @@ async function list(): Promise<void> {
     rows.push(`${n}\t${u.way ? `${u.way.protocol}: ${shown(u.way.command, 100)}` : `(not set: io-agent set ${n} --protocol … -- …)`}\t${busy ? `busy (${busy} program${busy === 1 ? "" : "s"})` : "idle"}`);
   }
   said(rows.length ? rows.join("\n") : "No agents yet. Make one with: io-agent add NAME");
+}
+
+/** Ensures pre-provisioned reusable Tier 2 worker pool users (`sub01..sub32`, UIDs 3000..3031) exist. */
+async function ensurePool(count = 32): Promise<void> {
+  const n = Math.max(1, Math.min(count, SUB_LAST - SUB_FIRST + 1));
+  const known = await users(), byName = new Set(known.map((u) => u.name));
+  await noSetuid();
+  await run("/usr/bin/install", ["-d", "-m", "0755", RUNS, ENTRIES]);
+  for (let i = 0; i < n; i++) {
+    const id = SUB_FIRST + i, name = `sub${String(i + 1).padStart(2, "0")}`;
+    if (!byName.has(name)) {
+      await run("/usr/sbin/groupadd", ["--gid", String(id), name]).catch(() => {});
+      await run("/usr/sbin/useradd", ["--uid", String(id), "--gid", String(id), "--groups", "agents", "--create-home", "--home-dir", `/home/${name}`, "--shell", "/bin/bash", name]);
+      await Deno.chmod(`/home/${name}`, 0o700);
+    }
+    await run("/usr/bin/install", ["-d", "-o", name, "-g", "cora", "-m", "2750", `${RUNS}/${name}`]);
+  }
 }
 
 /**
@@ -924,10 +986,35 @@ async function exec(): Promise<number> {
     end({ how: "failed", why: "the runner was not given a task" });
     return 2;
   }
-  const way = wayOf(await Deno.readTextFile(`${ENTRIES}/${name}`).catch(() => ""));
+  const isTier2 = env.IO_TIER === "2";
+  let way = wayOf(await Deno.readTextFile(`${ENTRIES}/${name}`).catch(() => ""));
+  if (!way && isTier2) {
+    // Reusable Tier 2 worker slots run managed dsh/acp via Gateway IO_MODEL_* without needing /etc/io-agents/subXX.
+    const harness = env.IO_SUBSUB_HARNESS === "acp" ? "acp" : "dsh";
+    way = harness === "acp"
+      ? { protocol: "acp", command: ["/bin/sh", "/opt/io/harness.sh"] }
+      : { protocol: "acp", command: ["dsh", "--profile", "acp"] };
+  }
   if (!way) {
     end({ how: "failed", why: `${name} has not been told how a task is handed to it: io-agent set ${name} --protocol acp|events|text -- COMMAND (io-agent alone says what each is)` });
     return 2;
+  }
+  // Forward only Door-injected managed model & scoped Tier 1->2 delegation env vars (Tier 2 never gets delegation env).
+  const passedEnv: Record<string, string> = { NO_COLOR: "1" };
+  for (const k of ["IO_MODEL_URL", "IO_MODEL_KEY", "IO_MODEL_NAME", "IO_MODEL_ADDRESS", "IO_MODEL_TRIAL", "IO_MODEL_TRIAL_BY"]) {
+    if (env[k]) passedEnv[k] = env[k];
+  }
+  if (env.IO_MODEL_URL && env.IO_MODEL_KEY) {
+    passedEnv.OPENAI_BASE_URL = env.IO_MODEL_URL;
+    passedEnv.OPENAI_API_KEY = env.IO_MODEL_KEY;
+    passedEnv.DEEPSEEK_BASE_URL = env.IO_MODEL_URL;
+    passedEnv.DEEPSEEK_API_KEY = env.IO_MODEL_KEY;
+  }
+  if (!isTier2 && env.IO_DELEGATE_TOKEN && env.IO_DELEGATE_SOCK) {
+    passedEnv.IO_DELEGATE_TOKEN = env.IO_DELEGATE_TOKEN;
+    passedEnv.IO_DELEGATE_SOCK = env.IO_DELEGATE_SOCK;
+    if (env.IO_SUBSUB_MAX) passedEnv.IO_SUBSUB_MAX = env.IO_SUBSUB_MAX;
+    if (env.IO_SUBSUB_MODEL) passedEnv.IO_SUBSUB_MODEL = env.IO_SUBSUB_MODEL;
   }
   // Stopped is stopped: when this run is ended (its asker hung up, or the door went away), what is under way is told
   // to cancel, and a moment later every program of this user ends, wherever it went. (The door ends them too, as
@@ -957,7 +1044,7 @@ async function exec(): Promise<number> {
   const out = await runTask({
     way, task: env.IO_TASK, session, cwd,
     // (its own environment: nothing of the runner's, whose cache that root fills is no program's of the agent's)
-    env: own(env.HOME, name, { NO_COLOR: "1" }),
+    env: own(env.HOME, name, passedEnv),
     transcript, stop: stop.signal,
     told: (t) => said(JSON.stringify(t)),
     // (written at once, and whole before anything else is done: a session said last is kept though the runner ends then)
@@ -1009,7 +1096,8 @@ if (import.meta.main) {
     if (op === "add" && rest[0] && rest.length === 1) await add(rest[0]);
     else if (op === "set" && rest[0]) await set(rest[0], rest.slice(1));
     else if (op === "remove" && rest[0]) await remove(rest[0]);
-    else if (op === "list") await list();
+    else if (op === "list") await list(rest.includes("--json"));
+    else if (op === "ensure-pool") await ensurePool(rest[0] ? +rest[0] : 32);
     else if (op === "run" && rest[0]) Deno.exit(await runAs(rest[0], rest.slice(1)));
     else said(usage());
   } catch (e) {

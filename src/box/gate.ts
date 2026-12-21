@@ -10,6 +10,7 @@ import { accept, type AcceptOptions, type Channel, MAX_BEHIND, type Pipe } from 
 import { fpOf, HASH, idOf, type Identity, type Public, sameKey, verify } from "../core/keys.ts";
 import { type Author, type Checkpoint, type Entry, hashOf, type LogName, type Roster } from "../core/log.ts";
 import type { SealKey } from "../core/seal.ts";
+import type { ModelStudioState, StudioErrorCode } from "../core/studio.ts";
 import { type AgentInfo, type BrowserInfo, type FromBox, modelAnswer, SAY_MAX, stopText, type DoorChallenge, toBox, type ToBox } from "../core/wire.ts";
 import { OUT_OF_FORM } from "./browse.ts";
 import type { Logs } from "./logs.ts";
@@ -37,7 +38,7 @@ const SESSIONS = { device: 8, console: 8, removed: 2, guest: 2 };
 /** File requests of one connection that may be under way at once, and questions for the door it may have open. */
 const FILES = 16, ATTESTS = 4;
 /** The requests that are answered `done` or `error` under the number their device gave them (`secrets`: with the door's list, or `error`). */
-const ASKS = ["say", "stop", "ask", "sign", "decide", "device.add", "let", "letkey", "door.challenge", "answer", "sealkey", "secret", "secrets", "vaultkey", "unlock", "model", "modelkey", "rules"];
+const ASKS = ["say", "stop", "ask", "sign", "decide", "device.add", "let", "letkey", "door.challenge", "answer", "sealkey", "secret", "secrets", "vaultkey", "unlock", "model", "studio", "modelkey", "rules"];
 /** How long a removed device has to read its removal. */
 const REMOVED_MS = 60_000;
 
@@ -92,6 +93,8 @@ export interface Asks {
   secrets(m: Extract<ToBox, { t: "secrets" }>): Promise<{ text: string; sig: string }>;
   /** The box's model, as `device` sets it, or looks at what an address lists (§18): the door's answer. */
   model(device: string, m: Extract<ToBox, { t: "model" }>): Promise<Record<string, unknown>>;
+  /** Multi-provider & 3-tier Agent Graph Studio operations. */
+  studio?(device: string, m: Extract<ToBox, { t: "studio" }>): Promise<{ state?: ModelStudioState; error?: string; code?: StudioErrorCode }>;
   /** The box's records are moved to the rules this Io reads, by the computer's own statement (§5.2). */
   rules(): Promise<void>;
   /** The key the door made for one seal of the model's key, as it signed it (domain `model key`). */
@@ -387,7 +390,13 @@ export class Gate {
       old.bye("replaced");
     }
     this.#sessions.add(s);
-    s.send({ t: "hello", you: s.id, member: role === "device" || role === "console", removed: role === "removed" || undefined });
+    s.send({
+      t: "hello",
+      you: s.id,
+      member: role === "device" || role === "console",
+      removed: role === "removed" || undefined,
+      ...(role === "device" && this.#asks.studio ? { studio: true as const } : {}),
+    });
     // Agent state is sent after the device reads its logs.
     if (role === "removed") s.late = setTimeout(() => s.bye("removed"), REMOVED_MS);
     try {
@@ -496,14 +505,18 @@ export class Gate {
       }
       case "rules":
       case "model":
+      case "studio":
       case "modelkey": {
-        // the box's model (§18): the door's to set, as for the secrets; a key typed in the settings is sealed for a key
-        // of the door's own for that one seal, which it signs as its own
+        // the box's model (§18) and Multi-Provider Agent Graph Studio
         if (s.attests >= ATTESTS) throw new Error("too much is asked of your computer's door at once");
         s.attests++;
         const asked = m.t === "rules" ? this.#asks.rules().then(() => done())
           : m.t === "modelkey"
           ? this.#asks.modelkey(s.id).then((k) => s.send({ t: "modelkey", id: m.id, ...k }))
+          : m.t === "studio"
+          ? (this.#asks.studio
+            ? this.#asks.studio(s.id, m).then((r) => s.send({ t: "studio", id: m.id, ...r }))
+            : Promise.resolve(s.send({ t: "studio", id: m.id, error: "this computer does not support Agent Graph Studio", code: "unsupported" })))
           : this.#asks.model(s.id, m).then((r) => s.send({ t: "model", id: m.id, ...modelAnswer(r) }));
         return void asked.catch((e) => this.#refuse(s, m, e)).finally(() => s.attests--);
       }
@@ -709,6 +722,11 @@ export class Gate {
       s.stale = s.ch.behind >= LAG;
       if (!s.stale) s.send({ t: "agents", agents: list });
     }
+  }
+
+  /** Notifies all connected devices that Agent Graph Studio state advanced to version `n`. */
+  studio(n: number): void {
+    this.#tell({ t: "studio", n }, { told: true });
   }
 
   /** Who lends a browser to the agent now (browse.ts): state, for every device that has read its logs. */

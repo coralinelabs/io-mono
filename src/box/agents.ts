@@ -18,7 +18,7 @@ import { DoorAway, type Ran, type WithSecrets } from "../exec/link.ts";
 import { normalizeModelUrl } from "../exec/model.ts";
 import { INSIDE } from "../net/gateway.ts";
 import { inline } from "../view.ts";
-import { Delegations } from "./delegate.ts";
+import { Delegations, type SeatPolicy } from "./delegate.ts";
 import { type Ending, type Harness, Said, unreadLine } from "./harness.ts";
 import { Full, type Logs } from "./logs.ts";
 import { clip } from "./sandbox.ts";
@@ -294,6 +294,10 @@ export class Agents {
   browser?: (agent: string, a: Record<string, unknown>, gone?: AbortSignal) => Promise<{ text: string; image?: BrowserImage }>;
   /** The workspace runs on bare metal (SPEC §12; set likewise): nothing adds a bound secret to a request there. */
   bare = false;
+  /** Active graph seat policy resolver (set by BoxServer when Studio is active). */
+  seatPolicy?: (agent: string) => SeatPolicy | undefined;
+  /** Active graph ID for annotating Tier 0 (lead) live status. */
+  activeGraphId?: () => string | undefined;
   #delegations: Delegations;
   #idle = new Set<() => void>(); // (what waits for the agents of this box to be at work no more)
 
@@ -303,6 +307,7 @@ export class Agents {
     // the agents the person's own agent set up beside itself: their tasks, and the records of what they do
     this.#delegations = new Delegations(logs, {
       dir: logs.dir,
+      seatPolicy: (agent) => this.seatPolicy?.(agent),
       door: (t, line, gone) => this.tasks ? this.tasks(t, line, gone) : Promise.reject(new Error("this box has no workspace to run an agent in")),
       show: () => this.#tellAgents(),
       owe: (to, text) => this.#owe(to, text),
@@ -578,9 +583,14 @@ export class Agents {
 
   /** Who the agents are now, for the devices: the harness's, and the agents beside the person's own that had a task. */
   #tellAgents(): void {
-    // (none is attached, and one is coming: the person's own agent is shown so, and at work while something waits for it)
-    const coming: AgentInfo[] = !this.#home && !this.#coming && this.#expected ? [{ name: "lead", state: this.#early.length ? "working" : "gone", coming: true }] : [];
-    this.#show.agents([...coming, ...this.#list.filter((a) => !coming.length || a.name !== "lead"), ...this.#delegations.list()]);
+    const graphId = this.activeGraphId?.();
+    const coming: AgentInfo[] = !this.#home && !this.#coming && this.#expected
+      ? [{ name: "lead", state: this.#early.length ? "working" : "gone", coming: true, tier: 0, ...(graphId ? { graphId } : {}) }]
+      : [];
+    const own = this.#list
+      .filter((a) => !coming.length || a.name !== "lead")
+      .map((a): AgentInfo => a.name === "lead" ? { ...a, tier: 0, ...(graphId ? { graphId } : {}) } : a);
+    this.#show.agents([...coming, ...own, ...this.#delegations.list()].slice(0, 128));
   }
 
   /**
@@ -1664,6 +1674,24 @@ export class Agents {
         else under.delete(whom);
       });
     }, { max: sharedTool.calls, line: 4 * sharedTool.text + 8192, signal: this.#closed.signal });
+  }
+
+  /**
+   * Scoped Tier 1 -> Tier 2 subsubagent delegation broker on its own Unix socket (`/run/io-delegate/delegate.sock`).
+   * Never shares `host.sock` or `cfg.agentToken`; each request is authenticated by the Tier 1 run's ephemeral
+   * `IO_DELEGATE_TOKEN`, strictly enforcing depth <= 2, count N, and CLOSED directory walls.
+   */
+  delegateSocket(path: string): Promise<void> {
+    return serveLines(path, 0o600, async (m, stay) => {
+      if (!m || typeof m !== "object") return { error: "not a request" };
+      const token = typeof m.token === "string" ? m.token : "";
+      if (!token) return { error: "missing delegation token" };
+      const line = stay(), left = new AbortController();
+      void line.gone.then(() => left.abort());
+      const answer = await this.#delegations.subdelegate(token, m as Record<string, unknown>, left.signal)
+        .then((text) => ({ text }), (e) => ({ error: String((e as Error)?.message ?? e).slice(0, 1000) }));
+      await line.say(answer).catch(() => {});
+    }, { max: hostTool.calls, signal: this.#closed.signal });
   }
 
   close(): void {

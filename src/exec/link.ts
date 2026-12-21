@@ -64,6 +64,8 @@ export interface DoorLink {
   sealKey(device: string, request: string): Promise<SealKey>;
   /** The box's model, as its agent or one of the person's devices asked (SPEC §18): the door's answer, as it gave it. */
   model?(q: Record<string, unknown>): Promise<Record<string, unknown>>;
+  /** Multi-provider & 3-tier Agent Graph Studio RPC forwarded to Door. */
+  studio?(q: Record<string, unknown>): Promise<Record<string, unknown>>;
   /** A key the door made for one seal of the model's key, which a device types in the settings (§18). */
   modelKey?(device: string): Promise<SealKey>;
   /** The computer's own statement that moves the box's records to the rules this Io reads (§5.2), for the daemon to store; nothing where they follow them. */
