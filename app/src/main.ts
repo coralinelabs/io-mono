@@ -14,7 +14,6 @@ import { ChatView, hhmm, type Now } from "./chat.ts";
 import { type Command, CommandMenu, ModelPicker, parse } from "./commands.ts";
 import { gate, gateSays } from "./gate.ts";
 import { ICON } from "./icons.ts";
-import { letTarget } from "./link.ts";
 import { initFind } from "./find.ts";
 import { Island } from "./island.ts";
 import { asking, Conversation, type DeviceNote, removal, windows, working } from "./model.ts";
@@ -154,7 +153,7 @@ const views: SessionEvents = {
   refused: (text) => island.refused(text),
   door: () => (status(), chat.tick(), island.drawDevices()),
   changed: () => (status(), island.drawDevices()),
-  said: (text) => void (gateSays(text) || island.says(text) || note(text)),
+  said: (text) => void (gateSays(text) || note(text)),
 };
 const session: SessionLike = EXTENSION ? new RemoteSession(views) : new Session(views);
 
@@ -359,35 +358,28 @@ const island = new Island({
   boxId: () => shown?.boxId ?? "",
   how: () => {
     const how = session.rec?.how;
-    return !how ? "" : "name" in how ? addressOf(how.name) : `Joined by a link on ${day(how.link)}`;
+    return !how ? "" : "name" in how ? addressOf(how.name) : `Connected on ${day(how.link)}`;
   },
   devices: () => !shown ? [] : [...shown.roster.devices.values()].map((d) => {
     // (one that was kept by a device that left is on its own: nobody that is in ever signed for it)
-    const by = d.by === undefined ? `Kept access when ${S.devices.get(d.kept ?? "")?.name ?? "a device"} signed out` : d.by === shown!.boxId ? "Paired on the computer running Io" : `Paired by ${shown!.roster.devices.get(d.by)?.name ?? "a device"}`;
+    const by = d.by === undefined ? `Kept access when ${S.devices.get(d.kept ?? "")?.name ?? "a device"} signed out` : d.by === shown!.boxId ? "Connected on the computer running Io" : `Connected by ${shown!.roster.devices.get(d.by)?.name ?? "a device"}`;
     const since = S.devices.get(d.id)?.at;
     return { id: d.id, name: d.name, me: d.id === S.me, fp: prints.get(d.id) ?? "", from: since ? `${by} on ${day(since)}` : by };
   }),
   list: () => shown?.roster.after ?? "",
   removal: (id) => shown && removal(shown.roster, S.me, id, shown.removal(id)),
   unconfirmed: () => lefts.filter((n) => n.seq > session.confirmed).map((n) => n.name),
-  opened: () => {
-    // what a new device is given: the served page's own address with the link in its fragment, to be opened there;
-    // from the extension the link itself, to be pasted (a link is never opened as an address there)
-    const o = session.opened;
-    return o && { link: EXTENSION ? o.raw : `${location.origin}${location.pathname}#pair=${encodeURIComponent(o.raw)}`, until: o.until };
+  workspaceAddress: () => {
+    const how = session.rec?.how;
+    return how && "name" in how ? addressOf(how.name) : undefined;
   },
-  offer: (text) => (session.offer(text), session.stage.at === "asked"),
   promised: () => session.promised,
   numbers: () => {
     const how = session.rec?.how;
     return how && "name" in how ? how.check : undefined;
   },
   checkNumbers: (text) => session.checkNumbers(text),
-  letTarget: () => session.client ? letTarget(session.client.boxId) : undefined,
-  doorNow: () => session.doorNow(),
-  submitLetNote: (p, text) => session.submitLetNote(p, text),
   remove: (p, id) => session.remove(p, id),
-  pair: (p) => session.pair(p),
   forget: (p) => session.forget(p),
   revoke: (p, request) => session.revoke(p, request),
   secrets: () => session.secrets(),
@@ -618,11 +610,12 @@ const mark = () => crypto.randomUUID().replaceAll("-", "");
 // Picking a replacement creates a new ID, even for a file with the same name and size.
 const keyOf = (text: string, files: File_[]) => JSON.stringify([text, ...files.map((f) => f.id)]);
 
-/** Says something (the island's way of saying as well): it goes as the next message. */
+// A recovery note contains a private device token. A sealed io-connect1 request is safe to send as a normal message.
+const RECOVERY_ONLY = "Paste the enrollment note in the terminal that gave you the recovery link.";
 function send(text: string, files: File_[] = []): void {
-  if (hasLetNote(text)) return void island.reviewLetNote(text);
+  if (hasLetNote(text)) return void note(RECOVERY_ONLY);
   if (files.some((file) => hasLetNote(file.name) || (file.text !== undefined && hasLetNote(file.text)))) {
-    note("Use Add a device to review an enrollment note.");
+    note(RECOVERY_ONLY);
     return;
   }
   const key = keyOf(text, files), again = retry.get(key);
@@ -747,7 +740,7 @@ $("composer").addEventListener("submit", (e) => {
   if (hasLetNote(text)) {
     input.value = "";
     grow();
-    void island.reviewLetNote(text);
+    note(RECOVERY_ONLY);
     return;
   }
   const c = parse(text);
@@ -930,7 +923,7 @@ async function readFiles(files: Iterable<File>, here: number): Promise<void> {
       continue;
     }
     if (hasLetNote(name)) {
-      note("Use Add a device to review an enrollment note.");
+      note(RECOVERY_ONLY);
       continue;
     }
     const buf = new Uint8Array(await f.arrayBuffer());
@@ -940,7 +933,7 @@ async function readFiles(files: Iterable<File>, here: number): Promise<void> {
       try {
         const text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
         if (hasLetNote(text)) {
-          note("Use Add a device to review an enrollment note.");
+          note(RECOVERY_ONLY);
           continue;
         }
         attached.push({ id: mark(), name, size: buf.length, text });
@@ -1023,7 +1016,7 @@ input.addEventListener("paste", (e) => {
   const text = e.clipboardData?.getData("text/plain") ?? "";
   if (hasLetNote(text)) {
     e.preventDefault();
-    void island.reviewLetNote(text);
+    note(RECOVERY_ONLY);
     return;
   }
   const files = [...e.clipboardData?.files ?? []];

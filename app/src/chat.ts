@@ -12,6 +12,7 @@ import { HASH } from "../../src/core/keys.ts";
 import { APPROVAL_MINUTES, type Ask, GRANT_MINUTES, type Request } from "../../src/core/log.ts";
 import { askCard } from "./asks.ts";
 import { said as command } from "./commands.ts";
+import { browserCommandIn } from "./connect.ts";
 import { reviewing } from "./find.ts";
 import { fileIcon, ICON } from "./icons.ts";
 import { type CardState, type Conversation, type DeviceNote, type Item, type Line, type Logs, opens, stateOf, type Step, summary, type Turn, type Win, windowOf, windows, working } from "./model.ts";
@@ -849,7 +850,11 @@ function said(text: string): string {
 }
 // What a person wrote is not markdown: it is shown as typed, its line breaks and indentation kept (app.css sets it
 // so), and nothing in it is read as a heading, a list or emphasis.
-export const typed = (text: string): string => `<p dir="auto">${esc(text)}</p>`;
+export function typed(text: string): string {
+  const at = browserCommandIn(text);
+  if (at < 0) return `<p dir="auto">${esc(text)}</p>`;
+  return `<p dir="auto">${esc(text.slice(0, at))}<span class="browser-command" dir="ltr" tabindex="0">${esc(text.slice(at))}</span></p>`;
+}
 
 function deviceNote(note: DeviceNote, next?: DeviceNote, review?: DeviceNote): string {
   const label = (n: DeviceNote) => `<bdi>${n.id === S.me ? "This browser" : esc(n.name)}</bdi>`;

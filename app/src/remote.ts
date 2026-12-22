@@ -412,7 +412,7 @@ export class RemoteSession implements SessionLike {
    * A pairing link: the question comes up here at once (the settings step aside for it as they do in the served page),
    * and in the background, whose stage it is and where the press that answers it is taken.
    */
-  offer(text: string): void {
+  offer(text: string, name?: string): void {
     let link: PairLink;
     try {
       link = parsePairLink(text.includes("#pair=") ? decodeURIComponent(text.split("#pair=")[1]) : text.trim());
@@ -423,8 +423,9 @@ export class RemoteSession implements SessionLike {
     const belongs = this.#belongs;
     const does = whatLinkDoes(this.stage.at === "failed" && belongs ? { ...belongs, joining: undefined } : belongs, link);
     if (does === "in") return this.ev.said("This browser is already connected to that workspace.");
-    this.ev.stage(this.stage = { at: "asked", does, link });
-    void this.#call("offer", [text]).catch(() => {});
+    // A second tab or a reload must also show the named handoff, never a recovery prompt.
+    this.ev.stage(this.stage = { at: "asked", does, link, name });
+    void this.#call("offer", [text, name]).catch(() => {});
   }
   stay(): void {
     void this.#call("stay", []).catch(() => {});

@@ -14,7 +14,7 @@ import { nextAddress } from "./address.ts";
 
 /** The extension's version: raised with every package that goes to a store. */
 export const VERSION = "0.3.7";
-export const NEXT_VERSION = "0.4.0.10";
+export const NEXT_VERSION = "0.4.0.11";
 
 /**
  * The pages' policy (§16), whole: no code runs that is not in the package (none fetched, none evaluated from text,

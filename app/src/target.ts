@@ -49,6 +49,6 @@ export function nameIn(search: string): string {
 
 /** Said, in the extension's page, where a pairing link is asked for and where this device's code is shown (§16). */
 export const OWN_PAGE = {
-  paste: `Paste a link only in the page that ${CLIENT_NAME}'s button in your browser's toolbar opened. A page you were led to may be a look-alike.`,
-  code: `Read this code only from the page that ${CLIENT_NAME}'s button in your browser's toolbar opened. A page you were led to may be a look-alike.`,
+  paste: `Paste here only if you opened ${CLIENT_NAME} from your browser’s toolbar.`,
+  code: `Check the code only in ${CLIENT_NAME} opened from your browser’s toolbar.`,
 };

@@ -3,6 +3,7 @@
 // site's for a browser without the extension. Whose pages they are, the Worker is told (its deployment's): here, an
 // operator that does not exist.
 import site, { fileOf, NAME } from "../deploy/site-cf/worker.ts";
+import guide from "../site/io/answers.json" with { type: "json" };
 import { NAME as SPELLED } from "../src/core/setup.ts";
 import { assert, assertEquals } from "./assert.ts";
 
@@ -40,6 +41,34 @@ const FILES = {
   "/home/app/index.html": "add",
 };
 const get = (s: ReturnType<typeof store>, url: string, method = "GET") => site.fetch(new Request(url, { method }), s.env);
+
+Deno.test("site: setup help sends additional browsers to the computer and reserves the terminal link for recovery", async () => {
+  const read = (file: string) => Deno.readTextFile(new URL(`../site/io/${file}.html`, import.meta.url));
+  const [extension, app, security, recovery, install] = await Promise.all(
+    ["pages/extension", "pages/app", "pages/cyber", "pages/recover", "partials/install"].map(read),
+  );
+  const connect = extension.split('id="link"')[1]?.split("<h2")[0] ?? "";
+  for (const label of ["Connect this browser", "With an AI agent", "Terminal", "io connect", "Check number", "Run once", "End now"]) {
+    assert(connect.includes(label), `The browser guide is missing ${label}`);
+  }
+  assert(!/io pair|enrollment note|pairing link/i.test(connect));
+  assert(app.includes("extension/#link") && app.includes("recover/#how"));
+  assert(security.includes("io connect") && security.includes("io pair"));
+  for (const label of ["Recover a workspace", "Review link", "Copy enrollment note", "~/.io/bin/io pair"]) {
+    assert(recovery.includes(label), `The recovery guide is missing ${label}`);
+  }
+  for (const [id, href, action] of [
+    ["pair-browser", "/extension/#link", "io connect"],
+    ["connect-cora", "/extension/#link", "Run once"],
+    ["recovery-pair", "/recover/#how", "io pair"],
+  ]) {
+    const topic = guide.find((item) => item.id === id);
+    assert(topic?.href === href && topic.answer.includes(action), id);
+  }
+  for (const source of [extension, app, security, recovery, install, ...guide.map((item) => item.answer)]) {
+    assert(!/create a pairing link|pair this browser|keep another browser paired/i.test(source));
+  }
+});
 
 Deno.test("site: the homepage's pages are at the root, Io's own address among them, the lab's page at its own address, each from its own folder; no app is served", async () => {
   const s = store(FILES);

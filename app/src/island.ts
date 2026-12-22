@@ -4,15 +4,11 @@
 // what changed since you last looked marked. At its foot, how this browser came to the workspace, and the settings:
 // the name, the backdrop, your devices.
 // Beside the pill, whatever runs without asking right now, with the way to end it.
-// What signs here (Add, Remove, Sign out, End now, the link for a new device) is a control (press.ts), made for the
+// What signs here (Remove, Sign out, End now) is a control (press.ts), made for the
 // device or window it was drawn for; a press counts only while the device list is the one that was drawn.
-// In the extension's page (target.ts) the settings also hold the field where a pairing link is pasted: the served page
-// takes one from its address, and the extension's takes nothing from there.
 import { teamRows } from "./studio_team.ts";
-import { b64 as b64Bytes, UNSEEN } from "../../src/core/bytes.ts";
-import { checkPublic, fingerprint, fpOf, safetyCode } from "../../src/core/keys.ts";
+import { UNSEEN } from "../../src/core/bytes.ts";
 import { normalizeModelUrl } from "../../src/core/log.ts";
-import { decodeLetNote, encodeLetNote, type LetNote } from "../../src/core/note.ts";
 import type { KeptSecret, ModelSaid, VaultState } from "../../src/core/seal.ts";
 import type { ModelAnswer, ScreenFrame, ScreenInput } from "../../src/core/wire.ts";
 import { scope, vaultLocked } from "./asks.ts";
@@ -25,7 +21,8 @@ import { onPress, type Press } from "./press.ts";
 import type { ModelPress } from "./session.ts";
 import { chooseMode, choosePlace, chooseTheme, syncAppearance } from "./appearance.ts";
 import * as store from "./store.ts";
-import { DOMAIN, EXTENSION, GUIDE_DOMAIN, OWN_PAGE } from "./target.ts";
+import { EXTENSION, GUIDE_DOMAIN } from "./target.ts";
+import { CLIENT_NAME } from "./client_name.ts";
 import { esc, fileHTML, hostOf, lineChanges, modelLine, modelLocation } from "./text.ts";
 import { apiOf } from "./asks.ts";
 
@@ -36,6 +33,18 @@ export interface Device {
   me: boolean;
   fp: string; // its fingerprint: what it shows on its own screen, and what the computer asks for
   from: string; // who let it in, and when
+}
+
+/** Keep the address selectable while the device rows refresh independently. */
+export function devicesSection(address: string | undefined, agent: string): string {
+  const where = address ? `<bdi id="s-address">${esc(address)}</bdi>` : "your workspace address";
+  const download = EXTENSION && GUIDE_DOMAIN
+    ? ` <a class="s-link" href="https://${esc(GUIDE_DOMAIN)}/extension/" target="_blank" rel="noopener noreferrer">Get the extension</a>`
+    : "";
+  return `<section class="s-sec" data-s="devices"><h3 class="s-h s-title">Devices</h3><div id="s-devs">
+    <div class="s-group" id="s-device-rows"></div>
+    <div class="s-group"><p class="s-note">Open ${CLIENT_NAME} in the new browser and choose <strong>Connect this browser</strong>. Enter ${where}, then confirm the check number with <span data-agent-name>${esc(agent)}</span>, another AI agent on your Io computer, or Terminal.${download}</p></div>
+  </div></section>`;
 }
 
 /** Someone at work now: their name, what they are doing (the last step they took), and since when (the lead's). */
@@ -64,26 +73,19 @@ export interface IslandActions {
   boxId(): string;
   /** How this browser came to its workspace: its address, or when it joined by a link. */
   how(): string;
+  /** A browser originally enrolled by link may have no saved workspace name. */
+  workspaceAddress(): string | undefined;
   devices(): Device[];
   /** The device list as it stands (its last change): a press signs only against the list that was drawn. */
   list(): string;
   removal(id: string): ReturnType<typeof removal> | undefined;
   /** Devices removed here whose removal the workspace's door has not confirmed yet. */
   unconfirmed(): string[];
-  /** The link this browser opened for a new device, while it can be used. */
-  opened(): { link: string; until: number } | undefined;
-  /** A pairing link the person pasted here (the extension's page). True when it became a question to them. */
-  offer(text: string): boolean;
   promised(): boolean | undefined;
   /** After a setup by a note: whether the installer's six numbers were checked here, or not (yet). */
   numbers(): "open" | "closed" | "checked" | undefined;
   checkNumbers(text: string): Promise<boolean>;
-  letTarget(): string | undefined;
-  /** The door's time as this browser counts it, which an enrollment note's time is held to (SPEC §11). */
-  doorNow(): number;
-  submitLetNote(p: Press, text: string): Promise<void>;
   remove(p: Press, id: string): Promise<unknown>;
-  pair(p: Press): Promise<unknown>;
   forget(p: Press): Promise<unknown>;
   revoke(p: Press, request: string): Promise<unknown>;
   /** What the computer's door keeps of secrets, by its own signed list. */
@@ -348,23 +350,6 @@ export class Island {
         for (const label of this.settings.querySelectorAll("[data-agent-name]")) label.textContent = S.name;
       }
     });
-    // a pasted pairing link: it becomes a question at the gate (the settings step aside for it), or a line here
-    this.settings.addEventListener("submit", (e) => {
-      const id = (e.target as HTMLElement).id;
-      if (id === "s-enrollment-form") {
-        e.preventDefault();
-        if (!e.isTrusted) return;
-        const input = $<HTMLInputElement>("s-enrollment"), text = input.value;
-        input.value = "";
-        void this.reviewLetNote(text);
-        return;
-      }
-      if (id !== "s-paste") return;
-      e.preventDefault();
-      this.says("");
-      const link = $<HTMLInputElement>("s-link");
-      if (act.offer(link.value)) (link.value = "", this.#prefs(false));
-    });
     document.addEventListener("visibilitychange", () => !document.hidden && this.layout());
     if (typeof ResizeObserver === "function") new ResizeObserver(() => this.state === "rest" && this.layout()).observe($("irow"));
     this.setState("rest");
@@ -447,8 +432,7 @@ export class Island {
     if (!on && this.settings.open) {
       this.settings.close();
       this.#fromSettings = undefined;
-      // A hidden sheet must not retain an API key, a pairing link or a pending confirmation.
-      this.#clearEnrollment();
+      // A hidden sheet must not retain an API key or a pending confirmation.
       if (this.#modelForm) this.#modelForm.key = "";
       this.#modelForm = undefined;
       this.#sure = undefined;
@@ -837,7 +821,7 @@ export class Island {
         <div class="acct-menu" id="acct-menu" role="menu" aria-label="Account" hidden>
           <button class="am-i" type="button" role="menuitem" data-go="settings">Settings</button>
           <button class="am-i" type="button" role="menuitem" data-go="menu-model"><span>${this.hasStudio ? "Model Studio" : "Switch model"}</span>${curModelLabel ? `<span class="am-sub">${esc(curModelLabel)}</span>` : ""}</button>
-          <button class="am-i" type="button" role="menuitem" data-go="menu-devices">Add a device</button>
+          <button class="am-i" type="button" role="menuitem" data-go="menu-devices">Devices</button>
           <div class="am-sep" role="separator"></div>
           <button class="am-i am-out" type="button" role="menuitem" data-go="menu-signout">Sign out</button>
         </div></div>`);
@@ -1613,13 +1597,13 @@ export class Island {
     items[next]?.focus();
   }
 
-  /** Settings, scrolled to Add a device. */
-  addDevice(): void {
+  /** The account shortcut follows the same navigation as Settings → Devices. */
+  #showDevices(): void {
     setTimeout(() => {
       this.openPreferences();
-      const add = this.settings.querySelector<HTMLElement>('#s-devs [data-press="pair"]');
-      (add ?? this.settings.querySelector("#s-devs"))?.scrollIntoView({ block: "nearest" });
-      add?.focus();
+      const tab = this.settings.querySelector<HTMLButtonElement>('[data-sec="devices"]')!;
+      tab.click();
+      tab.focus({ preventScroll: true });
     });
   }
 
@@ -1657,80 +1641,6 @@ export class Island {
         download.setAttribute("aria-label", download.title);
       }).catch(() => {});
     }
-  }
-
-  #enrollment?: LetNote;
-  #enrollmentTimer?: ReturnType<typeof setTimeout>;
-
-  #clearEnrollment(): void {
-    this.#enrollment?.token.fill(0);
-    this.#enrollment = undefined;
-    clearTimeout(this.#enrollmentTimer);
-    this.settings.querySelector("#s-enrollment-card")?.replaceChildren();
-    const input = this.settings.querySelector<HTMLInputElement>("#s-enrollment");
-    if (input) input.value = "";
-  }
-
-  async reviewLetNote(text: string): Promise<void> {
-    this.openPreferences();
-    this.#clearEnrollment();
-    const status = $("s-enrollment-status"), card = $("s-enrollment-card");
-    status.textContent = "";
-    let note: LetNote;
-    try {
-      note = decodeLetNote(text, this.#act.doorNow());
-    } catch {
-      status.textContent = "Paste a complete enrollment note that has not expired.";
-      return;
-    } finally {
-      text = "";
-    }
-    this.#enrollment = note;
-    const pub = { sign: b64Bytes(note.public.sign), agree: b64Bytes(note.public.agree) };
-    if (!checkPublic(pub) || note.target !== this.#act.letTarget()) {
-      this.#clearEnrollment();
-      status.textContent = "This note does not match the connected workspace or has an invalid device key.";
-      return;
-    }
-    const [fp, safety] = await Promise.all([fingerprint(pub), fpOf(pub).then(safetyCode)]);
-    if (this.#enrollment !== note) return;
-    const cancel = () => {
-      this.#clearEnrollment();
-      this.settings.querySelector<HTMLInputElement>("#s-enrollment")?.focus();
-    };
-    const label = note.label.replace(new RegExp(UNSEEN.source, "gu"), " ");
-    html(card, `<div class="dev-sure"><strong dir="auto">Pair ${esc(label)}?</strong>
-      <span>Approve only if this safety code matches the one on the new device.</span>
-      <dl class="s-check"><dt>Safety code</dt><dd>${esc(safety)}</dd><dt>Fingerprint</dt><dd>${esc(fp)}</dd>
-        <dt>Target</dt><dd><code class="let-target">${esc(note.target)}</code></dd></dl>
-      <div class="ask-b"><button class="cbtn solid" type="button" data-approve>Approve</button><button class="cbtn ghost" type="button" data-cancel>Cancel</button></div></div>`);
-    const expire = () => {
-      this.#clearEnrollment();
-      status.textContent = "This enrollment note expired. Ask the new device for a fresh note.";
-    };
-    this.#enrollmentTimer = setTimeout(expire, Math.min(note.expires - this.#act.doorNow(), 2_147_483_647));
-    const approve = card.querySelector<HTMLElement>("[data-approve]")!;
-    onPress(approve, `let:${b64Bytes(note.requestId)}`, {
-      still: () => this.#enrollment === note && !this.settings.hidden && this.#act.letTarget() === note.target && note.expires > this.#act.doorNow(),
-      stale: () => {
-        this.#clearEnrollment();
-        status.textContent = "The workspace or note changed. Paste the enrollment note again.";
-      },
-      act: (p) => {
-        let text = encodeLetNote(note);
-        this.#clearEnrollment();
-        status.textContent = "Sending approval…";
-        const submitted = this.#act.submitLetNote(p, text);
-        text = "";
-        void submitted.then(
-          () => { status.textContent = "Approval sent."; },
-          (e) => { status.textContent = this.#act.explain(e, true); },
-        );
-      },
-    });
-    card.querySelector("[data-cancel]")!.addEventListener("click", cancel);
-    card.scrollIntoView({ block: "nearest" });
-    approve.focus({ preventScroll: true });
   }
 
   /** Keep section links and the continuous scroll view in step, including when the last few sections fit together. */
@@ -1787,10 +1697,7 @@ export class Island {
         <section class="s-sec s-profile" data-s="cora"><h3 class="s-h" data-agent-name>${esc(S.name)}</h3><div class="s-group">
           <div class="s-line"><label class="s-k" for="agent-name">Name</label><input class="s-in s-inline" id="agent-name" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(S.name)}"></div>
           <div class="s-line s-top"><span class="s-k">Model</span><div id="s-model"></div></div></div></section>
-        <section class="s-sec" data-s="devices"><h3 class="s-h s-title">Devices</h3><div id="s-devs"><div class="s-group" id="s-device-rows"></div>
-          <div class="pairing s-group s-pad"><label class="s-title" for="s-enrollment">Add a device</label>
-          <form class="g-paste" id="s-enrollment-form"><input class="s-in" id="s-enrollment" type="password" placeholder="Paste the new device’s enrollment note" autocomplete="off" spellcheck="false"><button class="cbtn" type="submit">Review</button></form>
-          <div id="s-enrollment-card"></div><small class="said" id="s-enrollment-status" role="status"></small></div></div></section>
+        ${devicesSection(this.#act.workspaceAddress(), S.name)}
         <section class="s-sec" data-s="secrets"><h3 class="s-h s-title">Secrets</h3><div class="s-group" id="s-secrets"></div></section>
         <section class="s-sec s-themes" data-s="look"><h3 class="s-h s-title">Appearance</h3>
           <div class="swatches" role="group" aria-label="Theme">
@@ -1811,21 +1718,18 @@ export class Island {
           </div>
           <a class="s-link place-credits" href="places/credits.html" target="_blank" rel="noopener noreferrer">Scene credits</a>
         </section>
-        <section class="s-sec" data-s="browser"><h3 class="s-h s-title">This browser</h3><div class="s-group">${
-        // (browser use is the extension's: the served page says where it is had; the extension's page, where it is had for
-        // another browser, and holds the field where a pairing link is pasted)
-        !EXTENSION
-          ? `<p class="s-note">With the Io extension, you can let <span data-agent-name>${esc(S.name)}</span> use your open tabs and signed-in accounts in this browser. <a class="s-link" href="/extension/" target="_blank" rel="noopener">Add the extension</a></p>`
-          : `<p class="s-note">When you allow access, <span data-agent-name>${esc(S.name)}</span> can use your open tabs and signed-in accounts in this browser.${
-            DOMAIN ? ` <a class="s-link" href="https://${esc(GUIDE_DOMAIN)}/extension/" target="_blank" rel="noopener">Add the extension to another browser</a>` : ""
-          }</p>
-        <form class="g-paste s-pad" id="s-paste"><input class="s-in" id="s-link" placeholder="Paste a pairing link" aria-label="A pairing link" autocomplete="off" spellcheck="false"><button class="cbtn" type="submit">Open</button></form>
-        <div><p class="s-note s-fine" id="s-own">${esc(OWN_PAGE.paste)}</p><small class="said" id="s-said"></small></div>`
-      }</div></section>
+        <section class="s-sec" data-s="browser"><h3 class="s-h s-title">This browser</h3><div class="s-group"><p class="s-note">${
+        EXTENSION
+          ? `With your permission, <span data-agent-name>${esc(S.name)}</span> can use your open tabs and signed-in accounts.`
+          : `With the Io extension, you can let <span data-agent-name>${esc(S.name)}</span> use your open tabs and signed-in accounts in this browser. <a class="s-link" href="/extension/" target="_blank" rel="noopener">Add the extension</a>`
+      }</p></div></section>
         <section class="s-sec" data-s="account"><h3 class="s-h s-title">Account</h3><div class="s-group"><div class="s-line"><span class="s-k">Workspace</span><span id="s-where"></span></div><div class="s-out" id="s-out"></div></div></section>
         </div></div></div></div>`);
       syncAppearance();
       this.#sections();
+      // Firefox applies user-select: all on drag, but a click should also select the complete address.
+      const address = this.settings.querySelector("#s-address");
+      address?.addEventListener("click", () => getSelection()?.selectAllChildren(address));
       const name = $<HTMLInputElement>("agent-name");
       // A touch keyboard would cover half the sheet before a section had been chosen.
       const start = matchMedia("(max-width: 690px), (pointer: coarse)").matches
@@ -1851,11 +1755,7 @@ export class Island {
     this.#revealConfirmation();
   }
 
-  /**
-   * Your devices, who waits to be let in, and the link for a new one: the part of the settings that changes by
-   * itself. Drawn again in place: the rest of the panel (where the person may be typing) is not touched, and the
-   * place, the focus and what was typed here stay.
-   */
+  /** Refresh just the device rows, leaving the workspace address and the rest of Settings undisturbed. */
   drawDevices(): void {
     const host = this.settings.querySelector<HTMLElement>("#s-device-rows");
     if (!host || this.settings.hidden || this.#underPress("devices", () => this.drawDevices())) return;
@@ -1882,12 +1782,12 @@ export class Island {
         r.alone.length ? `${esc(all(r.alone))} will keep access.` : "",
         r.self ? "This browser will keep its access." : "",
         r.guests.length || r.visits.length ? `Invitations and visits for ${esc(all([...r.guests, ...r.visits]))} will end.` : "",
-        r.left === 0 ? "This will disconnect every device. You’ll need access to the computer running Io to pair a browser again." : "",
+        r.left === 0 ? "This will disconnect every device. To reconnect, run <code>~/.io/bin/io pair</code> on the computer running Io and choose <strong>Recover a workspace</strong> in the browser." : "",
       ].filter(Boolean).join(" ");
       return sure(d.id, `${d.me ? "Sign out of this browser?" : `Remove ${esc(d.name)}?`} ${also}`, d.me ? "Sign out" : "Remove", d.me ? "Stay" : "Keep it", true, (p) => a.remove(p, d.id));
     };
     const rows: HTMLElement[] = [], add = (k: string, row: HTMLElement) => (row.dataset.k = k, rows.push(row), row);
-    if (!live) rows.push(el(`<p class="s-off">You can add or remove devices when Io reconnects.</p>`));
+    if (!live) rows.push(el(`<p class="s-off">You can remove devices when Io reconnects.</p>`));
     const devices = a.devices(), me = devices.find((d) => d.me);
     for (const d of devices) {
       const open = this.#det.has(`dev:${d.id}`);
@@ -1895,7 +1795,7 @@ export class Island {
       const row = el(`<div class="dev-row"><div class="dev">${kind}<button class="dn" type="button" data-det="dev:${esc(d.id)}" aria-expanded="${open}" title="Device details"><span>${esc(d.name)}</span> <em>${d.me ? "This browser" : esc(d.from)}</em></button>
         <button class="s-link" type="button" data-press="remove"${off}${this.#busy.has(d.id) ? " disabled" : ""} aria-label="${d.me ? "Sign out of this browser" : `Remove ${esc(d.name)}`}">${d.me ? "Sign out" : "Remove"}</button>
         <small class="s-d" data-detof="dev:${esc(d.id)}"${open ? "" : " hidden"}>Code <span class="fp">${esc(d.fp)}</span>${d.me ? `<br>${esc(d.from)}` : ""}${
-        d.me && a.promised() === false ? "<br>Clearing site data may delete this browser’s Io key. To pair it again, create a link in another connected browser." : ""
+        d.me && a.promised() === false ? "<br>Clearing site data may delete this browser’s Io key. You can reconnect from the computer running Io." : ""
       }</small></div>${note(d.id)}</div>`);
       onPress(row.querySelector<HTMLElement>('[data-press="remove"]')!, `remove:${d.id}:${drawn}`, { still, stale: again, act: () => (this.#notes.delete(d.id), this.#confirmRemoval(d.id, again)) });
       const q = this.#sure === d.id ? leaving(d) : undefined;
@@ -1905,7 +1805,7 @@ export class Island {
     const check = a.numbers();
     if (check) {
       // (after a setup by a note: the installer's six numbers, typed here, or that they were)
-      const row = el(`<div class="dev-row">${check === "checked" ? `<small class="s-d">Computer verified with six numbers.</small>` : this.#numbers ? "" : `<button class="s-link" type="button">Check the six numbers from setup</button>`}</div>`);
+      const row = el(`<div class="dev-row">${check === "checked" ? `<small class="s-d">Computer verified during setup.</small>` : this.#numbers ? "" : `<button class="s-link" type="button">Check the six numbers from setup</button>`}</div>`);
       row.querySelector("button")?.addEventListener("click", () => {
         drawNumbers(this.#numbers = el(`<div class="lend"></div>`), { check: (t) => a.checkNumbers(t), leave: (p) => a.forget(p) });
         again();
@@ -1915,15 +1815,6 @@ export class Island {
       add("numbers", row);
     }
     for (const name of a.unconfirmed()) rows.push(el(`<div class="dev-wait"><span class="pulse"></span><span>${esc(name)} was removed here. The computer running Io hasn’t confirmed the change yet.</span></div>`));
-    const opened = a.opened();
-    if (opened) {
-      rows.push(el(`<div class="pairing"><small>${EXTENSION ? "Paste this into Io on the new device" : "Open this on the new device"}, before ${hhmm(opened.until)}. Then copy the enrollment note from the new device and paste it below.</small><div class="plink"><input class="s-in" readonly aria-label="Pairing link" value="${esc(opened.link)}"><button class="gear" type="button" data-go="copy" aria-label="Copy the link">${ICON.copy}</button></div><small class="s-copy-status" role="status"></small></div>`));
-    } else {
-      const row = el(`<div class="dev-row"><button class="s-link s-add" type="button" data-press="pair"${off}${this.#busy.has("pair") ? " disabled" : ""}>${this.#busy.has("pair") ? "Creating link…" : "Create a pairing link"}</button>${note("pair")}</div>`);
-      // (a link that lets a device in is made by a press, as the yes to that device will be)
-      onPress(row.querySelector<HTMLElement>("button")!, "pair", { still: () => a.connected(), stale: again, act: (p) => void this.#do("pair", false, () => a.pair(p), again) });
-      add("pair", row);
-    }
     if (a.gone()) {
       const row = el(`<div class="dev-row"><button class="s-link" type="button" data-press="forget">Forget this connection on this browser</button>${note("forget")}</div>`);
       onPress(row.querySelector<HTMLElement>("button")!, "forget", { act: () => this.#confirmRemoval("forget", again) });
@@ -2319,14 +2210,7 @@ export class Island {
   /** Whether something in the open settings is half done: what a click beside them must not throw away. */
   #midForm(): boolean {
     const typed = [...this.settings.querySelectorAll<HTMLInputElement>("input:not([readonly]):not(#agent-name)")].some((i) => i.value.trim());
-    return !!(this.#modelForm || this.#sure || this.#enrollment || typed);
-  }
-
-  /** Something to tell the person about a link they pasted in the settings: said there, while they are open. */
-  says(text: string): boolean {
-    const at = this.settings.hidden ? null : this.settings.querySelector("#s-said");
-    if (at) at.textContent = text;
-    return !!at;
+    return !!(this.#modelForm || this.#sure || typed);
   }
 
   #click(e: MouseEvent): void {
@@ -2401,19 +2285,6 @@ export class Island {
       case "review":
         if (e.isTrusted) this.#review();
         return;
-      case "copy": {
-        const input = t.parentElement?.querySelector("input"), status = t.closest(".pairing")?.querySelector(".s-copy-status");
-        if (!input || !status) return;
-        const link = this.#act.opened()?.link;
-        if (!link || link !== input.value) return this.drawDevices();
-        const manual = () => {
-          if (!input.isConnected) return;
-          input.select();
-          status.textContent = "Copy the selected link manually.";
-        };
-        if (!navigator.clipboard) return manual();
-        return void navigator.clipboard.writeText(link).then(() => status.textContent = "Pairing link copied.", manual);
-      }
       case "screen":
         return this.screen();
       case "takeover":
@@ -2455,7 +2326,7 @@ export class Island {
         return this.switchModel();
       case "menu-devices":
         this.#acctMenu(false);
-        return this.addDevice();
+        return this.#showDevices();
       case "menu-signout":
         this.#acctMenu(false);
         return this.signOutPrompt();

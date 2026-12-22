@@ -245,7 +245,7 @@ Deno.test("Long and escaped messages stay under both the context and router limi
 });
 
 const page = {
-  scene: "great-wall",
+  scene: "landwasser",
   light: "day",
   tone: "night",
   colors: ["#854200", "#BE8158", "#27486D", "#0A365F", "#29384A", "#06110E"],
@@ -284,7 +284,7 @@ Deno.test("The origin validates public page details and gives the model the actu
         const { messages } = JSON.parse(String(init?.body));
         assert(messages.length === 2 && messages[1].content === "what hex codes");
         const brief = messages[0].content;
-        assert(brief.includes("day scene: Jinshanling") && brief.includes("night palette"));
+        assert(brief.includes("day scene: Landwasser Viaduct") && brief.includes("night palette"));
         assert(brief.includes(page.colors.join(", ")) && brief.includes("Palette.html"));
         return Promise.resolve(modelReply("Six swatches"));
       },
@@ -318,7 +318,7 @@ Deno.test({
     const cases = [
       ["Can I start without my own API key? Does Io have a native iPhone app?", /welcome|key/i, /iphone|mobile|ios/i],
       ["Do you keep what I send on this homepage?", /30 days|thirty days/i],
-      ["How do I pair my second computer?", /pairing link|pair this browser/i],
+      ["How do I connect another browser?", /io connect|connect this browser/i, /check number|six digits|six-digit/i],
       ["What's the capital of France?", /Paris/i],
       ["Is Io open source? Where is the code and what is the license?", /io-mono/i, /Apache.*2/i],
       [

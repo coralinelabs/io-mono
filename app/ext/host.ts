@@ -287,7 +287,7 @@ const graphShape = fields({
  */
 const FORMS: Record<Call, Is[]> = {
   wake: [flag],
-  offer: [text(4096)],
+  offer: [text(4096), maybe(text(32))],
   stay: [],
   go: [fields({ box: id, code: text(128), "name?": text(32) })], // the link the page showed its question for
   again: [],
@@ -386,7 +386,7 @@ function run(port: Port, call: Call, args: unknown[]): Promise<unknown> | unknow
     // what was shown is carried with the press, and must be what this background holds (§16, "What signs")
     case "go": {
       const s = session.stage, shown = args[1] as { box: string; code: string; name?: string };
-      if (s.at !== "asked" || s.link.box !== shown.box || s.link.code !== shown.code) throw new Changed();
+      if (s.at !== "asked" || s.link.box !== shown.box || s.link.code !== shown.code || s.name !== shown.name) throw new Changed();
       return session.go(args[0] as never, shown.name);
     }
     case "remove":

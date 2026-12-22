@@ -1,24 +1,24 @@
-// The gate: every screen of this browser that is not the conversation. Which one is up is a function of the stage the
-// session is at, and of nothing else: a gate goes when its cause does, because it is drawn from the cause. Before a
-// browser belongs to a box (a workspace, as it is called on screen): pick a name, the first way, or bring a pairing
-// link, the second. A link never does anything by itself: it is a question here, answered by a press (press.ts), and
-// staying is the plain button.
-// In the extension's page (target.ts) a link is pasted (one opened as the app's address is put to the person as the
-// same question, by the background), and where one is asked for, or this device's code is shown to be typed
-// elsewhere, the gate says that this is done only in the page Io's own button opened.
+// The address lookup proposes a workspace. Only an explicit press on its handoff
+// screen starts enrollment. Terminal recovery is a separate, first-browser path.
+import { b64, random } from "../../src/core/bytes.ts";
+import { pairLink } from "../../src/core/wire.ts";
+import { connectCard, stopCopy, waitingCard } from "./connect.ts";
 import { fingerprintOf } from "../../src/core/keys.ts";
 import { ICON } from "./icons.ts";
 import { NAME } from "../../src/core/setup.ts";
 import { $, html } from "./page.ts";
 import { onPress } from "./press.ts";
 import type { SessionLike as Session, Stage } from "./session.ts";
-import { availability, type Availability, handoff, recoveryNote } from "./setup.ts";
+import { availability, type Availability, existingWorkspace, handoff, recoveryNote } from "./setup.ts";
 import { addressOf, DOMAIN, EXTENSION, OWN_PAGE } from "./target.ts";
 import { esc } from "./text.ts";
 
-const PASTE = `<form class="g-paste" id="g-paste"><input class="s-in" id="g-link" aria-label="Pairing link" aria-describedby="g-said" placeholder="Paste a pairing link" autocapitalize="none" autocomplete="off" spellcheck="false" required><button class="cbtn solid" type="submit">Open</button></form>${
-  EXTENSION ? `<p class="g-hint g-own" id="g-own">${esc(OWN_PAGE.paste)}</p>` : ""
-}<p class="g-hint" id="g-said" role="status"></p>`;
+const PASTE = `<p>Paste the link from your recovery terminal. If the workspace has no devices, run <code>~/.io/bin/io pair</code> on the computer running Io to get a new link.</p>
+  <form class="g-paste" id="g-paste"><input class="s-in" id="g-link" type="password" aria-label="Recovery pairing link"
+  aria-describedby="${EXTENSION ? "g-own " : ""}g-said" placeholder="Paste the link from Terminal" autocapitalize="none" autocomplete="off" spellcheck="false" required>
+  <button class="cbtn solid" type="submit">Review link</button></form>
+  ${EXTENSION ? `<p class="g-hint g-own" id="g-own">${esc(OWN_PAGE.paste)}</p>` : ""}
+  <p class="g-hint" id="g-said" role="status"></p>`;
 const RELOAD = `<div class="g-actions"><button class="cbtn solid" type="button" id="g-reload">Reload</button></div>`;
 const host = (relay: string) => relay.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 /** What a screen keeps one press away: the why, the codes, the addresses (`inner` is markup, escaped by its maker). */
@@ -41,6 +41,22 @@ export function gateSays(text: string): boolean {
  */
 let picked = "";
 
+let joining: Extract<Stage, { at: "joining" }> | undefined;
+let reconnect: string | undefined;
+const joinStatus = (waiting: boolean) => waiting ? "Waiting for approval" : "Connecting to your workspace…";
+const lowercase = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
+
+/** Accept a bare name or the complete address shown in Devices. Never strip an unrelated domain or path. */
+export function pastedName(raw: string, domain: string): string | undefined {
+  const value = lowercase(raw.trim());
+  if (/^[a-z0-9-]{1,32}$/.test(value)) return value;
+  const address = value.replace(/^https:\/\//, "").replace(/\/$/, "");
+  const dot = address.indexOf(".");
+  if (!domain || dot < 1 || address.slice(dot + 1) !== domain) return;
+  const name = address.slice(0, dot);
+  return NAME.test(name) ? name : undefined;
+}
+
 /** Which rule a name breaks, in words: the first it breaks (what cannot be typed into the field at all is not among them). */
 function broken(name: string): string {
   return name.length < 3 ? "A name has at least 3 characters."
@@ -52,14 +68,35 @@ function broken(name: string): string {
 
 /** Draws the gate for `s` (or takes it down). `wanted`: a name the page's address brought (the homepage's claim bar). */
 export function gate(s: Stage, session: Session, wanted = ""): void {
+  if (s.at !== "connecting") stopCopy();
+  // A reconnect must not clear a recovery note selection while it is being copied.
+  if (s.at === "joining" && joining && joining.note === s.note && joining.fp === s.fp && joining.safety === s.safety) {
+    $("g-join-status").textContent = joinStatus(s.waiting);
+    joining = s;
+    return;
+  }
+  joining = s.at === "joining" ? s : undefined;
   const g = $("gate"), up = s.at !== "member" && s.at !== "loading";
   g.hidden = !up;
   $("app").classList.toggle("gated", up);
   if (s.at !== "claiming") picked = "";
+  if (s.at === "member" || s.at === "removed" || s.at === "claiming") reconnect = undefined;
   if (!up) return html(g, "");
   g.scrollTop = 0;
   g.setAttribute("role", "main");
-  if (s.at === "none") return welcome(g, session, wanted);
+  if (s.at === "none") {
+    const name = reconnect;
+    reconnect = undefined;
+    return welcome(g, session, name ?? wanted, name !== undefined);
+  }
+  if (s.at === "asked" && s.does === "join" && s.name !== undefined) {
+    reconnect = s.name;
+    return connectCard(g, session, s, s.name);
+  }
+  if (s.at === "connecting") {
+    reconnect = s.name;
+    return waitingCard(g, session, s);
+  }
   if (s.at === "claiming") {
     if (NAME.test(wanted) && wanted !== s.pending.name) picked = wanted;
     return handoffScreen(g, session, s);
@@ -74,9 +111,8 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
     const a = `<button class="cbtn${stayFirst ? "" : " solid"}" type="button" id="g-join">${go}</button>`, b = `<button class="cbtn${stayFirst ? " solid" : ""}" type="button" id="g-stay">${stay}</button>`;
     return `<div class="g-actions">${stayFirst ? b + a : a + b}</div>`;
   };
-  const back = `To reconnect, ${EXTENSION ? "paste" : "open"} a pairing link from a browser already connected to Io.`;
   const body = s.at === "cannot" ? `<h1>Io can't open its data in this browser</h1><p>Nothing was changed. Reload to try again.</p>${details(`<p class="g-why">${esc(s.why)}</p>`)}${RELOAD}`
-    : s.at === "asked" && s.does === "join" ? `<h1>Join this workspace?</h1><p>Continue only if you created this pairing link on one of your own devices.</p><p class="g-meta">Workspace ${mark}</p>${ask("Join", "Not now")}`
+    : s.at === "asked" && s.does === "join" ? `<h1>Connect the first browser?</h1><p>Continue only if you copied this link from your own terminal. You’ll approve access there.</p><p class="g-meta">Workspace ${mark}</p>${ask("Continue", "Not now")}`
     : s.at === "asked" && s.does === "again" ? `<h1>Join your workspace again?</h1><p>Continue only if you restored or reinstalled Io yourself.</p>${
       details(`<p class="g-small">This browser stopped because the workspace history changed. Joining again gives this browser a new key and loads the current history.</p>`)
     }${ask("Join again", "Not now", true)}`
@@ -88,17 +124,24 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
     : s.at === "asked" ? `<h1>A link for another workspace</h1><p>This browser will leave its current workspace. Continue only if you used your recovery key to move your Io address to another computer.</p><p class="g-meta">Current workspace ${
       now || "a workspace"
     }${named}<br>New workspace ${mark}</p>${ask("Move this browser", "Stay", true)}`
-    : s.at === "joining" ? `<h1>Approve this browser</h1><p>Copy the enrollment note to a connected browser. In <strong>Settings</strong>, open <strong>Devices</strong>, paste it under <strong>Add a device</strong> and select <strong>Review</strong>. Approve only if the safety codes match.</p>
+    : s.at === "joining" ? `<h1>Finish recovery in Terminal</h1><p>Paste the private enrollment note into the terminal that gave you the link. Press Enter to approve this browser.</p>
       <div class="g-actions"><button class="cbtn solid" type="button" id="g-copy-enrollment">${ICON.copy}Copy enrollment note</button><button class="cbtn" type="button" id="g-back">Stop</button></div>
       <details class="g-peek"><summary>View private enrollment note</summary>
         <textarea class="s-in" aria-label="Private enrollment note" id="g-enrollment" readonly rows="3" spellcheck="false"></textarea></details>
-      <dl class="g-codes"><dt>Fingerprint</dt><dd>${esc(s.fp)}</dd><dt>Safety code</dt><dd>${esc(s.safety)}</dd></dl>
-      ${EXTENSION ? `<p class="g-hint g-own">${esc(OWN_PAGE.code)}</p>` : ""}
-      <details class="g-peek"><summary>First browser after recovery?</summary><p>Paste the enrollment note into the terminal that gave you the pairing link. If you closed it, run <code>~/.io/bin/io pair</code> again on the computer running Io.</p></details>
-      <p class="g-wait"><span class="pulse"></span>${s.waiting ? "Waiting for approval" : "Connecting to your workspace…"}</p><p class="g-hint" id="g-said" role="status"></p>`
-    : s.at === "failed" ? `<h1>Couldn't join</h1><p>${esc(s.why)}</p><div class="g-actions"><button class="cbtn solid" type="button" id="g-again">Try again</button><button class="cbtn" type="button" id="g-back">Back</button></div>`
-    : s.at === "removed" ? `<h1>Signed out</h1><p>${s.own ? back : s.cleared ? `This browser's data for Io was cleared, or it signed out in another tab. ${back}` : `This browser was removed from your workspace. ${back}`}</p>${PASTE}`
-    : s.at === "parted" ? `<h1>Your workspace changed</h1><p>The workspace history differs from what this browser last saw. Io stopped to protect your data. Pair this browser again only if you restored or reinstalled Io yourself.</p>${details(`<p class="g-why">${esc(s.why)}</p>`)}${PASTE}`
+      <details class="g-peek"><summary>Browser identity</summary>
+        <dl class="g-codes"><dt>Safety code</dt><dd>${esc(s.safety)}</dd><dt>Fingerprint</dt><dd>${esc(s.fp)}</dd></dl>
+        ${EXTENSION ? `<p class="g-hint g-own">${esc(OWN_PAGE.code)}</p>` : ""}</details>
+      <p class="g-wait" role="status"><span class="pulse"></span><span id="g-join-status">${joinStatus(s.waiting)}</span></p><p class="g-hint" id="g-said" role="status"></p>`
+    : s.at === "failed" && s.expired ? `<h1>Connection request expired</h1><p role="status">${esc(s.why)}</p>
+      <div class="g-actions"><button class="cbtn solid" type="button" id="g-back">Start over</button>${
+        s.expired === "ended" ? '<button class="cbtn" type="button" id="g-again">Check connection</button>' : ""
+      }</div>`
+    : s.at === "failed" ? `<h1>Couldn’t connect</h1><p>${esc(s.why)}</p><div class="g-actions"><button class="cbtn solid" type="button" id="g-again">Try again</button><button class="cbtn" type="button" id="g-back">Back</button></div>`
+    : s.at === "removed" ? `<h1>Signed out</h1>${
+        s.own ? "" : s.cleared ? "<p>This browser’s Io data was cleared, or you signed out in another tab.</p>" : "<p>This browser was removed from your workspace.</p>"
+      }<div class="g-actions"><button class="cbtn solid" type="button" id="g-again">Connect this browser</button></div>`
+    : s.at === "parted" ? `<h1>Your workspace changed</h1><p>The history differs from what this browser last saw. Io stopped to protect your data. Only reconnect if you restored or reinstalled Io yourself.</p>${details(`<p class="g-why">${esc(s.why)}</p>`)}
+      <details class="g-peek"><summary>Recover a workspace</summary>${PASTE}</details>`
     // (a reload fetches the served page anew; the extension's page is the package's, and is as new as the extension)
     : s.at === "update" && s.newer && EXTENSION ? `<h1>Io in this browser is out of date</h1><p>Update the extension, then reload.</p>${RELOAD}`
     : s.at === "update" && s.newer ? `<h1>This page is out of date</h1><p>Reload to get the latest version.</p>${RELOAD}`
@@ -120,7 +163,10 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
   g.querySelector("#g-reload")?.addEventListener("click", () => location.reload());
   g.querySelector("#g-stay")?.addEventListener("click", () => session.stay());
   g.querySelector("#g-back")?.addEventListener("click", () => void session.back());
-  g.querySelector("#g-again")?.addEventListener("click", () => session.again());
+  g.querySelector("#g-again")?.addEventListener("click", () => {
+    if (s.at === "removed") reconnect = "";
+    session.again();
+  });
   // (the control is this question's own: another link is another control, at rest anew before it counts)
   const go = g.querySelector<HTMLElement>("#g-join");
   if (go && s.at === "asked") onPress(go, `go:${s.does}:${s.link.box}:${s.link.code}`, { still: () => session.stage === s, act: (p) => void session.go(p) });
@@ -128,7 +174,10 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
 
 function wirePaste(g: HTMLElement, session: Session): void {
   const input = g.querySelector<HTMLInputElement>("#g-link");
-  input?.addEventListener("input", () => { $("g-said").textContent = ""; });
+  input?.addEventListener("input", () => {
+    input.removeAttribute("aria-invalid");
+    $("g-said").textContent = "";
+  });
   input?.closest("details")?.addEventListener("toggle", () => {
     if (input.closest("details")?.open && !matchMedia("(pointer: coarse)").matches) input.focus();
   });
@@ -181,40 +230,42 @@ function copyButton(id: string, value: string, copied: () => void, blocked: () =
 /** What the name's field says at rest, and of an emptied field. */
 const RESTING = "Lowercase letters, numbers and hyphens.";
 
-function welcome(g: HTMLElement, session: Session, wanted: string): void {
-  // (a name brought from the homepage, where the person picked it, is looked up at once: it arrives checked, and the
-  // one press here goes on with it. Nothing else is done with it before that press)
-  const brought = !!wanted && NAME.test(wanted);
-  html(g, `<div class="g-card">${brand(1)}<h1>Your Io address</h1>
-    <p id="g-intro">Choose a name for your Io address. After setup, you can connect other browsers.</p>
-    <form class="g-claim" id="g-claim"><label class="g-name"><input class="s-in" id="g-name" aria-label="Name for your Io address" aria-describedby="g-domain g-hint" placeholder="you" maxlength="32"
-      autocomplete="off" autocapitalize="none" spellcheck="false"><span id="g-domain">${esc(DOMAIN && `.${DOMAIN}`)}</span></label>
-      <p class="g-hint" id="g-hint" role="status">${RESTING}</p>
-      <button class="cbtn solid lg" type="submit" id="g-go">${brought ? "Continue" : "Claim"}</button></form>
-
-    <details class="g-alt"><summary>Already have Io? Pair this browser</summary><p>${
-    EXTENSION ? "In a connected browser, open Settings, then Devices. Choose <strong>Create a pairing link</strong> and paste it here." : "In a connected browser, open Settings, then Devices. Choose <strong>Create a pairing link</strong>. Open the link in this browser or paste it here."
-  }</p>${PASTE}</details></div>`);
-  wirePaste(g, session);
+function welcome(g: HTMLElement, session: Session, wanted: string, connect = false, claimError?: string): void {
+  const brought = NAME.test(wanted);
+  html(g, `<div class="g-card">${brand(connect ? 0 : 1)}<h1>${connect ? "Connect this browser" : "Your Io address"}</h1>
+    <p id="g-intro">${connect ? "Enter your workspace address. You’ll approve access on the computer running Io." : "Choose a name for your new workspace."}</p>
+    <form class="g-claim" id="g-claim"><label class="g-name"><input class="s-in" id="g-name" aria-label="${connect ? "Workspace address" : "Name for your Io address"}" aria-describedby="g-domain g-hint" placeholder="you"
+      autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><span id="g-domain">${esc(DOMAIN && `.${DOMAIN}`)}</span></label>
+      <p class="g-hint" id="g-hint" role="status">${connect ? "Use the name or the full address from Devices." : RESTING}</p>
+      <button class="cbtn solid lg" type="submit" id="g-go">${connect || brought ? "Continue" : "Claim"}</button></form>
+    <div class="g-foot g-routes">
+      <button class="s-link" id="g-connect" type="button">${connect ? "Choose a new address" : "Connect this browser"}</button>
+      <button class="s-link" id="g-recover" type="button">Recover a workspace</button>
+    </div></div>`);
   const input = $<HTMLInputElement>("g-name"), hint = $("g-hint"), go = $<HTMLButtonElement>("g-go");
   let asked = 0, timer = 0;
-  const alt = g.querySelector<HTMLDetailsElement>(".g-alt")!;
-  const form = $("g-claim");
-  // Pairing and claiming are separate routes. Keep a partly typed name when switching between them.
-  alt.addEventListener("toggle", () => {
-    form.hidden = alt.open;
-    $("g-intro").hidden = alt.open;
-    g.querySelector("h1")!.textContent = alt.open ? "Pair this browser" : "Your Io address";
-    g.querySelector<HTMLElement>(".g-steps")!.hidden = alt.open;
-    alt.querySelector("summary")!.textContent = alt.open ? "Choose a new address" : "Already have Io? Pair this browser";
-    if (!alt.open && !matchMedia("(pointer: coarse)").matches) input.focus({ preventScroll: true });
-  });
+  const form = $("g-claim"), routes = g.querySelector<HTMLElement>(".g-routes")!;
+  const resting = hint.textContent!;
+  let action: "claim" | "connect" | "retry" | undefined;
+  const switchRoute = $("g-connect");
+  switchRoute.onclick = () => {
+    clearTimeout(timer);
+    welcome(g, session, connect ? "" : input.value, !connect);
+  };
+  $("g-recover").onclick = () => {
+    clearTimeout(timer);
+    html(g, `<div class="g-card">${brand()}<h1>Recover a workspace</h1>${PASTE}
+      <div class="g-actions g-foot"><button class="s-link" type="button" id="g-return">Back</button></div></div>`);
+    wirePaste(g, session);
+    $("g-return").onclick = () => welcome(g, session, input.value, connect);
+    focusTitle(g);
+  };
   const words: Record<Exclude<Availability, "bad">, string> = {
     free: "Available.",
-    taken: "That address is taken.",
+    taken: "This address has a workspace.",
     busy: "Someone is setting up that address.",
     reserved: "That address isn't available.",
-    unknown: "Couldn't check availability. You can still try to claim this address.",
+    unknown: "Couldn’t check the address. Try again.",
   };
   /** What is said under the field, and how: an answer that is a yes, one that is a no, or (neither) a plain line. */
   const say = (text: string, ok?: boolean) => {
@@ -223,70 +274,106 @@ function welcome(g: HTMLElement, session: Session, wanted: string): void {
     if (ok === undefined) delete hint.dataset.ok;
     else hint.dataset.ok = String(ok);
   };
+  input.addEventListener("paste", (event) => {
+    if (input.readOnly) return;
+    // Pasting a complete address replaces any partial name already in the field.
+    const raw = event.clipboardData?.getData("text/plain") ?? "";
+    const name = raw.includes(".") && pastedName(raw, DOMAIN);
+    if (!name) return;
+    event.preventDefault();
+    input.value = name;
+    input.dispatchEvent(new Event("input"));
+  });
   input.addEventListener("input", () => {
-    const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9-]/g, "");
-    const val = clean(input.value);
-    if (val !== input.value) {
-      const cursor = clean(input.value.slice(0, input.selectionStart ?? input.value.length)).length;
-      input.value = val;
+    clearTimeout(timer);
+    const n = ++asked;
+    action = undefined;
+    switchRoute.hidden = false;
+    const text = lowercase(input.value);
+    const name = pastedName(text, DOMAIN) ?? text;
+    if (input.value !== name) {
+      const cursor = Math.min(name.length, input.selectionStart ?? name.length);
+      input.value = name;
       input.setSelectionRange(cursor, cursor);
     }
-    clearTimeout(timer);
-    const name = input.value, n = ++asked;
-    go.textContent = brought && name === wanted ? "Continue" : "Claim";
-    // (an emptied field is a fresh one: its resting line, in its resting colour, and a Claim that can be pressed)
-    if (!name) return void (say(RESTING), go.disabled = false);
-    go.disabled = !NAME.test(name);
-    say(go.disabled ? broken(name) : "Checking…");
+    go.textContent = connect || brought && name === wanted ? "Continue" : "Claim";
+    if (!name) return void (say(resting), go.disabled = false);
+    go.disabled = true;
+    if (!NAME.test(name)) {
+      say(/[^a-z0-9-]/.test(name) ? "Enter a name or a full Io address." : broken(name), name.length < 3 ? undefined : false);
+      return;
+    }
+    if (connect) {
+      action = "connect";
+      go.disabled = false;
+      return say(resting);
+    }
+    say("Checking…");
     timer = setTimeout(async () => {
+      if (!input.isConnected || n !== asked) return;
       const a = await availability(name);
-      if (n !== asked) return;
-      // (a name that is still being typed is told its rule plainly; one that breaks another rule is told as a no)
-      if (a === "bad") say(broken(name), name.length < 3 ? undefined : false);
-      else say(words[a], a === "unknown" ? undefined : a === "free");
-      go.disabled = a !== "free" && a !== "unknown";
+      if (!input.isConnected || n !== asked || name !== input.value) return;
+      if (a === "bad") return say(broken(name), false);
+      say(words[a], a === "taken" || a === "unknown" ? undefined : a === "free");
+      action = a === "taken" ? "connect" : a === "free" ? "claim" : a === "unknown" ? "retry" : undefined;
+      if (action === "connect") {
+        go.textContent = "Connect this browser";
+        switchRoute.hidden = true;
+      }
+      if (action === "retry") go.textContent = "Try again";
+      go.disabled = !action;
     }, 350);
   });
-  $("g-claim").addEventListener("submit", async (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (go.disabled || alt.open) return;
+    if (go.disabled || input.readOnly || session.stage.at !== "none") return;
     const name = input.value;
     if (!NAME.test(name)) {
       say(name ? broken(name) : "Enter a name to continue.", false);
       input.focus();
       return;
     }
-    ++asked;
+    if (!action) return;
+    if (action === "retry") return void input.dispatchEvent(new Event("input"));
+    const attempt = ++asked;
     clearTimeout(timer);
     input.readOnly = true;
-    alt.inert = true;
+    routes.inert = true;
     form.setAttribute("aria-busy", "true");
     go.disabled = true;
-    say("Claiming…");
+    const connecting = action === "connect";
+    say(connecting ? "Checking workspace…" : "Claiming…");
     try {
-      await session.claim(name);
+      if (!connecting) return await session.claim(name);
+      const { box, relay } = await existingWorkspace(name);
+      if (!input.isConnected || attempt !== asked || input.value !== name || session.stage.at !== "none") return;
+      session.offer(pairLink({ box, relay, code: b64(random(32)) }), name);
     } catch (err) {
-      // A refused claim can redraw this page. Show the attempted name on the current field, never on a later gate.
-      if (session.stage.at !== "none" || !document.getElementById("g-name")) return;
-      const current = $<HTMLInputElement>("g-name");
-      current.value = name;
-      current.readOnly = false;
-      current.setAttribute("aria-invalid", "true");
-      $("g-claim").removeAttribute("aria-busy");
-      g.querySelector<HTMLDetailsElement>(".g-alt")!.inert = false;
-      $("g-hint").textContent = (err as Error).message;
-      $("g-hint").dataset.ok = "false";
-      $<HTMLButtonElement>("g-go").disabled = false;
-      current.focus();
+      // A refused claim can redraw the welcome screen. Never overwrite a later lookup.
+      if (session.stage.at !== "none" || attempt !== asked) return;
+      if (!input.isConnected) {
+        const fresh = g.querySelector<HTMLInputElement>("#g-name");
+        if (connecting || !fresh || (fresh.value && fresh.value !== name)) return;
+        welcome(g, session, name, false, (err as Error).message);
+        return;
+      }
+      input.readOnly = false;
+      form.removeAttribute("aria-busy");
+      routes.inert = false;
+      go.disabled = false;
+      say((err as Error).message, false);
+      input.focus();
     }
   });
   if (matchMedia("(pointer: coarse)").matches) focusTitle(g);
   else input.focus();
-  // a name picked on the homepage comes in the page's own address, where anyone can put one: it fills the field and
-  // is looked up, as the homepage did, and nothing else is done with it (no claim, no key) until the person presses
   if (brought) {
     input.value = wanted;
-    input.dispatchEvent(new Event("input"));
+    if (claimError) {
+      action = "retry";
+      go.textContent = "Try again";
+      say(claimError, false);
+    } else input.dispatchEvent(new Event("input"));
   }
 }
 

@@ -30,6 +30,7 @@ for page in ("", "app", "download", "extension", "recover"):
     if page in ("app", "extension", "download"):
         require("Io Next" in text and "io-next-chrome.zip" in text, f"Missing preview handoff on {page}")
 install = (home / "extension/index.html").read_text()
+recover = (home / "recover/index.html").read_text()
 installer_file, package_file = root / ".host/install.sh", root / ".host/io.tgz"
 installer = hashlib.sha256(installer_file.read_bytes()).hexdigest()
 archive = hashlib.sha256(package_file.read_bytes()).hexdigest()
@@ -43,16 +44,19 @@ require("IO_SHA256=" + archive + " " in source, "Installer does not verify host 
 require(f'PACKAGE_URL="https://{preview}/host/io/$IO_SHA256.tgz?name=$NAME"' in source, "Unexpected host archive URL")
 require(f'[ "$RELAY" = "https://{domain}/relay" ]' in source, "Wrong workspace service")
 require(f"https://{preview}/host/install/{installer}.sh" in install, "Wrong computer update command")
-require(all(label in install for label in ('id="changes"', 'id="computer"', "Create a pairing link", "Copy enrollment note")), "Missing pairing or update instructions")
-require("io pair" in source and "io connect" not in source, "Unexpected installer commands")
-require(f"https://{preview}/host/install/{installer}.sh" in (home / "recover/index.html").read_text(), "Wrong recovery command")
+require(all(label in install for label in ('id="changes"', 'id="computer"', "Connect this browser", "io connect")), "Missing browser handoff or update instructions")
+require("Create a pairing link" not in install, "Obsolete pairing instructions")
+require("io pair" in source and "io connect" in source and "pair | connect |" in source, "Missing installer commands")
+require(f"https://{preview}/host/install/{installer}.sh" in recover and "io pair" in recover, "Wrong recovery instructions")
 with tarfile.open(package_file) as host:
     require(host.getmember("./src/inside/io-subagent").mode & 0o100, "Worker command is not executable")
-    require(not any(path.endswith(("/connect.ts", "/connect_cli.ts", "/owner_enrollment.ts")) for path in host.getnames()), "Unexpected enrollment code")
-    for module in ("src/core/log.ts", "src/core/client.ts",
+    modules = set(host.getnames())
+    for module in ("src/core/log.ts", "src/core/client.ts", "src/core/setup.ts",
+                   "src/core/connect.ts", "src/core/owner_enrollment.ts", "src/connect_cli.ts", "src/door/socket.ts",
                    "src/core/studio.ts", "src/exec/studio.ts", "src/box/delegate.ts", "src/exec/tasks.ts", "src/net/gateway.ts",
                    "src/inside/agent.ts", "src/inside/io-subagent", "src/inside/sub-mcp.ts", "src/inside/guest.ts", "harness/dsh-acp.sh", "harness/agents/managed.sh",
                    "src/box/box.ts", "src/exec/door.ts", "src/exec/sudo.ts", "src/exec/authority.ts", "src/main.ts", "demo/box.sh"):
+        require("./" + module in modules, "Missing host module " + module)
         require(host.extractfile("./" + module).read() == (root.parent.parent / module).read_bytes(), "Stale host module " + module)
 print("Host", installer, archive)
 for browser in ("chrome", "firefox"):
@@ -62,7 +66,7 @@ for browser in ("chrome", "firefox"):
     with ZipFile(file) as package:
         require(package.testzip() is None, f"Corrupted {browser} package")
         manifest = json.loads(package.read("manifest.json"))
-        require(manifest["name"] == "Io Next" and manifest["version"] in install, "Mismatched preview identity")
+        require(manifest["name"] == "Io Next" and f"Io Next {manifest['version']}" in install, "Mismatched preview identity")
         require(manifest["content_scripts"][0]["matches"] == [f"https://{preview}/open*"], "Conflicting opener")
         require("127.0.0.1" not in manifest["content_security_policy"]["extension_pages"], "Found a test package")
         for name in ("app", "menu", "panel"):
@@ -73,12 +77,14 @@ for browser in ("chrome", "firefox"):
         for name in ("app", "background", "side"):
             require(b"var __IO_NEXT__=true;" in package.read(f"{name}.js"), f"Wrong client flag in {name}")
         app = package.read("app.js").decode()
-        require("Model Studio" in app and "Model Studio" in install and b"activateGraph" in package.read("background.js"), "Missing Model Studio")
+        background = package.read("background.js").decode()
+        require("Model Studio" in app and "Model Studio" in install and "activateGraph" in background, "Missing Model Studio")
         require(installer in app and f"https://{domain}/relay" in app, "Wrong installer or relay")
-        require("Create a pairing link" in app and "Copy enrollment note" in app, "Missing original device pairing")
-        scripts = app + package.read("background.js").decode() + package.read("app.css").decode()
-        require(not any(marker in scripts for marker in ("io-connect1.", "io connect <<", "#quote-selection", ".quick-look",
-                                                          "#search-results", ".outbox .turn", ".file-failure")), "Withdrawn preview UI in package")
+        require("Connect this browser" in app and "io connect <<" in app and "io-connect1." in background,
+                f"Missing browser handoff in {browser} package")
+        scripts = app + background + package.read("side.js").decode() + package.read("app.css").decode()
+        for marker in ("Create a pairing link", "#quote-selection", ".quick-look", "#search-results", ".outbox .turn", ".file-failure"):
+            require(marker not in scripts, f"Withdrawn preview UI in {browser} package: {marker}")
         require("LICENSE" in package.namelist() and "licenses/webpqc-hqc.txt" in package.namelist(), "Missing notices")
         print(browser, manifest["version"], digest)
 print("Preview checked", preview)

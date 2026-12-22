@@ -704,7 +704,6 @@ select.s-in{font:inherit;color-scheme:dark}
 @keyframes hint{from{opacity:0;margin-bottom:-3px}}
 
 .s-d[hidden]{display:none}
-.s-fine{font-size:11.5px}
 .s-note.s-warn{color:var(--t2)}
 .s-note.s-warn .s-link{padding:0 0 0 4px;font-size:12px}
 .s-title{margin:0;font:500 12px/1.4 var(--sans);color:var(--t3)}
@@ -774,6 +773,8 @@ select.s-in{font:inherit;color-scheme:dark}
 .b.me .from{display:block;margin-bottom:3px;font-size:11.5px;color:inherit}
 /* (your own words are set as you typed them: every line break and indentation kept, each line in its own direction) */
 .b.me p{margin:0;white-space:pre-wrap;unicode-bidi:plaintext;tab-size:4}
+.b.me .browser-command{display:block;max-height:7.5em;overflow:auto;scrollbar-width:thin;white-space:pre-wrap;word-break:break-all;
+  padding:10px 12px;border-radius:12px;background:var(--well);font:400 12.5px/1.5 var(--mono)}
 .ask-r .pulse{display:inline-block;margin-right:8px;vertical-align:middle}
 .ask-r .tick{font-weight:600}
 /* the island: off line, a quiet line, settings with devices */
@@ -796,7 +797,6 @@ select.s-in{font:inherit;color-scheme:dark}
 .dev small{grid-column:2 / -1;padding-bottom:4px;font-size:11.5px;line-height:1.5;color:var(--t3);overflow-wrap:anywhere}
 .dev .fp{font-family:var(--mono);color:var(--t2)}
 .joining{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(242,196,107,.10);box-shadow:inset 0 0 0 1px rgba(242,196,107,.3);font-size:13px;color:var(--t2)}
-.pairing{display:grid;gap:6px}
 /* the model's line, and its small form once Change is pressed (SPEC §18) */
 .m-row{display:grid;gap:4px}
 .m-row > .m-line{display:flex;align-items:center;gap:10px;min-height:34px;font-size:14px;color:var(--t1)}
@@ -809,11 +809,6 @@ select.s-in{font:inherit;color-scheme:dark}
 .m-form{margin-top:6px}
 .m-form{display:grid;gap:8px}
 .m-form label{display:grid;gap:6px}
-.pairing small{font-size:12.5px;color:var(--t2)}
-.plink{display:flex;align-items:center;gap:6px}
-.plink .s-in{flex:1;min-width:0;font:400 12px/1 var(--sans)}
-.plink .gear{width:34px;height:34px;border:0;border-radius:50%;background:rgba(var(--neutral),.08);display:grid;place-items:center;color:var(--t2);flex:none}
-.plink .gear svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.4}
 /* windows: a yes that runs the next scripts without asking, for a while; sudo scripts carry a warm mark */
 .ask-h .badge{flex:none;height:22px;padding:0 9px;border-radius:11px;display:inline-flex;align-items:center;
   font:500 11.5px/1 var(--sans);color:var(--on-accent);background:var(--warn)}
@@ -882,7 +877,6 @@ textarea.sec{display:block;height:auto;min-height:38px;max-height:132px;padding:
 .ask-r.err{color:var(--t1)}
 .ask-r .s-link{margin-left:12px;padding:0;font-size:12.5px}
 .dev-row{display:grid;gap:4px}
-.dev-row .s-add{padding:6px 0 2px}
 /* the question before a removal; a removal the computer has not confirmed; what came of a press, said where it was */
 .dev-sure{display:grid;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(var(--neutral),.07);font-size:12.5px;line-height:1.45;color:var(--t2)}
 .dev-wait{display:flex;gap:9px;align-items:center;font-size:12px;line-height:1.4;color:var(--t2)}
@@ -1124,7 +1118,6 @@ html.side[data-view="panel"] body.side{min-width:0;min-height:100vh;background:v
 .ask-odd{color:var(--t2)}
 
 
-.let-target{overflow-wrap:anywhere}
 
 /* clickable workspace paths in chat, subtle reply copy, image chips, and drag-drop states */
 .path-link{padding:1px 6px;border:0;border-radius:7px;background:var(--fill);color:var(--acc);font:500 .93em/1.45 var(--sans);
@@ -1375,11 +1368,12 @@ html.side[data-view="panel"] body.side{min-width:0;min-height:100vh;background:v
 .s-sec + .s-sec{margin-top:25px}
 .s-sec.current:not(:first-child)>.s-h{color:var(--acc)}
 #s-where{font-size:15px}
+#s-address{user-select:all;overflow-wrap:anywhere;color:var(--t1);font-weight:500}
 .s-sec[data-s="account"] .s-line{grid-template-columns:max-content minmax(0,1fr)}
 .s-sec>.s-h{margin:0 4px 10px;font:550 12px/1.4 var(--sans);letter-spacing:.085em;text-transform:uppercase;color:var(--t2)}
 .s-group{background:var(--group);box-shadow:inset 0 0 0 1px var(--divider);border-radius:20px}
 .s-group:not(.s-pad) > * + :not([hidden]){border-top:1px solid var(--divider)}
-.s-group > :is(.s-line,.dev-row,.s-note,.dev-wait,.pairing,.s-off),.s-pad{padding:12px 18px}
+.s-group > :is(.s-line,.dev-row,.s-note,.dev-wait,.s-off),.s-pad{padding:12px 18px}
 .s-group > :is(.s-note,.dev-wait,.s-off){margin:0;padding-block:16px}
 .s-group > :is(.s-note,.s-off):empty,.s-out:empty{display:none}
 .s-group > .s-out{padding:5px 18px}
@@ -1390,7 +1384,7 @@ html.side[data-view="panel"] body.side{min-width:0;min-height:100vh;background:v
 #s-devs{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
 .settings .s-note,.settings .s-title:not(h3),.settings .dev small,.settings .said,.settings .s-off,.settings .dev-wait{font:400 13.5px/1.48 var(--sans)}
 .settings .s-note,.settings .s-title:not(h3),.settings .dev small{color:var(--t2)}
-.settings .s-note.s-warn,.settings .pairing .said{color:var(--warn)}
+.settings .s-note.s-warn{color:var(--warn)}
 .settings button:not(:disabled){transition:color .16s,background-color .16s,box-shadow .16s}
 .settings .s-link{font-weight:500;font-size:14px;color:var(--acc);text-decoration:none;line-height:1.38}
 .settings .s-link:is(:hover,:focus-visible):not(:disabled){text-decoration:underline;text-underline-offset:3px}
@@ -1469,7 +1463,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 #place-daily[aria-checked="true"] span{background:var(--acc);justify-content:flex-end}
 #place-daily[aria-checked="true"] span::before{background:var(--on-accent)}
 @media(max-width:360px){#place-daily{gap:5px;padding:0 5px;font-size:13px}.place-title{font-size:13px}}
-.settings .dev-row,.settings .pairing,.settings .dev-sure{grid-template-columns:minmax(0,1fr)}
+.settings .dev-row,.settings .dev-sure{grid-template-columns:minmax(0,1fr)}
 .settings .dev{min-height:36px;gap:0 10px}
 .settings .dev .dn{color:var(--t1);font:400 14.5px/1.4 var(--sans);white-space:normal;overflow-wrap:anywhere;display:block;min-height:36px}
 .settings .dev .dn>span::after{display:inline-block;vertical-align:middle;margin-left:9px}
@@ -1477,23 +1471,11 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 #s-device-rows .dev .dn em::first-letter{text-transform:uppercase}
 .settings .dev .dn em{display:block;margin-top:2px;color:var(--t2);font-size:13px}
 .settings .dev .dn:is(:hover,:focus-visible)>span{color:var(--acc)}
-.settings .dev-row:has(.s-add){padding-block:6px}
 .settings .dev-row .s-link{font-size:14px}
 .settings .dev .s-link{min-height:34px;color:var(--t2)}
 .settings .dev .s-link:hover{color:var(--danger)}
-.settings .dev-row .s-add{min-height:36px;padding:4px 0}
-.settings .dev-row .s-add::before{content:"+";display:inline-block;text-align:center;width:17px;font-size:18px;line-height:1;vertical-align:-1px;margin-right:10px}
-.settings .pairing{gap:9px}
-.settings .s-pad.pairing{padding-block:16px}
-.settings .pairing :is(#s-enrollment-card,small):empty{display:none}
-.settings .pairing .s-copy-status{color:var(--acc)}
-.settings .g-paste .cbtn{height:40px}
 .settings .dev-sure{padding:14px;border:1px solid var(--ring);background:var(--fill);font-size:13px;line-height:1.45;gap:10px}
 .settings .dev-sure strong{font:550 15px/1.4 var(--sans);color:var(--t1)}
-.settings .s-check{display:grid;gap:4px;margin:0}
-.settings .s-check dt{margin-top:4px;color:var(--t2);font-size:12px}
-.settings .s-check dd{font:450 13px/1.5 var(--mono);margin:0;color:var(--t1);overflow-wrap:anywhere}
-.settings .s-check dd:first-of-type{font-size:15px;color:var(--acc);text-wrap:balance}
 .settings .s-quiet{color:var(--t2);min-height:36px}
 .settings .s-quiet:hover{color:var(--danger)}
 @media (max-width:690px){
@@ -1506,7 +1488,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
   .s-nav{flex-direction:row;padding:4px 16px 9px;scrollbar-width:none;scroll-padding-inline:16px;mask-image:linear-gradient(to right,transparent,#000 16px,#000 calc(100% - 20px),transparent)}
   .s-nav button{min-height:39px;max-width:46vw;padding-inline:11px}
   .s-body{padding:6px 12px 16px}
-  .s-group > :is(.s-line,.dev-row,.s-note,.dev-wait,.pairing,.s-off),.s-pad{padding-inline:14px}
+  .s-group > :is(.s-line,.dev-row,.s-note,.dev-wait,.s-off),.s-pad{padding-inline:14px}
   .s-line{grid-template-columns:65px minmax(0,1fr);gap:8px}
   .settings .s-in,.settings .s-in.s-inline{font-size:16px}
   .settings .s-in.m-qsel{padding-inline:8px}
@@ -1534,9 +1516,9 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 }
 @media (max-width:345px){
   .modes svg{display:none}
-  .settings .m-quick,.settings .g-paste{flex-wrap:wrap}
-  .settings .m-quick>.s-in,.settings .g-paste>.s-in{flex-basis:100%}
-  .settings .m-quick .cbtn,.settings .g-paste .cbtn{margin-left:auto}
+  .settings .m-quick{flex-wrap:wrap}
+  .settings .m-quick>.s-in{flex-basis:100%}
+  .settings .m-quick .cbtn{margin-left:auto}
 }
 @media (max-height:430px){
   .settings{padding-block:4px}
@@ -1592,7 +1574,24 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 #g-domain{color:var(--t2);font-size:14px;max-width:64%;padding-block:6px}
 #g-go{margin-top:10px;width:100%}
 .g-claim[aria-busy] #g-go{cursor:wait}
-.g-alt,.g-progress,.g-foot{padding-top:16px;border-top:1px solid var(--ring)}
+.g-routes,.g-connect .g-foot{display:flex;align-items:center;flex-wrap:wrap}
+.g-routes .s-link{padding-inline:0}
+.g-routes #g-recover{color:var(--t2);margin-left:auto}
+.g-connect .g-head .g-address{color:var(--t2);font-size:14px;overflow-wrap:anywhere;text-align:right;user-select:all}
+.g-connect .g-out{margin-top:-6px;align-items:center}
+.g-connect a.s-link{display:inline-flex;align-items:center}
+.g-connect .g-out a.s-link{margin-left:0}
+.g-connect .g-number{display:grid;gap:6px;justify-items:center;padding:16px;border-radius:var(--r-md);background:var(--well)}
+.g-number span{font-size:13px;line-height:1.45;color:var(--t2);overflow-wrap:anywhere}
+.g-number strong{font:500 34px/1.2 var(--mono);letter-spacing:.07em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.g-connect .g-actions a.s-link{margin-left:8px}
+.g-connect .g-foot{padding-top:10px}
+.g-connect #g-count{font-variant-numeric:tabular-nums}
+.g-connect .g-wait .pulse{background:var(--acc)}
+.g-connect .g-foot+#g-said{margin-top:-12px;font-size:13px}
+.g-connect #g-instruction{min-height:4.56em}
+.g-connect #g-send-request{width:100%}
+.g-progress,.g-foot{padding-top:16px;border-top:1px solid var(--ring)}
 .g-card summary{display:flex;gap:10px;align-items:center;min-height:32px;width:fit-content;max-width:100%;
   color:var(--t2);font-size:13.5px;cursor:pointer;list-style:none;border-radius:6px}
 .g-card summary::-webkit-details-marker{display:none}
@@ -1600,19 +1599,12 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
   transform:translateY(-1px) rotate(45deg)}
 .g-card details[open] summary::after{transform:translateY(2px) rotate(225deg)}
 .g-card summary:hover{color:var(--t1)}
-.g-alt summary{margin-inline:auto}
-.g-alt code{white-space:nowrap}
-.g-alt[open]{display:flex;flex-direction:column;border:0;padding:0;margin-top:-10px}
-.g-alt[open] summary{order:1;align-self:center;justify-content:center;margin-top:14px;min-height:42px;
-  padding-top:12px;border-top:1px solid var(--ring);width:100%}
-.g-alt[open] summary::after{display:none}
 .g-address{font-size:14px;font-weight:400;color:var(--t2)}
 .g-explain{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .g-codes dd{text-wrap:balance}
 .g-card #g-copy-enrollment{min-width:180px}
 .g-card #g-enrollment{margin-top:8px}
-.g-card .g-alt p,.g-card .g-more p{font-size:13.5px;margin-block:10px}
-.g-card .g-alt p:last-child{margin-bottom:0}
+.g-card .g-more p{font-size:13.5px;margin-block:10px}
 .g-card .g-own{padding-left:12px;border-left:2px solid var(--acc)}
 .g-keep,.g-panel,.g-manual{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .g-keep,.g-card #g-enrollment,.g-manual textarea,.g-cmd,.g-handoff{border-radius:var(--r-md);background:var(--well);box-shadow:inset 0 0 0 1px var(--ring)}

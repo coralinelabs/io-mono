@@ -354,11 +354,11 @@ Recover your Io address
 
 3. Copy the pairing link from the terminal. If you closed it, run ~/.io/bin/io pair on the new computer.${DOMAIN ? ` If you need the Io extension, install it from https://${GUIDE_DOMAIN}/extension/` : ""}
 
-4. Open Io using its extension button. Choose “Already have Io? Pair this browser” or, if already connected, open Settings and select This browser. Paste the pairing link and confirm.
+4. In a new or signed-out browser, open Io from its toolbar button. Choose “Recover a workspace”, paste the link and select “Review link”. Continue only if you created the link in your terminal.
 
-5. Copy the enrollment note from this browser and paste it back into the same terminal when prompted.
+5. Copy the enrollment note into that terminal. Press Enter to approve this browser. Keep the note out of chats.
 
-Once connected, open Settings in Io and choose Devices to add other browsers.
+For each additional browser, open Io there, choose “Connect this browser” and enter ${addressOf(p.name)}. Approve on the computer running Io.
 
 If someone else may have seen your key, replace it. Run this command on the computer running Io.
 

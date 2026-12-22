@@ -53,7 +53,7 @@ export type Stage =
   | { at: "cannot"; why: string } // what it kept cannot be read or written: nothing is done on a guess
   // (`several`: more than one computer answered the note; `answers` are theirs, by their six numbers, for the person to choose)
   | { at: "claiming"; pending: SetupView; state: "waiting" | "expired" | "taken" | "several"; answers?: { digest: string; numbers: string }[] }
-  | { at: "asked"; does: "join" | "again" | "reach" | "move"; link: PairLink } // a link in hand: the person decides
+  | { at: "asked"; does: "join" | "again" | "reach" | "move"; link: PairLink; name?: string } // a named handoff or a recovery link
   | { at: "connecting"; name: string; label: string; request: string; code: string; expires: number; nonce: string }
   | { at: "joining"; fp: string; safety: string; note: string; waiting: boolean } // `waiting`: the box has the code; a device has yet to let this one in
   | { at: "failed"; why: string; expired?: "checking" | "ended" } // a join that did not work
@@ -86,7 +86,7 @@ export interface SessionLike {
   quiet(): number;
   wake(used: boolean): void;
   load(): Promise<void>;
-  offer(text: string): void;
+  offer(text: string, name?: string): void;
   stay(): void;
   go(p: Press, name?: string): Promise<void>;
   again(): void;
@@ -661,7 +661,7 @@ export class Session implements SessionLike {
 
   // ---- a pairing link ----
   /** A pairing link, pasted or opened as an address. It does nothing by itself: it becomes a question, or nothing. */
-  offer(text: string): void {
+  offer(text: string, name?: string): void {
     let link: PairLink;
     try {
       link = parsePairLink(text.includes("#pair=") ? decodeURIComponent(text.split("#pair=")[1]) : text.trim());
@@ -673,7 +673,7 @@ export class Session implements SessionLike {
     const rec = this.rec;
     const does = whatLinkDoes(rec?.joining && rec.joining.note.expires <= Date.now() ? { ...rec, joining: undefined } : rec, link);
     if (does === "in") return this.ev.said("This browser is already connected to that workspace.");
-    this.ev.stage(this.stage = { at: "asked", does, link });
+    this.ev.stage(this.stage = { at: "asked", does, link, name });
   }
 
   /** The answer to a link is no: it is dropped, and nothing changed. */
@@ -687,6 +687,7 @@ export class Session implements SessionLike {
     spend(p);
     const q = this.stage;
     if (q.at !== "asked") return;
+    if (q.name !== undefined && name !== q.name) throw new Changed();
     // A named connection is only for a fresh browser. Never replace an existing
     // identity, a recovery in progress or another request via this route.
     if (name !== undefined && (q.does !== "join" || this.#under.at !== "none" || this.rec)) throw new Changed();

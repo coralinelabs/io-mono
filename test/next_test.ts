@@ -1,6 +1,8 @@
 import { assert, assertEquals } from "./assert.ts";
+import { NEXT_VERSION, VERSION } from "../app/ext/manifest.ts";
 import worker from "../deploy/next-cf/worker.ts";
 import { nextConfig } from "../deploy/next-cf/config.ts";
+import { RULES } from "../src/core/log.ts";
 
 function preview() {
   const calls: { binding: string; request: Request }[] = [];
@@ -16,6 +18,16 @@ function preview() {
   const read = (path: string, init?: RequestInit) => worker.fetch(new Request(new URL(path, "https://next.io.example"), init), env);
   return { read, calls };
 }
+
+Deno.test("Next ships host approval for additional browsers and keeps first-browser recovery separate", async () => {
+  assertEquals([VERSION, NEXT_VERSION, RULES], ["0.3.7", "0.4.0.11", 5]);
+  const page = (name: string) => Deno.readTextFile(new URL(`../site/io/pages/${name}.html`, import.meta.url));
+  const extension = await page("extension"), recover = await page("recover");
+  assert(extension.includes("{{buildVersion}}") && extension.includes("Model Studio"));
+  assert(extension.includes("Connect this browser") && extension.includes("io connect"));
+  assert(recover.includes("io pair"));
+  for (const text of [extension, recover, await page("app")]) assert(!text.includes("Create a pairing link"));
+});
 
 Deno.test("Next serves its own assets on one hostname without indexing, with a separate opener", async () => {
   const { read, calls } = preview();

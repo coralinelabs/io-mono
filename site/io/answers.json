@@ -23,7 +23,7 @@
   {
     "id": "io-address",
     "question": "Do I need an account, email address or password to sign in?",
-    "answer": "Io uses keys in your paired browsers instead of an email login and password. Your Io address is public. Knowing it doesn’t give someone access to your workspace.",
+    "answer": "Io uses keys in your connected browsers instead of an email login and password. Your Io address is public. Knowing it doesn’t give someone access to your workspace.",
     "href": "/cyber/",
     "label": "How access works"
   },
@@ -65,7 +65,7 @@
   {
     "id": "install-firefox",
     "question": "How do I install Io in Firefox, and why does it disappear after a restart?",
-    "answer": "Keep io-firefox.zip zipped and use Load Temporary Add-on on Firefox’s debugging page. Firefox removes temporary add-ons when you quit. Keep another browser paired so you can get back in.",
+    "answer": "Keep io-firefox.zip zipped and use Load Temporary Add-on on Firefox’s debugging page. Firefox removes temporary add-ons when you quit. Load the ZIP again and choose Connect this browser if asked.",
     "href": "/extension/",
     "label": "Firefox installation"
   },
@@ -116,14 +116,14 @@
   {
     "id": "storage",
     "question": "Where are my conversations, files and keys stored?",
-    "answer": "The computer running Io stores your conversation and project files. Each paired browser keeps its own private keys in the extension. Back up your files separately because your recovery key only recovers the name.",
+    "answer": "The computer running Io stores your conversation and project files. Each connected browser keeps its own private keys in the extension. Back up your files separately because your recovery key only recovers the name.",
     "href": "/cyber/",
     "label": "Where your data lives"
   },
   {
     "id": "encryption",
     "question": "Is Io encrypted and what can the relay see?",
-    "answer": "Paired browsers and the Io computer communicate with end-to-end encryption. The relay sees addresses, device IDs, timing and traffic volume but can’t read chats.",
+    "answer": "Your browsers and the Io computer communicate with end-to-end encryption. The relay sees addresses, device IDs, timing and traffic volume but can’t read chats.",
     "href": "/privacy/",
     "label": "What the relay sees"
   },
@@ -165,22 +165,30 @@
   {
     "id": "keep-working",
     "question": "Will Cora keep working if I close the Io tab?",
-    "answer": "Yes, as long as the computer running Io stays on and connected. You can check progress from another paired browser. If a step needs your approval, Cora waits for you.",
-    "href": "/extension/",
-    "label": "Pair another browser"
+    "answer": "Yes, as long as the computer running Io stays on and connected. You can check progress from another connected browser. If a step needs your approval, Cora waits for you.",
+    "href": "/extension/#link",
+    "label": "Connect another browser"
   },
   {
     "id": "pair-browser",
-    "question": "How do I add a second device or pair another browser?",
-    "answer": "On a connected device, open Settings, then Devices, and choose Create a pairing link. In the new browser, open Io, choose Pair this browser and paste the link. Copy the enrollment note back to the connected device and approve only if both safety codes match.",
-    "href": "/extension/",
-    "label": "Pairing instructions"
+    "question": "How do I connect another browser or add a second device?",
+    "linkTerms": ["pair", "pairing"],
+    "answer": "In the new browser, open Io, choose Connect this browser and enter your workspace address. Run the copied io connect command in a terminal on the computer running Io, or give the instructions to a trusted agent there or to Cora in Io. Check the workspace and browser. Approve only if the six digits match the new browser.",
+    "href": "/extension/#link",
+    "label": "Connect another browser"
+  },
+  {
+    "id": "connect-cora",
+    "question": "Can Cora help connect a new browser? Why does timed script access block approval?",
+    "answer": "Choose With an AI agent and paste the instructions into your workspace chat with Cora. End any timed script access and wait for scripts it started to finish. Choose Run once to inspect the request. If the workspace, browser and six-digit check number match, confirm with Cora, review her approval command and choose Run once again.",
+    "href": "/extension/#link",
+    "label": "Connect with Cora"
   },
   {
     "id": "lost-device",
     "question": "What should I do if a paired device is lost or stolen?",
-    "answer": "From another connected browser, open Settings, then Devices, and select Remove beside the lost device. Review any devices, secrets and model settings it added. Replace credentials it could have seen.",
-    "href": "/cyber/",
+    "answer": "In another connected browser, open Settings, then Devices, and select Remove beside the lost device. If you have no other browser, use the computer running Io to connect a replacement. Review any devices, secrets and model settings the lost device added. Replace credentials it could have seen.",
+    "href": "/cyber/#keys",
     "label": "Device access"
   },
   {
@@ -306,21 +314,21 @@
   {
     "id": "name-busy",
     "question": "Why does my chosen address say busy or taken?",
-    "answer": "Busy means setup is underway. If you started it, continue in the original browser. If the address is taken and belongs to you, pair the new browser from a connected device. Otherwise choose another name.",
+    "answer": "Busy means setup is underway. If you started it, continue in the original browser. If the address is taken and belongs to you, open Io in the new browser and choose Connect this browser. Otherwise choose another name.",
     "href": "/extension/#link",
-    "label": "Pair a browser"
+    "label": "Connect a browser"
   },
   {
     "id": "extension-update",
     "question": "How do I update Io without losing my browser keys?",
-    "answer": "Update the browser extension and your Io installation together. Keep the same browser profile. In Chrome replace the files in the original folder and press Reload at chrome://extensions. In Firefox load the latest ZIP and pair again if asked.",
+    "answer": "Update the browser extension and your Io installation together. Keep the same browser profile. In Chrome replace the files in the original folder and press Reload at chrome://extensions. In Firefox load the latest ZIP and reconnect if asked.",
     "href": "/extension/#changes",
     "label": "Update instructions"
   },
   {
     "id": "recovery-pair",
-    "question": "I recovered my name. How do I pair the first browser if I closed the terminal?",
-    "answer": "After recovery, run ~/.io/bin/io pair on the new computer to get a fresh link. Choose Pair this browser in the extension, paste the link and confirm the workspace. Return the enrollment note to that terminal.",
+    "question": "I recovered my name. How do I connect the first browser if I closed the terminal?",
+    "answer": "If the new workspace has no devices yet, run ~/.io/bin/io pair on the new computer to get a fresh link. In a new or signed-out browser profile, open Io from the toolbar and choose Recover a workspace. Paste the link, select Review link and check the workspace. Choose Continue, then Copy enrollment note. Paste the note back into the same terminal and press Enter.",
     "href": "/recover/#how",
     "label": "Finish recovery"
   },
@@ -341,7 +349,7 @@
   {
     "id": "vault-restart",
     "question": "Why are my saved secrets unavailable after a restart?",
-    "answer": "After the computer restarts, reconnect a paired device that can unlock the vault. It unlocks automatically on connection. Cora may be waiting for the model’s API key. The name recovery key can’t unlock this vault.",
+    "answer": "After the computer restarts, reconnect a device that holds a copy of the vault key. The vault unlocks automatically on connection. Cora may be waiting for the model’s API key. The name recovery key can’t unlock this vault.",
     "href": "/cyber/#secrets",
     "label": "How the vault unlocks"
   },
