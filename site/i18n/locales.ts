@@ -21,6 +21,13 @@ export function localeByCode(code: string): LocaleSpec | undefined {
   return LOCALES.find((l) => l.code === code);
 }
 
+/** The extension matches the path exactly. Only the website's install fallback needs the locale. */
+export function appPath(code: string, next: boolean): string {
+  const path = next ? "/open/" : "/app/";
+  const locale = localeByCode(code);
+  return locale?.prefix ? `${path}?lang=${locale.code}` : path;
+}
+
 /** Converts an English root-relative path (e.g. "/", "/cyber/") to the target locale path. */
 export function localePath(code: string, enPath: string): string {
   const loc = localeByCode(code);

@@ -1,6 +1,9 @@
 @font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/inter.woff2") format("woff2")}
 @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:200 900;font-display:swap;src:url("fonts/serif.woff2") format("woff2")}
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("fonts/mono.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/inter-cyrillic.woff2") format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:200 900;font-display:swap;src:url("fonts/serif-cyrillic.woff2") format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("fonts/mono-cyrillic.woff2") format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 :root{
   --t1:rgba(255,255,255,.95);--t2:rgba(255,255,255,.80);--t3:rgba(255,255,255,.68);--t4:rgba(255,255,255,.26);
   --acc:#fff;--ok:#92d7ae;--warn:#f2c46b;
@@ -99,13 +102,21 @@ main{flex:1;display:flex;flex-direction:column}
 .top-nav > a:not(.btn){text-decoration:none;color:var(--t2);padding:8px 12px;border-radius:999px;transition:color .18s}
 .top-nav > a:not(.btn):hover,.top-nav > a[aria-current]{color:var(--t1)}
 .top-nav .btn{margin-left:6px}
-.lang-switch{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:3px;border-radius:999px;
-  background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.11)}
-.lang-switch a{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;padding:0 8px;
-  border-radius:999px;text-decoration:none;font:500 12px/1 var(--sans);letter-spacing:.04em;color:var(--t2);
-  transition:background .18s var(--ease),color .18s var(--ease)}
-.lang-switch a:hover{color:var(--t1)}
-.lang-switch a[aria-current="true"]{background:rgba(255,255,255,.18);color:var(--t1)}
+/* A pair of language names, with a single destination when space is tight. */
+.lang-switch{display:inline-flex;align-items:center;flex:none;margin-inline-start:4px;font:500 13px/1 var(--sans);letter-spacing:.025em}
+.lang-switch > *{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px}
+.lang-switch > * + *::before{content:"";position:absolute;inset-inline-start:0;width:1px;height:12px;transform:rotate(16deg);background:currentColor;opacity:.32}
+.lang-switch [aria-current]{font-weight:650;color:var(--t1)}
+.lang-switch a{color:var(--t2);text-decoration:none;border-radius:10px;transition:color .16s,background .16s}
+.top-nav .lang-switch a:hover{color:var(--t1);background:var(--fill,rgba(255,255,255,.08))}
+.lang-switch a:focus-visible{outline:2px solid var(--t1);outline-offset:-2px}
+.lang-switch svg{display:none}
+@media(max-width:600px){
+  .lang-switch{font-size:12px}
+  .lang-switch [aria-current],.lang-switch > * + *::before{display:none}
+  .lang-switch a{gap:5px;min-height:44px;padding-inline:5px;color:var(--t1)}
+  .lang-switch svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5}
+}
 
 .lede{margin:22px auto 0;max-width:660px;font-size:clamp(17px,1.45vw,19.5px);line-height:1.5;color:rgba(255,255,255,.86);text-wrap:balance}
 /* The public site blocks native form submissions. Without JS, show direct installation and manual recovery. */
@@ -314,6 +325,17 @@ summary::marker{color:var(--t3)}
   .claim .btn{padding:0 10px}
   .claim-suffix{font-size:13px}
   .claim{padding-left:12px}
+}
+@media(max-width:420px){
+  .top:lang(ru) .top-nav{font-size:13px;gap:0}
+  .top:lang(ru) .top-nav > a:not(.btn){padding-inline:5px}
+  .top:lang(ru) .brand{font-size:21px;gap:5px;white-space:nowrap}
+}
+@media(max-width:389px){
+  .top.wrap:lang(ru){width:calc(100% - 24px)}
+}
+@media(max-width:374px){
+  .top .brand span{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation:none!important}html{scroll-behavior:auto}}
 

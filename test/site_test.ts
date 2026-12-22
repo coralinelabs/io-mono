@@ -60,6 +60,22 @@ Deno.test("site: the homepage's pages are at the root, Io's own address among th
   assertEquals([app.status, app.headers.get("Location")], [308, "/app/?x=1"]);
 });
 
+Deno.test("site: only the extension's /app/ address uses lang to choose its fallback page", async () => {
+  const s = store({ ...FILES, "/home/ru/app/index.html": "add-ru", "/org/app/index.html": "org-app" });
+  for (const [url, body] of [
+    [`https://${HOME}/app/?lang=ru&name=ada`, "add-ru"],
+    [`https://${HOME}/ru/app/?lang=en`, "add-ru"],
+    [`https://${HOME}/app/?lang=en`, "add"],
+    [`https://${HOME}/app/?lang=unknown`, "add"],
+    [`https://${HOME}/app/?lang=ru%2Fapp`, "add"],
+    [`https://${HOME}/cyber/?lang=ru`, "cyber"],
+    [`https://${ORG}/app/?lang=ru`, "org-app"],
+  ]) {
+    const r = await get(s, url);
+    assertEquals([r.status, r.headers.get("Location"), await r.text()], [200, null, body], url);
+  }
+});
+
 Deno.test("site: a name's address holds no page yet and leads to Io's own address with the name; the site before this one's addresses lead where they went", async () => {
   const s = store(FILES);
   const at = `https://${HOME}/app/?name=ada`;

@@ -48,6 +48,7 @@ __pycache__/
 /app/ext/icons/*.png
 /app/fonts/*.woff2
 /app/places/
+/site/io/fonts/*.woff2
 /site/io/img/
 /site/io/places/
 

@@ -10,15 +10,18 @@
     return s;
   };
   for (const link of $$(".lang-switch a[hreflang]")) {
-    link.addEventListener("click", (e) => {
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-      if (!location.search && !location.hash) return;
-      const dest = new URL(link.getAttribute("href"), location.href);
-      if (dest.origin !== location.origin) return;
-      if (!dest.search && location.search) dest.search = location.search;
-      if (!dest.hash && location.hash) dest.hash = location.hash;
-      link.setAttribute("href", dest.pathname + dest.search + dest.hash);
-    });
+    const target = new URL(link.href);
+    if (target.origin !== location.origin) continue;
+    const keepPlace = () => {
+      const dest = new URL(target);
+      for (const [key, value] of new URLSearchParams(location.search)) {
+        if (key !== "lang" && !target.searchParams.has(key)) dest.searchParams.append(key, value);
+      }
+      dest.hash = location.hash;
+      link.href = dest.href;
+    };
+    link.addEventListener("click", keepPlace);
+    link.addEventListener("auxclick", keepPlace);
   }
   const APP = document.querySelector("[data-claim]")?.dataset.app || "/app/";
   const NAMES = "/relay/names/";
@@ -130,7 +133,9 @@
           disable(false);
           return show(result);
         }
-        location.href = APP + "?name=" + encodeURIComponent(name);
+        const url = new URL(APP, location.href);
+        url.searchParams.set("name", name);
+        location.href = url.href;
       });
     }
     addEventListener("pageshow", () => {

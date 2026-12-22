@@ -89,6 +89,8 @@
 .hero > p{font-size:clamp(17px,1.42vw,20px);line-height:1.48;max-width:32em;margin:15px auto 20px;text-wrap:balance;letter-spacing:-.009em}
 
 .hero > p span{display:block}
+.hero:lang(ru) > p{max-width:35em}
+.reply:lang(ru) > p strong{white-space:nowrap}
 
 /* An address, an availability hint and a separate download. */
 .access{position:relative;display:flex;gap:10px;justify-content:center;align-items:center;margin:auto;width:min(100%,524px)}
@@ -304,6 +306,7 @@ html:not(.js) .claim-or{display:none}
   .message{max-width:96%}
 }
 @media(max-width:760px){
+  .hero:lang(ru) > p{max-width:23em;text-wrap:pretty}
   .home{--nav:62px}
   .home .top-nav{gap:2px}
   .home .top-nav>a:not(.btn){padding:10px 8px}
@@ -313,6 +316,7 @@ html:not(.js) .claim-or{display:none}
   .home h1{font-size:clamp(30px,9vw,51px);letter-spacing:-.034em}
   .hero > p{font-size:clamp(14px,3.65vw,17px);line-height:1.44;margin:13px auto 17px;max-width:30em}
   .access{gap:7px;max-width:451px}
+  .access:lang(ru){max-width:480px}
   .home .claim{min-height:46px;padding:5px 5px 5px 14px;gap:4px}
   .home .claim-field{font-size:16px}
   .home .claim-go,.home .download{padding:0 16px;height:36px;font-size:14px;gap:6px}
@@ -358,7 +362,7 @@ html:not(.js) .claim-or{display:none}
   .home .claim{padding-left:10px}
   .home .claim-go,.home .download{padding:0 9px;gap:4px}
 }
-@media(max-width:374px){
+@media(max-width:430px){
   .js .access{display:grid;grid-template-columns:1fr auto 1fr;gap:7px}
   .js .home .claim{display:contents}
   .home .claim-field{grid-column:1/-1;justify-content:center;padding:10px 16px;background:var(--sheet);

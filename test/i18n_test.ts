@@ -1,7 +1,9 @@
 // Tests for Io's incremental EN -> target-language website translation pipeline (`site/i18n/`)
 // plus invariants for Neon branding and 3-scene daily rotation (without Great Wall).
 import { assert, assertEquals } from "./assert.ts";
-import { localeFromPath, localePath, LOCALES } from "../site/i18n/locales.ts";
+import { appPath, localeFromPath, localePath, LOCALES } from "../site/i18n/locales.ts";
+import { appAddress } from "../app/ext/address.ts";
+import { NAME } from "../src/core/setup.ts";
 import {
   extractAllEnglish,
   processHtml,
@@ -23,6 +25,21 @@ Deno.test("i18n: localePath and localeFromPath map default and prefixed locales 
   assertEquals(localeFromPath("/ru"), { locale: LOCALES[1], rest: "/" });
   assertEquals(localeFromPath("/ru/"), { locale: LOCALES[1], rest: "/" });
   assertEquals(localeFromPath("/ru/cyber/"), { locale: LOCALES[1], rest: "/cyber/" });
+});
+
+Deno.test("i18n: localized claims still open the right extension and carry the chosen name", () => {
+  for (const next of [false, true]) {
+    const site = { home: "io.example", name: NAME.source, next };
+    const origin = next ? "https://next.io.example" : "https://io.example";
+    for (const { code, prefix } of LOCALES) {
+      const url = new URL(appPath(code, next), origin);
+      assertEquals(url.searchParams.get("lang"), prefix ? code : null);
+      assertEquals(appAddress(url.href, site), "");
+      url.searchParams.set("name", "ada");
+      assertEquals(appAddress(url.href, site), "ada");
+      assertEquals(appAddress(url.href, { ...site, next: !next }), undefined);
+    }
+  }
 });
 
 Deno.test("i18n: HTML extraction, masked tag re-hydration, and strict XSS/placeholder validation", async () => {

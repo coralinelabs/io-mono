@@ -6,7 +6,7 @@
 //   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
 //       [--org URL] [--deployment FILE]
 import { homepageFile, type Place, places } from "./places.ts";
-import { DEFAULT_LOCALE, LOCALES, localePath, type LocaleSpec } from "./i18n/locales.ts";
+import { appPath, DEFAULT_LOCALE, LOCALES, localePath, type LocaleSpec } from "./i18n/locales.ts";
 import { type ExtractedSegment, type LocaleCatalog, processHtml, renderMasked, type TagSpec, validateTranslation } from "./i18n/pipeline.ts";
 import { EN_STRINGS, type StringKey } from "./i18n/strings.en.ts";
 import { NEXT_VERSION, VERSION } from "../app/ext/manifest.ts";
@@ -21,7 +21,8 @@ const flag = (name: string, otherwise: string) => {
   return at >= 0 && Deno.args[at + 1] ? Deno.args[at + 1] : otherwise;
 };
 const draft = next || Deno.args.includes("--draft"), legalDrafts = draft || Deno.args.includes("--legal-drafts");
-const APP = flag("app", next ? "/open/" : "/app/");
+const OPENER = appPath(DEFAULT_LOCALE, next);
+const APP = flag("app", OPENER);
 /** The service's domain: what a name's address ends in, where a page writes one. */
 const operator = await deployment(flag("deployment", "") || undefined);
 const DOMAIN = operator.domain, SITE = next ? `next.${DOMAIN}` : DOMAIN;
@@ -174,6 +175,7 @@ function head(
   extra = "",
   lang = DEFAULT_LOCALE,
 ): string {
+  const subset = lang === "ru" ? "-cyrillic" : "";
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -184,8 +186,8 @@ function head(
 ${draft || p.flags.has("noindex") ? '<meta name="robots" content="noindex">\n' : ""}<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="${theme}">
 <link rel="icon" href="${icon}">
-<link rel="preload" href="${assetRoot}fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="${assetRoot}fonts/serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${assetRoot}fonts/inter${subset}.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${assetRoot}fonts/serif${subset}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetRoot}${css}?v=${cssStamp}">${extra}
 </head>`;
 }
@@ -318,12 +320,12 @@ async function io(): Promise<void> {
       const home = p.name === "index", lost = p.name === "404";
       // `root`: locale-relative root for internal page links (e.g. `./`, `../`, `/ru/`).
       // `assetRoot`: shared English-root path for static assets (CSS, JS, fonts, images, extension ZIPs).
-      const root = lost ? (isDefault ? "/" : `/${loc.code}/`) : home ? "./" : "../";
+      const opener = p.name === "app";
+      const root = lost || opener ? `${loc.prefix}/` : home ? "./" : "../";
       const assetRoot = lost ? "/" : isDefault ? (home ? "./" : "../") : (home ? "../" : "../../");
       const orgHref = /^(https?:)?\/\//.test(org) || org.startsWith("/") ? org : `${assetRoot}${org}`;
       const zipRoot = isDefault && p.name === "extension" ? "" : `${assetRoot}extension/`;
       const downloadRoot = p.name === "extension" ? "" : `${root}extension/`;
-      const appHref = APP.startsWith("/") && !isDefault ? `/${loc.code}${APP}` : APP;
       const vars = {
         root,
         downloadRoot,
@@ -333,7 +335,7 @@ async function io(): Promise<void> {
         client: CLIENT,
         buildVersion: next ? NEXT_VERSION : VERSION,
         zipPrefix: next ? "io-next" : "io",
-        app: appHref,
+        app: APP === OPENER ? appPath(loc.code, next) : APP,
         org: orgHref,
         domain: DOMAIN,
         installer: INSTALLER,
@@ -358,18 +360,20 @@ async function io(): Promise<void> {
         viewCredits: landscape ? localizedCredits(landscape, assetRoot, str) : crossingLocalized,
       } : {};
 
-      const canonicalPath = home ? "/" : lost ? "/404.html" : `/${p.name}/`;
+      const canonicalPath = home ? "/" : lost ? "/404.html" : opener ? OPENER : `/${p.name}/`;
       const alternates = lost ? "" : "\n" + [
-        ...LOCALES.map((other) => `<link rel="alternate" hreflang="${other.code}" href="https://${SITE}${localePath(other.code, canonicalPath)}">`),
+        ...LOCALES.map((other) => `<link rel="alternate" hreflang="${other.code}" href="https://${SITE}${opener ? appPath(other.code, next) : localePath(other.code, canonicalPath)}">`),
         `<link rel="alternate" hreflang="x-default" href="https://${SITE}${canonicalPath}">`,
       ].join("\n");
 
       const langLinks = LOCALES.map((other) => {
+        const attrs = `lang="${other.code}" title="${esc(other.name)}"`;
+        if (other.code === loc.code) return `<span ${attrs} aria-current="true"><span class="sr">${esc(other.name)}</span><span aria-hidden="true">${esc(other.label)}</span></span>`;
         const prefix = other.code === DEFAULT_LOCALE ? "" : `${other.code}/`;
         const suffix = home || lost ? "" : `${p.name}/`;
-        const href = `${assetRoot}${prefix}${suffix}`;
-        const active = other.code === loc.code ? ' aria-current="true"' : "";
-        return `<a href="${href}" hreflang="${other.code}" lang="${other.code}" aria-label="${esc(other.name)}"${active}>${esc(other.label)}</a>`;
+        const href = opener ? appPath(other.code, next) : `${assetRoot}${prefix}${suffix}`;
+        const globe = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg>';
+        return `<a href="${href}" hreflang="${other.code}" ${attrs} aria-label="${esc(other.name)}">${globe}${esc(other.label)}</a>`;
       }).join("");
 
       const homeStyle = `<link rel="stylesheet" href="${assetRoot}home.css?v=${homeStyleHash}">`;
@@ -441,6 +445,7 @@ ${home ? homeScript : ""}${sceneScript}
   await Deno.writeTextFile(`${dest}/agents.txt`, robots);
   await Deno.writeTextFile(`${dest}/robots.txt`, robots);
   await copyDir(`${here}../app/fonts`, `${dest}/fonts`);
+  await copyDir(`${here}io/fonts`, `${dest}/fonts`);
   await Deno.mkdir(`${dest}/img`, { recursive: true });
   await Deno.copyFile(`${here}io/io-share.png`, `${dest}/${image}`);
   for (const view of ["hero", "io-window"]) {

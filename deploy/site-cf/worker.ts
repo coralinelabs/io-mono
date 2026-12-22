@@ -11,7 +11,7 @@
  * What it adds to each file is the page's policy as a header: a page is never put in a frame, opens no window that
  * can reach back into it, runs only this site's own script and styles, and is not guessed to be of another type.
  */
-import { DEFAULT_LOCALE, localeFromPath } from "../../site/i18n/locales.ts";
+import { DEFAULT_LOCALE, localeFromPath, localePath } from "../../site/i18n/locales.ts";
 import { homepageFile, placeAt, places } from "../../site/places.ts";
 import { welcome, type WelcomeEnv } from "./welcome.ts";
 export { Homepage } from "./welcome.ts";
@@ -124,7 +124,9 @@ export default {
     const { locale, rest } = host === HOME ? localeFromPath(path) : { locale: { code: DEFAULT_LOCALE, prefix: "" }, rest: path };
     const isLocaleHome = host === HOME && rest === "/" && (locale.code === DEFAULT_LOCALE || path === `${locale.prefix}/`);
     let scene = isLocaleHome ? placeAt(Date.now()) : undefined;
-    const asset = new Request(new URL(scene ? homepageFile(scene, locale.code) : fileOf(hosts, host, path), url.origin), request);
+    // The extension matches the unprefixed opener. Localize only its fallback asset so the URL stays intact.
+    const assetPath = host === HOME && path === "/app/" ? localePath(url.searchParams.get("lang") ?? "", path) : path;
+    const asset = new Request(new URL(scene ? homepageFile(scene, locale.code) : fileOf(hosts, host, assetPath), url.origin), request);
     if (scene) asset.headers.delete("If-Modified-Since");
     let answer = await env.ASSETS.fetch(asset);
     if (scene && scene !== places[0] && (answer.status === 404 || answer.status >= 500)) {
