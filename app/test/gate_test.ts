@@ -4,8 +4,22 @@ import { pastedName } from "../src/gate.ts";
 import { carried } from "../src/press.ts";
 import { Session, type Stage } from "../src/session.ts";
 import { recoveryNote } from "../src/setup.ts";
-import { brand, methodTabs, preferredMethod, rememberMethod } from "../src/setup_ui.ts";
+import { brand, handoffPreview, methodTabs, preferredMethod, rememberMethod } from "../src/setup_ui.ts";
 import * as store from "../src/store.ts";
+
+Deno.test("the whole handoff excerpt opens its preview and only the full install prompt offers a download", () => {
+  for (const method of ["agent", "terminal"] as const) {
+    for (const sample of [false, true]) {
+      const html = handoffPreview(method, sample);
+      const [summary, body] = html.split("</summary>");
+      assert(summary.startsWith("<details") && summary.includes("<summary aria-label="));
+      assert(summary.includes('class="g-excerpt"') && !summary.includes("<button"));
+      assert(body.includes(method === "agent" ? 'id="g-text"' : 'id="g-cmd"'));
+      assertEquals(body.includes('id="g-file"'), !sample && method === "agent");
+      assertEquals(body.includes("encrypted request"), sample);
+    }
+  }
+});
 
 Deno.test("both setup paths share an address step and announce the remaining two steps in order", () => {
   assertEquals(brand(1, "install"), brand(1, "connect"));

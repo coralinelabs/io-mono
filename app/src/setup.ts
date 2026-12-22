@@ -286,7 +286,7 @@ export function handoff(p: SetupView): { link: string; text: string; line: strin
   const link = p.link!, file = "~/.io-setup-link";
   const command = installLine(p.relay, `IO_LINK_FILE=${file}`), line = installLine(p.relay);
   const until = new Date(p.until - p.ahead).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
-  const text = `Set up Io on this computer for ${addressOf(p.name)}.
+  const text = `Set up ${addressOf(p.name)} on this Linux computer.
 
 Cora works in a separate Linux virtual machine on this computer. Only the user’s paired devices can connect to this workspace. The installer downloads about 330 MB for the virtual machine. Everything else goes in ~/.io under the current user. Io runs without root privileges.
 
@@ -305,7 +305,7 @@ If the installer reports that the current user lacks permission to start a virtu
 
 sudo usermod -aG kvm $(id -un)
 
-1. Save only the setup note below to ${file}. Write the file directly so only this user can read it (mode 600). For privacy, do not put the note on a command line.
+1. Save only the handoff below to ${file}. Write the file directly so only this user can read it (mode 600). For privacy, do not put the handoff on a command line.
 
 ${link}
 
@@ -313,12 +313,11 @@ ${link}
 
 ${command}
 
-If installation fails, fix the problem the installer reports and repeat step 2. If the note expired, ask the user for a new one before retrying.
+If installation fails, fix the problem the installer reports and repeat step 2. If the handoff expired, ask the user for a new one before retrying.
 
 If Cora has no model yet, stop here. The user can connect a model in the Io app's settings under Model. They can enter the address of a compatible provider API or a model server on this computer. If a key is required, the user should enter it only in Io’s settings.
 
-The setup note holds no secret key. It contains only the public half of a key pair created by the user’s browser. Keep the note private because anyone who reads it can answer it from another computer. It expires at ${until} on the user’s clock.
-`;
+The handoff holds no secret key. It contains only the public half of a key pair created by the user’s browser. Keep it private because anyone who reads it can answer it from another computer. It expires at ${until} on the user’s clock.`;
   return { link, text, line };
 }
 

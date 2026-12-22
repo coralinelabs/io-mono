@@ -64,6 +64,35 @@ export function focusTitle(g: HTMLElement): void {
 export const workspaceLine = (name: string) =>
   `<p><strong class="g-address">${esc(addressOf(name))}</strong></p>`;
 
+/** Only the excerpt is in the collapsed hit target. The full prompt is
+ * selectable in the expanded view, with no duplicate first line. */
+export function handoffPreview(method: Method, sample = false): string {
+  const agent = method === "agent";
+  const title = agent ? "Agent prompt" : "Terminal command";
+  return `<details class="g-read${sample ? " g-sample" : ""}">
+    <summary aria-label="${title}"><span class="g-excerpt" aria-hidden="true"></span>
+      ${ICON.wide}${ICON.narrow}</summary>
+    <pre class="g-handoff" tabindex="0" aria-label="${title}" id="${agent ? "g-text" : "g-cmd"}"></pre>
+    ${sample ? '<p class="g-small">Copying adds the encrypted request.</p>' : agent
+      ? `<button class="s-link" type="button" id="g-file">${ICON.down}Download handoff</button>` : ""}
+  </details>`;
+}
+
+export function bindPreview(g: HTMLElement, method: Method, value: string): void {
+  const pre = g.querySelector<HTMLElement>(method === "agent" ? "#g-text" : "#g-cmd")!;
+  const details = pre.closest("details")!;
+  const summary = details.querySelector("summary")!;
+  summary.querySelector(".g-excerpt")!.textContent = value.slice(0, 260).replaceAll("\n\n", "\n");
+  pre.textContent = value;
+  details.ontoggle = () => { if (details.open) pre.scrollTop = 0; };
+  details.onkeydown = (event) => {
+    if (event.key !== "Escape" || !details.open) return;
+    event.preventDefault();
+    details.open = false;
+    summary.focus({ preventScroll: true });
+  };
+}
+
 export function methodTabs(journey: Journey, selected: Method, panels: Record<Method, string>): string {
   const methods = ["agent", "terminal"] as const;
   const tab = (w: Method) =>
@@ -77,9 +106,15 @@ export function methodTabs(journey: Journey, selected: Method, panels: Record<Me
 
 export function bindMethods(g: HTMLElement, changed: (method: Method) => void): void {
   const tabs = [...g.querySelectorAll<HTMLButtonElement>("[data-way]")];
+  const writing = () => !!g.querySelector('.g-panel button[aria-disabled="true"]');
   for (const b of tabs) {
     b.addEventListener("click", () => {
+      if (writing()) {
+        tabs.find((tab) => tab.tabIndex === 0)!.focus();
+        return;
+      }
       if (b.tabIndex === 0) return;
+      for (const fold of g.querySelectorAll<HTMLDetailsElement>(".g-read[open]")) fold.open = false;
       const method = b.dataset.way as Method;
       for (const t of tabs) {
         t.setAttribute("aria-selected", String(t === b));
@@ -92,6 +127,7 @@ export function bindMethods(g: HTMLElement, changed: (method: Method) => void): 
     b.addEventListener("keydown", (e) => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
       e.preventDefault();
+      if (writing()) return;
       const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[1] : tabs.find((tab) => tab !== b)!;
       next.focus();
       next.click();

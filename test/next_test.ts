@@ -20,7 +20,7 @@ function preview() {
 }
 
 Deno.test("Next ships host approval for additional browsers and keeps first-browser recovery separate", async () => {
-  assertEquals([VERSION, NEXT_VERSION, RULES], ["0.3.7", "0.4.0.11", 5]);
+  assertEquals([VERSION, NEXT_VERSION, RULES], ["0.3.7", "0.4.0.12", 5]);
   const page = (name: string) => Deno.readTextFile(new URL(`../site/io/pages/${name}.html`, import.meta.url));
   const extension = await page("extension"), recover = await page("recover");
   assert(extension.includes("{{buildVersion}}") && extension.includes("Model Studio"));

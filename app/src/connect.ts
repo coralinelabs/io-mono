@@ -5,7 +5,7 @@ import { ICON } from "./icons.ts";
 import { html } from "./page.ts";
 import { onPress } from "./press.ts";
 import type { SessionLike, Stage } from "./session.ts";
-import { bindMethods, brand, focusTitle, type Method, methodTabs, onFullCopy, preferredMethod, rememberMethod, workspaceLine } from "./setup_ui.ts";
+import { bindMethods, bindPreview, brand, focusTitle, handoffPreview, type Method, methodTabs, onFullCopy, preferredMethod, rememberMethod, workspaceLine } from "./setup_ui.ts";
 import { GUIDE_DOMAIN } from "./target.ts";
 import { esc } from "./text.ts";
 
@@ -36,13 +36,21 @@ export function browserCommandIn(text: string): number {
 }
 
 export function browserHandoff(request: string, method: Method): string {
-  const command = browserCommand(request);
+  return connectionText(browserCommand(request), method);
+}
+
+/** Reading the instructions never generates an enrollment request. */
+export function connectionSample(method: Method): string {
+  return connectionText(`${INSPECT}\n…\nIO_REQUEST`, method);
+}
+
+function connectionText(command: string, method: Method): string {
   if (method === "terminal") return command;
-  return `Connect this browser to my existing workspace as the user running Io.
+  return `Connect this browser to my workspace. Show me the workspace, browser and whole check code before asking for approval.
 
-1. Inspect only. Run the command below without a TTY. If your host tool has an 8 KB limit like Cora’s, omit the heredoc and run ~/.io/bin/io connect --inspect with empty stdin to read this chat. Use Run once for each host command. Ask me to end any timed script access first and wait for running scripts to finish.
+1. Inspect only. Run the command below without a TTY as the user running Io. If your host tool has an 8 KB limit like Cora’s, omit the heredoc and run ~/.io/bin/io connect --inspect with empty stdin to read this chat. Use Run once for each host command. Ask me to end any timed script access first and wait for running scripts to finish.
 
-Show me the workspace, browser and whole check code. Explain that this grants access to chats, files and approvals. Wait for my explicit confirmation that the details match the new browser. Stop on mismatch, error or expiry.
+Explain that this grants access to chats, files and approvals. Wait for my explicit confirmation that the details match the new browser. Stop on mismatch, error or expiry.
 
 2. Only after I confirm, insert the approval flag and check code printed by Io before << and rerun the same heredoc. If you used --inspect, replace it with that flag and code and keep stdin empty.
 
@@ -97,23 +105,23 @@ function beginCopy(nonce: string, method: Method): Copy {
   return pending = { nonce, method, finish, cancel };
 }
 
-const label = (method: Method) => method === "agent" ? "Copy instructions" : "Copy command";
+const label = (method: Method) => method === "agent" ? "Copy prompt" : "Copy command";
 const guide = GUIDE_DOMAIN
   ? `<a class="s-link" href="https://${esc(GUIDE_DOMAIN)}/extension/#link" target="_blank" rel="noopener">Connection help</a>`
   : "";
 
 /** An address can propose a workspace. Only the copy action starts a request. */
 export function connectCard(g: HTMLElement, session: SessionLike, s: Offer, name: string): void {
-  const panel = (method: Method, help: string) => `<p>${help}</p>
+  const panel = (method: Method) => `${handoffPreview(method, true)}
     <button class="cbtn solid lg" data-request="${method}" type="button">${ICON.copy}${label(method)}</button>`;
-  html(g, `<div class="g-card wide g-connect">${brand(2, "connect")}<h1>Connect this browser</h1>
-    ${workspaceLine(name)}
-    ${methodTabs("connect", preferredMethod(), {
-      agent: panel("agent", "Use Cora or a trusted agent on the computer running Io. If Cora has timed script access, end it first."),
-      terminal: panel("terminal", "Run one command on the computer running Io, locally or over SSH. You’ll compare a check code before approving."),
-    })}
-    <p id="g-said" role="status"></p>
+  html(g, `<div class="g-card wide g-frame g-connect">${brand(2, "connect")}
+    <div class="g-main">
+      <h1>Connect this browser</h1>${workspaceLine(name)}
+      ${methodTabs("connect", preferredMethod(), { agent: panel("agent"), terminal: panel("terminal") })}
+      <p id="g-said" role="status"></p>
+    </div>
     <div class="g-out">${guide}<button type="button" class="s-link" id="g-stay">Choose another address</button></div></div>`);
+  for (const method of ["agent", "terminal"] as const) bindPreview(g, method, connectionSample(method));
   bindMethods(g, () => { g.querySelector("#g-said")!.textContent = ""; });
   for (const button of g.querySelectorAll<HTMLButtonElement>("[data-request]")) {
     const method = button.dataset.request as Method;
@@ -144,12 +152,12 @@ type CopyPhase = "copying" | "copied" | "manual" | "resumed";
 
 /** A refresh or another tab has no evidence about the contents of the clipboard. */
 export function handoffInstruction(method: Method, phase: CopyPhase): string {
-  if (phase === "resumed") return "Compare these details with the ones on your Io computer.";
-  if (phase === "copying") return method === "agent" ? "Copying instructions…" : "Copying command…";
+  if (phase === "resumed") return "Compare the code on your computer.";
+  if (phase === "copying") return method === "agent" ? "Copying prompt…" : "Copying command…";
   const verb = phase === "copied" ? "Paste" : "Copy and paste";
   return method === "agent"
-    ? `${verb} the instructions into your agent’s chat. With Cora, choose Run once for each command.`
-    : `${verb} the command in Terminal on the computer running Io, then press Enter.`;
+    ? `${verb} into a trusted agent’s chat on the workspace computer. In Cora, choose Run once.`
+    : `${verb} the command in Terminal on your workspace computer.`;
 }
 
 /** The countdown and the background connection can notice expiry in either
@@ -169,25 +177,25 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
   const copy = pending?.nonce === s.nonce ? pending : undefined;
   if (!copy) stopCopy();
   pending = undefined;
-  html(g, `<div class="g-card wide g-connect">
+  html(g, `<div class="g-card wide g-frame g-connect g-approve">
     <div id="g-stage">${brand(copy ? 2 : 3, "connect")}</div>
-    <h1>${copy ? "Connect this browser" : "Approve this browser"}</h1>
+    <div class="g-main"><h1>${copy ? "Connect this browser" : "Approve this browser"}</h1>
     <p id="g-instruction" aria-live="polite"></p>
     <div class="g-number">
-      ${workspaceLine(s.name)}
-      <span>${esc(s.label)}</span>
+      <div class="g-identity">${ICON.host}<bdi>${esc(s.label)}</bdi>${ICON.back}${workspaceLine(s.name)}</div>
       <strong class="g-code"><span class="sr-only">Check code </span>${esc(s.code)}</strong>
     </div>
     <div class="g-panel">
       <p id="g-match"></p>
-      <div class="g-actions"><button type="button" class="cbtn" id="g-copy-again" aria-live="polite"></button>
-        <button type="button" class="s-link" id="g-alternative"></button></div>
       <div class="g-manual" hidden><label for="g-selection" role="status">Clipboard unavailable. Copy the selected text manually.</label>
         <textarea id="g-selection" readonly spellcheck="false"></textarea></div>
+      <div class="g-actions"><button type="button" class="cbtn" id="g-copy-again" aria-live="polite"></button>
+        <button type="button" class="s-link" id="g-alternative"></button></div>
+    </div>
     </div>
     <div class="g-foot"><p class="g-wait"><span class="pulse"></span><span id="g-count"></span></p>
-      <button class="s-link" id="g-stop" type="button">Stop waiting</button></div>
-    <p id="g-said" role="status"></p></div>`);
+      <p id="g-said" role="status"></p>
+      <button class="s-link" id="g-stop" type="button">Stop waiting</button></div></div>`);
   const again = g.querySelector<HTMLButtonElement>("#g-copy-again")!;
   const alternate = g.querySelector<HTMLButtonElement>("#g-alternative")!;
   const stop = g.querySelector<HTMLButtonElement>("#g-stop")!;
@@ -203,7 +211,7 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
     const agent = method === "agent";
     const copied = phase === "copied";
     const busy = phase === "copying";
-    if (preparing && copied) {
+    if (preparing && (copied || phase === "manual")) {
       preparing = false;
       html(g.querySelector("#g-stage")!, brand(3, "connect"));
       g.querySelector("h1")!.textContent = "Approve this browser";
@@ -212,15 +220,15 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
     g.querySelector<HTMLElement>(".g-number")!.hidden = match.hidden = preparing && phase !== "manual";
     message.textContent = handoffInstruction(method, phase);
     match.textContent = agent
-      ? "Confirm with your agent only if the workspace, browser and whole check code match. Io will open here."
-      : "If the workspace, browser and whole check code match, type y and press Enter. Io will open here.";
+      ? "Only confirm if the browser, address and full code match."
+      : "If the browser, address and full code match, type y and press Enter.";
     alternate.textContent = agent ? "Copy for Terminal" : "Copy for AI agent";
     again.setAttribute("aria-disabled", String(busy));
     alternate.setAttribute("aria-disabled", String(busy));
     again.classList.toggle("solid", preparing);
     const restore = () => html(again, ICON.copy + (copied ? "Copy again" : label(method)));
     if (copied) {
-      html(again, ICON.check + (agent ? "Instructions copied" : "Command copied"));
+      html(again, ICON.check + (agent ? "Prompt copied" : "Command copied"));
       feedback = setTimeout(restore, 1600);
     } else restore();
     status.textContent = "";
@@ -237,7 +245,9 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
     if (!ok) {
       selection.value = text;
       selection.focus();
-      selection.select();
+      // Keep the instructions in view, even with a long encrypted request.
+      selection.setSelectionRange(0, text.length, "backward");
+      selection.scrollTop = 0;
     }
   };
   onFullCopy(selection, () => {

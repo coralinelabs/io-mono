@@ -1593,7 +1593,8 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-connect .g-foot{padding-top:10px}
 .g-connect #g-count{font-variant-numeric:tabular-nums}
 .g-connect .g-wait .pulse{background:var(--acc)}
-.g-connect .g-foot+#g-said{margin-top:-12px;font-size:13px}
+.g-connect .g-foot:has(#g-said:not(:empty)) .g-wait{display:none}
+.g-connect .g-foot #g-said{font-size:13px}
 .g-connect #g-instruction{min-height:3.04em}
 .g-progress,.g-foot{padding-top:16px;border-top:1px solid var(--ring)}
 .g-card summary{display:flex;gap:10px;align-items:center;min-height:32px;width:fit-content;max-width:100%;
@@ -1635,6 +1636,77 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-out:has(details[open]) .g-help{width:100%}
 .g-out .g-help p{margin-top:6px}
 .g-out .s-link{margin-left:auto}
+/* Setup keeps the same three landmarks across both paths. The middle can
+   scroll for enlarged text, without shifting the header and exit controls. */
+.g-card.g-frame{height:472px;grid-template-rows:38px minmax(0,1fr) 38px;gap:16px}
+.g-main{display:flex;flex-direction:column;min-width:0;gap:13px;margin:-16px;padding:16px;
+  overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ring) transparent}
+.g-main>*{flex-shrink:0;min-width:0}
+.g-main h1+p{margin-top:-5px}
+.g-frame :is(.g-claim,.g-panel){display:flex;flex-direction:column;min-width:0;flex:1 0 auto}
+.g-frame .g-claim{margin-top:38px}
+.g-frame #g-go,.g-frame #g-kept,.g-frame .g-panel .g-actions{margin-top:auto}
+.g-frame :is(.g-out,.g-routes,.g-foot){margin:0;align-items:center}
+.g-frame .g-out{flex-wrap:nowrap}
+.g-frame .g-out button{flex:none}
+.g-frame .g-routes .s-link{color:var(--t2)}
+.g-save .g-main{gap:8px}
+.g-save #g-keep{position:relative;padding:10px 12px 6px;gap:4px}
+.g-save .g-main>p:not(.g-hint){font-size:14px}
+.g-save .g-keep summary{width:100%}
+.g-save .g-keep summary::after{margin-left:auto;margin-right:6px}
+.g-save #g-key-tip{min-height:48px}
+.g-save #g-key-tip:has(+.g-keep details[open]){visibility:hidden}
+.g-save #g-recovery{position:absolute;inset:auto 0 calc(100% + 8px);height:48px;padding:3px 0;
+  font-size:14px;line-height:21px;letter-spacing:.02em}
+
+/* Opening a prompt gives it the space above the excerpt. Its disclosure
+   control, the copy button and the rest of the card stay where they are. */
+.g-frame .g-ways{margin-top:3px}
+.g-frame .g-panel{gap:14px}
+.g-frame .g-panel>button{flex:none}
+.g-install #g-copy-cmd{flex:1.4 1 190px}
+.g-read{position:relative;flex:1 0 76px;min-width:0;background:var(--well);border-radius:var(--r-md)}
+.g-read>summary{position:absolute;inset:0;display:flex;width:100%;height:100%;padding:0 42px 0 15px;
+  text-align:left;border-radius:inherit;color:var(--t2)}
+.g-read summary::after{display:none}
+.g-read summary:hover{background:var(--fill)}
+.g-read summary svg,.g-read button svg,.g-identity svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.5;fill:none;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+.g-read summary svg{position:absolute;right:14px;bottom:42px}
+.g-read:not([open]) svg+svg,.g-read[open] summary svg:first-of-type,.g-read[open] .g-excerpt{display:none}
+.g-excerpt{display:block;min-width:0;max-height:63px;overflow:hidden;white-space:pre-wrap;user-select:none;
+  font:400 14px/21px var(--sans);overflow-wrap:anywhere;mask-image:linear-gradient(black 62%,transparent 109%)}
+.g-panel[data-for="terminal"] .g-excerpt{font:400 13px/21px var(--mono)}
+.g-panel[data-for="terminal"] .g-sample .g-excerpt{mask-image:none}
+.g-main:has(.g-read[open])>:is(.g-ways,h1,p:not(#g-said)){display:none}
+.g-read[open] summary{inset:auto 0 30px auto;width:44px;height:42px;padding:0;z-index:1}
+.g-read[open] summary svg{bottom:12px}
+.g-read .g-handoff,.g-read #g-cmd{position:absolute;inset:0 44px 38px 0;padding:14px 6px 14px 15px;max-height:none;
+  margin:0;border-radius:0;background:transparent;box-shadow:none;font:400 14px/21px var(--sans);
+  mask-image:linear-gradient(black calc(100% - 13px),transparent)}
+.g-read:not(.g-sample) #g-cmd{bottom:0}
+.g-read #g-cmd{font-family:var(--mono);font-size:13px}
+.g-read.g-sample :is(.g-handoff,#g-cmd){user-select:none}
+.g-read .g-small,.g-read button.s-link{position:absolute;left:15px;bottom:0;min-height:38px;display:flex;align-items:center;gap:6px}
+.g-read .g-small{font-size:13px}
+.g-main:has(#g-manual:not([hidden])) .g-read{display:none}
+.g-install #g-manual{flex:1 0 auto;align-content:center}
+.g-frame .g-manual{gap:6px}
+.g-frame .g-manual textarea{height:48px;padding:10px}
+.g-frame .g-manual label{font-size:13px}
+.g-frame .g-panel .g-read .g-small{font-size:13px}
+.g-approve #g-instruction{min-height:0}
+.g-approve .g-number{padding:14px 12px;gap:9px}
+.g-identity{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 8px;font-size:14px;color:var(--t2)}
+.g-identity svg:first-child{width:18px;height:18px}
+.g-identity svg:nth-of-type(2){width:13px;height:13px;transform:rotate(180deg);color:var(--t3)}
+.g-identity bdi{color:var(--t1);font-weight:500}
+.g-approve .g-panel{gap:9px}
+.g-approve .g-foot{padding-top:6px}
+.g-approve .g-main:has(.g-manual:not([hidden])) #g-instruction{display:none}
+.g-approve .g-main:has(.g-manual:not([hidden])){gap:8px}
+.g-approve .g-main:has(.g-manual:not([hidden])) .g-number{padding-block:8px}
 @media (prefers-reduced-motion:no-preference){
   .g-card{animation:fade .24s var(--ease) both}
   .g-card summary::after,.g-name,.g-way-b,.g-keep{transition:transform .16s var(--ease),background .16s,box-shadow .16s}

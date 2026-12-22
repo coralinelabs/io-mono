@@ -3,8 +3,17 @@ import { extractBrowserRequests, formatInspect } from "../../src/connect_cli.ts"
 import { BROWSER_REQUEST_MOST } from "../../src/core/connect.ts";
 import { SAY_MAX } from "../../src/core/wire.ts";
 import { typed } from "../src/chat.ts";
-import { browserCommand, browserHandoff, handoffInstruction } from "../src/connect.ts";
+import { browserCommand, browserHandoff, connectionSample, handoffInstruction } from "../src/connect.ts";
 import { esc, hasLetNote } from "../src/text.ts";
+
+Deno.test("reading the connection preview shows the real instructions without issuing an enrollment request", () => {
+  for (const method of ["agent", "terminal"] as const) {
+    const text = connectionSample(method);
+    assert(text.endsWith("\n…\nIO_REQUEST"));
+    assert(!text.includes("io-connect1.") && !text.includes("--approve"));
+    assertEquals(text.replace("\n…\n", "\nio-connect1.example\n"), browserHandoff("io-connect1.example", method));
+  }
+});
 
 Deno.test("only a completed copy leads with Paste and each method identifies its destination", () => {
   for (const method of ["agent", "terminal"] as const) {

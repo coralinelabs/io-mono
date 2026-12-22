@@ -92,7 +92,8 @@ Deno.test("setup: a note with the browser's public key and nothing secret; one a
     assertEquals([said.name, said.relay, said.device, said.deviceName, said.until], ["mara", RELAY, me.pub, "Firefox on Linux", pending.until]);
     assert(!h.text.includes(code) && !h.text.includes(key.pub) && !/IO_MODEL_(URL|KEY)/.test(h.text));
     assert(h.text.includes("no model yet") && h.text.includes("the Io app's settings") && h.text.includes("holds no secret key") && h.text.includes("public half"));
-    assert(h.text.includes("mode 600") && h.text.includes("do not put the note on a command line") && h.text.includes("word for word"));
+    assert(h.text.includes("mode 600") && h.text.includes("do not put the handoff on a command line") && h.text.includes("word for word"));
+    assertEquals(h.text.trimEnd(), h.text, "a full browser selection must match the copied prompt");
     assertEquals(h.line, installLine(RELAY, INSTALLER_SHA256));
     assert(h.line.includes("sha256sum -c -") && !/IO_LINK|io-claude:/.test(h.line));
     assert(h.text.includes(installLine(RELAY, INSTALLER_SHA256, "IO_LINK_FILE=~/.io-setup-link")));
