@@ -2,6 +2,7 @@
 // plus invariants for Neon branding and 3-scene daily rotation (without Great Wall).
 import { assert, assertEquals } from "./assert.ts";
 import { appPath, localeFromPath, localePath, LOCALES } from "../site/i18n/locales.ts";
+import { languagePicker } from "../site/i18n/picker.ts";
 import { appAddress } from "../app/ext/address.ts";
 import { NAME } from "../src/core/setup.ts";
 import {
@@ -25,6 +26,27 @@ Deno.test("i18n: localePath and localeFromPath map default and prefixed locales 
   assertEquals(localeFromPath("/ru"), { locale: LOCALES[1], rest: "/" });
   assertEquals(localeFromPath("/ru/"), { locale: LOCALES[1], rest: "/" });
   assertEquals(localeFromPath("/ru/cyber/"), { locale: LOCALES[1], rest: "/cyber/" });
+});
+
+Deno.test("i18n: language links keep script tags separate from paths and scale to a list of native names", () => {
+  const en = { code: "en", label: "EN", name: "English", prefix: "" };
+  const ru = { code: "ru", label: "RU", name: "Русский", prefix: "/ru" };
+  const zh = { code: "zh", lang: "zh-Hans", label: "ZH", name: "中文", prefix: "/zh" };
+  const fr = { code: "fr", label: "FR", name: "Français", prefix: "/fr" };
+  const render = (locales: (typeof en)[]) =>
+    languagePicker(locales, en, 'Choose "language"', (l) => `${l.prefix}/cyber/`);
+  assertEquals(render([en]), "");
+  const pair = render([en, ru]);
+  assert(!pair.includes("<details") && pair.includes('href="/ru/cyber/"'));
+  const three = render([en, ru, zh]);
+  assert(three.includes('class="lang-line"') && three.includes("<details"));
+  assert(three.includes('href="/zh/cyber/" hreflang="zh-Hans"'));
+  assert(three.includes('lang="zh-Hans">中文</bdi>') && three.includes(">ZH</a>"));
+  assert(!three.includes('href="/cyber/"') && three.includes("Choose &quot;language&quot;"));
+  const many = render([en, ru, zh, fr]);
+  assert(!many.includes('class="lang-line"') && many.includes("<summary"));
+  assertEquals((many.match(/aria-current="true"/g) ?? []).length, 1);
+  for (const language of [en, ru, zh, fr]) assert(many.includes(`>${language.name}</bdi>`));
 });
 
 Deno.test("i18n: localized claims still open the right extension and carry the chosen name", () => {

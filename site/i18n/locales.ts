@@ -2,6 +2,8 @@
 // Add a new language by adding one entry to LOCALES and running `deno task i18n:sync`.
 export interface LocaleSpec {
   readonly code: string;
+  /** Optional BCP 47 tag when the written language is more specific than the URL code. */
+  readonly lang?: string;
   readonly label: string;
   readonly name: string;
   readonly prefix: string;

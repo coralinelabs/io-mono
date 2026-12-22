@@ -9,6 +9,24 @@
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll("{{" + k + "}}", String(v));
     return s;
   };
+  const picker = document.querySelector(".lang-picker");
+  if (picker) {
+    const closeOutside = (event) => {
+      if (picker.open && !picker.contains(event.target)) picker.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    picker.addEventListener("toggle", () => {
+      if (picker.open) picker.querySelector(".lang-list").scrollTop = 0;
+    });
+    picker.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !picker.open) return;
+      event.preventDefault();
+      picker.open = false;
+      picker.querySelector("summary").focus();
+    });
+    addEventListener("pageshow", () => picker.open = false);
+  }
   for (const link of $$(".lang-switch a[hreflang]")) {
     const target = new URL(link.href);
     if (target.origin !== location.origin) continue;

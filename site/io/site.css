@@ -102,20 +102,35 @@ main{flex:1;display:flex;flex-direction:column}
 .top-nav > a:not(.btn){text-decoration:none;color:var(--t2);padding:8px 12px;border-radius:999px;transition:color .18s}
 .top-nav > a:not(.btn):hover,.top-nav > a[aria-current]{color:var(--t1)}
 .top-nav .btn{margin-left:6px}
-/* A pair of language names, with a single destination when space is tight. */
-.lang-switch{display:inline-flex;align-items:center;flex:none;margin-inline-start:4px;font:500 13px/1 var(--sans);letter-spacing:.025em}
-.lang-switch > *{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px}
-.lang-switch > * + *::before{content:"";position:absolute;inset-inline-start:0;width:1px;height:12px;transform:rotate(16deg);background:currentColor;opacity:.32}
+/* Up to three short labels fit in the desktop header. Keep the full names in their own scripts. */
+.lang-switch{display:flex;align-items:center;flex:none;margin-inline-start:4px;font:500 13px/1 var(--sans);letter-spacing:.025em}
+.lang-switch svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .lang-switch [aria-current]{font-weight:650;color:var(--t1)}
-.lang-switch a{color:var(--t2);text-decoration:none;border-radius:10px;transition:color .16s,background .16s}
-.top-nav .lang-switch a:hover{color:var(--t1);background:var(--fill,rgba(255,255,255,.08))}
-.lang-switch a:focus-visible{outline:2px solid var(--t1);outline-offset:-2px}
-.lang-switch svg{display:none}
+.lang-switch :is(summary,a){color:var(--t2);text-decoration:none;border-radius:10px;transition:color .16s,background .16s}
+.top-nav .lang-switch :is(summary:hover,a:hover,details[open] summary){color:var(--t1);background:var(--fill,rgba(255,255,255,.08))}
+.lang-switch :is(summary,a):focus-visible{outline:2px solid var(--t1);outline-offset:-2px}
+.lang-line{display:flex}
+.lang-line > *{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px}
+.lang-line > * + *::before{content:"";position:absolute;inset-inline-start:-1px;width:2px;height:2px;border-radius:50%;background:currentColor;opacity:.55}
+.lang-line svg,.lang-line + .lang-picker{display:none}
+.lang-picker{position:relative;z-index:2;margin:0}
+.lang-picker summary{display:flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:0 8px;list-style:none;font:inherit}
+.lang-picker summary::-webkit-details-marker{display:none}
+.lang-list{
+  position:absolute;inset-inline-end:0;top:calc(100% + 4px);width:max-content;min-width:164px;max-width:min(18rem,88vw);
+  max-height:min(26rem,100vh - 84px);max-height:min(26rem,100dvh - 84px);overflow-y:auto;overscroll-behavior:contain;
+  padding:5px;border-radius:16px;letter-spacing:normal;font:450 14px/1.35 var(--sans);overflow-wrap:anywhere;
+  background:light-dark(#f8fbffed,#142034ed);backdrop-filter:var(--frost);border:1px solid var(--ring);box-shadow:var(--lift)
+}
+.lang-list > *{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:38px;padding:6px 11px}
+.lang-list svg{flex:none;stroke-width:1.8}
 @media(max-width:600px){
   .lang-switch{font-size:12px}
-  .lang-switch [aria-current],.lang-switch > * + *::before{display:none}
-  .lang-switch a{gap:5px;min-height:44px;padding-inline:5px;color:var(--t1)}
-  .lang-switch svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5}
+  .lang-line:not(:only-child),.lang-line [aria-current],.lang-line > * + *::before{display:none}
+  .lang-line + .lang-picker{display:block}
+  .lang-line a,.lang-picker summary{gap:5px;min-height:44px;padding-inline:5px;color:var(--t1)}
+  .lang-line svg,.lang-picker summary svg{display:block;width:16px;height:16px}
+  .lang-list > *{min-height:44px}
 }
 
 .lede{margin:22px auto 0;max-width:660px;font-size:clamp(17px,1.45vw,19.5px);line-height:1.5;color:rgba(255,255,255,.86);text-wrap:balance}

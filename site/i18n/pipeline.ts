@@ -142,7 +142,7 @@ function escapeHtmlText(s: string): string {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
-function escapeAttrValue(s: string): string {
+export function escapeAttrValue(s: string): string {
   return escapeHtmlText(s).replaceAll('"', "&quot;");
 }
 

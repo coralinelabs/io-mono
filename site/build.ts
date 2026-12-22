@@ -6,6 +6,7 @@
 //   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
 //       [--org URL] [--deployment FILE]
 import { homepageFile, type Place, places } from "./places.ts";
+import { languagePicker } from "./i18n/picker.ts";
 import { appPath, DEFAULT_LOCALE, LOCALES, localePath, type LocaleSpec } from "./i18n/locales.ts";
 import { type ExtractedSegment, type LocaleCatalog, processHtml, renderMasked, type TagSpec, validateTranslation } from "./i18n/pipeline.ts";
 import { EN_STRINGS, type StringKey } from "./i18n/strings.en.ts";
@@ -362,19 +363,16 @@ async function io(): Promise<void> {
 
       const canonicalPath = home ? "/" : lost ? "/404.html" : opener ? OPENER : `/${p.name}/`;
       const alternates = lost ? "" : "\n" + [
-        ...LOCALES.map((other) => `<link rel="alternate" hreflang="${other.code}" href="https://${SITE}${opener ? appPath(other.code, next) : localePath(other.code, canonicalPath)}">`),
+        ...LOCALES.map((other) => `<link rel="alternate" hreflang="${other.lang ?? other.code}" href="https://${SITE}${opener ? appPath(other.code, next) : localePath(other.code, canonicalPath)}">`),
         `<link rel="alternate" hreflang="x-default" href="https://${SITE}${canonicalPath}">`,
       ].join("\n");
 
-      const langLinks = LOCALES.map((other) => {
-        const attrs = `lang="${other.code}" title="${esc(other.name)}"`;
-        if (other.code === loc.code) return `<span ${attrs} aria-current="true"><span class="sr">${esc(other.name)}</span><span aria-hidden="true">${esc(other.label)}</span></span>`;
+      const langLinks = languagePicker(LOCALES, loc, str("chrome.nav.language"), (other) => {
+        if (opener) return appPath(other.code, next);
         const prefix = other.code === DEFAULT_LOCALE ? "" : `${other.code}/`;
         const suffix = home || lost ? "" : `${p.name}/`;
-        const href = opener ? appPath(other.code, next) : `${assetRoot}${prefix}${suffix}`;
-        const globe = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></svg>';
-        return `<a href="${href}" hreflang="${other.code}" ${attrs} aria-label="${esc(other.name)}">${globe}${esc(other.label)}</a>`;
-      }).join("");
+        return `${assetRoot}${prefix}${suffix}`;
+      });
 
       const homeStyle = `<link rel="stylesheet" href="${assetRoot}home.css?v=${homeStyleHash}">`;
       const placeStyle = `<link rel="stylesheet" href="${assetRoot}places.css?v=${placeStyleHash}">`;
@@ -391,7 +389,7 @@ async function io(): Promise<void> {
           home ? "#0d1931" : "#27406a",
           ICON("3c5a94"),
           alternates + (home ? homeStyle + (landscape ? placeStyle : "") + preview(p, image, loc, str("chrome.ogAlt")) : ""),
-          loc.code,
+          loc.lang ?? loc.code,
         )
       }
 <body class="${home ? "home" : "inner"}">
@@ -403,7 +401,7 @@ ${home ? "" : '<div class="backdrop" aria-hidden="true"><div class="sky"></div><
   <nav class="top-nav" aria-label="${esc(str("chrome.navAria"))}">
     <a href="${root}open-source/"${p.name === "open-source" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.openSource"))}</a>
     <a href="${root}cyber/"${p.name === "cyber" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.cyber"))}</a>
-    <div class="lang-switch" role="group" aria-label="${esc(str("chrome.nav.language"))}">${langLinks}</div>
+    ${langLinks}
   </nav>
 </header>
 <main id="main">
