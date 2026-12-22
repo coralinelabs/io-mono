@@ -44,13 +44,13 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
   <div class="explanation">
     <h2 id="agents-title">Share the task. <br>Keep the project.</h2>
     <p>Choose a local model for Cora or a provider with zero data retention. She can bring in a frontier agent for a specific job, even if its provider has different retention rules.</p>
-    <p>Take a design you haven’t launched yet. Cora samples the image, asks Claude Code to build a picker from six colors, then checks the result against the original.</p>
+    <p>Take a design you haven’t launched yet. Cora samples the image, asks Neon to build a picker from six colors, then checks the result against the original.</p>
   </div>
   <figure class="brief glass" hidden>
     <figcaption><svg class="glyph" aria-hidden="true"><use href="#folder"/></svg> Cora’s project <span>Original image</span></figcaption>
     <div class="original"><canvas width="960" height="540" role="img" aria-label="Six colors sampled from {{viewName}}"></canvas></div>
     <div class="dispatch">
-      <h3><svg class="glyph" aria-hidden="true"><use href="#arrow"/></svg> Sent to Claude Code</h3>
+      <h3><svg class="glyph" aria-hidden="true"><use href="#arrow"/></svg> Sent to Neon</h3>
       <p>Build a color picker with these starting colors. Let me click a swatch to copy its hex code.</p>
       <div data-hex></div>
     </div>
@@ -67,7 +67,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
       </details>
       <details name="access" data-chapter="agents">
         <summary>Other agents</summary>
-        <p>Ask Cora to install an agent like Claude Code. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora assigns the work and brings the results back to your conversation.</p>
+        <p>Ask Cora to install an agent like Neon. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora assigns the work and brings the results back to your conversation.</p>
       </details>
       <details name="access" data-chapter="browser">
         <summary>Your browser</summary>
@@ -89,7 +89,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
       <div class="permission-title"><svg class="glyph" aria-hidden="true"><use href="#folder"/></svg> What can each agent see?</div>
       <dl class="access-list">
         <dt>Cora’s projects</dt><dd>Original images, notes and private files stay here unless Cora shares them.</dd>
-        <dt>Claude Code’s task</dt><dd>Cora sends the brief and six hex codes directly to Claude Code.</dd>
+        <dt>Neon’s task</dt><dd>Cora sends the brief and six hex codes directly to Neon.</dd>
         <dt>The Shared folder</dt><dd>All agents can read and write here. Use it for files everyone needs, such as the finished Palette.html.</dd>
       </dl>
     </div>
@@ -139,7 +139,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
 <aside id="film-credits" popover class="inspector" aria-labelledby="film-title">
   <div class="inspector-head">
     <h2 id="film-title">{{viewName}}</h2>
-    <button type="button" popovertarget="film-credits" popovertargetaction="hide" aria-label="Close {{creditType}} credits"><svg class="glyph" aria-hidden="true"><use href="#close"/></svg></button>
+    <button type="button" popovertarget="film-credits" popovertargetaction="hide" aria-label="{{closeCredits}}"><svg class="glyph" aria-hidden="true"><use href="#close"/></svg></button>
   </div>
 {{viewCredits}}
 </aside>

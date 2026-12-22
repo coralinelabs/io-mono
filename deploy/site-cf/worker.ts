@@ -11,6 +11,7 @@
  * What it adds to each file is the page's policy as a header: a page is never put in a frame, opens no window that
  * can reach back into it, runs only this site's own script and styles, and is not guessed to be of another type.
  */
+import { DEFAULT_LOCALE, localeFromPath } from "../../site/i18n/locales.ts";
 import { homepageFile, placeAt, places } from "../../site/places.ts";
 import { welcome, type WelcomeEnv } from "./welcome.ts";
 export { Homepage } from "./welcome.ts";
@@ -120,24 +121,32 @@ export default {
     // (a path is taken as it is spelled: nothing here decodes it, and the files' own store answers only for a file it has)
     // Choose once per navigation at the edge. Each view has its own asset key
     // and ETag. A shared build timestamp cannot validate yesterday's HTML.
-    let scene = host === HOME && path === "/" ? placeAt(Date.now()) : undefined;
-    const asset = new Request(new URL(scene ? homepageFile(scene) : fileOf(hosts, host, path), url.origin), request);
+    const { locale, rest } = host === HOME ? localeFromPath(path) : { locale: { code: DEFAULT_LOCALE, prefix: "" }, rest: path };
+    const isLocaleHome = host === HOME && rest === "/" && (locale.code === DEFAULT_LOCALE || path === `${locale.prefix}/`);
+    let scene = isLocaleHome ? placeAt(Date.now()) : undefined;
+    const asset = new Request(new URL(scene ? homepageFile(scene, locale.code) : fileOf(hosts, host, path), url.origin), request);
     if (scene) asset.headers.delete("If-Modified-Since");
     let answer = await env.ASSETS.fetch(asset);
     if (scene && scene !== places[0] && (answer.status === 404 || answer.status >= 500)) {
       scene = places[0];
       await answer.body?.cancel();
-      answer = await env.ASSETS.fetch(new Request(new URL(homepageFile(scene), url.origin), asset));
+      answer = await env.ASSETS.fetch(new Request(new URL(homepageFile(scene, locale.code), url.origin), asset));
     }
     if (answer.status === 404 && !path.endsWith("/") && !path.slice(path.lastIndexOf("/")).includes(".")) {
-      // "/cyber" for "/cyber/": only where that folder has a page
+      // "/cyber" for "/cyber/", "/ru" for "/ru/": only where that folder has a page
       const folder = await env.ASSETS.fetch(new Request(new URL(fileOf(hosts, host, `${path}/`), url.origin), { method: "HEAD" }));
       if (folder.ok) return to(`${path}/${url.search}`, 308);
     }
     if (answer.status === 404) {
       // Said as a page of the site's own, where the build made one (the homepage's): with the pages' policy, whatever
       // the address was, and still as what it is, a 404.
-      const lost = host === HOME ? await env.ASSETS.fetch(new Request(new URL("/home/404.html", url.origin), { method: request.method })) : undefined;
+      let lost = host === HOME && locale.code !== DEFAULT_LOCALE
+        ? await env.ASSETS.fetch(new Request(new URL(`/home/${locale.code}/404.html`, url.origin), { method: request.method }))
+        : undefined;
+      if (!lost?.ok && host === HOME) {
+        await lost?.body?.cancel();
+        lost = await env.ASSETS.fetch(new Request(new URL("/home/404.html", url.origin), { method: request.method }));
+      }
       if (lost?.ok) return new Response(lost.body, { status: 404, headers: { ...headers("/404.html"), "Content-Type": "text/html; charset=utf-8" } });
       return plain("Nothing is at this address.", 404, headers(path));
     }

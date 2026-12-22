@@ -55,7 +55,7 @@ async function tide(host, night, signal) {
   const gl = canvas.getContext("webgl", { alpha: true, antialias: false, depth: false, premultipliedAlpha: false });
   if (!gl) return null;
   const image = new Image();
-  image.src = night ? "./img/tide-night.webp" : "./img/tide-day.webp";
+  image.src = new URL(night ? "./img/tide-night.webp" : "./img/tide-day.webp", import.meta.url).href;
   await image.decode();
   if (signal.aborted) return null;
 

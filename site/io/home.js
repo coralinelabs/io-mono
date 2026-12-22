@@ -1,5 +1,11 @@
 // The workspace is illustrative. Only the prompt field talks to the model.
 // Public palette metadata comes from the same sampler as the example.
+function ioText(key, fallback, vars) {
+  const dict = window.__IO_I18N__ || {};
+  let s = typeof dict[key] === "string" && dict[key] ? dict[key] : fallback;
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll("{{" + k + "}}", String(v));
+  return s;
+}
 function enablePreviewChat(readPage) {
   "use strict";
   const form = document.querySelector(".composer");
@@ -9,12 +15,12 @@ function enablePreviewChat(readPage) {
   const reset = form.querySelector("[data-new-chat]");
   const example = thread.firstElementChild;
   const examples = [
-    "How can I use Claude Code without sharing my whole project?",
-    "Can I run a local model?",
-    "Will Cora keep working if I close the tab?",
-    "Which six hex codes did you give Claude Code in the example?",
-    "What model is answering me right now?",
-    "What computer do I need to run Io?",
+    ioText("home.examples.0", "How can I use Neon without sharing my whole project?"),
+    ioText("home.examples.1", "Can I run a local model?"),
+    ioText("home.examples.2", "Will Cora keep working if I close the tab?"),
+    ioText("home.examples.3", "Which six hex codes did you give Neon in the example?"),
+    ioText("home.examples.4", "What model is answering me right now?"),
+    ioText("home.examples.5", "What computer do I need to run Io?"),
   ];
   const heading = form.querySelector("#prompt-heading");
   const welcome = heading.textContent;
@@ -25,12 +31,12 @@ function enablePreviewChat(readPage) {
     context = undefined;
     heading.textContent = message;
     thread.removeAttribute("tabindex");
-    thread.setAttribute("aria-label", "Example conversation");
+    thread.setAttribute("aria-label", ioText("home.chat.exampleAria", "Example conversation"));
     thread.replaceChildren(example);
     update();
   }
   function expire() {
-    if (!pending && expires && Date.now() >= expires) clearChat("Chat expired. Start fresh with Cora.");
+    if (!pending && expires && Date.now() >= expires) clearChat(ioText("home.chat.expired", "Chat expired. Start fresh with Cora."));
   }
   // A background tab may have been suspended while the token expired.
   document.addEventListener("visibilitychange", expire);
@@ -52,7 +58,7 @@ function enablePreviewChat(readPage) {
     const chatting = thread.hasAttribute("tabindex");
     suggestion.hidden = chatting || pending || !!input.value;
     reset.hidden = !chatting || pending;
-    input.placeholder = context ? "Ask a follow-up…" : "Type a prompt…";
+    input.placeholder = context ? ioText("home.chat.placeholderFollowup", "Ask a follow-up…") : ioText("home.chat.placeholderPrompt", "Type a prompt…");
     send.disabled = pending || !input.value.trim();
     input.style.height = "auto";
     input.style.height = input.scrollHeight + "px";
@@ -82,11 +88,11 @@ function enablePreviewChat(readPage) {
     if (!thread.hasAttribute("tabindex")) {
       thread.replaceChildren();
       thread.tabIndex = 0;
-      thread.setAttribute("aria-label", "Chat with Cora");
+      thread.setAttribute("aria-label", ioText("home.chat.liveAria", "Chat with Cora"));
     }
     const exchange = document.createElement("div");
     exchange.className = "exchange";
-    const answer = bubble("reply glass", "Thinking…");
+    const answer = bubble("reply glass", ioText("home.chat.thinking", "Thinking…"));
     exchange.append(bubble("user", question), answer);
     thread.append(exchange);
     thread.scrollTop = thread.scrollHeight;
@@ -103,18 +109,19 @@ function enablePreviewChat(readPage) {
       });
       if (response.status === 409) {
         if (!input.value) input.value = question;
-        clearChat("Chat expired. Send again to start fresh.");
+        clearChat(ioText("home.chat.expiredSend", "Chat expired. Send again to start fresh."));
         return;
       }
       if (response.status === 429) {
         const wait = Number(response.headers.get("Retry-After"));
-        const when = wait > 1 ? `in ${wait} seconds` : "in a moment";
-        answer.textContent = `Please try again ${when}.`;
+        answer.textContent = wait > 1
+          ? ioText("home.chat.retrySeconds", "Please try again in {{wait}} seconds.", { wait })
+          : ioText("home.chat.retryMoment", "Please try again in a moment.");
         if (!input.value) input.value = question;
         return;
       }
       if (response.status === 503) {
-        answer.textContent = "Cora’s busy right now. Try again in a moment.";
+        answer.textContent = ioText("home.chat.busy", "Cora’s busy right now. Try again in a moment.");
         if (!input.value) input.value = question;
         return;
       }
@@ -123,9 +130,9 @@ function enablePreviewChat(readPage) {
       if (typeof result.answer !== "string" || !result.answer.trim()) throw new Error();
       turns = result.turn ?? turns + 1;
       context = turns < 4 ? result.context : undefined;
-      heading.textContent = turns === 4 ? "Your next prompt starts a new chat."
-        : turns === 3 ? "One more prompt in this chat."
-        : "Chat with Cora";
+      heading.textContent = turns === 4 ? ioText("home.chat.turn4", "Your next prompt starts a new chat.")
+        : turns === 3 ? ioText("home.chat.turn3", "One more prompt in this chat.")
+        : ioText("home.chat.turnLive", "Chat with Cora");
       clearTimeout(timer);
       expires = Date.now() + 30 * 60_000;
       timer = setTimeout(expire, 30 * 60_000);
@@ -146,7 +153,7 @@ function enablePreviewChat(readPage) {
         answer.append(link);
       }
     } catch {
-      answer.textContent = "I couldn’t reach the welcome model. Please try again in a moment.";
+      answer.textContent = ioText("home.chat.unreachable", "I couldn’t reach the welcome model. Please try again in a moment.");
       if (!input.value) input.value = question;
     } finally {
       pending = false;
@@ -177,15 +184,15 @@ function enablePreviewChat(readPage) {
   const swatches = $("[data-swatches]"), output = $("output"), copy = $("[data-copy-color]");
   const mini = document.querySelector(".thumbnail .study");
   const study = mini.cloneNode(true);
-  study.querySelector(".study-label").textContent = "Color study";
+  study.querySelector(".study-label").textContent = ioText("home.study.label", "Color study");
   study.removeAttribute("aria-hidden");
   $(".palette-stage").prepend(study);
   const toggle = $("[data-source]");
   function showImage(on) {
     study.hidden = on;
     $(".palette-image").hidden = !on;
-    toggle.textContent = on ? "View palette" : "Pick from image";
-    if (control) caption.textContent = on ? "Pick a point or use the arrow keys." : "Select a swatch or pick from the image.";
+    toggle.textContent = on ? ioText("home.palette.viewPalette", "View palette") : ioText("home.palette.pickImage", "Pick from image");
+    if (control) caption.textContent = on ? ioText("home.palette.captionImage", "Pick a point or use the arrow keys.") : ioText("home.palette.captionSwatch", "Select a swatch or pick from the image.");
   }
   toggle.onclick = () => {
     showImage(!study.hidden);
@@ -246,7 +253,7 @@ function enablePreviewChat(readPage) {
       card.setAttribute("aria-pressed", String(swatches.children[card.dataset.index] === chosen));
     }
     clearTimeout(resetLabel);
-    copy.textContent = "Copy hex";
+    copy.textContent = ioText("home.palette.copyHex", "Copy hex");
   }
   // Show exactly what the handoff contains, sampled from the same scene
   // as the picker. The example stays local and downloads no extra render.
@@ -301,7 +308,7 @@ function enablePreviewChat(readPage) {
         const color = hex(px, py);
         b.style.backgroundColor = color;
         b.title = color;
-        b.setAttribute("aria-label", "Select " + color);
+        b.setAttribute("aria-label", ioText("home.palette.selectColor", "Select {{color}}", { color }));
         b.onclick = () => pick(px, py, b);
         return b;
       });
@@ -311,7 +318,7 @@ function enablePreviewChat(readPage) {
       // Both sizes of the presentation use exactly the same six colors as the sampler.
       // Only the full-size fan responds to input. Its keyboard equivalents are the swatches.
       for (const page of [mini, study]) {
-        page.querySelector(".study-light").textContent = hour === "day" ? "Daylight" : "Nightfall";
+        page.querySelector(".study-light").textContent = hour === "day" ? ioText("home.study.daylight", "Daylight") : ioText("home.study.nightfall", "Nightfall");
         page.querySelector(".fan").replaceChildren(...buttons.map((button, i) => {
           const card = document.createElement(page === mini ? "i" : "button");
           card.style.setProperty("--card", button.title);
@@ -319,7 +326,7 @@ function enablePreviewChat(readPage) {
           if (page === study) {
             card.dataset.index = i;
             card.tabIndex = -1;
-            card.setAttribute("aria-label", "Select " + button.title);
+            card.setAttribute("aria-label", ioText("home.palette.selectColor", "Select {{color}}", { color: button.title }));
           }
           return card;
         }));
@@ -345,15 +352,15 @@ function enablePreviewChat(readPage) {
     try {
       await navigator.clipboard.writeText(value);
       if (output.value !== value) return;
-      copy.textContent = "Copied";
+      copy.textContent = ioText("home.palette.copied", "Copied");
     } catch {
       if (output.value !== value) return;
       const selection = getSelection();
       selection.selectAllChildren(output);
-      copy.textContent = "Select and copy";
+      copy.textContent = ioText("home.palette.selectAndCopy", "Select and copy");
     }
     clearTimeout(resetLabel);
-    resetLabel = setTimeout(() => copy.textContent = "Copy hex", 1800);
+    resetLabel = setTimeout(() => copy.textContent = ioText("home.palette.copyHex", "Copy hex"), 1800);
   };
   for (const button of all("[data-hour-view]")) {
     button.onclick = () => {
@@ -388,9 +395,9 @@ function enablePreviewChat(readPage) {
     guide.inert = !control;
     showImage(false);
     if (control && !requested) render(light());
-    $("[data-control-status]").textContent = control ? "You have control" : "Cora has control";
-    $("[data-control]").textContent = control ? "Give back control" : "Take control";
-    if (!control) caption.textContent = "Take control to try the color picker.";
+    $("[data-control-status]").textContent = control ? ioText("home.control.you", "You have control") : ioText("home.control.cora", "Cora has control");
+    $("[data-control]").textContent = control ? ioText("home.control.giveBack", "Give back control") : ioText("home.control.take", "Take control");
+    if (!control) caption.textContent = ioText("home.control.caption", "Take control to try the color picker.");
   }
   $("[data-control]").onclick = () => take(!control);
   function showChapter(name) {
@@ -403,11 +410,11 @@ function enablePreviewChat(readPage) {
       }
     }
     take(false);
-    if (name === "agents") caption.textContent = "Example only. No files are shared.";
-    if (name === "browser") caption.textContent = "Example only. No tabs are shared.";
-    if (name === "host") caption.textContent = "Example only. No commands run.";
+    if (name === "agents") caption.textContent = ioText("home.chapter.agentsCaption", "Example only. No files are shared.");
+    if (name === "browser") caption.textContent = ioText("home.chapter.browserCaption", "Example only. No tabs are shared.");
+    if (name === "host") caption.textContent = ioText("home.chapter.hostCaption", "Example only. No commands run.");
     hour.checked = false;
-    $("[data-run]").textContent = "Run once";
+    $("[data-run]").textContent = ioText("home.host.runOnce", "Run once");
   }
   for (const chapter of chapters) {
     chapter.addEventListener("toggle", () => {
@@ -428,19 +435,23 @@ function enablePreviewChat(readPage) {
     $("p", answer).textContent = text;
     const end = $("[data-end]",answer);
     end.hidden = !active;
-    end.onclick = () => result(scene,"Access ended.");
+    end.onclick = () => result(scene, ioText("home.host.ended", "Access ended."));
     (active ? end : $("[data-reset-lab]")).focus({preventScroll:true});
   }
   for (const button of all("[data-lend]")) {
     button.onclick = () => {
       const grant = button.dataset.lend;
-      const text = { task:"Access lasts until this task ends or one hour passes, whichever comes first.", hour:"Cora can use the browser for one hour.", no:"Cora can’t use your browser." };
+      const text = {
+        task: ioText("home.browser.task", "Access lasts until this task ends or one hour passes, whichever comes first."),
+        hour: ioText("home.browser.hour", "Cora can use the browser for one hour."),
+        no: ioText("home.browser.no", "Cora can’t use your browser."),
+      };
       result(browser,text[grant],grant !== "no");
     };
   }
-  hour.onchange = () => { $("[data-run]").textContent = hour.checked ? "Run & allow" : "Run once"; };
-  $("[data-run]").onclick = () => result(host,"The Renders folder uses 2.4 GB." + (hour.checked ? " Scripts can run as you for one hour." : " Future scripts still need approval."),hour.checked);
-  $("[data-decline]").onclick = () => result(host,"Declined. The script didn’t run.");
+  hour.onchange = () => { $("[data-run]").textContent = hour.checked ? ioText("home.host.runAllow", "Run & allow") : ioText("home.host.runOnce", "Run once"); };
+  $("[data-run]").onclick = () => result(host, hour.checked ? ioText("home.host.resultHour", "The Renders folder uses 2.4 GB. Scripts can run as you for one hour.") : ioText("home.host.resultOnce", "The Renders folder uses 2.4 GB. Future scripts still need approval."), hour.checked);
+  $("[data-decline]").onclick = () => result(host, ioText("home.host.declined", "Declined. The script didn’t run."));
   $("[data-reset-lab]").onclick = () => {
     custom = false;
     render(light());

@@ -160,32 +160,37 @@ Deno.test("site: the player can probe and seek in a film even when the file stor
   assertEquals(await (await read("bytes=1-3,5-7")).text(), "0123456789");
 });
 
-Deno.test("site: the homepage changes globally at UTC midnight and reuses the same four scenes", async () => {
+Deno.test("site: the homepage changes globally at UTC midnight and reuses the same three scenes (including localized editions)", async () => {
   const s = store({
     ...FILES,
-    "/scenes/great-wall.html": "wall",
     "/scenes/crossing.html": "bridge",
     "/scenes/landwasser.html": "rail",
+    "/home/ru/index.html": "home-ru",
+    "/scenes/ru/crossing.html": "bridge-ru",
+    "/scenes/ru/landwasser.html": "rail-ru",
   });
   const clock = Date.now;
   try {
     const first = Date.UTC(2026, 11, 17), day = 86_400_000;
-    const order = ["home", "wall", "bridge", "rail"];
-    for (let i = -1; i < 8; i++) {
-      const expected = order[(i + order.length) % order.length];
+    const order = ["home", "bridge", "rail"];
+    for (let i = -1; i < 6; i++) {
+      const expected = order[((i % order.length) + order.length) % order.length];
       for (const offset of [0, day - 1]) {
         Date.now = () => first + i * day + offset;
         const r = await get(s, `https://${HOME}/?campaign=hello`);
         assertEquals([r.status, await r.text(), r.headers.get("Cache-Control")], [200, expected, "no-cache"]);
         assertEquals(r.headers.get("Content-Security-Policy")!.includes("media-src 'self'"), expected === "bridge");
         assertEquals(r.headers.get("X-Robots-Tag"), null);
+        const ru = await get(s, `https://${HOME}/ru/`);
+        assertEquals([ru.status, await ru.text()], [200, `${expected}-ru`]);
+        assertEquals(ru.headers.get("Content-Security-Policy")!.includes("media-src 'self'"), expected === "bridge");
         const head = await get(s, `https://${HOME}/`, "HEAD");
         assertEquals([head.status, await head.text()], [200, ""]);
-        assertEquals(s.asked.at(-1), s.asked.at(-2)!.replace("GET ", "HEAD "));
+        assertEquals(s.asked.at(-1), "HEAD " + (expected === "home" ? "/home/index.html" : expected === "bridge" ? "/scenes/crossing.html" : "/scenes/landwasser.html"));
       }
     }
     // A missing film falls back to Mont-Saint-Michel with the still scene policy.
-    Date.now = () => first + 2 * day;
+    Date.now = () => first + 1 * day;
     const fallback = store(FILES);
     const r = await get(fallback, `https://${HOME}/`);
     assertEquals(fallback.asked, ["GET /scenes/crossing.html", "GET /home/index.html"]);

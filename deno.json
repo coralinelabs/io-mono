@@ -13,8 +13,12 @@
   },
   "tasks": {
     "audit": "sh tools/audit-dependencies.sh",
+    "i18n:sync": "deno run --allow-read --allow-write site/i18n/sync.ts sync",
+    "i18n:apply": "deno run --allow-read --allow-write site/i18n/sync.ts apply",
+    "i18n:translate": "deno run --allow-read --allow-write --allow-net --allow-env site/i18n/translate.ts",
+    "i18n:check": "deno run --allow-read site/i18n/sync.ts check",
     "test": "deno test --allow-read --allow-write --allow-net --allow-run --allow-env --allow-sys test/ && deno test --config app/deno.json --allow-read --allow-env app/test/",
-    "check": "deno check harness/measure.ts src/ test/ demo/ tools/ deploy/deployment.ts deploy/site-cf/ site/build.ts && deno check --config app/deno.json app/src/main.ts app/src/side.ts app/build.ts app/ext/background.ts app/ext/opener.ts app/ext/page.ts app/ext/boot.ts app/test/ deploy/smoke.ts && deno lint harness/measure.ts harness/locked/setup.ts src test app/src app/ext app/test tools demo deploy/deployment.ts deploy/relay-cf/aliases.ts deploy/site-cf deploy/smoke.ts site/build.ts"
+    "check": "deno check harness/measure.ts src/ test/ demo/ tools/ deploy/deployment.ts deploy/site-cf/ site/build.ts site/i18n/sync.ts site/i18n/translate.ts && deno check --config app/deno.json app/src/main.ts app/src/side.ts app/build.ts app/ext/background.ts app/ext/opener.ts app/ext/page.ts app/ext/boot.ts app/test/ deploy/smoke.ts && deno lint harness/measure.ts harness/locked/setup.ts src test app/src app/ext app/test tools demo deploy/deployment.ts deploy/relay-cf/aliases.ts deploy/site-cf deploy/smoke.ts site/build.ts site/i18n"
   },
   "fmt": {
     "lineWidth": 120

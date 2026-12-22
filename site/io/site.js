@@ -3,18 +3,35 @@
   "use strict";
   const root = document.documentElement, $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
   root.classList.add("js");
+  const DICT = window.__IO_I18N__ || {};
+  const t = (key, fallback, vars) => {
+    let s = typeof DICT[key] === "string" && DICT[key] ? DICT[key] : fallback;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll("{{" + k + "}}", String(v));
+    return s;
+  };
+  for (const link of $$(".lang-switch a[hreflang]")) {
+    link.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      if (!location.search && !location.hash) return;
+      const dest = new URL(link.getAttribute("href"), location.href);
+      if (dest.origin !== location.origin) return;
+      if (!dest.search && location.search) dest.search = location.search;
+      if (!dest.hash && location.hash) dest.hash = location.hash;
+      link.setAttribute("href", dest.pathname + dest.search + dest.hash);
+    });
+  }
   const APP = document.querySelector("[data-claim]")?.dataset.app || "/app/";
   const NAMES = "/relay/names/";
   const NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/; // as src/core/setup.ts
 
   // ---- the claim: a name, whether it is free, and on to the app with it ----
   const WORDS = {
-    free: "Available. Finish setup in the extension.",
-    taken: "That one is taken.",
-    reserved: "That one isn't available.",
-    busy: "Someone is setting that one up right now.",
-    bad: "Use 3 to 32 letters, digits or hyphens. Start with a letter and end with a letter or digit.",
-    unknown: "Couldn’t check. You can still try it.",
+    free: t("site.claim.free", "Available. Finish setup in the extension."),
+    taken: t("site.claim.taken", "That one is taken."),
+    reserved: t("site.claim.reserved", "That one isn't available."),
+    busy: t("site.claim.busy", "Someone is setting that one up right now."),
+    bad: t("site.claim.bad", "Use 3 to 32 letters, digits or hyphens. Start with a letter and end with a letter or digit."),
+    unknown: t("site.claim.unknown", "Couldn’t check. You can still try it."),
   };
   async function availability(name) {
     if (!NAME.test(name)) return "bad";
@@ -65,12 +82,12 @@
       say(WORDS[result], result === "free" ? "free" : result === "unknown" ? "" : "taken");
     }
     function guidance(name) {
-      if (!name) return "Choose a name for your address.";
-      if (!/^[a-z]/.test(name)) return "Start with a letter.";
-      if (/[^a-z0-9-]/.test(name)) return "Use only letters, numbers and hyphens.";
-      if (name.length < 3) return "Use at least 3 characters.";
-      if (name.length > 32) return "Use up to 32 characters.";
-      return "End with a letter or number.";
+      if (!name) return t("site.claim.choose", "Choose a name for your address.");
+      if (!/^[a-z]/.test(name)) return t("site.claim.startLetter", "Start with a letter.");
+      if (/[^a-z0-9-]/.test(name)) return t("site.claim.allowedChars", "Use only letters, numbers and hyphens.");
+      if (name.length < 3) return t("site.claim.minLength", "Use at least 3 characters.");
+      if (name.length > 32) return t("site.claim.maxLength", "Use up to 32 characters.");
+      return t("site.claim.endChar", "End with a letter or number.");
     }
     function change(value) {
       const name = value.toLowerCase().trim(), n = ++asked;
@@ -84,7 +101,7 @@
       disable(false);
       if (!name) return say("");
       if (!NAME.test(name)) return say(guidance(name));
-      say("Checking…", "wait");
+      say(t("site.claim.checking", "Checking…"), "wait");
       timer = setTimeout(async () => {
         const result = await availability(name);
         if (n !== asked) return;
@@ -106,7 +123,7 @@
         }
         disable(true);
         clearTimeout(timer);
-        if (!state) say("Checking…", "wait");
+        if (!state) say(t("site.claim.checking", "Checking…"), "wait");
         const n = ++asked, result = state || await availability(name);
         if (n !== asked) return;
         if (result !== "free" && result !== "unknown") {
@@ -157,12 +174,12 @@
     const browser = /Firefox\//.test(ua) ? "firefox" : /Chrome\//.test(ua) && !/Edg\/|OPR\//.test(ua) ? "chrome" : null;
     if (ios) {
       downloads.prepend(downloads.querySelector('[data-platform="ios"]'));
-      note.textContent = "The iOS app is planned. For now, use the extension on a desktop with access to a Linux computer with KVM.";
+      note.textContent = t("site.download.ios", "The iOS app is planned. For now, use the extension on a desktop with access to a Linux computer with KVM.");
     } else if (!android && !/Mobile/.test(ua) && browser) {
       const choice = downloads.querySelector(`[data-browser="${browser}"]`);
       choice.classList.add("solid");
       choice.parentElement.prepend(choice);
-      note.textContent = `We recommend the ${browser === "chrome" ? "Chrome" : "Firefox"} extension for this browser. Cora’s workspace needs a Linux computer with KVM, which can be a different machine.`;
+      note.textContent = t("site.download.recommend", "We recommend the {{browser}} extension for this browser. Cora’s workspace needs a Linux computer with KVM, which can be a different machine.", { browser: browser === "chrome" ? "Chrome" : "Firefox" });
     }
   }
 
@@ -175,10 +192,10 @@
       button.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(address.textContent);
-          button.textContent = "Copied";
+          button.textContent = t("site.copy.copied", "Copied");
         } catch {
           selectText(address);
-          button.textContent = "Copy the selected address manually";
+          button.textContent = t("site.copy.manualUrl", "Copy the selected address manually");
         }
         clearTimeout(reset);
         reset = setTimeout(() => (button.textContent = label), 2500);
@@ -232,7 +249,7 @@
     let copied;
     const show = () => {
       clearTimeout(copied);
-      copy.textContent = "Copy the line";
+      copy.textContent = t("site.recover.copyLine", "Copy the line");
       input.value = input.value.toLowerCase().trim();
       const ok = NAME.test(input.value);
       name.textContent = ok ? input.value : input.placeholder;
@@ -247,14 +264,14 @@
       try {
         await navigator.clipboard.writeText(command);
         if (line.textContent !== command) return;
-        copy.textContent = "Copied";
-        hint.textContent = "Paste the line into your terminal on the new computer.";
+        copy.textContent = t("site.copy.copied", "Copied");
+        hint.textContent = t("site.recover.pasteHint", "Paste the line into your terminal on the new computer.");
         clearTimeout(copied);
-        copied = setTimeout(() => (copy.textContent = "Copy the line"), 1800);
+        copied = setTimeout(() => (copy.textContent = t("site.recover.copyLine", "Copy the line")), 1800);
       } catch {
         if (line.textContent !== command) return;
         selectText(line);
-        hint.textContent = "Clipboard unavailable. Copy the selected line manually.";
+        hint.textContent = t("site.recover.manualHint", "Clipboard unavailable. Copy the selected line manually.");
       }
     });
     show();

@@ -1,6 +1,7 @@
 // A separate Worker on one hostname only. Never serve the extension application
 // as a public website. /open/ on Next avoids the installed release's /app/ opener.
 import site, { NAME } from "../site-cf/worker.ts";
+import { localeFromPath } from "../../site/i18n/locales.ts";
 
 interface Binding {
   fetch(request: Request): Promise<Response>;
@@ -160,10 +161,11 @@ export default {
         return error(503);
       }
     }
-    if (path === "/open" || path === "/app" || path === "/app/" || path === "/setup") {
-      return preview(new Response(null, { status: 302, headers: { Location: "/open/" + url.search, "Cache-Control": "no-store" } }));
+    const { locale, rest } = localeFromPath(path);
+    if (rest === "/open" || rest === "/app" || rest === "/app/" || rest === "/setup") {
+      return preview(new Response(null, { status: 302, headers: { Location: `${locale.prefix}/open/` + url.search, "Cache-Control": "no-store" } }));
     }
-    if (path === "/open/") url.pathname = "/app/";
+    if (rest === "/open/") url.pathname = `${locale.prefix}/app/`;
     return preview(await site.fetch(new Request(url, request), { HOME: home, ASSETS: env.ASSETS }));
   },
 };

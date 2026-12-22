@@ -146,12 +146,10 @@ button{cursor:pointer}
 @media (max-aspect-ratio:1/1){:root[data-theme="horizon"] .sky{background-size:auto 100%}}
 /* Day and night share a camera. Portrait uses a separate render, never a video frame. */
 :root[data-place="mont-saint-michel"]{--place-day:url("places/mont-saint-michel-day.webp");--place-night:url("places/mont-saint-michel-night.webp");--framing:13% 19%}
-:root[data-place="great-wall"]{--place-day:url("places/great-wall-day.webp");--place-night:url("places/great-wall-night.webp");--framing:30% center}
 :root[data-place="golden-gate"]{--place-day:url("places/golden-gate-day.webp");--place-night:url("places/golden-gate-night.webp");--framing:50% 33%}
 :root[data-place="landwasser"]{--place-day:url("places/landwasser-day.webp");--place-night:url("places/landwasser-night.webp");--framing:46% 32%}
 @media(max-aspect-ratio:1/1){
   :root[data-place="mont-saint-michel"]{--place-day:url("places/mont-saint-michel-day-phone.webp");--place-night:url("places/mont-saint-michel-night-phone.webp");--framing:35% center}
-  :root[data-place="great-wall"]{--place-day:url("places/great-wall-day-phone.webp");--place-night:url("places/great-wall-night-phone.webp");--framing:18% center}
   :root[data-place="golden-gate"]{--place-day:url("places/golden-gate-day-phone.webp");--place-night:url("places/golden-gate-night-phone.webp");--framing:50% 42%}
   :root[data-place="landwasser"]{--place-day:url("places/landwasser-day-phone.webp");--place-night:url("places/landwasser-night-phone.webp");--framing:50% 32%}
 }

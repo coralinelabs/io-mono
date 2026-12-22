@@ -9,7 +9,7 @@
   {
     "id": "cora",
     "question": "Who is Cora and what can she do?",
-    "answer": "In the app you choose Cora’s model. She works with files, writes and tests code, and can install agents like Claude Code, Codex or Gemini CLI to help.",
+    "answer": "In the app you choose Cora’s model. She works with files, writes and tests code, and can install agents like Neon, Codex or Gemini CLI to help.",
     "href": "/cyber/",
     "label": "Inside Cora’s workspace"
   },
@@ -199,7 +199,7 @@
   },
   {
     "id": "other-agents",
-    "question": "Can Cora work with other agents like Claude Code and review what they see?",
+    "question": "Can Cora work with other agents like Neon and review what they see?",
     "answer": "Each installed agent runs under its own unprivileged Linux account with its own provider login. Cora’s home and projects are private by default. All helpers can access the network and read and write the Shared folder. Asking Cora to check before sharing relies on her judgment. Io doesn’t enforce per-task approval.",
     "href": "/privacy/#other-agents",
     "label": "How agents share a workspace"
@@ -383,8 +383,8 @@
   },
   {
     "id": "home-brief",
-    "question": "What’s the brief? What exactly did Claude Code see in the example above?",
-    "answer": "The brief says “Build a color picker with these starting colors. Let me click a swatch to copy its hex code.” The example gives Claude Code the brief and six hex codes, keeping the original image with Cora.",
+    "question": "What’s the brief? What exactly did Neon see in the example above?",
+    "answer": "The brief says “Build a color picker with these starting colors. Let me click a swatch to copy its hex code.” The example gives Neon the brief and six hex codes, keeping the original image with Cora.",
     "href": "/#agents",
     "label": "See what was shared"
   },
