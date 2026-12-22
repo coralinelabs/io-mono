@@ -5,7 +5,7 @@
   "reserved": ["coraline", "coralinelabs"],
   "harness": "dsh",
   "extension": { "gecko": "io@coralinelabs.io" },
-  "moved": { "/setup": "/app/", "/zh/": "/", "/zh": "/" },
+  "moved": { "/setup": "/app/" },
   "trial": {
     "about": "The built-in welcome model coralinelabs lends every new box (SPEC §18): no hard cutoff — 100k priority tokens, 500k fast standard tokens, then best-effort behind newer users, gently steering toward model setup.",
     "by": "coralinelabs",

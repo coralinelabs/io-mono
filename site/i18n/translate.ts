@@ -109,9 +109,16 @@ function extractJsonObject(raw: string): Record<string, string> {
   return out;
 }
 
-const SYSTEM_PROMPT = (loc: LocaleSpec) =>
-  `You are a native ${loc.name} (${loc.code}) technical translator for Io (by coralinelabs), a calm, minimal privacy-first workspace where Cora coordinates AI agents.
-Translate every English string in the input JSON object into idiomatic, natural ${loc.name}.
+const LOCALE_GUIDANCE: Record<string, string> = {
+  ru: 'Treat Cora as feminine ("she/her", e.g. feminine verb forms: "отправила", "проверила", "создала"). Use consistent formal/polite "вы" across UI and docs.',
+  zh: 'Use neutral, standard Simplified Chinese (zh-Hans, 简体中文) suitable for global Chinese readers. Use consistent "你" across UI and docs, "智能体" for agent, "取色器" for color picker, "Pre-Alpha" for pre-alpha, and keep Latin subdomain placeholder "you" in "you.{{domain}}" or "<3>you</3>" verbatim.',
+};
+
+const SYSTEM_PROMPT = (loc: LocaleSpec) => {
+  const tag = loc.lang ?? loc.code;
+  const extra = LOCALE_GUIDANCE[loc.code] ? `\n7. ${LOCALE_GUIDANCE[loc.code]}` : "";
+  return `You are a native ${loc.name} (${tag}) technical translator for Io (by coralinelabs), a calm, minimal privacy-first workspace where Cora coordinates AI agents.
+Translate every English string in the input JSON object into idiomatic, natural ${loc.name} (${tag}).
 
 STRICT RULES:
 1. Return ONLY a valid JSON object mapping each exact input key to its translated ${loc.name} string. No markdown prose, no commentary.
@@ -119,7 +126,8 @@ STRICT RULES:
 3. Keep technical terms & third-party names verbatim: GitHub, Firefox, Chrome, Edge, Brave, Linux, KVM, Debian, Apache 2.0, SHA-256, SHA256SUMS, ZIP, OpenStreetMap, ODbL 1.0, Poly Haven, swisstopo, IGN, LiDAR HD, Blender, hex, Terminal (or natural local equivalent in prose while keeping CLI commands/paths verbatim).
 4. PRESERVE EVERY Mustache variable verbatim: {{client}}, {{domain}}, {{root}}, {{version}}, {{buildVersion}}, {{zipPrefix}}, {{browser}}, {{wait}}, {{color}}, {{scans}}, {{plants}}, {{#next}}...{{/next}}, {{#stable}}...{{/stable}}.
 5. PRESERVE EVERY numbered inline tag (<1>...</1>, <2>...</2>, etc.) and opaque placeholder ([[1]], [[2]], etc.) verbatim, balanced, and wrapping the corresponding translated phrase. NEVER add raw HTML tags.
-6. Tone: calm, plain, crisp, concise, technical. Avoid marketing hype, exclamation marks, or unnecessary verbosity. Keep short UI buttons/labels compact. Treat Cora as feminine ("she/her", e.g. in Russian use feminine verb forms for Cora: "отправила", "проверила", "создала"). Use consistent formal/polite "вы" across UI and docs (matching the user's register in example chat).`;
+6. Tone: calm, plain, crisp, concise, technical. Avoid marketing hype, exclamation marks, or unnecessary verbosity. Keep short UI buttons/labels compact.${extra}`;
+};
 
 async function callModel(ep: Endpoint, system: string, user: string): Promise<string> {
   const headers: Record<string, string> = {
@@ -212,7 +220,7 @@ async function translateLocale(
         : item.en;
     }
     const prompt =
-      `Source file: ${batch[0].source}\nTranslate every key below to ${loc.name} (${loc.code}). Return a flat JSON object { "key": "translated string" }:\n${JSON.stringify(payload, null, 2)}`;
+      `Source file: ${batch[0].source}\nTranslate every key below to ${loc.name} (${loc.lang ?? loc.code}). Return a flat JSON object { "key": "translated string" }:\n${JSON.stringify(payload, null, 2)}`;
     try {
       const raw = await callModel(pickEp(), system, prompt);
       const got = extractJsonObject(raw);
@@ -250,7 +258,7 @@ async function translateLocale(
         const seg = segMap.get(item.key)!;
         for (let attempt = 0; attempt < 2; attempt++) {
           const prompt =
-            `Translate this single string to ${loc.name} (${loc.code}). Previous attempt failed validation: ${err}\n` +
+            `Translate this single string to ${loc.name} (${loc.lang ?? loc.code}). Previous attempt failed validation: ${err}\n` +
             `Input JSON:\n${JSON.stringify({ [item.key]: item.en }, null, 2)}\n` +
             `Return ONLY { ${JSON.stringify(item.key)}: "..." } preserving every {{var}}, <N>...</N>, and [[N]] token verbatim.`;
           try {

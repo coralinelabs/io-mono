@@ -8,7 +8,7 @@ import { assert, assertEquals } from "./assert.ts";
 
 const HOME = "io.example", ORG = "lab.example", HOSTS = { home: HOME, org: ORG };
 /** What a deployment tells its Worker: its domain, its operator's own site, and the addresses that moved. */
-const TOLD = { HOME, ORG, MOVED: JSON.stringify({ "/setup": "/app/", "/zh/": "/", "/ru": "/", "/out": "https://elsewhere.example/", "//elsewhere.example": "/", "__proto__": "/" }) };
+const TOLD = { HOME, ORG, MOVED: JSON.stringify({ "/setup": "/app/", "/legacy/": "/", "/ru": "/", "/out": "https://elsewhere.example/", "//elsewhere.example": "/", "__proto__": "/" }) };
 
 /** The files' store, as the platform gives it: a file by its exact path, or 404. It notes what it was asked. */
 function store(files: Record<string, string>) {
@@ -61,10 +61,12 @@ Deno.test("site: the homepage's pages are at the root, Io's own address among th
 });
 
 Deno.test("site: only the extension's /app/ address uses lang to choose its fallback page", async () => {
-  const s = store({ ...FILES, "/home/ru/app/index.html": "add-ru", "/org/app/index.html": "org-app" });
+  const s = store({ ...FILES, "/home/ru/app/index.html": "add-ru", "/home/zh/app/index.html": "add-zh", "/org/app/index.html": "org-app" });
   for (const [url, body] of [
     [`https://${HOME}/app/?lang=ru&name=ada`, "add-ru"],
     [`https://${HOME}/ru/app/?lang=en`, "add-ru"],
+    [`https://${HOME}/app/?lang=zh&name=ada`, "add-zh"],
+    [`https://${HOME}/zh/app/?lang=en`, "add-zh"],
     [`https://${HOME}/app/?lang=en`, "add"],
     [`https://${HOME}/app/?lang=unknown`, "add"],
     [`https://${HOME}/app/?lang=ru%2Fapp`, "add"],
@@ -91,7 +93,7 @@ Deno.test("site: a name's address holds no page yet and leads to Io's own addres
   assertEquals(NAME.source, SPELLED.source, "a name's address is read by the one spelling of a name, src/core/setup.ts's");
   const www = await get(s, `https://www.${ORG}/x`);
   assertEquals([www.status, www.headers.get("Location")], [308, `https://${ORG}/x`]);
-  for (const [path, where] of [["/setup", "/app/"], ["/zh/", "/"], ["/ru", "/"]]) {
+  for (const [path, where] of [["/setup", "/app/"], ["/legacy/", "/"], ["/ru", "/"]]) {
     const r = await get(s, `https://${HOME}${path}`);
     assertEquals([r.status, r.headers.get("Location")], [302, where], path);
   }
@@ -184,6 +186,9 @@ Deno.test("site: the homepage changes globally at UTC midnight and reuses the sa
     "/home/ru/index.html": "home-ru",
     "/scenes/ru/crossing.html": "bridge-ru",
     "/scenes/ru/landwasser.html": "rail-ru",
+    "/home/zh/index.html": "home-zh",
+    "/scenes/zh/crossing.html": "bridge-zh",
+    "/scenes/zh/landwasser.html": "rail-zh",
   });
   const clock = Date.now;
   try {
@@ -197,9 +202,11 @@ Deno.test("site: the homepage changes globally at UTC midnight and reuses the sa
         assertEquals([r.status, await r.text(), r.headers.get("Cache-Control")], [200, expected, "no-cache"]);
         assertEquals(r.headers.get("Content-Security-Policy")!.includes("media-src 'self'"), expected === "bridge");
         assertEquals(r.headers.get("X-Robots-Tag"), null);
-        const ru = await get(s, `https://${HOME}/ru/`);
-        assertEquals([ru.status, await ru.text()], [200, `${expected}-ru`]);
-        assertEquals(ru.headers.get("Content-Security-Policy")!.includes("media-src 'self'"), expected === "bridge");
+        for (const loc of ["ru", "zh"]) {
+          const lr = await get(s, `https://${HOME}/${loc}/`);
+          assertEquals([lr.status, await lr.text()], [200, `${expected}-${loc}`]);
+          assertEquals(lr.headers.get("Content-Security-Policy")!.includes("media-src 'self'"), expected === "bridge");
+        }
         const head = await get(s, `https://${HOME}/`, "HEAD");
         assertEquals([head.status, await head.text()], [200, ""]);
         assertEquals(s.asked.at(-1), "HEAD " + (expected === "home" ? "/home/index.html" : expected === "bridge" ? "/scenes/crossing.html" : "/scenes/landwasser.html"));

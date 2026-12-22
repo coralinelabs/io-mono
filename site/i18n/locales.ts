@@ -15,6 +15,7 @@ export const DEFAULT_LOCALE = "en";
 export const LOCALES: readonly LocaleSpec[] = [
   { code: "en", label: "EN", name: "English", prefix: "" },
   { code: "ru", label: "RU", name: "Русский", prefix: "/ru" },
+  { code: "zh", lang: "zh-Hans", label: "ZH", name: "中文", prefix: "/zh" },
 ] as const;
 
 export const TARGET_LOCALES: readonly LocaleSpec[] = LOCALES.filter((l) => l.code !== DEFAULT_LOCALE);

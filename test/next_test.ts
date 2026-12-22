@@ -36,13 +36,13 @@ Deno.test("Next serves its own assets on one hostname without indexing, with a s
 
 Deno.test("Next serves the localized fallback at the extension's /open/ address without redirecting", async () => {
   const { read, calls } = preview();
-  for (const path of ["/open/?lang=ru&name=ada", "/ru/open/?lang=en", "/open/?lang=unknown", "/download/?lang=ru"]) {
+  for (const path of ["/open/?lang=ru&name=ada", "/ru/open/?lang=en", "/open/?lang=zh&name=ada", "/zh/open/?lang=en", "/open/?lang=unknown", "/download/?lang=ru"]) {
     const r = await read(path);
     assertEquals([r.status, r.headers.get("Location")], [200, null], path);
     assert(r.headers.get("X-Robots-Tag")?.includes("noindex"));
   }
   assertEquals(calls.map(({ request }) => new URL(request.url).pathname),
-    ["/home/ru/app/index.html", "/home/ru/app/index.html", "/home/app/index.html", "/home/download/index.html"]);
+    ["/home/ru/app/index.html", "/home/ru/app/index.html", "/home/zh/app/index.html", "/home/zh/app/index.html", "/home/app/index.html", "/home/download/index.html"]);
 });
 
 Deno.test("Next allows only a public name lookup and a same-origin homepage question", async () => {

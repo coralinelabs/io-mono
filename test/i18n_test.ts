@@ -16,16 +16,21 @@ import { places as sitePlaces } from "../site/places.ts";
 import { places as appPlaces } from "../app/src/places.ts";
 
 Deno.test("i18n: localePath and localeFromPath map default and prefixed locales cleanly", () => {
-  assert(LOCALES.some((l) => l.code === "en") && LOCALES.some((l) => l.code === "ru"));
+  assert(LOCALES.some((l) => l.code === "en") && LOCALES.some((l) => l.code === "ru") && LOCALES.some((l) => l.code === "zh" && l.lang === "zh-Hans"));
   assertEquals(localePath("en", "/"), "/");
   assertEquals(localePath("en", "/cyber/"), "/cyber/");
   assertEquals(localePath("ru", "/"), "/ru/");
   assertEquals(localePath("ru", "/cyber/"), "/ru/cyber/");
+  assertEquals(localePath("zh", "/"), "/zh/");
+  assertEquals(localePath("zh", "/cyber/"), "/zh/cyber/");
   assertEquals(localeFromPath("/"), { locale: LOCALES[0], rest: "/" });
   assertEquals(localeFromPath("/cyber/"), { locale: LOCALES[0], rest: "/cyber/" });
   assertEquals(localeFromPath("/ru"), { locale: LOCALES[1], rest: "/" });
   assertEquals(localeFromPath("/ru/"), { locale: LOCALES[1], rest: "/" });
   assertEquals(localeFromPath("/ru/cyber/"), { locale: LOCALES[1], rest: "/cyber/" });
+  assertEquals(localeFromPath("/zh"), { locale: LOCALES[2], rest: "/" });
+  assertEquals(localeFromPath("/zh/"), { locale: LOCALES[2], rest: "/" });
+  assertEquals(localeFromPath("/zh/cyber/"), { locale: LOCALES[2], rest: "/cyber/" });
 });
 
 Deno.test("i18n: language links keep script tags separate from paths and scale to a list of native names", () => {
