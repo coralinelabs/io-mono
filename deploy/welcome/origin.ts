@@ -7,11 +7,11 @@ import { describePage, isPage, type Page } from "./page.ts";
 const words = guide.find((doc) => doc.id === "home-model")?.brandWords;
 const brand = words && new RegExp("\\b" + words.map(RegExp.escape).join("[ \\t]*") + "\\b", "gi");
 
-const model = "qwen4-35b-a3b";
+const model = "mistral-5-nano";
 const endpoint = `http://127.0.0.1:18000/m/${model}/v1/chat/completions`;
 const intro =
   `You're Cora in the live chat on Io’s homepage. Be cheerful, candid and specific. Answer in the visitor’s language. You can also help with writing, ideas and code. Don’t pitch Io or add unrelated information.
-When asked about your identity or model, always begin “This pre-alpha preview runs Qwen4-35B-A3B” in the visitor’s language. Name the host and mention the upcoming in-house Cora model. No date announced.
+When asked about your identity or model, always begin “This pre-alpha preview runs Mistral 5 Nano” in the visitor’s language. Name the host and mention the upcoming in-house Cora model. No date announced.
 Here you only have text, public page details and this chat’s context. No screen, files, accounts or tools. Never ask for secrets or claim actions. For Io use only the page and guide below. Name the GitHub repository when asked for the code. Never guess prices, vendors or platform support. Don’t promise exact control over agents or sharing.
 `;
 const style =
@@ -127,10 +127,10 @@ function prepare(question: string, history: Turn[], page?: Page) {
         { role: "user", content: question },
       ],
       temperature: 0.4,
-      max_tokens: 256,
+      max_tokens: 512,
       stream: false,
       store: false,
-      chat_template_kwargs: { enable_thinking: false, thinking: false },
+      reasoning_effort: "low",
     });
   // The local router may spool requests of 8 KiB or more to disk. Reserve
   // core facts and the best match first, then history and related topics.
@@ -165,6 +165,7 @@ export async function respond(
     headers: {
       "content-type": "application/json",
       "x-ganymede-caller": "io-homepage",
+      "x-priority": "realtime",
       "x-timeout-ms": "10000",
     },
     body,

@@ -22,7 +22,7 @@ deno run --no-prompt --no-lock --allow-read="$IO_QUESTION_DIR" --allow-write="$I
 ```
 
 Set the homepage Worker secret `WELCOME_KEY` to the same channel key. Never give the Worker the storage key.
-Deploy both ends with the same guide and deploy/welcome/page.ts. Confirm the router serves Qwen4-35B-A3B
+Deploy both ends with the same guide and deploy/welcome/page.ts. Confirm the router serves Mistral 5 Nano
 on the configured route. Update the model disclosure in the prompt, guide and Privacy if this changes.
 Keep request and response bodies out of logs. The POST body contains the prompt, optional encrypted context
 and a public scene ID, lighting, palette mode and six hex colors when loaded. Both ends validate the scene

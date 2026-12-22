@@ -9,7 +9,7 @@
   "trial": {
     "about": "The built-in welcome model coralinelabs lends every new box (SPEC §18): no hard cutoff — 100k priority tokens, 500k fast standard tokens, then best-effort behind newer users, gently steering toward model setup.",
     "by": "coralinelabs",
-    "model": "inkling-2-mini",
+    "model": "mistral-5-nano",
     "context": 65536,
     "answer": 8192,
     "tokens": 600000,

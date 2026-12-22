@@ -14,14 +14,15 @@ const modelReply = (content: string, finish_reason = "stop") =>
 Deno.test("First replies use public facts and one prompt, within the router's in-memory limit", async () => {
   for (const question of [guide[0].question, "hello", "雪".repeat(500), "\u0001".repeat(500)]) {
     const result = await respond(question, active, (input, init) => {
-      assert(input === "http://127.0.0.1:18000/m/qwen4-35b-a3b/v1/chat/completions");
+      assert(input === "http://127.0.0.1:18000/m/mistral-5-nano/v1/chat/completions");
       assert(init?.redirect === "error" && !new Headers(init.headers).has("authorization"));
       assert(typeof init.body === "string" && new TextEncoder().encode(init.body).length < 8192);
       const body = JSON.parse(init.body);
       assert(body.store === false && !body.stream && !body.tools && body.messages.length === 2);
+      assert(body.reasoning_effort === "low" && body.chat_template_kwargs === undefined);
       assert(body.messages[0].role === "system");
       const context = body.messages[0].content;
-      assert(context.includes("Qwen4-35B-A3B") && context.includes("in-house Cora") && context.includes("pre-alpha"));
+      assert(context.includes("Mistral 5 Nano") && context.includes("in-house Cora") && context.includes("pre-alpha"));
       for (const fact of ["home-privacy", "app-privacy", "what-is-io"]) {
         assert(context.includes(guide.find((doc) => doc.id === fact)!.answer));
       }
@@ -350,7 +351,7 @@ Deno.test({
     assert(palette?.text && page.colors.every((c) => palette.text!.toUpperCase().includes(c)));
     const identity = await ask("What model is powering you?", palette.context);
     assert(
-      identity?.text && /qwen4-35b-a3b/i.test(identity.text) && /pre.alpha/i.test(identity.text) &&
+      identity?.text && /mistral 5 nano/i.test(identity.text) && /pre.alpha/i.test(identity.text) &&
         /in.house|own.*Cora/i.test(identity.text),
     );
     if (misses.length) throw new Error("Check synthetic prompt(s) " + misses.join(", "));

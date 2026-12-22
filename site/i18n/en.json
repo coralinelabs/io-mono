@@ -2710,8 +2710,8 @@
     },
     "pages/privacy.html:p.1": {
       "source": "pages/privacy.html",
-      "en": "In this pre-alpha preview, we run Qwen4-35B-A3B on our own hardware. It answers from Io’s public guide and the example on the page. It can make mistakes.",
-      "hash": "08180d7e8362"
+      "en": "In this pre-alpha preview, we run Mistral 5 Nano on our own hardware. It answers from Io’s public guide and the example on the page. It can make mistakes.",
+      "hash": "6ae7a97dd2b1"
     },
     "pages/privacy.html:p.2": {
       "source": "pages/privacy.html",

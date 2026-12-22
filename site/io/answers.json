@@ -371,7 +371,7 @@
     "id": "home-model",
     "brandWords": ["coraline", "labs"],
     "question": "Which AI model powers the homepage preview? Is Cora in-house?",
-    "answer": "This pre-alpha preview runs Qwen4-35B-A3B hosted by coralinelabs via Ganymede. An in-house Cora model is in development. No release date announced.",
+    "answer": "This pre-alpha preview runs Mistral 5 Nano hosted by coralinelabs via Ganymede. An in-house Cora model is in development. No release date announced.",
     "href": "/privacy/#homepage-questions",
     "label": "About this preview"
   },

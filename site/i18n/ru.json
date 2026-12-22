@@ -2708,9 +2708,9 @@
       "text": "Запросы на главной странице"
     },
     "pages/privacy.html:p.1": {
-      "en": "In this pre-alpha preview, we run Qwen4-35B-A3B on our own hardware. It answers from Io’s public guide and the example on the page. It can make mistakes.",
-      "hash": "08180d7e8362",
-      "text": "В этой предварительной версии мы запускаем Qwen4-35B-A3B на собственном оборудовании. Модель отвечает на основе общедоступного руководства по Io и примера на странице. Она может ошибаться."
+      "en": "In this pre-alpha preview, we run Mistral 5 Nano on our own hardware. It answers from Io’s public guide and the example on the page. It can make mistakes.",
+      "hash": "6ae7a97dd2b1",
+      "text": "В этой предварительной версии мы запускаем Mistral 5 Nano на собственном оборудовании. Модель отвечает на основе общедоступного руководства по Io и примера на странице. Она может ошибаться."
     },
     "pages/privacy.html:p.2": {
       "en": "With each prompt, this tab sends the scene name, day or night setting and the sample palette’s six colors when available. This lets Cora answer questions about the example. The chat can’t see your screen, files or the name you enter in the claim box.",
