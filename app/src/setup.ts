@@ -8,7 +8,7 @@
 // its code is shown to the person on the same screen, to keep. It is in no note and no request, and this browser
 // forgets it when the setup is over.
 import { b64, unb64, unutf8, utf8 } from "../../src/core/bytes.ts";
-import { type BoxPublic, fpOf, HASH, type Identity } from "../../src/core/keys.ts";
+import { boxIdOf, type BoxPublic, fpOf, HASH, type Identity } from "../../src/core/keys.ts";
 import {
   type BoundHead,
   type Claim,
@@ -22,9 +22,11 @@ import {
   type Offer,
   openOffer,
   RESERVED,
+  sameService,
   setupNumbers,
   signBind,
   signUnclaim,
+  takes,
   verifyNameHistory,
 } from "../../src/core/setup.ts";
 import { hash2, SIZE } from "../../src/core/suite.ts";
@@ -112,12 +114,80 @@ export type Availability = "free" | "taken" | "busy" | "reserved" | "bad" | "unk
 // and the service judges that by its own clock, so a browser whose clock is off claims in the service's time.
 let ahead = 0;
 
+class NamesUnavailable extends Error {
+  constructor() {
+    super("Couldn't reach Io. Try again.");
+  }
+}
+
+async function readName(url: string, signal = AbortSignal.timeout(6000)): Promise<Response> {
+  const res = await fetch(url, { cache: "no-store", credentials: "omit", redirect: "error", signal }).catch(() => undefined);
+  if (!res || (!res.ok && res.status !== 404)) throw new NamesUnavailable();
+  return res;
+}
+
 async function ask(name: string, origin = RELAY): Promise<{ state?: string; head?: BoundHead } & Record<string, unknown>> {
-  const res = await fetch(`${origin}/names/${name}`, { cache: "no-store" }), dated = Date.parse(res.headers.get("date") ?? "");
+  const res = await readName(`${origin}/names/${name}`);
+  const dated = Date.parse(res.headers.get("date") ?? "");
   if (Number.isFinite(dated)) ahead = dated - Date.now();
   if (res.status === 404) return { state: "free" };
-  if (!res.ok) throw new Error("the names service did not answer");
   return await res.json();
+}
+
+function nameEvents(origin: string, name: string, signal?: AbortSignal) {
+  return async (digest: string): Promise<NameEvent | undefined> => {
+    if (typeof digest !== "string" || !HASH.test(digest)) return;
+    const res = await readName(`${origin}/names/${name}/event/${digest}`, signal);
+    if (res.status === 404) return;
+    const event = await res.json();
+    return event?.v === 5 ? event : undefined;
+  };
+}
+
+/** A direct head or its envelope. Mixed answers never decide whether to connect or claim. */
+function addressRecord(answer: Record<string, unknown>): NameHead | { state: "free" | "reserved" } | null {
+  if (!answer || typeof answer !== "object" || Array.isArray(answer)) throw new Error();
+  if ("head" in answer) {
+    if (Object.keys(answer).some((k) => k !== "head" && k !== "boxEvent")) throw new Error();
+    if (answer.head === null) return null;
+    return answer.head as NameHead;
+  }
+  if (answer.state === "free" || answer.state === "reserved") {
+    if (Object.keys(answer).length !== 1) throw new Error();
+    return { state: answer.state };
+  }
+  return answer as unknown as NameHead;
+}
+
+/**
+ * Discover the workspace to show for review. A new browser has no pin for the first device.
+ * A consistent history supplies an address only. The owner session or an enrolled
+ * device must independently match that workspace before admitting this browser.
+ */
+export async function workspaceAddress(name: string): Promise<Address> {
+  if (typeof name !== "string" || !takes(name)) throw new Error("Enter a valid Io address.");
+  const signal = AbortSignal.timeout(12000); // one deadline for the head and all its events
+  const missing = new Error("No workspace found. Check the address.");
+  const invalid = new Error("Couldn't verify this workspace. Check the address and try again.");
+  try {
+    const res = await readName(`${RELAY}/names/${name}`, signal);
+    if (res.status === 404) throw missing;
+    const head = addressRecord(await res.json());
+    if (!head || ["free", "reserved", "released", "claimed"].includes(head.state)) throw missing;
+    if (head.state !== "bound" || head.name !== name || head.v !== 5 || !Array.isArray(head.chainDigests)) throw invalid;
+    const at = await verifyNameHistory(RELAY, name, head, nameEvents(RELAY, name, signal));
+    if (!at || !sameService(at.relay, RELAY)) throw invalid;
+    return { boxId: await boxIdOf(at.box), box: at.box, relay: RELAY };
+  } catch (e) {
+    if (e === missing || e instanceof NamesUnavailable) throw e;
+    if (signal.aborted) throw new NamesUnavailable();
+    throw invalid;
+  }
+}
+
+export async function existingWorkspace(name: string): Promise<{ box: string; relay: string }> {
+  const { boxId, relay } = await workspaceAddress(name);
+  return { box: boxId, relay };
 }
 
 /** Whether a name can be had, as the names service sees it now. */
@@ -125,8 +195,15 @@ export async function availability(name: string): Promise<Availability> {
   if (!NAME.test(name)) return "bad";
   if (RESERVED.has(name)) return "reserved";
   try {
-    const answer = await ask(name), s = answer.head?.state ?? answer.state;
-    return s === "free" ? "free" : s === "bound" || s === "released" ? "taken" : s === "claimed" ? "busy" : s === "reserved" ? "reserved" : "unknown";
+    const res = await readName(`${RELAY}/names/${name}`);
+    if (res.status !== 200) return "unknown";
+    const answer = await res.json(), head = addressRecord(answer);
+    if (!head) return "unknown";
+    if (head.state === "free") return "head" in answer ? "unknown" : "free";
+    if (head.state === "reserved") return "reserved";
+    if (!("name" in head) || head.name !== name || head.v !== 5) return "unknown";
+    // A released address is held for recovery. Only a bound address offers a connection.
+    return head.state === "bound" ? "taken" : head.state === "claimed" ? "busy" : head.state === "released" ? "reserved" : "unknown";
   } catch {
     return "unknown";
   }
@@ -312,13 +389,7 @@ export async function numbersOf(me: Identity, box: BoxPublic): Promise<string> {
 
 /** The name's first entry, when it is this browser's own (its key, this claim, the recovery key it made): the workspace it names. */
 async function ownBind(me: Identity, p: Pending, head: BoundHead): Promise<BoxPublic | undefined> {
-  const load = async (digest: string): Promise<NameEvent | undefined> => {
-    if (!HASH.test(digest)) return;
-    const res = await fetch(`${p.relay}/names/${p.name}/event/${digest}`, { cache: "no-store" });
-    if (res.status === 404) return;
-    if (!res.ok) throw new Error("could not fetch the signed name event");
-    return await res.json();
-  };
+  const load = nameEvents(p.relay, p.name);
   const first = await load(head.firstDigest);
   if (!first) throw new Error("waiting for the signed bind event");
   if (first.kind !== "bind" || first.claimDigest !== p.claim.claimDigest || head.sinceDigest !== head.firstDigest) return;

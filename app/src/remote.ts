@@ -419,20 +419,20 @@ export class RemoteSession implements SessionLike {
     } catch {
       return this.ev.said("That isn't a pairing link.");
     }
-    if (["loading", "cannot", "moved", "asked"].includes(this.stage.at)) return;
+    if (["loading", "cannot", "moved", "asked", "connecting"].includes(this.stage.at)) return;
     const belongs = this.#belongs;
     const does = whatLinkDoes(this.stage.at === "failed" && belongs ? { ...belongs, joining: undefined } : belongs, link);
-    if (does === "in") return this.ev.said("This browser is in that workspace already.");
+    if (does === "in") return this.ev.said("This browser is already connected to that workspace.");
     this.ev.stage(this.stage = { at: "asked", does, link });
     void this.#call("offer", [text]).catch(() => {});
   }
   stay(): void {
     void this.#call("stay", []).catch(() => {});
   }
-  async go(p: Press): Promise<void> {
+  async go(p: Press, name?: string): Promise<void> {
     // (with the link this page shows its question for: the background moves only if that is the one it holds)
     const q = this.stage;
-    await this.#pressed("go", p, q.at === "asked" ? { box: q.link.box, code: q.link.code } : undefined);
+    await this.#pressed("go", p, q.at === "asked" ? { box: q.link.box, code: q.link.code, name } : undefined);
   }
   again(): void {
     void this.#call("again", []).catch(() => {});

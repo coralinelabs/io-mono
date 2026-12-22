@@ -9,4 +9,4 @@ const C = "[0-9A-Z]", S = "[\\s-]";
 const RECOVERY = `(?<!${C})(?=(?:${S}*${C}){0,55}?${S}*\\d)(?=(?:${S}*${C}){0,55}?${S}*[A-Z])(?:${C}{4}(?:${S}+${C}{4}){11,}|${C}{48,56})(?!${C})`;
 
 /** Every code of Io's in a text (global: whoever runs it sets `lastIndex` first, as `replace` does). */
-export const IO_CODE = new RegExp(`io-claude(?::\\/\\/|%3A%2F%2F)[^\\s"'<>]*|#pair=[^\\s"'<>]*|io-let5\\.[^\\s"'<>]*|${RECOVERY}`, "gi");
+export const IO_CODE = new RegExp(`io-claude(?::\\/\\/|%3A%2F%2F)[^\\s"'<>]*|#pair=[^\\s"'<>]*|io-let5\\.[^\\s"'<>]*|io-connect1\\.[^\\s"'<>]*|${RECOVERY}`, "gi");

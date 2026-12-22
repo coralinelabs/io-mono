@@ -289,7 +289,7 @@ const FORMS: Record<Call, Is[]> = {
   wake: [flag],
   offer: [text(4096)],
   stay: [],
-  go: [fields({ box: id, code: text(128) })], // the link the page showed its question for
+  go: [fields({ box: id, code: text(128), "name?": text(32) })], // the link the page showed its question for
   again: [],
   back: [],
   claim: [text(64)],
@@ -385,9 +385,9 @@ function run(port: Port, call: Call, args: unknown[]): Promise<unknown> | unknow
       return lend();
     // what was shown is carried with the press, and must be what this background holds (§16, "What signs")
     case "go": {
-      const s = session.stage, shown = args[1] as { box: string; code: string };
+      const s = session.stage, shown = args[1] as { box: string; code: string; name?: string };
       if (s.at !== "asked" || s.link.box !== shown.box || s.link.code !== shown.code) throw new Changed();
-      return session.go(args[0] as never);
+      return session.go(args[0] as never, shown.name);
     }
     case "remove":
       if (!c) throw new Local("Not connected to your workspace right now.");
@@ -472,7 +472,7 @@ api.runtime.onInstalled.addListener(() => {});
 // the beat: while there is a connection to keep (whatever question stands over it), the browser is given a reason to
 // keep this background
 setInterval(() => {
-  if (session.client || ["member", "joining", "claiming"].includes(session.under.at)) void api.runtime.getPlatformInfo().catch(() => {});
+  if (session.client || ["member", "joining", "connecting", "claiming"].includes(session.under.at)) void api.runtime.getPlatformInfo().catch(() => {});
 }, 20_000);
 
 const loaded = session.load();

@@ -12,6 +12,7 @@
 // Asking never waits for a script to end and never for a sandbox program to come up, so nothing that runs or stalls
 // can keep the person from stopping it: every request is answered at once, and only so many may stay.
 import { isSealed, sealHash } from "../core/seal.ts";
+import type { OwnerConsole } from "../core/owner_enrollment.ts";
 import { studioGrantBytes } from "../core/studio.ts";
 import type { UnlockRequest } from "../core/vault.ts";
 import type { Door } from "../exec/door.ts";
@@ -194,15 +195,22 @@ export function serveDoor(door: Door, path: string, services: DoorServices = {},
   return serveLines(path, 0o600, async (m, stay) => {
     if (!m || typeof m !== "object") return { refused: "not a request" };
     const authority = door.authority;
-    if (m.challenge || m.letkey || m.let || m.bootstrap || m.authorize || m.admission) {
+    if (m.challenge || m.letkey || m.let || m.bootstrap || m.ownerEnrollment || m.authorize || m.admission) {
       if (!authority) return { refused: "this Door has no authority" };
       try {
         const { roster } = await door.reading();
         if (m.challenge) return { ok: await authority.issue(roster, m.device, m.challenge) };
         if (m.letkey) return { ok: await authority.offer(roster, m.device, m.letkey, "let-note") };
-        if (m.admission) return { ok: authority.admission(m.admission, m.requestId) };
+        if (m.admission) return { ok: authority.admission(m.admission, m.requestId, roster) };
         if (m.bootstrap) {
           await authority.bootstrap(roster, m.bootstrap.text, m.bootstrap.sig);
+          return { ok: true };
+        }
+        if (m.ownerEnrollment) {
+          if (door.timedWindowActive()) {
+            throw new Error("A timed script window is open. End the window in Io before connecting a new browser.");
+          }
+          await authority.ownerEnrollment(roster, m.ownerEnrollment?.note, m.ownerEnrollment?.after, m.ownerEnrollment?.signature);
           return { ok: true };
         }
         const frame = toBox(m.let ?? m.authorize);
@@ -391,7 +399,7 @@ export function serveDoor(door: Door, path: string, services: DoorServices = {},
 /** How long the daemon waits for the door's one line (a script as root is on root's record first: that reads the logs). */
 export const tuning = { askMs: 60_000 };
 
-export function doorClient(path: string): DoorLink {
+export function doorClient(path: string): DoorLink & OwnerConsole {
   const dial = async (): Promise<Deno.Conn> => {
     try {
       return await Deno.connect({ transport: "unix", path });
@@ -443,6 +451,7 @@ export function doorClient(path: string): DoorLink {
     letKey: (device, letkey) => checked({ device, letkey }),
     let: (device, frame) => checked({ device, let: frame }),
     bootstrap: async (text, sig) => { await checked({ bootstrap: { text, sig } }); },
+    ownerEnrollment: async (note, after, signature) => { await checked({ ownerEnrollment: { note, after, signature } }); },
     admission: (admission, requestId) => checked({ admission, requestId }),
     authorize: async (device, frame) => { await checked({ device, authorize: frame }); },
     stop: async (request) => !!(await ask({ stop: request })).stopped,

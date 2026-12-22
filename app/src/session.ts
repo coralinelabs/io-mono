@@ -9,6 +9,7 @@ import { deviceLabel, stepped } from "../../src/core/channel.ts";
 import { Changed, type Client, type ClientEvents, Decided, DoorSilent, type Heads, NoAnswer, NotSent, Said, Unfit } from "../../src/core/client.ts";
 import { b64, equal, random, UNSEEN } from "../../src/core/bytes.ts";
 import { checkPublic, fingerprint, generate, type Identity, idOf, publicBytes, safetyCode, sign } from "../../src/core/keys.ts";
+import { BROWSER_REQUEST_MS, sealBrowserRequest } from "../../src/core/connect.ts";
 import { typedNumbers } from "../../src/core/setup.ts";
 import { decodeLetNote, encodeLetNote } from "../../src/core/note.ts";
 import type { Entry, LogName } from "../../src/core/log.ts";
@@ -18,7 +19,7 @@ import { type AgentInfo, type BrowserInfo, type ModelAnswer, pairLink, type Pair
 import { boxKeys, letTarget, Link, type LinkEnd, type LinkState, Moved, Parted, provision, type Saved, Stepped, Unkept } from "./link.ts";
 import { mergeHeads, whatLinkDoes } from "./model.ts";
 import { type Press, spend } from "./press.ts";
-import { type Answer, bindName, giveUp, isPending, newClaim, numbersOf, type Pending, sendClaim, type SetupView, setupView, waitForBox } from "./setup.ts";
+import { type Answer, bindName, giveUp, isPending, newClaim, numbersOf, type Pending, sendClaim, type SetupView, setupView, waitForBox, workspaceAddress } from "./setup.ts";
 import * as store from "./store.ts";
 
 /** What this browser keeps of itself. A key is CryptoKeys the page can use and cannot read. */
@@ -33,7 +34,12 @@ export interface Kept {
   confirmed?: number; // how far the door has confirmed reading the device list
   parted?: string; // the history parted: this browser stopped for good, and why
   setup?: Pending; // a name claimed, waiting for its computer (with `box`: the workspace of the answer it went on with, not yet the name's)
-  joining?: { me: Identity; link: PairLink; box: Saved; note: { requestId: Uint8Array; expires: number; label: string; token: Uint8Array } };
+  joining?: {
+    me: Identity; link: PairLink; box: Saved;
+    note: { requestId: Uint8Array; expires: number; label: string; token: Uint8Array };
+    // The same sealed request and check number survive background suspension or a reload.
+    owner?: { name: string; request: string; code: string };
+  };
   pairing?: { code: string; until: number }; // an invitation address for the new device
 }
 
@@ -48,8 +54,9 @@ export type Stage =
   // (`several`: more than one computer answered the note; `answers` are theirs, by their six numbers, for the person to choose)
   | { at: "claiming"; pending: SetupView; state: "waiting" | "expired" | "taken" | "several"; answers?: { digest: string; numbers: string }[] }
   | { at: "asked"; does: "join" | "again" | "reach" | "move"; link: PairLink } // a link in hand: the person decides
+  | { at: "connecting"; name: string; label: string; request: string; code: string; expires: number; nonce: string }
   | { at: "joining"; fp: string; safety: string; note: string; waiting: boolean } // `waiting`: the box has the code; a device has yet to let this one in
-  | { at: "failed"; why: string } // a join that did not work
+  | { at: "failed"; why: string; expired?: "checking" | "ended" } // a join that did not work
   | { at: "member"; link: LinkState }
   // (`cleared`: not by the box's word; what this browser kept is gone from it. `own`: by this browser's own sign-out)
   | { at: "removed"; cleared?: boolean; own?: boolean }
@@ -81,7 +88,7 @@ export interface SessionLike {
   load(): Promise<void>;
   offer(text: string): void;
   stay(): void;
-  go(p: Press): Promise<void>;
+  go(p: Press, name?: string): Promise<void>;
   again(): void;
   back(): Promise<void>;
   claim(name: string): Promise<void>;
@@ -285,6 +292,7 @@ export class Session implements SessionLike {
   /** Stops everything, for a stage this browser stays at. */
   #halt(s: Stage): void {
     this.#stop();
+    if (s.at === "removed") this.#own = false; // a later device in this browser has its own sign-out
     this.stage = this.#under = s;
     this.ev.stage(s);
   }
@@ -344,7 +352,7 @@ export class Session implements SessionLike {
         // this browser is on the link's box from here, with the key that joined; what it kept of another box goes
         const left = this.rec?.box?.boxId;
         // (the pairing as it is kept now: the connection that joined has moved its key on already)
-        await this.#change((was) => was?.box?.boxId === saved.boxId && !was.joining ? undefined : { v: 5, me, box: was?.joining?.box.boxId === saved.boxId ? was.joining.box : saved, how: { link: Date.now() }, heads: c.heads(), confirmed: c.confirmed.box });
+        await this.#change((was) => was?.box?.boxId === saved.boxId && !was.joining ? undefined : { v: 5, me, box: was?.joining?.box.boxId === saved.boxId ? was.joining.box : saved, how: was?.joining?.owner ? { name: was.joining.owner.name } : { link: Date.now() }, heads: c.heads(), confirmed: c.confirmed.box });
         joining = undefined;
         if (left && left !== saved.boxId) await store.forget(`lines:${left}:`).catch(() => {});
         await this.#keep(c);
@@ -440,11 +448,18 @@ export class Session implements SessionLike {
     if (end.why === "removed") {
       // it forgets its key and what it kept of the box: nothing here can sign as that device again
       this.#stop();
-      await this.#change(() => null).catch(() => {});
+      try {
+        await this.#change(() => null);
+      } catch (e) {
+        // Never offer to reconnect using the removed identity if storage changed or couldn't clear it.
+        return this.#lost(e);
+      }
       if (boxId) await store.forget(`lines:${boxId}:`).catch(() => {});
       return this.#halt({ at: "removed", own: this.#own });
     }
-    if (end.why === "refused") return this.#halt({ at: "failed", why: "The enrollment note expired. Go back and open the invitation again to make a fresh note." });
+    if (end.why === "refused") return this.#halt({
+      at: "failed", expired: "ended", why: "If you already approved this browser, check the connection. Otherwise, start over.",
+    });
     if (end.why === "parted" && joining) return this.#halt({ at: "failed", why: "That workspace's records do not agree with each other." });
     if (end.why === "parted") {
       // remembered: a reload, or another tab, does not dial a box whose history parted
@@ -654,10 +669,10 @@ export class Session implements SessionLike {
       return this.ev.said("That isn't a pairing link.");
     }
     // (while what this browser kept cannot be read, nothing is known of where it is: no link moves it then)
-    if (["loading", "cannot", "moved"].includes(this.#under.at)) return;
+    if (["loading", "cannot", "moved"].includes(this.#under.at) || this.rec?.joining?.owner) return;
     const rec = this.rec;
     const does = whatLinkDoes(rec?.joining && rec.joining.note.expires <= Date.now() ? { ...rec, joining: undefined } : rec, link);
-    if (does === "in") return this.ev.said("This browser is in that workspace already.");
+    if (does === "in") return this.ev.said("This browser is already connected to that workspace.");
     this.ev.stage(this.stage = { at: "asked", does, link });
   }
 
@@ -668,10 +683,13 @@ export class Session implements SessionLike {
   }
 
   /** The answer is yes, by a press: a new key for the link's computer (or its new address), kept before anything is dialed. */
-  async go(p: Press): Promise<void> {
+  async go(p: Press, name?: string): Promise<void> {
     spend(p);
     const q = this.stage;
     if (q.at !== "asked") return;
+    // A named connection is only for a fresh browser. Never replace an existing
+    // identity, a recovery in progress or another request via this route.
+    if (name !== undefined && (q.does !== "join" || this.#under.at !== "none" || this.rec)) throw new Changed();
     this.stage = this.#under;
     try {
       if (q.does === "reach") await this.#change((was) => was?.box ? { ...was, box: { ...was.box, relay: q.link.relay } } : undefined);
@@ -684,16 +702,29 @@ export class Session implements SessionLike {
           });
         } else {
           const { relay, box: boxId } = q.link;
-          const box = await boxKeys(relay, boxId);
+          // The signed name record must still match the exact address the page displayed.
+          const address = name === undefined ? undefined : await workspaceAddress(name);
+          if (address && (address.boxId !== boxId || address.relay !== relay)) throw new Changed();
+          const box = address?.box ?? await boxKeys(relay, boxId);
           const me = await generate({ wrapping: await store.wrapping() });
           const requestId = random(32), token = random(32);
           try {
             const saved = await provision(me, { relay, box, boxId }, token, requestId);
             const note = {
               requestId, token: await store.protect("let-token", me.id, token, boxId),
-              label: deviceLabel(this.name), expires: Date.now() + 10 * 60_000,
+              label: deviceLabel(this.name), expires: Date.now() + BROWSER_REQUEST_MS,
             };
-            await this.#keepKey((was) => ({ ...(was ?? { v: 5 }), joining: { me, link: q.link, box: saved, note } }), (r) => r.joining?.me);
+            const owner = name === undefined ? undefined : {
+              name,
+              ...await sealBrowserRequest(me, box.root, name, relay, encodeLetNote({
+                ...note, target: letTarget(boxId), public: publicBytes(me.pub), token,
+              })),
+            };
+            if (owner && (this.rec || this.stage.at !== "none")) throw new Changed();
+            await this.#keepKey((was) => {
+              if (owner && was) throw new Changed();
+              return { ...(was ?? { v: 5 }), joining: { me, link: q.link, box: saved, note, owner } };
+            }, (r) => r.joining?.me);
           } finally {
             token.fill(0);
           }
@@ -709,7 +740,14 @@ export class Session implements SessionLike {
     const run = this.#joining = { stopped: false };
     const { me, box, note } = joining;
     if (note.expires <= Date.now()) {
-      this.#set({ at: "failed", why: "This enrollment note expired. Reopen the invitation for a fresh note." });
+      // The browser may already have been approved. Check with the existing key without showing the expired note.
+      this.#set({ at: "failed", expired: "checking", why: "Checking whether this browser was approved…" });
+      this.#connect(me, box, undefined, note.expires);
+      return;
+    }
+    if (joining.owner) {
+      // No plaintext note crosses into the app window on this path.
+      this.#set({ at: "connecting", ...joining.owner, label: note.label, expires: note.expires, nonce: joining.link.code });
       this.#connect(me, box, undefined, note.expires);
       return;
     }

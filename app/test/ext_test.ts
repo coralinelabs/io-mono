@@ -216,9 +216,10 @@ Deno.test("extension: the reader never gives the agent Io's own codes: a recover
     groups.slice(0, 12).join("-"), groups.slice(0, 13).join(""), groups.slice(0, 12).join(""), // cut short: the seed is there, or 16 bits of it are missing
   ];
   const notes = (setup.joining as Spelled[]).filter((j) => j.takes).map((j) => j.text);
+  const connects = ["io-connect1.ABCDEFGH_1234567890-abcdefgh"];
   const links = [setup.invitation[0].link, setup.invitation[1].address, ...(setup.invitation as Spelled[]).filter((i) => i.takes).map((i) => i.text)];
   assert(recovery.length === 16 && notes.length === 2 && links.length === 7 && notes.every((n) => n.startsWith("io-let5.")));
-  for (const c of [...recovery, ...notes, ...links]) {
+  for (const c of [...recovery, ...notes, ...connects, ...links]) {
     // on its own, in a sentence, and with short words close by on either side
     for (const text of [c, `Your recovery code: ${c}. Keep it safe.`, `Save this code ${c} once`, `(${c})`]) {
       const out = read(text);

@@ -562,6 +562,25 @@ export class Door {
     })();
   }
 
+  /**
+   * Whether a standing timed script window is open or a script started under one is still running.
+   * Owner browser enrollment is refused while either holds so unattended timed windows cannot
+   * silently admit new browsers; explicit one-time host approvals carry no window grant and pass.
+   */
+  timedWindowActive(): boolean {
+    for (const hash of this.#claimed) {
+      if (this.#started.get(hash)?.grant !== undefined) return true;
+    }
+    const roster = this.#roster;
+    if (!roster) return false;
+    for (const d of roster.decisions.values()) {
+      if (d.grant && d.run && d.grant.revoked === undefined && roster.devices.has(d.by) && this.#good(d, "open")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Stops everything that is running (the door is being stopped: nothing it started outlives it unwatched). */
   stopAll(): void {
     for (const stop of this.#running.values()) stop();

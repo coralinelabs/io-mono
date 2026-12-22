@@ -36,45 +36,8 @@ import { Vault } from "../src/exec/vault.ts";
 import { WAITS } from "../src/relay/exchange.ts";
 import type { NameRec } from "../src/relay/names.ts";
 import { Relay } from "../src/relay/relay.ts";
+import "./fixtures/browser-types.ts";
 import { assert, assertEquals, assertRejects } from "./assert.ts";
-
-// Type declarations for the browser-only branch of store.ts. This test uses its memory branch.
-declare global {
-  interface IDBDatabase {
-    objectStoreNames: Iterable<string>;
-    deleteObjectStore(name: string): void;
-    createObjectStore(name: string): unknown;
-    close(): void;
-    onclose: (() => void) | null;
-    onversionchange: (() => void) | null;
-    transaction(name: string, mode: "readonly" | "readwrite"): {
-      objectStore(name: string): {
-        get(key: string): { result: unknown; onsuccess: (() => void) | null };
-        put(value: unknown, key: string): unknown;
-        delete(key: string | object): unknown;
-      };
-      error: Error | null;
-      oncomplete: (() => void) | null;
-      onerror: (() => void) | null;
-      onabort: (() => void) | null;
-      abort(): void;
-    };
-  }
-  const indexedDB: {
-    open(name: string, version: number): {
-      result: IDBDatabase;
-      error: Error | null;
-      onupgradeneeded: (() => void) | null;
-      onsuccess: (() => void) | null;
-      onerror: (() => void) | null;
-      onblocked: (() => void) | null;
-    };
-  };
-  const IDBKeyRange: { bound(lower: string, upper: string): object };
-  interface Navigator {
-    storage?: { persist?: () => Promise<boolean> };
-  }
-}
 
 const flip = (data: Uint8Array) => {
   const changed = data.slice();

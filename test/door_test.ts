@@ -5,7 +5,9 @@ import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { b64, hex, random, unb64, utf8 } from "../src/core/bytes.ts";
 import { signGrant } from "../src/core/door_auth.ts";
 import { encodeLetNote } from "../src/core/note.ts";
+import { ownerIntent } from "../src/core/owner_enrollment.ts";
 import { seal, sealHash } from "../src/core/seal.ts";
+import { doorClient, serveDoor } from "../src/door/socket.ts";
 import { type DoorChallenge, encodeSignedGrant, grantArgs, letRequest, stopText } from "../src/core/wire.ts";
 import { generate, importSecret, publicBytes, type Secret, sign } from "../src/core/keys.ts";
 import { type Body, makeEntry, parseEntry, signRunning, spell, statement, verifyCheckpoint } from "../src/core/log.ts";
@@ -1198,6 +1200,125 @@ Deno.test("door grants: a challenge lasts its minute of the computer's running t
     assert(authority.hasStatement(w.laptop.id, yes.sig));
   } finally {
     clock.up = up;
+  }
+});
+
+Deno.test("door: an owner approval binds one signed addition, its deadline and the reviewed roster, including across a restart", async () => {
+  const w = await world(), { root } = w.box, authority = w.door.authority!, up = clock.up, now = Date.now;
+  const before = w.roster.copy(), after = before.after;
+  const request = async (label: string) => {
+    const browser = await generate(), requestId = random(32), token = random(32), id = b64(requestId);
+    const fields = { target: hex(root.party.id), requestId, token, expires: Date.now() + 60_000, label, public: publicBytes(browser.pub) };
+    const note = encodeLetNote(fields);
+    const late = encodeLetNote({ ...fields, expires: Date.now() + 11 * 60_000 });
+    const short = encodeLetNote({ ...fields, requestId: requestId.slice(0, 16) });
+    token.fill(0);
+    const allow = async (text: string) => authority.ownerEnrollment(w.roster, text, after, await sign(root, "owner enrollment", ownerIntent(after, text)));
+    await assertRejects(() => allow(late), "deadline");
+    await assertRejects(() => allow(short), "request");
+    await allow(note);
+    const body = { type: "device.add" as const, key: browser.pub, name: label, after, requestId: id };
+    const added = await statement(root, root.id, body);
+    const authorize = () => authority.authorize(w.roster, root.id, added.text, added.sig, undefined);
+    return { browser, id, body, added, authorize };
+  };
+  try {
+    const a = await request("first"), b = await request("second");
+    assert(!authority.allowsEntry(before, root.id, a.body, a.added.sig));
+    await a.authorize();
+    assert(authority.hasStatement(root.id, a.added.sig));
+    assert(authority.allowsEntry(before, root.id, a.body, a.added.sig));
+    assert(!authority.allowsEntry(before, root.id, b.body, a.added.sig));
+    assert(!authority.allowsEntry(before, root.id, a.body, b.added.sig));
+    assertEquals(authority.admission(a.browser.pub, a.id, before).requestId, a.id);
+    // A different signature, even over identical fields, cannot spend the approval again.
+    const other = await statement(root, root.id, a.body);
+    await assertRejects(() => authority.authorize(before, root.id, other.text, other.sig, undefined), "already used");
+    await w.put("box", { kind: "computer" }, a.added.text, a.added.sig);
+    await assertRejects(b.authorize, "owner approval");
+    assert(!authority.allowsEntry(w.roster, root.id, a.body, a.added.sig));
+    // Staging expires even if the wall clock is rolled back. Later, reading what was already
+    // committed to the signed log still works on a fresh Door with its durable approval record.
+    clock.up = () => up() + 120_000;
+    Date.now = () => now() - 60_000;
+    await assertRejects(() => Promise.resolve(authority.admission(a.browser.pub, a.id, before)), "no prepared enrollment");
+    await assertRejects(() => authority.authorize(before, root.id, a.added.text, a.added.sig, undefined), "no prepared enrollment");
+    Date.now = () => now() + 120_000;
+    const restarted = await w.open("owner-replay");
+    try {
+      assertEquals([...(await restarted.reading()).roster.devices.keys()], [w.laptop.id, a.browser.id]);
+      assert(restarted.authority!.hasStatement(root.id, a.added.sig));
+      await assertRejects(() => Promise.resolve(restarted.authority!.admission(a.browser.pub, a.id, before)), "no prepared enrollment");
+    } finally {
+      restarted.close();
+    }
+  } finally {
+    clock.up = up;
+    Date.now = now;
+    w.door.close();
+    w.close();
+    await Deno.remove(w.dir, { recursive: true });
+  }
+});
+
+Deno.test("door: ownerEnrollment is refused while a timed script window is open or running, and allowed during an explicit one-time host script", async () => {
+  const w = await world(), { root } = w.box;
+  const sock = `${w.dir}/door.sock`, stop = new AbortController(), ready = Promise.withResolvers<void>();
+  const serving = serveDoor(w.door, sock, {}, ready.resolve, stop.signal);
+  const rpc = doorClient(sock);
+  const browsers = await Promise.all([generate(), generate(), generate()]);
+  const makeRequest = async (browser: Awaited<ReturnType<typeof generate>>, label: string) => {
+    const requestId = random(32), token = random(32);
+    const text = encodeLetNote({ target: hex(root.party.id), requestId, token, expires: Date.now() + 60_000, label, public: publicBytes(browser.pub) });
+    token.fill(0);
+    const after = w.roster.after;
+    const sig = await sign(root, "owner enrollment", ownerIntent(after, text));
+    return { text, after, sig };
+  };
+  try {
+    await Promise.race([ready.promise, serving]);
+    // 1. Open a 60-minute timed host window: ownerEnrollment is refused even when no script is executing.
+    const opener = await w.ask("echo open-window");
+    await w.grant(opener.hash, "you", 60);
+    await w.run(opener.hash);
+    const duringWindow = await makeRequest(browsers[0], "Chrome on Linux");
+    await assertRejects(() => rpc.ownerEnrollment(duringWindow.text, duringWindow.after, duringWindow.sig), "timed script window");
+    assert(w.door.timedWindowActive());
+
+    // 2. Start a script covered by that timed window, then revoke the window while the script is still running:
+    //    timedWindowActive stays true until that window-authorized script finishes.
+    const covered = await w.ask("sleep 2; echo window-script");
+    let off = () => {};
+    const started = new Promise<void>((ok) => off = w.door.follow((s) => body(s).type === "start" && body(s).request === covered.hash && ok()));
+    const runningWindow = w.run(covered.hash);
+    await started;
+    off();
+    await w.state(w.laptop, { type: "revoke", request: opener.hash });
+    const whileRunning = await makeRequest(browsers[1], "Firefox on Linux");
+    assert(w.door.timedWindowActive(), "still active while window-started script runs");
+    await assertRejects(() => rpc.ownerEnrollment(whileRunning.text, whileRunning.after, whileRunning.sig), "timed script window");
+    await runningWindow;
+    assert(!w.door.timedWindowActive());
+
+    // 3. Explicit one-time "Run once" host script (no window grant): ownerEnrollment succeeds while it runs.
+    const oneTime = await w.ask("sleep 2; echo one-time");
+    await w.decide(oneTime.hash, true);
+    let offOne = () => {};
+    const oneStarted = new Promise<void>((ok) => offOne = w.door.follow((s) => body(s).type === "start" && body(s).request === oneTime.hash && ok()));
+    const runningOneTime = w.run(oneTime.hash);
+    await oneStarted;
+    offOne();
+    assert(!w.door.timedWindowActive());
+    const explicit = await makeRequest(browsers[2], "Safari on Mac");
+    await rpc.ownerEnrollment(explicit.text, explicit.after, explicit.sig);
+    await runningOneTime;
+  } finally {
+    stop.abort();
+    await serving;
+    await w.door.shutdown();
+    w.door.close();
+    w.close();
+    await Deno.remove(w.dir, { recursive: true });
   }
 });
 

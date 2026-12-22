@@ -14,6 +14,8 @@
 //   io net   [--dir D] --name N -- program [args…]   on the computer: runs a program in a network of its own behind
 //            the box's gateway, and again in a new one if that network goes away (the runbook runs the daemon so)
 //   io pair  [--dir D]   at the computer: show a link at a terminal and approve the first device's enrollment note.
+//   io connect [--dir D] [--inspect | --approve CODE]   at the computer: inspect or approve a new browser's sealed
+//            request; prompts interactively at a terminal, or requires --approve <6-digits> when non-interactive.
 //   io model [--dir D] [ADDRESS [NAME] [--secret NAME | --kept] | trial]   at the computer: the box's model as its door
 //            says it, read at the computer's own socket; or set by the device this account let in (io join), whose
 //            key signs as a device's press does: an address and the name of the model there, with a kept secret as its
@@ -74,9 +76,12 @@ import {
   signRecoveryRotateByComputer, signReleaseByCode, signReleaseByComputer, verifyNameHistory,
 } from "./core/names5.ts";
 import { decodeLetNote, derivePairKeys, encodeLetNote } from "./core/note.ts";
+import { normalizeCheckCode, openBrowserRequest } from "./core/connect.ts";
+import { enrollmentLabel } from "./core/owner_enrollment.ts";
+import { browserInputOptional, confirmBrowser, extractBrowserRequests, formatInspect, isInteractiveTty } from "./connect_cli.ts";
 import { id as idFromFingerprint, random, SIZE } from "./core/suite.ts";
 import { asKept, readState, replaceFile, turn } from "./exec/state.ts";
-import { FIRST_RULES, parseEntry, Roster, RulesError } from "./core/log.ts";
+import { Chat, FIRST_RULES, parseEntry, Roster, RulesError } from "./core/log.ts";
 import { Follower, openOwned, readJournal } from "./box/journal.ts";
 import { BoxServer } from "./box/box.ts";
 import { Pairing } from "./box/pairing.ts";
@@ -119,9 +124,9 @@ import { inline, quoted, show, visible } from "./view.ts";
 const OPTIONS = [
   "dir", "home", "relay", "harness", "visit-harness", "vm", "port", "host", "trust-proxy", "sockets", "names", "package", "minutes",
   "app", "auto", "name", "keep", "deno", "app-dir", "user", "user-home", "devices", "move", "by", "code-file", "recover",
-  "box", "reserved", "env", "trial", "secret", "wait", "releases", "retired",
+  "box", "reserved", "env", "trial", "secret", "wait", "releases", "retired", "approve",
 ];
-const ALONE = ["check", "list", "forget", "update", "kept", "dangerously-bare-metal"];
+const ALONE = ["check", "list", "forget", "update", "kept", "inspect", "dangerously-bare-metal"];
 
 // (an option is `--` and a name, lowercase words joined by hyphens; anything else is a word or a value, as a box's or a
 // device's id is, which may begin with hyphens too: base64url)
@@ -1619,10 +1624,135 @@ async function atConsole(events: ClientEvents = {}): Promise<{ c: Client; cfg: B
   return { c, cfg, me };
 }
 
+async function connectFromChat(
+  me: Identity,
+  roster: Roster,
+  wantCode?: string,
+): Promise<Awaited<ReturnType<typeof openBrowserRequest>>> {
+  const path = `${dir()}/box/chat.log`;
+  if (!await exists(path)) {
+    throw new Error("Copy the command from the new browser and run it here.");
+  }
+  const chat = await Chat.create(me.id);
+  const rows = await new Follower(path).more();
+  const userTexts: string[] = [];
+  for (const raw of rows) {
+    const e = await parseEntry(raw);
+    await chat.apply(e, roster);
+    if (e.by.kind === "you" && roster.devices.has(e.by.device) && e.body.type === "say" && e.body.text.includes("io-connect1.")) {
+      userTexts.push(e.body.text);
+    }
+  }
+  const seen = new Set<string>();
+  const matches: Awaited<ReturnType<typeof openBrowserRequest>>[] = [];
+  for (let i = userTexts.length - 1; i >= 0; i--) {
+    const found = extractBrowserRequests(userTexts[i]);
+    for (let j = found.length - 1; j >= 0; j--) {
+      const candidate = found[j];
+      if (seen.has(candidate)) continue;
+      seen.add(candidate);
+      let opened: Awaited<ReturnType<typeof openBrowserRequest>>;
+      try {
+        opened = await openBrowserRequest(me, candidate);
+      } catch {
+        continue;
+      }
+      const note = decodeLetNote(opened.text);
+      note.token.fill(0);
+      const id = await idOf({ sign: b64(note.public.sign), agree: b64(note.public.agree) });
+      if (roster.known.has(id)) continue;
+      if (wantCode !== undefined) {
+        if (opened.code === wantCode) matches.push(opened);
+      } else {
+        return opened;
+      }
+    }
+  }
+  if (wantCode !== undefined) {
+    if (matches.length === 1) return matches[0];
+    if (matches.length > 1) throw new Error("More than one pending browser request matches that check number. Start again in Io.");
+    throw new Error("No recent browser request in this workspace's chat matches that check number. Copy the command from the new browser and run it here.");
+  }
+  throw new Error("Copy the command from the new browser and run it here.");
+}
+
+async function connect() {
+  if (
+    rest.length || split >= 0 ||
+    Object.keys(args).some((k) => !["_", "dir", "approve", "inspect"].includes(k)) ||
+    (args.inspect !== undefined && args.approve !== undefined)
+  ) {
+    throw new Error("Run the command copied from the new browser without extra options.");
+  }
+  const wantCode = args.approve === undefined ? undefined : normalizeCheckCode(args.approve);
+  if (args.approve !== undefined && !wantCode) {
+    throw new Error("Use the 6-digit check number shown in the new browser (for example: --approve 482917).");
+  }
+  const pasted = browserInputOptional();
+  if (pasted === undefined && isInteractiveTty() && args.inspect === undefined && wantCode === undefined) {
+    throw new Error("Copy the command from the new browser and run it here.");
+  }
+  const { c, me } = await atConsole();
+  try {
+    if (!c.roster.devices.size) throw new Error(`Use ${io()} pair to connect the first browser.`);
+    const { name, relay, text, code } = pasted !== undefined
+      ? await openBrowserRequest(me, pasted)
+      : await connectFromChat(me, c.roster, wantCode);
+    const checkWorkspace = async () => {
+      const pin = await readJson<Pin>(`${dir()}/door/pin.json`).catch(() => undefined);
+      const setup = await readJson<SetupNote>(`${dir()}/setup.json`).catch(() => undefined);
+      if (
+        pin?.box !== me.id || !sameKey(pin.root, me.pub) || typeof pin.relay !== "string" || !relayOk(pin.relay) ||
+        !sameService(pin.relay, relay) || setup?.name !== name || typeof setup.names !== "string" ||
+        !sameService(setup.names, relay)
+      ) throw new Error("This request doesn’t match the workspace on this computer. Check the address in Io.");
+    };
+    await checkWorkspace();
+    const note = decodeLetNote(text);
+    note.token.fill(0);
+    const id = await idOf({ sign: b64(note.public.sign), agree: b64(note.public.agree) });
+    if (c.roster.known.has(id)) throw new Error("That browser key was already used. Check Devices in Io.");
+    const at = new URL(relay);
+    const workspace = at.pathname.replace(/\/$/, "") === "/relay" && at.protocol === "https:"
+      ? `${name}.${at.host}`
+      : `${name} (${relay})`;
+    const label = enrollmentLabel(c.roster, note.label);
+    const after = c.roster.after;
+    if (args.inspect !== undefined) {
+      print(formatInspect(workspace, label, code));
+      return;
+    }
+    if (isInteractiveTty()) {
+      if (wantCode && wantCode !== code) {
+        throw new Error("Check number does not match this browser request. No access granted.");
+      }
+      if (!await confirmBrowser(workspace, label, code)) {
+        throw new Error("Request declined. No access granted.");
+      }
+    } else {
+      // Non-interactive callers (such as host agents or explicit one-time host escalations)
+      // default to read-only inspection and must supply the verified 6-digit check number to enroll.
+      if (!wantCode) {
+        print(formatInspect(workspace, label, code));
+        return;
+      }
+      if (wantCode !== code) {
+        throw new Error("Check number does not match this browser request. No access granted.");
+      }
+    }
+    await checkWorkspace();
+    if (note.expires <= Date.now()) throw new Error("This browser request expired. Start again in Io.");
+    await c.enrollBrowser(text, after, doorClient(`${dir()}/run/door.sock`));
+    print("Access granted. Io will connect automatically in the new browser.");
+  } finally {
+    c.close();
+  }
+}
+
 async function pair() {
   const { c, me } = await atConsole();
   try {
-    if (c.roster.devices.size) throw new Error("Approve the enrollment note on an enrolled device in Settings > Devices or with /pair in Io chat.");
+    if (c.roster.devices.size) throw new Error(`Use ${io()} connect from the new browser to add another browser.`);
     const given = Deno.env.get("IO_LET_NOTE");
     Deno.env.delete("IO_LET_NOTE");
     // This address lets the first browser make a note. Only the note brought back here admits it. Never take
@@ -2805,7 +2935,7 @@ async function net() {
   }
 }
 
-const roles: Record<string, () => unknown> = { init, door, box, wall, net, relay, pair, devices, model, needs, name, unlock, join, chat, setup, "sudo-install": sudoInstall };
+const roles: Record<string, () => unknown> = { init, door, box, wall, net, relay, pair, connect, devices, model, needs, name, unlock, join, chat, setup, "sudo-install": sudoInstall };
 if (!roles[role]) {
   // (what this file says of itself at its top, whole)
   const top = (await Deno.readTextFile(new URL(import.meta.url))).split("\n");

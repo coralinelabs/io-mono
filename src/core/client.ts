@@ -8,11 +8,12 @@
 // signed to take something away (a device, a window) is done when the door has read it, not when the daemon says so.
 import { answerVault, type UnlockRequest } from "./vault.ts";
 import type { VaultState } from "./seal.ts";
-import { b64, random, unb64, utf8 } from "./bytes.ts";
-import { type BoxAddress, type Channel, connect, type ConnectOptions, deviceLabel, type Pipe, type REVISION } from "./channel.ts";
+import { b64, hex, random, unb64, utf8 } from "./bytes.ts";
+import { type BoxAddress, type Channel, connect, type ConnectOptions, type Pipe, type REVISION } from "./channel.ts";
 import { type GrantAction, signGrant } from "./door_auth.ts";
-import { checkPublic, fpOf, HASH, type Identity, type Public, sameKey, sign } from "./keys.ts";
+import { checkPublic, fpOf, HASH, type Identity, idOf, type Public, sameKey, sign } from "./keys.ts";
 import { decodeLetNote } from "./note.ts";
+import { enrollmentLabel, type OwnerConsole, ownerIntent } from "./owner_enrollment.ts";
 import { SIZE } from "./suite.ts";
 import {
   type Body,
@@ -1184,6 +1185,34 @@ export class Client {
     return await this.#add(key, note.label, requestId);
   }
 
+  /** Owner at this computer, after reviewing this browser against a specific list. Only the
+   * local Door receives the private note. Wait for its signed checkpoint before reporting success. */
+  async enrollBrowser(text: string, after: string, door: OwnerConsole): Promise<string> {
+    if (!this.#own || this.me.id !== this.boxId || !this.roster.devices.size) {
+      throw new Unfit("Browser approval requires the owner console and an existing device.");
+    }
+    const note = decodeLetNote(text);
+    note.token.fill(0);
+    const key = { sign: b64(note.public.sign), agree: b64(note.public.agree) };
+    if (note.target !== hex(this.me.party.id) || !checkPublic(key)) throw new Unfit("Invalid browser request for this computer.");
+    const id = await idOf(key), requestId = b64(note.requestId);
+    const review = (at: number) => {
+      if (this.roster.after !== after) throw new Changed();
+      if (this.roster.known.has(id)) throw new Unfit("This browser key was already used.");
+      if (note.expires <= at) throw new Unfit("This browser request expired.");
+    };
+    review((await this.#level()).at);
+    const approval = await sign(this.me, "owner enrollment", ownerIntent(after, text));
+    review(this.#doorTime());
+    await door.ownerEnrollment(text, after, approval);
+    review((await this.#level()).at);
+    const name = enrollmentLabel(this.roster, note.label);
+    const signed = await statement(this.me, this.boxId, { type: "device.add", key, name, after, requestId });
+    review(this.#doorTime());
+    await this.#publish("device.add", signed, true);
+    return id;
+  }
+
   /**
    * Signs a statement and hands it to the box. A device signs only while it is level with the door, and `make` is
    * called then: it reads what is to be signed from this device's verified logs as they are after the wait (and
@@ -1201,6 +1230,10 @@ export class Client {
     const bootstrap = body.type === "device.add" && this.#own && this.me.id === this.boxId && this.roster.devices.size === 0;
     const grant = action && !bootstrap ? await this.#grant(action, after, time.boot, utf8.encode(s.text)) : undefined;
     const t = body.type === "decide" || body.type === "device.add" ? body.type : "sign";
+    return await this.#publish(t, s, effect, grant);
+  }
+
+  async #publish(t: "decide" | "device.add" | "sign", s: { text: string; sig: string }, effect: boolean, grant?: SignedGrantWire): Promise<string> {
     let seen!: (e: Entry) => void, grace: ReturnType<typeof setTimeout> | undefined;
     const stored = new Promise<Entry>((r) => seen = r);
     this.#mine.set(s.sig, seen);
@@ -1289,13 +1322,7 @@ export class Client {
   }
 
   #add(key: Public, name: string, requestId?: string): Promise<string | undefined> {
-    return this.#listed((after) => {
-      // (the name as the list is when it is signed: a name taken while this device waited is not signed for)
-      const taken = new Set([...this.roster.devices.values()].map((d) => d.name)), base = deviceLabel(name);
-      let label = base;
-      for (let n = 2; taken.has(label); n++) label = `${deviceLabel(base, 76)} ${n}`; // (cut before a whole character)
-      return { type: "device.add", key, name: label, after, requestId };
-    });
+    return this.#listed((after) => ({ type: "device.add", key, name: enrollmentLabel(this.roster, name), after, requestId }));
   }
 
   /**

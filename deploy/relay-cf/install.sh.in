@@ -781,7 +781,7 @@ move "$NEW" "$IO_HOME/app"
 # written as quoted words: whatever a folder is called, it is never read as part of this script.
 quoted() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 {
-  printf '#!/bin/sh\n# Io on this computer: io pair, io devices, io model, io name, io unlock, io start, io stop, io status; sudo io sudo-install\n'
+  printf '#!/bin/sh\n# Io on this computer: io pair, io connect, io devices, io model, io name, io unlock, io start, io stop, io status; sudo io sudo-install\n'
   printf 'IO_HOME=%s\nDENO=%s\n' "$(quoted "$IO_HOME")" "$(quoted "$DENO")"
   cat << 'EOF'
 case ${1:-} in
@@ -799,10 +799,10 @@ start | stop | restart)
   ;;
 status | autostart | uninstall) DENO="$DENO" exec sh "$IO_HOME/app/demo/box.sh" "$1" "$IO_HOME" ${2:+"$2"} ;;
 # (each with what it needs and no more: the runbook says what that is)
-pair | devices | model | name | unlock) DENO="$DENO" exec sh "$IO_HOME/app/demo/box.sh" console "$IO_HOME" "$@" ;;
+pair | connect | devices | model | name | unlock) DENO="$DENO" exec sh "$IO_HOME/app/demo/box.sh" console "$IO_HOME" "$@" ;;
 sudo-install) ;; # (as root, by its nature: it installs root's own copy)
 *)
-  echo "io pair | io devices [list | remove ID] | io model [ADDRESS [NAME] | trial] | io name … | io unlock --forget | io start | io stop | io status | io autostart on|off | io uninstall | sudo $IO_HOME/bin/io sudo-install"
+  echo "io pair | io connect | io devices [list | remove ID] | io model [ADDRESS [NAME] | trial] | io name … | io unlock --forget | io start | io stop | io status | io autostart on|off | io uninstall | sudo $IO_HOME/bin/io sudo-install"
   exit 2
   ;;
 esac

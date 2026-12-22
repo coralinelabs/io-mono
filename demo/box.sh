@@ -9,11 +9,12 @@
 #   demo/box.sh status D
 #   demo/box.sh pair D                       at the computer: the box's first device, let in by the enrollment note it
 #                                            made (asked for, or given on the input or in IO_LET_NOTE), while the box
-#                                            has no device; every later one is let in by a device that is in (SPEC §10)
+#                                            has no device; every later browser connects through `io connect`
+#   demo/box.sh connect D [--inspect | --approve CODE]  at the computer: inspect or approve a new browser's sealed request
 #   demo/box.sh devices D [list | remove ID [--keep ID,ID]]   at the computer: the device list, removing a device
 #   demo/box.sh name D …                     at the computer: the box's name (io name)
 #   demo/box.sh unlock D --forget             at the computer: the vault given up (io unlock)
-#   demo/box.sh console D pair|devices|name|unlock …   the same in this terminal, as the installed `io` command runs them
+#   demo/box.sh console D pair|connect|devices|name|unlock …  the same in this terminal, as the installed `io` command runs them
 #   demo/box.sh door D | box D               one of the two in the foreground, as started (for a service unit)
 #   demo/box.sh inside D program [args]      a program in the daemon's container (test/container_test.ts looks around there)
 # A harness is no part of Io: it is a recipe, a shell script the door runs in the sandbox, which says in a line of its
@@ -39,7 +40,7 @@ umask 077 # the box's files are the person's alone: its logs hold the conversati
 HERE=$(pwd)
 cd "$(dirname "$0")/.."
 APP=$(pwd -P)
-cmd=${1:?start, stop, restart, status, pair, devices, name, door, box, autostart or uninstall}
+cmd=${1:?start, stop, restart, status, pair, connect, devices, name, door, box, autostart or uninstall}
 here() {
   case $1 in /*) p=$1 ;; *) p=$HERE/$1 ;; esac
   realpath -m -- "$p" 2>/dev/null || {
@@ -486,6 +487,50 @@ console() { run --allow-read="$M" --allow-write="$M" --allow-net=unix:"$M/box/co
 # door's socket, and takes the note from IO_LET_NOTE where it is not typed or given on its input. A variable the
 # program may not read is no variable that is unset: the runtime stops, or asks the person at the terminal.)
 pairing() { run --allow-read="$M" --allow-write="$M" --allow-net=unix:"$M/box/console.sock",unix:"$M/run/door.sock" --allow-env=HOME,IO_LET_NOTE "$@"; }
+# The pasted here-document contains only ciphertext. Keep it off argv and separate from
+# interactive approval. On an interactive terminal, open /dev/tty for live [y/N] confirmation;
+# non-interactive callers (host agents or explicit one-time host escalations) run with /dev/null
+# and default to read-only inspection unless --approve <6-digits> is passed.
+connecting() {
+  shift
+  case "$#" in
+  0)
+    if [ -t 0 ]; then echo "Copy the command from the new browser and run it here." >&2; return 2; fi
+    ;;
+  1)
+    [ "$1" = "--inspect" ] || { echo "Run the command copied from the new browser without extra options." >&2; return 2; }
+    ;;
+  2)
+    [ "$1" = "--approve" ] && [ -n "$2" ] || { echo "Run the command copied from the new browser without extra options." >&2; return 2; }
+    ;;
+  3)
+    case "$1:$2:$3" in
+    --approve:[0-9][0-9][0-9]:[0-9][0-9][0-9]) set -- --approve "$2$3" ;;
+    *) echo "Run the command copied from the new browser without extra options." >&2; return 2 ;;
+    esac
+    ;;
+  *)
+    echo "Run the command copied from the new browser without extra options." >&2; return 2
+    ;;
+  esac
+  # At most 32 KiB plus line endings. The extra byte detects overflow. Base64 preserves
+  # exactly what was pasted, including NUL and trailing newlines, through a shell variable.
+  # When stdin is a terminal (e.g. `io connect --inspect` or `--approve CODE`), leave it empty
+  # so connect can look up a recent verified request from the workspace's own chat log.
+  if [ -t 0 ]; then
+    IO_CONNECT_INPUT=""
+  else
+    IO_CONNECT_INPUT=$(head -c 33025 | base64)
+  fi
+  export IO_CONNECT_INPUT
+  if [ -t 1 ] && [ -t 2 ] && ( : < /dev/tty ) 2>/dev/null; then
+    run --allow-read="$M" --allow-write="$M" --allow-net=unix:"$M/box/console.sock",unix:"$M/run/door.sock" \
+      --allow-env=HOME,IO_CONNECT_INPUT src/main.ts connect "$@" --dir "$M" < /dev/tty
+  else
+    run --allow-read="$M" --allow-write="$M" --allow-net=unix:"$M/box/console.sock",unix:"$M/run/door.sock" \
+      --allow-env=HOME,IO_CONNECT_INPUT src/main.ts connect "$@" --dir "$M" < /dev/null
+  fi
+}
 # (`io name` talks to no daemon: it signs with the computer's key by itself and asks the names service, wherever
 # that is. A new recovery key's code goes to the terminal, or into the one new file named with --code-file: that
 # file's folder is all it may write beside the box's.)
@@ -551,16 +596,22 @@ pair) # at the computer: the first device, by its enrollment note (io pair)
   shift 2
   pairing src/main.ts pair "$@" --dir "$M"
   ;;
-console) # at the computer, in this terminal: io pair, io devices …, io model …, io name … (what the installed `io` command calls)
+connect)
+  needs_deno
+  shift 2
+  connecting connect "$@"
+  ;;
+console) # at the computer, in this terminal: io pair, io connect, io devices …, io model …, io name … (what the installed `io` command calls)
   needs_deno
   shift 2
   case ${1:-} in
   pair) pairing src/main.ts "$@" --dir "$M" ;;
+  connect) connecting "$@" ;;
   devices | model) console src/main.ts "$@" --dir "$M" ;;
   name) named src/main.ts "$@" --dir "$M" ;;
   unlock) unlocking "$@" ;;
   *)
-    echo "pair, devices, model, name or unlock"
+    echo "pair, connect, devices, model, name or unlock"
     exit 2
     ;;
   esac
@@ -601,7 +652,7 @@ uninstall) # Io stopped, and started by itself no more: what is left, and how it
   [ -z "$name" ] || echo "  the name $name, still yours (its recovery code points it at another computer): $D/bin/io name release $name gives it up"
   ;;
 *)
-  echo "start, stop, restart, status, pair, devices, name, door, box, autostart or uninstall"
+  echo "start, stop, restart, status, pair, connect, devices, name, door, box, autostart or uninstall"
   exit 2
   ;;
 esac

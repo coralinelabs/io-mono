@@ -34,7 +34,7 @@ export const HELPER_DIRS = ["", "/src", "/src/exec", "/src/box", "/src/core", "/
 export const HELPER_FILES = [
   "exec/sudo.ts", "exec/door.ts", "exec/authority.ts", "exec/state.ts", "box/journal.ts", "box/pairing.ts",
   "core/bytes.ts", "core/keys.ts", "core/log.ts", "core/suite.ts", "core/note.ts", "core/handshake.ts",
-  "core/vault5.ts", "core/door_auth.ts", "core/names5.ts", "core/seal.ts", "core/setup.ts", "core/vault.ts",
+  "core/vault5.ts", "core/door_auth.ts", "core/names5.ts", "core/owner_enrollment.ts", "core/seal.ts", "core/setup.ts", "core/studio.ts", "core/vault.ts",
   "core/wire.ts", "core/hqc/hqc5.ts", "core/hqc/code.ts", "core/hqc/gf2x.ts", "core/hqc/LICENSE",
   "core/channel.ts", "core/ws.ts", "core/frodo/frodo1344.ts",
 ];
