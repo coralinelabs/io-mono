@@ -367,12 +367,14 @@ export function delegationServers(env: Record<string, string>) {
 async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> {
   const input = child.stdin.getWriter();
   let waiting = 0, n = 0, sid = "", prompting = false, gone = false;
+  const token = r.env.IO_DELEGATE_TOKEN;
+  const redact = (text: string) => token ? text.replaceAll(token, "[redacted]") : text;
   // (what it was sent and has not taken is held so far, and no further: an agent that does not read is not written to without end)
   const send = (m: Record<string, unknown>) => {
     const bytes = enc.encode(`${JSON.stringify(m)}\n`);
     if (gone || waiting + bytes.length > 2 * MESSAGE) return;
     waiting += bytes.length;
-    r.transcript.line(JSON.stringify({ sent: m }));
+    r.transcript.line(redact(JSON.stringify({ sent: m })));
     input.write(bytes).then(() => waiting -= bytes.length, () => gone = true);
   };
   const calls = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer?: ReturnType<typeof setTimeout> }>();
@@ -428,7 +430,7 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
   void (async () => {
     try {
       for await (const t of lines(child.stdout, MESSAGE, { signal: quit })) {
-        r.transcript.line(t);
+        r.transcript.line(redact(t));
         const m = parsed(t);
         if (m) receive(m);
       }
@@ -741,7 +743,7 @@ const PROTOCOL_WORDS: Record<Protocol, string> = {
 };
 
 async function add(name: string): Promise<void> {
-  if (!NAME.test(name) || NOT_AGENTS.has(name)) throw new Error("an agent's name is a lower-case letter, then up to 30 lower-case letters, digits and hyphens (not root, cora, desk, visits, guests, lead or nobody)");
+  if (!NAME.test(name) || NOT_AGENTS.has(name) || /^sub[0-9]{2}$/.test(name)) throw new Error("an agent's name is a lower-case letter, then up to 30 lower-case letters, digits and hyphens (not root, cora, desk, visits, guests, lead, nobody or sub01–sub32)");
   const known = await users(), had = known.find((u) => u.name === name);
   if (had && had.uid >= FIRST && had.uid <= LAST && await Deno.stat(`${ENTRIES}/${name}`).then(() => true, () => false)) {
     throw new Error(`there is an agent ${name} already: io-agent set ${name} … says how it runs, io-agent remove ${name} removes it`);
@@ -824,7 +826,7 @@ async function list(asJson = false): Promise<void> {
       out.push({
         name: n,
         protocol: u.way ? u.way.protocol : "unset",
-        ...(u.way ? { command: u.way.command.slice(0, 16).map((c) => line(c, 160)) } : {}),
+        ...(u.way && u.way.command[0] ? { command: [line(u.way.command[0], 160)] } : {}),
         supportsManagedModel: u.way ? u.way.managedModel !== false : false,
       });
     }

@@ -90,7 +90,7 @@ interface Job {
 /** Whose allowance an entry counts against; nobody's when it is the person's own or the door's (those go first). */
 function sourceOf(by: Author, sig: string | null): Job["from"] {
   if (by.kind === "agent") {
-    if (!by.name.startsWith("lead") && by.name.includes("/")) return { kind: "subsub", key: "subsub" };
+    if (by.name !== "lead" && !by.name.startsWith("lead/") && by.name.includes("/")) return { kind: "subsub", key: "subsub" };
     return { kind: "agents", key: "agents" };
   }
   if (by.kind === "guest") return { kind: "guest", key: `guest ${by.box}` };

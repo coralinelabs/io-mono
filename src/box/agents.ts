@@ -1682,15 +1682,28 @@ export class Agents {
    * `IO_DELEGATE_TOKEN`, strictly enforcing depth <= 2, count N, and CLOSED directory walls.
    */
   delegateSocket(path: string): Promise<void> {
+    const perParent = new Map<string, number>();
+    const MAX_PER_PARENT = 16;
     return serveLines(path, 0o600, async (m, stay) => {
       if (!m || typeof m !== "object") return { error: "not a request" };
       const token = typeof m.token === "string" ? m.token : "";
       if (!token) return { error: "missing delegation token" };
-      const line = stay(), left = new AbortController();
-      void line.gone.then(() => left.abort());
-      const answer = await this.#delegations.subdelegate(token, m as Record<string, unknown>, left.signal)
-        .then((text) => ({ text }), (e) => ({ error: String((e as Error)?.message ?? e).slice(0, 1000) }));
-      await line.say(answer).catch(() => {});
+      const parentHandle = this.#delegations.parentHandleForToken(token);
+      if (!parentHandle) return { error: "subsubagent delegation is not authorized for this run" };
+      const active = perParent.get(parentHandle) ?? 0;
+      if (active >= MAX_PER_PARENT) return { error: "too many concurrent subsubagent requests for this run" };
+      perParent.set(parentHandle, active + 1);
+      try {
+        const line = stay(), left = new AbortController();
+        void line.gone.then(() => left.abort());
+        const answer = await this.#delegations.subdelegate(token, m as Record<string, unknown>, left.signal)
+          .then((text) => ({ text }), (e) => ({ error: String((e as Error)?.message ?? e).slice(0, 1000) }));
+        await line.say(answer).catch(() => {});
+      } finally {
+        const leftCount = (perParent.get(parentHandle) ?? 1) - 1;
+        if (leftCount > 0) perParent.set(parentHandle, leftCount);
+        else perParent.delete(parentHandle);
+      }
     }, { max: hostTool.calls, signal: this.#closed.signal });
   }
 

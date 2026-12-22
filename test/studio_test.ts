@@ -259,7 +259,7 @@ Deno.test("studio: vault persistence, legacy migration, trial provider, optimist
         vault: v,
         trial,
         lent: "https://trial.example/model",
-        gatewayHost: "169.254.0.1:80",
+        gatewayHost: () => "169.254.0.1:80",
         probe,
         unseal: (_device, sealed) => Promise.resolve((sealed as { envelope: string }).envelope),
         secret: (name) => name === "API_TOK" ? { value: "valid-secret", request: "req-1", bound: false } : undefined,
@@ -409,6 +409,8 @@ Deno.test("studio: vault persistence, legacy migration, trial provider, optimist
     assert(isGrant(grant2));
     assert(await reloaded.unlock(dev.id, dev.pub, grant2, doorKeyD));
     assertEquals(reloaded.providerKey(keyedProv.id, "http://127.0.0.1:18001/needs-key", "127.0.0.1"), "valid-secret");
+    // H1 regression: migrated "default" provider's legacy key MUST survive after switching orchestrator to another provider!
+    assertEquals(reloaded.providerKey("default", "http://127.0.0.1:18000/v1", "127.0.0.1"), "legacy-key-123");
     assertEquals(reloaded.studio?.activeGraphId, "swarm-6-plus-1");
   } finally {
     await Deno.remove(dir, { recursive: true }).catch(() => {});
@@ -516,7 +518,7 @@ Deno.test("tasks: 8 concurrent Tier 1 runs + concurrent Tier 2 subsubagents exec
     },
     {
       tier1ModelEnv: (u) => u === "t1-0" ? { IO_MODEL_URL: "http://169.254.0.1:80/v1", IO_MODEL_KEY: "t1-tok", IO_MODEL_NAME: "ds1214" } : undefined,
-      tier2ModelEnv: (pid, m) => ({ IO_MODEL_URL: "http://169.254.0.1:80/v1", IO_MODEL_KEY: `t2-tok-${pid}`, IO_MODEL_NAME: m }),
+      tier2ModelEnv: (_parent, pid, m) => ({ IO_MODEL_URL: "http://169.254.0.1:80/v1", IO_MODEL_KEY: `t2-tok-${pid}`, IO_MODEL_NAME: m }),
       ensurePool: () => Promise.resolve(),
     },
   );
@@ -786,7 +788,7 @@ Deno.test({
 
     const studio = new Studio({
       vault,
-      gatewayHost: "http://169.254.0.1:80",
+      gatewayHost: () => "169.254.0.1:80",
       probe,
       unseal: (device, sealed) => keeper.openModelKey(device, sealed),
       secret: (name) => keeper.forModel(name),
@@ -963,7 +965,7 @@ Deno.test({
 
     const studio = new Studio({
       vault,
-      gatewayHost: "169.254.0.1:80",
+      gatewayHost: () => "169.254.0.1:80",
       probe,
       unseal: (device, sealed) => keeper.openModelKey(device, sealed),
       secret: (name) => keeper.forModel(name),
@@ -1181,6 +1183,153 @@ Deno.test({
       await logs.close();
       await door.shutdown();
       door.close();
+      await Deno.remove(dir, { recursive: true }).catch(() => {});
+    }
+  },
+});
+
+Deno.test({
+  name: "security hardening regressions: C1 trial key isolation, M2 private IP parsing, H2 Tier 2 home wipe, H3 trial lend/drop, H4 fail-closed seat, M7 plaintext key rejection",
+  ...opts,
+  fn: async () => {
+    const { isLocalEndpoint } = await import("../src/exec/studio.ts");
+    const { isPrivateAddress } = await import("../src/net/gateway.ts");
+    const { toBox } = await import("../src/core/wire.ts");
+    const { BareMetal } = await import("../src/door/workspace/bare-metal.ts");
+
+    // M2: public hostname starting with "10." is NOT local; genuine RFC1918/loopback IPs are
+    assert(!isPrivateAddress("10.example.com"));
+    assert(!isLocalEndpoint("https://10.example.com/v1"));
+    assert(!isLocalEndpoint("https://192.168.evil.example/v1"));
+    assert(isLocalEndpoint("http://10.0.0.5:8000/v1"));
+    assert(isLocalEndpoint("http://127.0.0.1:18000/v1"));
+
+    // M7: wire parser rejects plaintext input.key on saveProvider
+    assertEquals(
+      toBox({ t: "studio", id: 1, op: "saveProvider", shown: 0, input: { label: "X", url: "https://api.example/v1", key: "leaked-plain" } }),
+      null,
+    );
+
+    // C1: own keyed orchestrator NEVER leaks its API key to a trial profile, and trial 401 never wipes own key
+    const ownSeen: (string | null)[] = [];
+    const trialSeen: { path: string; auth: string | null }[] = [];
+    let trialReturn401 = false;
+    const ownSrv = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen: () => {} }, (req) => {
+      ownSeen.push(req.headers.get("authorization"));
+      return new Response(req.headers.get("authorization") === "Bearer own-secret-key" ? "own-ok" : "bad-own", {
+        status: req.headers.get("authorization") === "Bearer own-secret-key" ? 200 : 401,
+      });
+    });
+    const trialSrv = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen: () => {} }, (req) => {
+      const path = new URL(req.url).pathname;
+      const auth = req.headers.get("authorization");
+      trialSeen.push({ path, auth });
+      if (path.endsWith("/key")) {
+        return Response.json({ key: "ephemeral-trial-key", until: Date.now() + 7200_000, tokens: 100_000, by: "Io Trial" });
+      }
+      if (trialReturn401) {
+        return new Response("expired", { status: 401, headers: { "io-trial": "unknown" } });
+      }
+      return new Response(auth === "Bearer ephemeral-trial-key" ? "trial-ok" : "wrong-trial-key", {
+        status: auth === "Bearer ephemeral-trial-key" ? 200 : 401,
+      });
+    });
+    const dir = await Deno.makeTempDir({ prefix: "io-sec-reg-" });
+    const orchWord = b64(random(16));
+    const gw = new Gateway({ private: dir, words: [orchWord], log: () => {} });
+    await gw.start();
+    gw.serve(`${dir}/gw.sock`, "sandbox");
+    const askGw = async (token: string, path: string) => {
+      const conn = await Deno.connect({ transport: "unix", path: `${dir}/gw.sock` });
+      const ok = new Uint8Array(3);
+      await conn.write(enc.encode(`tcp ${INSIDE.gateway} 80\n`));
+      await conn.read(ok);
+      await conn.write(enc.encode(`GET ${path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${token}\r\nConnection: close\r\n\r\n`));
+      const raw = await all(conn);
+      const status = +raw.slice(9, 12);
+      const body = raw.slice(raw.indexOf("\r\n\r\n") + 4);
+      const chunk = /^[0-9a-f]+\r\n([^]*?)\r\n0\r\n\r\n$/.exec(body);
+      return { status, body: chunk ? chunk[1] : body };
+    };
+    try {
+      const trialTok = b64(random(16));
+      await gw.point({ url: `http://127.0.0.1:${ownSrv.addr.port}/v1`, as: "127.0.0.1", keyed: "door", key: "own-secret-key" });
+      await gw.setProfiles([
+        { id: "trial", token: trialTok, url: `http://127.0.0.1:${trialSrv.addr.port}/model`, keyed: "trial", local: false },
+      ]);
+      // Give trialKey explicitly, then verify own and trial keys are completely isolated.
+      await gw.trialKey(JSON.stringify({ name: "box", at: Date.now(), sig: "s" }));
+      assertEquals(await askGw(orchWord, "/v1/chat/completions"), { status: 200, body: "own-ok" });
+      assertEquals(await askGw(trialTok, "/model/chat/completions"), { status: 200, body: "trial-ok" });
+      assert(!trialSeen.some((r) => r.auth?.includes("own-secret-key")), "own key MUST NEVER be sent to trial server");
+
+      // A 401 io-trial:unknown from trialSrv clears #trialKey, NOT own #key!
+      trialReturn401 = true;
+      const r401 = await askGw(trialTok, "/model/chat/completions");
+      assertEquals(r401.status, 503);
+      assertEquals(await askGw(orchWord, "/v1/chat/completions"), { status: 200, body: "own-ok" });
+
+      // H2: BareMetal end("sub01") wipes Tier 2 worker home directory contents completely
+      const bm = new BareMetal({
+        bareMetal: true, dir: `${dir}/bm`, network: `${dir}/net`, reach: `${dir}/reach`, kit: "",
+        tools: { net: "", scope: "" }, opt: {},
+      });
+      await bm.prepare();
+      const subHome = `${dir}/bm/bare/home/agent-sub01`;
+      await Deno.mkdir(`${subHome}/work`, { recursive: true });
+      await Deno.mkdir(`${subHome}/.dsh`, { recursive: true });
+      await Deno.writeTextFile(`${subHome}/work/secret.txt`, "parent-A-data");
+      await Deno.writeTextFile(`${subHome}/.dsh/AGENTS.md`, "planted-instruction");
+      await bm.end("sub01");
+      const leftover = [];
+      for await (const e of Deno.readDir(subHome)) leftover.push(e.name);
+      assertEquals(leftover, [], "Tier 2 home must be completely clean after slot release");
+      await bm.stop();
+
+      // H3: Model.lend() triggers trial.again() when a seat uses trial and trial.drop() when none does
+      let againCalls = 0, dropCalls = 0, seatTrial = false;
+      const trialMock: TrialLike = {
+        offer: { tokens: 100_000 },
+        none: false,
+        keyed: false,
+        said: () => ({ trial: { by: "Io Trial", tokens: 100_000 } }),
+        stop: () => {},
+        again: () => { againCalls++; },
+        drop: () => { dropCalls++; return Promise.resolve(); },
+      };
+      const fakeStore = {
+        choice: { url: "http://127.0.0.1:18000/v1", name: "m", as: "127.0.0.1" as const },
+        locked: false,
+        hasModel: false,
+        modelKey: () => undefined,
+        setModel: () => Promise.resolve(),
+      };
+      const mdl = new Model({
+        store: fakeStore,
+        trial: trialMock,
+        lent: "https://trial.example/model",
+        seatsOnTrial: () => seatTrial,
+        point: () => Promise.resolve(),
+        probe: () => Promise.resolve({ status: 200, count: 1, models: [{ id: "m" }], as: "127.0.0.1" }),
+        stated: () => Promise.resolve(undefined),
+        lookSigned: () => Promise.resolve(false),
+        secret: () => undefined,
+        unseal: () => Promise.reject(new Error("unused")),
+        restart: () => {},
+        log: () => {},
+      });
+      await mdl.start();
+      assertEquals([againCalls, dropCalls], [0, 0]);
+      seatTrial = true;
+      await mdl.lend();
+      assertEquals([againCalls, dropCalls], [1, 0], "enabling trial seat calls trial.again()");
+      seatTrial = false;
+      await mdl.lend();
+      assertEquals([againCalls, dropCalls], [1, 1], "removing last trial seat calls trial.drop()");
+    } finally {
+      gw.close();
+      await ownSrv.shutdown();
+      await trialSrv.shutdown();
       await Deno.remove(dir, { recursive: true }).catch(() => {});
     }
   },

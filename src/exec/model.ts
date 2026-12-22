@@ -180,6 +180,8 @@ export interface ModelDeps {
   lookSigned(device: unknown, url: string, name: string | undefined, time: unknown, sig: unknown): Promise<boolean>;
   /** Probes a saved Studio provider using its stored URL, pin, and Vault-kept key. */
   lookProvider?(providerId: string, name?: string): Promise<Record<string, unknown>>;
+  /** Whether any Tier 1 or Tier 2 seat in the active Studio graph uses the trial model. */
+  seatsOnTrial?(): boolean;
   /** A kept secret by its name: its value, the request it was sealed for, whether it is bound to a host. Throws while the vault is locked. */
   secret(name: string): { value: string; request: string; bound: boolean } | undefined;
   /** Opens a key a device sealed for this door, for this address and name and no other. */
@@ -208,6 +210,8 @@ export class Model {
   /** Whether the model can be asked now: what every start of a harness waits for. */
   readonly reach: Reach;
   #held?: { choice: Choice; key?: string; timer: ReturnType<typeof setTimeout> };
+  #studioMoved?: { by: string; n: number; timer: ReturnType<typeof setTimeout> };
+  #lending = false;
   #applying?: Promise<void>;
   #chain: Promise<unknown> = Promise.resolve();
   /** When the daemon's own looks were asked, in the computer's running time: they count for an hour of it (SPEC §6.2, §18). */
@@ -296,10 +300,57 @@ export class Model {
     };
   }
 
-  /** At the door's start: the trial is not asked while the box has a model of its own, and the gateway is told the model. */
+  /** Whether anything in the box needs the trial: the box's own model, or a seat in the active Studio graph. */
+  #wantsTrial(): boolean {
+    return !this.#own() || (this.#d.seatsOnTrial?.() ?? false);
+  }
+
+  /** At the door's start: the trial is not asked while nothing in the box needs it, and the gateway is told the model. */
   async start(): Promise<void> {
-    if (this.#own()) this.#d.trial?.stop();
+    this.#lending = this.#wantsTrial();
+    if (!this.#lending) this.#d.trial?.stop();
     await this.refresh();
+  }
+
+  /** Aligns the trial asker before gateway profile/target updates: enables it when needed, drops its key when nothing uses it. */
+  async lend(): Promise<void> {
+    const wants = this.#wantsTrial();
+    if (wants === this.#lending) return;
+    this.#lending = wants;
+    if (wants) this.#d.trial?.again();
+    else await this.#d.trial?.drop().catch(() => this.#d.log("the trial key could not be given up. It expires on its own."));
+  }
+
+  /**
+   * Records a Studio orchestrator change already persisted in the vault: waits for the daemon's idle `{model:{now:true}}`
+   * step (or a fallback timer) before refreshing the gateway target and restarting the orchestrator harness.
+   */
+  moved(by = "", n = 0): void {
+    clearTimeout(this.#studioMoved?.timer);
+    const timer = setTimeout(() => void this.#applyStudio().catch((e) => this.#d.log(`the model was not changed: ${String(e?.message ?? e)}`)), this.#d.heldMs ?? 90_000);
+    Deno.unrefTimer(timer);
+    this.#studioMoved = { by, n, timer };
+  }
+
+  #applyStudio(): Promise<Record<string, unknown> | undefined> {
+    if (this.#applying) return this.#applying.then(() => undefined);
+    const m = this.#studioMoved;
+    if (!m) return Promise.resolve(undefined);
+    this.#studioMoved = undefined;
+    clearTimeout(m.timer);
+    let made: Record<string, unknown> | undefined;
+    const work = (async () => {
+      await this.lend();
+      await this.refresh();
+      const own = this.#own();
+      this.#d.log(`the model is now ${own ? `${own.name ?? "the one"} at ${hostOf(own.url)}` : "the trial"} (studio ${m.n}); the harnesses start again on it`);
+      this.#d.restart();
+      made = own
+        ? { to: own.url, ...(own.name ? { name: own.name } : {}), ...(own.as ? { as: own.as } : {}), n: m.n, by: m.by }
+        : { to: "trial", n: m.n, by: m.by };
+    })();
+    this.#applying = work.finally(() => this.#applying = undefined);
+    return work.then(() => made);
   }
 
   /**
@@ -325,7 +376,15 @@ export class Model {
   async ask(q: Record<string, unknown>): Promise<Record<string, unknown>> {
     try {
       if (q.now === true) {
-        await this.#apply();
+        if (this.#held) {
+          await this.#apply();
+          const made = this.#made();
+          return made ? { ok: made } : {};
+        }
+        if (this.#studioMoved) {
+          const made = await this.#applyStudio();
+          return made ? { ok: made } : {};
+        }
         const made = this.#made();
         return made ? { ok: made } : {};
       }
@@ -480,16 +539,15 @@ export class Model {
     this.#held = undefined;
     clearTimeout(w.timer);
     const work = (async () => {
-      const { store, trial } = this.#d, wasTrial = !this.#own();
+      const { store } = this.#d;
       if (w.choice.set) {
         const current = await this.#d.stated(w.choice.set.entry);
         if (!current?.in || !current.current) throw new Error("the Door roster changed before the model took effect");
       }
       if (w.key !== undefined) await this.#d.review?.();
       await store.setModel(w.choice, w.key);
-      // (leaving the trial: its key is given up through the gateway that is still pointed at it)
-      if (wasTrial && "url" in w.choice) await trial?.drop().catch(() => this.#d.log("the trial key could not be given up. It expires on its own."));
-      if (!wasTrial && "trial" in w.choice) trial?.again();
+      // (leaving the trial: only drop its key if neither the box's model nor any active Studio seat needs it)
+      await this.lend();
       await this.refresh();
       const own = this.#own();
       this.#d.log(`the model is now ${own ? `${own.name ?? "the one"} at ${hostOf(own.url)}` : "the trial"} (choice ${w.choice.set?.n}); the harnesses start again on it`);

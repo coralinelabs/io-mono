@@ -216,6 +216,19 @@ async function end(conn: Deno.Conn, m: Record<string, unknown>): Promise<void> {
     await new Deno.Command("/usr/bin/choom", { args: ["-n", "0", "--", "/usr/bin/setpriv", `--reuid=${user.uid}`, `--regid=${user.gid}`, "--clear-groups", "--", "/usr/bin/kill", "-KILL", "--", "-1"], clearEnv: true, stdout: "null", stderr: "null" }).output().catch(() => {});
     await new Promise((r) => setTimeout(r, 50));
   }
+  if (await programs(user.uid) > 0) throw new Error(`${user.name} still has processes running`);
+  // Reusable Tier 2 pool slots (sub01..sub32) must never carry files, instructions or binaries across parents.
+  if (user.uid >= SUBAGENTS.first && user.uid <= SUBAGENTS.last && user.home === `/home/${user.name}`) {
+    try {
+      for await (const entry of Deno.readDir(user.home)) {
+        await Deno.remove(`${user.home}/${entry.name}`, { recursive: true });
+      }
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound)) throw e;
+    }
+    await Deno.chown(user.home, user.uid, user.gid);
+    await Deno.chmod(user.home, 0o700);
+  }
   await teller(conn)({ ended: had });
 }
 

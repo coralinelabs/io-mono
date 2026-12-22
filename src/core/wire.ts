@@ -597,7 +597,7 @@ export function toBox(m: unknown): ToBox | null {
       const validSlug = (v: unknown) => str(v, 64) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v);
       ok = int(x.id, 0, BIG) && (
         (op === "get" && x.input === undefined && x.providerId === undefined && x.graph === undefined && x.activate === undefined && x.graphId === undefined && x.shown === undefined && x.sealed === undefined && x.secretRequest === undefined && x.grant === undefined) ||
-        (op === "saveProvider" && int(x.shown, 0, BIG) && !!x.input && typeof x.input === "object" && !Array.isArray(x.input) && opt(x.sealed, (v) => isSealed(v, "model-key")) && opt(x.secretRequest, hash) && opt(x.grant, (v) => isGrant(v, "model"))) ||
+        (op === "saveProvider" && int(x.shown, 0, BIG) && !!x.input && typeof x.input === "object" && !Array.isArray(x.input) && (x.input as Record<string, unknown>).key === undefined && opt(x.sealed, (v) => isSealed(v, "model-key")) && opt(x.secretRequest, hash) && opt(x.grant, (v) => isGrant(v, "model"))) ||
         (op === "removeProvider" && int(x.shown, 0, BIG) && validSlug(x.providerId) && opt(x.grant, (v) => isGrant(v, "model"))) ||
         (op === "saveGraph" && int(x.shown, 0, BIG) && !!x.graph && typeof x.graph === "object" && !Array.isArray(x.graph) && opt(x.activate, (v) => typeof v === "boolean") && opt(x.grant, (v) => isGrant(v, "model"))) ||
         (op === "activateGraph" && int(x.shown, 0, BIG) && validSlug(x.graphId) && opt(x.grant, (v) => isGrant(v, "model"))) ||

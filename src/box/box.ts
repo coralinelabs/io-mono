@@ -294,9 +294,19 @@ export class BoxServer {
       await this.#unfinished();
       this.#runs.start();
       await this.#agents.recall();
-      void this.#runs.studio({ op: "get" }).then((r) => {
-        if (r && typeof r === "object" && "state" in r && r.state) this.#studioCache = r.state as ModelStudioState;
-      }).catch(() => {});
+      const loadStudio = async () => {
+        for (let delay = 250; !this.#studioCache; delay = Math.min(delay * 2, 10_000)) {
+          const r = await this.#runs.studio({ op: "get" }).catch(() => undefined);
+          if (r && typeof r === "object" && "state" in r && r.state) {
+            this.#studioCache = r.state as ModelStudioState;
+            return;
+          }
+          if (r && typeof r === "object" && r.code === "unsupported") return;
+          if (this.#closed) return;
+          await new Promise((done) => setTimeout(done, delay));
+        }
+      };
+      void loadStudio();
     })();
     this.#visits.ready();
     return this.#recalled;
@@ -430,6 +440,7 @@ export class BoxServer {
       const state = r.state as ModelStudioState;
       this.#studioCache = state;
       if (m.op !== "get") this.#gate.studio(state.n);
+      if (r.held === true) void this.#switch();
       return { state };
     }
     return {
@@ -452,6 +463,7 @@ export class BoxServer {
   /** The number of the last choice of a model this daemon said in the conversation. */
   #saidModel = 0;
   #switching?: Promise<void>;
+  #closed = false;
 
   /**
    * Why the door starts no agent now (SPEC §13, §18): its sentence for the person, its kind, and whether that ends by
@@ -578,6 +590,7 @@ export class BoxServer {
   }
 
   close(): void {
+    this.#closed = true;
     this.#runs.close();
     this.#visits.close();
     this.#gate.close();

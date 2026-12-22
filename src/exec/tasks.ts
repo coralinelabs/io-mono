@@ -47,7 +47,7 @@ export interface Task {
 
 export interface TaskEnvResolver {
   tier1ModelEnv?(user: string): Record<string, string> | undefined;
-  tier2ModelEnv?(providerId: string, model: string): Record<string, string> | undefined;
+  tier2ModelEnv?(parentAgent: string | undefined, providerId: string, model: string): Record<string, string> | undefined;
   ensurePool?(count: number): Promise<void>;
 }
 
@@ -164,11 +164,14 @@ export class Tasks {
   }
 
   #acquireTier2Slot(): string | undefined {
+    let fallback: string | undefined;
     for (let i = 1; i <= TASKS.tier2AtOnce; i++) {
       const slot = `sub${String(i).padStart(2, "0")}`;
-      if (!this.#heldTier2.has(slot)) return slot;
+      if (this.#heldTier2.has(slot)) continue;
+      if (!this.#unsure.has(slot)) return slot;
+      fallback ??= slot;
     }
-    return undefined;
+    return fallback;
   }
 
   /** All agent users (Tier 1 + Tier 2) that tasks have run as since this door started. */
@@ -189,7 +192,7 @@ export class Tasks {
     ]);
   }
 
-  async run(t: Task, line: (text: string) => Promise<void>, gone?: Promise<unknown>): Promise<{ exit: number; said?: string; timeout?: true }> {
+  async run(t: Task, line: (text: string) => Promise<void>, gone?: Promise<unknown>): Promise<{ exit: number; said?: string; timeout?: true; slot?: string }> {
     const isTier2 = t.tier === 2;
     let user = t.user;
     if (isTier2) {
@@ -226,14 +229,14 @@ export class Tasks {
 
       // Resolve Door-managed credential-less Gateway model env (never accepted raw from untrusted callers)
       const modelEnv = isTier2
-        ? (t.providerId && t.model ? this.#env?.tier2ModelEnv?.(t.providerId, t.model) : undefined)
+        ? (t.providerId && t.model ? this.#env?.tier2ModelEnv?.(t.parentAgent, t.providerId, t.model) : undefined)
         : this.#env?.tier1ModelEnv?.(user);
 
       const env: Record<string, string> = {
         IO_TASK: t.task,
         IO_RUN: t.run,
         ...(t.continue ? { IO_CONTINUE: "1" } : {}),
-        ...(isTier2 ? { IO_TIER: "2", ...(t.subsubHarness ? { IO_SUBSUB_HARNESS: t.subsubHarness } : {}) } : {}),
+        ...(isTier2 ? { IO_TIER: "2" } : {}),
         ...(modelEnv ?? {}),
         ...(!isTier2 && t.delegateToken
           ? {
@@ -276,7 +279,7 @@ export class Tasks {
       if (status.code === 126 && last === `io: ${user} may not enter ${t.cwd}`) {
         throw new TaskRefused(`${user} may not enter ${t.cwd}: that folder is closed to it (an agent beside the person's own works in /shared, or in its own home)`);
       }
-      return { exit: status.code, ...(last ? { said: last.slice(0, 300) } : {}), ...(timedOut ? { timeout: true as const } : {}) };
+      return { exit: status.code, ...(last ? { said: last.slice(0, 300) } : {}), ...(timedOut ? { timeout: true as const } : {}), ...(isTier2 ? { slot: user } : {}) };
     } finally {
       if (stopping) void stopping.finally(() => this.#let(user, isTier2));
       else this.#let(user, isTier2);

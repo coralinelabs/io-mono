@@ -13,7 +13,7 @@ import {
   type VaultRecord,
 } from "../core/vault5.ts";
 import { type Choice, isChoice, readChoice } from "./model.ts";
-import { isStoredStudio, type KeptProviderKey, type StoredStudio } from "../core/studio.ts";
+import { isStoredStudio, type KeptProviderKey, slugifyProviderId, type StoredProvider, type StoredStudio, TRIAL_PROVIDER_ID } from "../core/studio.ts";
 import { clock } from "./door.ts";
 import { FileSecrets, type Holding, holding, lasting, Locked, type SecretStore } from "./secrets.ts";
 import { clearReplaced, inTurn, readState, replaceFile } from "./state.ts";
@@ -174,6 +174,7 @@ export class Vault implements SecretStore {
   setStudio(
     studio: StoredStudio,
     opts: {
+      expectedN?: number;
       keyUpdate?: { providerId: string; url: string; as?: string; key: string | null };
       dropProviderIds?: string[];
       choiceSync?: { choice: Choice; key?: string };
@@ -194,6 +195,12 @@ export class Vault implements SecretStore {
     }
     return this.#locked(async () => {
       await this.#rotateIfNeeded();
+      if (opts.expectedN !== undefined) {
+        const curN = this.#kept.studio?.n ?? this.#kept.choice?.set?.n ?? 0;
+        if (curN !== opts.expectedN) {
+          throw new Error(`Model Studio changed on another device (expected version ${curN}). Refresh and try again.`);
+        }
+      }
       const needsKeyWrite = (opts.keyUpdate && opts.keyUpdate.key !== null) ||
         (opts.choiceSync?.key !== undefined);
       const next: Kept = {
@@ -208,6 +215,26 @@ export class Vault implements SecretStore {
           );
         }
         const providerKeys: Record<string, KeptProviderKey> = { ...(this.#held.providerKeys ?? {}) };
+        // On the first persisted Studio write, migrate any legacy "default" provider key from held.model / #given
+        // into providerKeys.default before choiceSync can overwrite held.model.
+        if (
+          !this.#kept.studio &&
+          !("default" in providerKeys) &&
+          !(opts.dropProviderIds ?? []).includes("default") &&
+          opts.keyUpdate?.providerId !== "default"
+        ) {
+          const def = studio.providers.find((p) => p.id === "default" && p.key === true);
+          if (def) {
+            const legacyKey = this.modelKey(def.url);
+            if (legacyKey !== undefined) {
+              providerKeys["default"] = {
+                key: legacyKey,
+                url: def.url,
+                ...(def.as !== undefined ? { as: def.as } : {}),
+              };
+            }
+          }
+        }
         for (const dropId of opts.dropProviderIds ?? []) delete providerKeys[dropId];
         if (opts.keyUpdate) {
           if (opts.keyUpdate.key === null) delete providerKeys[opts.keyUpdate.providerId];
@@ -288,25 +315,114 @@ export class Vault implements SecretStore {
     }
     return this.#locked(async () => {
       await this.#rotateIfNeeded();
-      const next = { ...this.#kept, choice };
+      // Keep persisted Model Studio's active orchestrator synced with legacy setModel changes.
+      let syncedStudio = this.#kept.studio;
+      let syncedProviderKey: { id: string; entry?: KeptProviderKey } | undefined;
+      if (syncedStudio) {
+        const providers = syncedStudio.providers.map((p) => ({ ...p }));
+        let providerId: string;
+        let model: string;
+        if ("trial" in choice) {
+          providerId = TRIAL_PROVIDER_ID;
+          model = TRIAL_PROVIDER_ID;
+        } else {
+          const match = providers.find((p) => p.url === choice.url && p.as === choice.as);
+          const modelId = choice.name || "default";
+          if (match) {
+            providerId = match.id;
+            const models = match.models ? [...match.models] : [];
+            if (!models.some((m) => m.id === modelId)) models.push({ id: modelId });
+            const updated: StoredProvider = {
+              id: match.id,
+              label: match.label,
+              url: choice.url,
+              ...(choice.as ? { as: choice.as } : {}),
+              ...(choice.key === true ? { key: true as const } : {}),
+              ...(choice.secret && choice.key === true ? { secret: choice.secret } : {}),
+              ...(models.length ? { models } : {}),
+            };
+            providers[providers.indexOf(match)] = updated;
+          } else {
+            let host = "Custom server";
+            try {
+              host = new URL(choice.url).host.slice(0, 64) || host;
+            } catch { /* fallback */ }
+            providerId = slugifyProviderId(host, new Set([...providers.map((p) => p.id), TRIAL_PROVIDER_ID]));
+            providers.push({
+              id: providerId,
+              label: host,
+              url: choice.url,
+              ...(choice.as ? { as: choice.as } : {}),
+              ...(choice.key === true ? { key: true as const } : {}),
+              ...(choice.secret && choice.key === true ? { secret: choice.secret } : {}),
+              models: [{ id: modelId }],
+            });
+          }
+          model = modelId;
+          syncedProviderKey = key !== undefined
+            ? { id: providerId, entry: { key, url: choice.url, ...(choice.as ? { as: choice.as } : {}) } }
+            : { id: providerId };
+        }
+        const graphs = syncedStudio.graphs.map((g) => ({ ...g }));
+        let activeGraphId = syncedStudio.activeGraphId;
+        const idx = graphs.findIndex((g) => g.id === activeGraphId);
+        if (idx >= 0) {
+          graphs[idx] = {
+            ...graphs[idx],
+            orchestrator: { providerId, model },
+            ...(choice.set ? { updatedAt: choice.set.at, updatedBy: choice.set.by } : {}),
+          };
+        } else {
+          activeGraphId = graphs.some((g) => g.id === "default")
+            ? slugifyProviderId("solo", new Set(graphs.map((g) => g.id)))
+            : "default";
+          graphs.push({
+            id: activeGraphId,
+            name: "Solo",
+            orchestrator: { providerId, model },
+            subagents: [],
+            ...(choice.set ? { updatedAt: choice.set.at, updatedBy: choice.set.by } : {}),
+          });
+        }
+        syncedStudio = {
+          n: Math.max(syncedStudio.n, choice.set?.n ?? 0) + 1,
+          providers,
+          graphs,
+          activeGraphId,
+        };
+      }
+      const next: Kept = { ...this.#kept, choice, ...(syncedStudio ? { studio: syncedStudio } : {}) };
       if (this.#key && this.#held) {
         if (key !== undefined && !this.#openable()) {
           throw new Error(
             "No device has a copy of the vault's key yet. Pair a device before saving a model with a key.",
           );
         }
-        const { model: _, ...rest } = this.#held;
+        const { model: _, providerKeys: prevPk, ...rest } = this.#held;
+        const providerKeys = prevPk ? { ...prevPk } : {};
+        if (syncedProviderKey) {
+          if (syncedProviderKey.entry) providerKeys[syncedProviderKey.id] = syncedProviderKey.entry;
+          else delete providerKeys[syncedProviderKey.id];
+        }
         const held: Held = {
           ...rest,
           ...(key !== undefined && "url" in choice ? { model: { key, url: choice.url } } : {}),
+          ...(Object.keys(providerKeys).length ? { providerKeys } : {}),
         };
         this.#kept = await this.#sealed(this.#key, next, held);
         this.#held = held;
       } else {
         if (key !== undefined) throw new Locked();
         // A keyless choice is visible while locked. Review clears the old ciphertext once it can be rewritten.
-        await this.#store(next);
-        this.#kept = next;
+        const remainingIds = syncedProviderKey && !syncedProviderKey.entry && this.#kept.providerKeyIds
+          ? this.#kept.providerKeyIds.filter((id) => id !== syncedProviderKey!.id)
+          : this.#kept.providerKeyIds;
+        const stored: Kept = {
+          ...next,
+          ...(remainingIds?.length ? { providerKeyIds: remainingIds } : { providerKeyIds: undefined }),
+        };
+        await this.#store(stored);
+        this.#kept = stored;
       }
       this.#given = undefined;
     });
@@ -586,6 +702,8 @@ export class Vault implements SecretStore {
   async #fresh(holding: Holding, choice?: Choice): Promise<void> {
     const key = random(SIZE.secret);
     const held: Held = { ...holding, ...(this.#given ? { model: { key: this.#given } } : {}) };
+    // Preserve Studio provider & graph structure across vault reset; monotonic n forces clients to reload and see missing keys.
+    const carriedStudio = this.#kept?.studio ? { ...this.#kept.studio, n: this.#kept.studio.n + 1 } : undefined;
     const next: Kept = {
       v: VAULT,
       box: this.#root.fp,
@@ -593,6 +711,7 @@ export class Vault implements SecretStore {
       wraps: [],
       data: { salt: "", ct: "" },
       choice,
+      ...(carriedStudio ? { studio: carriedStudio } : {}),
     };
     try {
       this.#kept = await this.#sealed(key, next, held);

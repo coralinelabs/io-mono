@@ -20,9 +20,10 @@ import {
   TRIAL_PROVIDER_ID,
   validateGraphReferences,
 } from "../core/studio.ts";
-import type { ModelProfile } from "../net/gateway.ts";
+import { isPrivateAddress, type ModelProfile } from "../net/gateway.ts";
 import { type Choice, pick, type Probed, type TrialLike } from "./model.ts";
 import { Locked } from "./secrets.ts";
+import { TaskRefused } from "./tasks.ts";
 
 export interface StudioVault {
   readonly locked: boolean;
@@ -35,6 +36,7 @@ export interface StudioVault {
   setStudio(
     studio: StoredStudio,
     opts?: {
+      expectedN?: number;
       keyUpdate?: { providerId: string; url: string; as?: string; key: string | null };
       dropProviderIds?: string[];
       choiceSync?: { choice: Choice; key?: string };
@@ -47,14 +49,17 @@ export interface StudioDeps {
   installed?: string; // legacy IO_MODEL_URL fallback
   trial?: TrialLike;
   lent?: string;
-  gatewayHost: string;
+  gatewayHost(): string; // (asked each time: a gateway that starts again on bare metal listens somewhere else)
   probe(q: { url: string; key?: string; name?: string; as?: string }): Promise<Probed>;
   unseal(device: string, sealed: unknown): Promise<string>;
   secret(name: string): { value: string; request: string; bound: boolean } | undefined;
   secretNames(): string[] | undefined; // non-host-bound kept secret names when unlocked; undefined while locked
   installedAgents(): Promise<InstalledAgent[]>;
   pointProfiles(profiles: ModelProfile[]): Promise<void>;
-  onOrchestratorChanged?: () => void;
+  /** Before the gateway is told the profiles: the trial's key is asked for, or given up, as the active graph needs it (`Model.lend`). */
+  lend?(): Promise<void>;
+  /** The active graph's orchestrator is another, and kept as the box's model: to be taken up once the agents are done (`Model.moved`). */
+  onOrchestratorChanged?: (info: { by: string; n: number }) => void;
   onStudioChanged?: (n: number) => void;
   review?(): Promise<void>;
   log(line: string): void;
@@ -68,7 +73,10 @@ export interface ResolvedSeatRuntime {
   subsubModelEnv?: Record<string, string>;
 }
 
-function hostLabel(url: string): string {
+/** What a change came to: the state since, and `held` where the box's model moves with it, once the agents are done. */
+export type StudioAnswered = { state: ModelStudioState; held?: true } | { error: string; code: "conflict" | "locked" | "invalid" };
+
+export function hostLabel(url: string): string {
   try {
     const u = new URL(url);
     const h = u.hostname.toLowerCase();
@@ -84,12 +92,12 @@ function hostLabel(url: string): string {
   }
 }
 
-function isLocalEndpoint(url: string, as?: string): boolean {
-  if (as && as !== "public") return true;
+/** Whether a provider is on this computer or its own network: by its pin where it has one, else by its address (a number, not a name that begins like one). */
+export function isLocalEndpoint(url: string, as?: string): boolean {
+  if (as) return isPrivateAddress(as);
   try {
-    const h = new URL(url).hostname.toLowerCase();
-    return h === "127.0.0.1" || h === "localhost" || h === "::1" ||
-      h.startsWith("10.") || h.startsWith("192.168.") || /^172\.(1[6-9]|2\d|3[01])\./.test(h) || h.endsWith(".local");
+    const h = new URL(url).hostname.toLowerCase().replace(/^\[(.*)\]$/, "$1");
+    return h === "localhost" || h.endsWith(".local") || isPrivateAddress(h);
   } catch {
     return false;
   }
@@ -279,6 +287,7 @@ export class Studio {
 
   /** Builds multi-provider Gateway profiles and pushes them whenever changed. */
   async syncGateway(): Promise<void> {
+    await this.#d.lend?.();
     const stored = this.#stored();
     const profiles: ModelProfile[] = [];
     for (const p of stored.providers) {
@@ -294,11 +303,12 @@ export class Studio {
         local: isLocalEndpoint(p.url, p.as),
       });
     }
-    if (this.#d.lent && this.#trialAvailable()) {
+    // (only while an agent of the active graph asks it: a trial nobody asks is asked for no key)
+    if (this.seatsOnTrial()) {
       profiles.push({
         id: TRIAL_PROVIDER_ID,
         token: this.#tokenFor(TRIAL_PROVIDER_ID),
-        url: this.#d.lent,
+        url: this.#d.lent!,
         keyed: "trial",
         local: false,
       });
@@ -319,13 +329,21 @@ export class Studio {
     return stored.graphs.find((g) => g.id === stored.activeGraphId);
   }
 
+  /** Whether an agent beside the person's own is on the trial in the active graph, or its subsubagents are (the orchestrator's model is the box's, src/exec/model.ts). */
+  seatsOnTrial(): boolean {
+    if (!this.#trialAvailable()) return false;
+    return !!this.activeGraph()?.subagents.some((s) =>
+      (s.binding.kind === "provider" && s.binding.providerId === TRIAL_PROVIDER_ID) || s.subsub?.providerId === TRIAL_PROVIDER_ID
+    );
+  }
+
   /** Builds credential-less Gateway env vars (`IO_MODEL_URL`, `IO_MODEL_KEY`, `IO_MODEL_NAME`) for any `(providerId, model)`. */
   profileEnv(providerId: string, model: string): Record<string, string> | undefined {
     if (providerId === TRIAL_PROVIDER_ID) {
       if (!this.#d.lent || !this.#trialAvailable()) return undefined;
       const parsed = new URL(this.#d.lent);
       return {
-        IO_MODEL_URL: `http://${this.#d.gatewayHost}${parsed.pathname.replace(/\/$/, "")}`,
+        IO_MODEL_URL: `http://${this.#d.gatewayHost()}${parsed.pathname.replace(/\/$/, "")}`,
         IO_MODEL_KEY: this.#tokenFor(TRIAL_PROVIDER_ID),
         ...(model && model !== TRIAL_PROVIDER_ID ? { IO_MODEL_NAME: model } : {}),
       };
@@ -336,14 +354,17 @@ export class Studio {
     const parsed = new URL(p.url);
     const clean = `${parsed.origin}${parsed.pathname.replace(/\/$/, "")}`;
     return {
-      IO_MODEL_URL: `http://${this.#d.gatewayHost}${parsed.pathname.replace(/\/$/, "")}`,
+      IO_MODEL_URL: `http://${this.#d.gatewayHost()}${parsed.pathname.replace(/\/$/, "")}`,
       IO_MODEL_KEY: this.#tokenFor(p.id),
       IO_MODEL_ADDRESS: clean,
       IO_MODEL_NAME: model,
     };
   }
 
-  /** Resolves the active graph seat configuration for a Tier 1 Linux-user agent at dispatch time. */
+  /**
+   * Resolves the active graph seat configuration for a Tier 1 Linux-user agent at dispatch time. A seat that is bound
+   * to a provider runs on that provider or not at all: never, for want of it, on the agent's own login (`TaskRefused`).
+   */
   seatRuntime(agentName: string): ResolvedSeatRuntime | undefined {
     const g = this.activeGraph();
     if (!g) return undefined;
@@ -352,6 +373,9 @@ export class Studio {
     const modelEnv = seat.binding.kind === "provider"
       ? this.profileEnv(seat.binding.providerId, seat.binding.model)
       : undefined;
+    if (seat.binding.kind === "provider" && !modelEnv) {
+      throw new TaskRefused(`${agentName} runs on the provider "${seat.binding.providerId}" in the active graph "${g.name}", which is not available: choose another model for it in Model Studio`);
+    }
     const subsubModelEnv = seat.subsub
       ? this.profileEnv(seat.subsub.providerId, seat.subsub.model)
       : undefined;
@@ -362,6 +386,26 @@ export class Studio {
       ...(seat.subsub ? { subsub: seat.subsub } : {}),
       ...(subsubModelEnv ? { subsubModelEnv } : {}),
     };
+  }
+
+  /**
+   * Resolves and verifies a Tier 2 subsubagent's Gateway model environment directly against the active graph seat
+   * for `parentAgent`, so the Door never trusts unverified provider/model overrides from the daemon.
+   */
+  tier2ModelEnv(parentAgent: string | undefined, providerId: string, model: string): Record<string, string> {
+    const g = this.activeGraph();
+    if (!g) throw new TaskRefused("no active Model Studio graph allows subsubagent tasks");
+    const seat = parentAgent
+      ? g.subagents.find((s) => s.agent === parentAgent)
+      : g.subagents.find((s) => s.subsub?.providerId === providerId && s.subsub?.model === model);
+    if (!seat?.subsub || seat.subsub.providerId !== providerId || seat.subsub.model !== model) {
+      throw new TaskRefused(`subsubagent model (${providerId}/${model}) is not authorized by the active graph "${g.name}"`);
+    }
+    const env = this.profileEnv(seat.subsub.providerId, seat.subsub.model);
+    if (!env) {
+      throw new TaskRefused(`subsubagent provider "${seat.subsub.providerId}" in graph "${g.name}" is not available`);
+    }
+    return env;
   }
 
   /** Probes a saved provider using ONLY its stored URL, pin, and Vault-kept key. */
@@ -393,10 +437,7 @@ export class Studio {
   }
 
   /** Serialized mutating studio operations (one write at a time, atomic optimistic concurrency on `shown === n`). */
-  async handle(
-    device: string,
-    req: Record<string, unknown>,
-  ): Promise<{ state: ModelStudioState } | { error: string; code: "conflict" | "locked" | "invalid" }> {
+  async handle(device: string, req: Record<string, unknown>): Promise<StudioAnswered> {
     const op = req.op;
     if (op === "get") {
       try {
@@ -410,6 +451,10 @@ export class Studio {
     return await run;
   }
 
+  async #done(moved: boolean): Promise<StudioAnswered> {
+    return { state: await this.state(), ...(moved ? { held: true as const } : {}) };
+  }
+
   #err(e: unknown): { error: string; code: "conflict" | "locked" | "invalid" } {
     if (e instanceof StudioError) {
       const code = e.code === "conflict" || e.code === "locked" ? e.code : "invalid";
@@ -418,7 +463,9 @@ export class Studio {
     if (e instanceof Locked) {
       return { error: "Your computer's vault is locked: reconnect an enrolled device to unlock it first.", code: "locked" };
     }
-    return { error: String((e as Error)?.message ?? e).slice(0, 500), code: "invalid" };
+    const msg = String((e as Error)?.message ?? e).slice(0, 500);
+    if (msg.includes("changed on another device")) return { error: msg, code: "conflict" };
+    return { error: msg, code: "invalid" };
   }
 
   #checkShown(shown: unknown, currentN: number): void {
@@ -427,17 +474,16 @@ export class Studio {
     }
   }
 
+  /**
+   * The box's model as the active graph's orchestrator has it, with its key: one that takes a key is none without it
+   * (kept without its key it would be another choice, asked without one). No `set`: no statement made it, and none is forged.
+   */
   #choiceForActive(
     stored: StoredStudio,
-    device: string,
     overrideKey?: { providerId: string; key: string | null },
   ): { choice: Choice; key?: string } | undefined {
     const g = stored.graphs.find((x) => x.id === stored.activeGraphId);
     if (!g) return undefined;
-    const set = { n: stored.n, by: device, at: Date.now(), entry: "0".repeat(44) };
-    // NOTE: entry hash is only required by legacy `isChoice` when `set` is present; omit `set` on studio-synced choice
-    // so legacy `isChoice()` stays strictly valid without forging a box-log hash!
-    void set;
     if (g.orchestrator.providerId === TRIAL_PROVIDER_ID) {
       return { choice: { trial: true } };
     }
@@ -447,6 +493,10 @@ export class Studio {
     if (p.key === true) {
       if (overrideKey && overrideKey.providerId === p.id) key = overrideKey.key ?? undefined;
       else key = this.#providerKeyValue(p);
+      if (key === undefined) {
+        if (this.#d.vault.locked) throw new Locked();
+        throw new StudioError("invalid", `No API key is kept for "${p.label}": save its key again first.`);
+      }
     }
     return {
       choice: {
@@ -460,10 +510,19 @@ export class Studio {
     };
   }
 
-  async #mutate(
-    device: string,
-    req: Record<string, unknown>,
-  ): Promise<{ state: ModelStudioState } | { error: string; code: "conflict" | "locked" | "invalid" }> {
+  /** A graph that is made the active one: what it names is there, and every provider it names that takes a key has one. */
+  async #fitToRun(graph: AgentGraph, cur: StoredStudio): Promise<void> {
+    const providers = this.#providersInfo(cur);
+    validateGraphReferences(graph, providers, await this.#d.installedAgents().catch(() => []), cur.graphs);
+    const named = new Set([
+      graph.orchestrator.providerId,
+      ...graph.subagents.flatMap((s) => [...(s.binding.kind === "provider" ? [s.binding.providerId] : []), ...(s.subsub ? [s.subsub.providerId] : [])]),
+    ]);
+    const without = providers.find((p) => named.has(p.id) && p.key === "missing");
+    if (without) throw new StudioError("invalid", `No API key is kept for "${without.label}": save its key again first.`);
+  }
+
+  async #mutate(device: string, req: Record<string, unknown>): Promise<StudioAnswered> {
     try {
       const op = req.op;
       const cur = this.#stored();
@@ -566,24 +625,21 @@ export class Studio {
         const activeG = nextStored.graphs.find((g) => g.id === nextStored.activeGraphId);
         const orchTouched = !!activeG && activeG.orchestrator.providerId === id;
         const choiceSync = orchTouched
-          ? this.#choiceForActive(nextStored, device, keyUpdate ? { providerId: id, key: keyUpdate.key } : undefined)
+          ? this.#choiceForActive(nextStored, keyUpdate ? { providerId: id, key: keyUpdate.key } : undefined)
           : undefined;
 
         await this.#d.vault.setStudio(nextStored, {
+          expectedN: cur.n,
           ...(keyUpdate ? { keyUpdate } : {}),
           ...(choiceSync ? { choiceSync } : {}),
         });
+        const moved = orchTouched && !!existing &&
+          (existing.url !== storedProv.url || existing.as !== storedProv.as || keyUpdate !== undefined || existing.key !== storedProv.key || existing.secret !== storedProv.secret);
+        if (moved) this.#d.onOrchestratorChanged?.({ by: device, n: nextStored.n });
         await this.syncGateway();
-        if (
-          orchTouched &&
-          existing &&
-          (existing.url !== storedProv.url || existing.as !== storedProv.as || keyUpdate !== undefined || existing.key !== storedProv.key || existing.secret !== storedProv.secret)
-        ) {
-          this.#d.onOrchestratorChanged?.();
-        }
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: saved provider ${id} (${storedProv.label})`);
-        return { state: await this.state() };
+        return await this.#done(moved);
       }
 
       if (op === "removeProvider") {
@@ -609,7 +665,7 @@ export class Studio {
           n: cur.n + 1,
           providers: cur.providers.filter((p) => p.id !== providerId),
         };
-        await this.#d.vault.setStudio(nextStored, { dropProviderIds: [providerId] });
+        await this.#d.vault.setStudio(nextStored, { expectedN: cur.n, dropProviderIds: [providerId] });
         await this.syncGateway();
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: removed provider ${providerId}`);
@@ -618,9 +674,8 @@ export class Studio {
 
       if (op === "saveGraph") {
         const graph = normalizeGraphShape(req.graph, STUDIO_LIMITS);
-        const providers = this.#providersInfo(cur);
-        const installed = await this.#d.installedAgents().catch(() => []);
-        validateGraphReferences(graph, providers, installed, cur.graphs);
+        if (req.activate === true) await this.#fitToRun(graph, cur);
+        else validateGraphReferences(graph, this.#providersInfo(cur), await this.#d.installedAgents().catch(() => []), cur.graphs);
         const exists = cur.graphs.some((g) => g.id === graph.id);
         if (!exists && cur.graphs.length >= STUDIO_LIMITS.maxGraphs) {
           throw new StudioError("invalid", `At most ${STUDIO_LIMITS.maxGraphs} graphs can be saved.`);
@@ -642,31 +697,32 @@ export class Studio {
           prevActive.orchestrator.providerId !== stamped.orchestrator.providerId ||
           prevActive.orchestrator.model !== stamped.orchestrator.model
         );
-        const choiceSync = isNowActive ? this.#choiceForActive(nextStored, device) : undefined;
-        await this.#d.vault.setStudio(nextStored, { ...(choiceSync ? { choiceSync } : {}) });
+        const choiceSync = orchChanged ? this.#choiceForActive(nextStored) : undefined;
+        await this.#d.vault.setStudio(nextStored, { expectedN: cur.n, ...(choiceSync ? { choiceSync } : {}) });
+        if (orchChanged) this.#d.onOrchestratorChanged?.({ by: device, n: nextStored.n });
         await this.syncGateway();
-        if (orchChanged) this.#d.onOrchestratorChanged?.();
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: saved graph "${stamped.name}" (${stamped.id})${activate ? " [activated]" : ""}`);
-        return { state: await this.state() };
+        return await this.#done(orchChanged);
       }
 
       if (op === "activateGraph") {
         const graphId = typeof req.graphId === "string" ? req.graphId : "";
         const target = cur.graphs.find((g) => g.id === graphId);
         if (!target) throw new StudioError("invalid", `Graph "${graphId}" was not found.`);
+        await this.#fitToRun(target, cur);
         const prevActive = cur.graphs.find((g) => g.id === cur.activeGraphId);
         const orchChanged = !prevActive ||
           prevActive.orchestrator.providerId !== target.orchestrator.providerId ||
           prevActive.orchestrator.model !== target.orchestrator.model;
         const nextStored: StoredStudio = { ...cur, n: cur.n + 1, activeGraphId: target.id };
-        const choiceSync = this.#choiceForActive(nextStored, device);
-        await this.#d.vault.setStudio(nextStored, { ...(choiceSync ? { choiceSync } : {}) });
+        const choiceSync = orchChanged ? this.#choiceForActive(nextStored) : undefined;
+        await this.#d.vault.setStudio(nextStored, { expectedN: cur.n, ...(choiceSync ? { choiceSync } : {}) });
+        if (orchChanged) this.#d.onOrchestratorChanged?.({ by: device, n: nextStored.n });
         await this.syncGateway();
-        if (orchChanged) this.#d.onOrchestratorChanged?.();
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: activated graph "${target.name}" (${target.id})`);
-        return { state: await this.state() };
+        return await this.#done(orchChanged);
       }
 
       if (op === "deleteGraph") {
@@ -680,7 +736,7 @@ export class Studio {
           n: cur.n + 1,
           graphs: cur.graphs.filter((g) => g.id !== graphId),
         };
-        await this.#d.vault.setStudio(nextStored);
+        await this.#d.vault.setStudio(nextStored, { expectedN: cur.n });
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: deleted graph ${graphId}`);
         return { state: await this.state() };

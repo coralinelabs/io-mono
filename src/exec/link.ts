@@ -93,7 +93,7 @@ export interface DoorLink {
    * reason when it runs none, and `DoorAway` when it cannot be reached or went away. `gone`: whoever asked gave up
    * (the run is ended).
    */
-  agent(task: Task, line: TaskLine, gone?: AbortSignal): Promise<{ exit: number; said?: string; timeout?: true }>;
+  agent(task: Task, line: TaskLine, gone?: AbortSignal): Promise<{ exit: number; said?: string; timeout?: true; slot?: string }>;
   /**
    * The person stopped their agent: every program of it in the workspace is ended (and of the agents it handed tasks
    * to), and its harness started again at once. Resolves when they are ended, with how many there were; throws the

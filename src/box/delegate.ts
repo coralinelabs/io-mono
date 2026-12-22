@@ -21,6 +21,7 @@ export const DELEGATE = {
   most: 900,
   subWait: 30,
   subMost: 45,
+  subTotal: 64,
   answer: 4_000,
   files: 50,
   kept: 128,
@@ -330,6 +331,12 @@ export class Delegations {
     return undefined;
   }
 
+  /** Authenticates a Tier 1 delegation token and returns its parent run handle without allocating resources. */
+  parentHandleForToken(token: string): string | undefined {
+    const parent = this.#findParentByToken(token);
+    return parent && parent.subsubProfile && parent.subsubMax > 0 ? parent.handle : undefined;
+  }
+
   /**
    * Scoped Tier 1 -> Tier 2 subsubagent broker called via /run/io-delegate/delegate.sock.
    * Authenticates caller via per-run ephemeral IO_DELEGATE_TOKEN; strictly enforces depth <= 2,
@@ -395,8 +402,13 @@ export class Delegations {
       if (activeKids.length >= parent.subsubMax) {
         throw new Error(`all ${parent.subsubMax} dedicated subsubagent slots for ${parent.agent} are busy: wait for or stop one first`);
       }
+      if (parent.childSeq >= DELEGATE.subTotal) {
+        throw new Error(`at most ${DELEGATE.subTotal} subsubagents may be spawned in one ${parent.agent} run`);
+      }
       const idx = ++parent.childSeq;
       const childName = `${parent.agent}/sub-${idx}`;
+      // Inherit parent.cwd only when it is in /shared; never try to enter a Tier 1 parent's private home.
+      const defaultCwd = parent.cwd && (parent.cwd === "/shared" || parent.cwd.startsWith("/shared/")) ? parent.cwd : undefined;
       const child: Run = {
         handle: crypto.randomUUID().replaceAll("-", "").slice(0, 12),
         agent: childName,
@@ -408,7 +420,7 @@ export class Delegations {
         seatId: parent.seatId,
         subsubMax: 0,
         childSeq: 0,
-        cwd: typeof req.cwd === "string" ? req.cwd : parent.cwd,
+        cwd: typeof req.cwd === "string" ? req.cwd : defaultCwd,
         began: Date.now(),
         steps: 0,
         recorded: 0,
@@ -469,16 +481,17 @@ export class Delegations {
   /** One run, from the door's first line to its end. */
   async #go(r: Run, t: Task): Promise<void> {
     const by = { kind: "agent" as const, name: r.agent };
-    let end: End | undefined, exit: number | undefined, said: string | undefined, away: string | undefined, refused: string | undefined, timeout: true | undefined;
+    let end: End | undefined, exit: number | undefined, said: string | undefined, away: string | undefined, refused: string | undefined, timeout: true | undefined, slot: string | undefined;
     const line = (text: string) => this.#line(r, text, (e) => end = e).catch(() => {});
     try {
-      ({ exit, said, timeout } = await this.#door(t, line, r.stop.signal));
+      ({ exit, said, timeout, slot } = await this.#door(t, line, r.stop.signal));
     } catch (e) {
       if (e instanceof DoorAway) away = "this computer's door could not be reached, or went away: nothing more is known of the task";
       else refused = words((e as Error)?.message ?? e, 300) || "the door would not run it";
     }
-    // Cascade-abort any still-running Tier 2 children when their Tier 1 parent finishes or exits.
+    // Revoke the parent's delegation token BEFORE cancelling Tier 2 children so no orphan can race-spawn.
     if (r.tier === 1) {
+      r.delegateToken = undefined;
       for (const c of this.#runs.values()) {
         if (!c.told && c.tier === 2 && c.parentHandle === r.handle) {
           c.stopped = true;
@@ -490,7 +503,7 @@ export class Delegations {
       if (of) await this.#logs.write(by, { type: "ended", of, how: (r.stopped ? "stopped" : "lost") as Ended }).catch(() => {});
     }
     r.running.clear();
-    r.told = this.#result(r, end, { exit, said, away, refused, timeout });
+    r.told = this.#result(r, end, { exit, said, away, refused, timeout, slot });
     this.#show();
     this.#keepLate();
     if (r.waiting.size) {
@@ -537,7 +550,7 @@ export class Delegations {
   }
 
   /** What the person's own agent is told of a run that has ended: short, plain, and bounded. */
-  #result(r: Run, end: End | undefined, o: { exit?: number; said?: string; away?: string; refused?: string; timeout?: true }): string {
+  #result(r: Run, end: End | undefined, o: { exit?: number; said?: string; away?: string; refused?: string; timeout?: true; slot?: string }): string {
     const took = `after ${minutes(Date.now() - r.began)}, ${r.steps} step${r.steps === 1 ? "" : "s"}`;
     const timeUp = !r.stopped && !o.away && o.timeout === true;
     const how = r.stopped ? " was stopped" : o.away ? " is not known to have ended" : timeUp ? "'s time was up" : end?.how === "done" && o.exit === 0 ? " is done" : " failed";
@@ -562,7 +575,8 @@ export class Delegations {
     else if (files.length) lines.push(`Files it changed${where}: ${files.join(", ")}${more}.`);
     else if (more) lines.push(`It changed ${end!.more} files${where}, whose names are too long to tell here.`);
     else if (end) lines.push(`It changed no file${where}.`);
-    if (!o.refused) lines.push(`Its transcript: /var/lib/io-agents/${r.agent}/runs/${r.handle}.jsonl (all it printed; you can read it, no other agent can).`);
+    const transcriptOwner = r.tier === 2 ? o.slot : r.agent;
+    if (!o.refused && transcriptOwner) lines.push(`Its transcript: /var/lib/io-agents/${transcriptOwner}/runs/${r.handle}.jsonl (all it printed; you can read it, no other agent can).`);
     // (where its program said a session to go on with: the protocol it speaks keeps one, SPEC §13)
     if (r.tier !== 2 && !r.stopped && typeof end?.session === "string" && end.session) lines.push(`To go on with it: delegate {agent: "${r.agent}", continue: true, task: …}.`);
     return lines.join("\n");

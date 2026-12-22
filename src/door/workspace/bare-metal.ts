@@ -252,13 +252,27 @@ export class BareMetal implements Workspace {
   async end(user: string): Promise<number> {
     if (user === "root") throw new Error("refusing to end root");
     const sets = [this.#procs.get(user), this.#procs.get(`agent-${user}`)].filter((s): s is Set<Tracked> => !!s && s.size > 0);
-    if (!sets.length) return 0;
-    const list = sets.flatMap((s) => [...s]);
-    for (const p of list) p.kill("SIGTERM");
-    await new Promise((r) => setTimeout(r, 400));
-    for (const p of list) p.kill("SIGKILL");
-    for (const s of sets) s.clear();
-    return list.length;
+    let killed = 0;
+    if (sets.length) {
+      const list = sets.flatMap((s) => [...s]);
+      killed = list.length;
+      for (const p of list) p.kill("SIGTERM");
+      await new Promise((r) => setTimeout(r, 400));
+      for (const p of list) p.kill("SIGKILL");
+      for (const s of sets) s.clear();
+    }
+    // Reusable Tier 2 pool slots must never retain files across parents.
+    if (/^sub[0-9]{2}$/.test(user)) {
+      const home = this.#homeOf(`agent-${user}`);
+      try {
+        for await (const entry of Deno.readDir(home)) {
+          await Deno.remove(`${home}/${entry.name}`, { recursive: true });
+        }
+      } catch (e) {
+        if (!(e instanceof Deno.errors.NotFound)) throw e;
+      }
+    }
+    return killed;
   }
 
   async reach(name: string, to: number | keyof typeof SERVICES): Promise<string> {

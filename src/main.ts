@@ -674,6 +674,7 @@ async function door() {
       stated: (hash) => d.modelStated(hash),
       lookSigned: (device, url, name, time, sig) => d.lookSigned(device, url, name, time, sig),
       lookProvider: (providerId, name) => studioRef.current ? studioRef.current.lookProvider(providerId, name) : Promise.resolve({ refused: "Agent Graph Studio is not enabled." }),
+      seatsOnTrial: () => studioRef.current?.seatsOnTrial() ?? false,
       secret: (name) => keeper.forModel(name),
       unseal: (device, sealed) => keeper.openModelKey(device, sealed),
       review: () => keeper.review(),
@@ -685,16 +686,15 @@ async function door() {
       installed: Deno.env.get("IO_MODEL_URL") || undefined,
       trial,
       lent: lent ? `${lent.names}/model` : undefined,
-      gatewayHost: modelHost,
+      gatewayHost: () => modelHost,
       probe,
       unseal: (device, sealed) => keeper.openModelKey(device, sealed),
       secret: (name) => keeper.forModel(name),
       secretNames: () => keeper.unboundNames(),
       installedAgents: () => listInstalled(),
       pointProfiles: (profiles) => out.snapshot("profiles", profiles),
-      onOrchestratorChanged: () => {
-        void boxModel.refresh().then(() => retell(true)).catch(() => {});
-      },
+      lend: () => boxModel.lend(),
+      onOrchestratorChanged: ({ by, n }) => boxModel.moved(by, n),
       review: () => keeper.review(),
       log: (line) => console.log(`door: ${visible(line)}`),
     });
@@ -814,10 +814,14 @@ async function door() {
         { spawn: (user, argv, env, cwd) => ws.agent(user).spawn(argv, { env, cwd }), end: (user) => ws.end(user) },
         {
           tier1ModelEnv: (user) => studioInst?.seatRuntime(user)?.modelEnv,
-          tier2ModelEnv: (providerId, modelName) => studioInst?.profileEnv(providerId, modelName),
+          tier2ModelEnv: (parentAgent, providerId, modelName) => studioInst?.tier2ModelEnv(parentAgent, providerId, modelName),
           ensurePool: async (count) => {
             if (bare) return;
-            await root.spawn(["/opt/io/deno", "run", "--quiet", "--no-config", "--allow-all", "/opt/io/agent.ts", "ensure-pool", String(count)]).output();
+            const res = await root.spawn(["/opt/io/deno", "run", "--quiet", "--no-config", "--allow-all", "/opt/io/agent.ts", "ensure-pool", String(count)]).output();
+            if (!res.success) {
+              const err = new TextDecoder().decode(res.stderr).trim().slice(0, 200);
+              throw new Error(`subsubagent pool setup failed (exit ${res.code}${err ? `: ${err}` : ""})`);
+            }
           },
         },
       );

@@ -142,6 +142,12 @@ export function isPublic(ip: number): boolean {
   return !RANGES.some(([base, mask]) => ((ip & mask) >>> 0) === base);
 }
 
+/** Whether that is a number of this computer's or of its own network's (a name is none, whatever it looks like: `10.example.com`). */
+export function isPrivateAddress(host: string): boolean {
+  const v4 = address(host), v6 = v4 === undefined ? address6(host) : undefined;
+  return v4 !== undefined ? !isPublic(v4) : v6 !== undefined && !isPublic6(v6);
+}
+
 export interface GatewayOptions {
   /** The computer's own addresses: never a destination, whatever kind of address they are. */
   own?: Set<string>;
@@ -529,6 +535,13 @@ const text = new TextDecoder(), bytes = new TextEncoder();
 const times = (n: number) => n === 1 ? "once" : `${n} times`;
 const minutes = (ms: number) => ms <= MINUTE ? "a minute" : `${Math.ceil(ms / MINUTE)} minutes`;
 
+/** One more question passed on now, in the minute it was. */
+function count(asked: { minute: number; times: number }[], now: number): void {
+  const minute = Math.floor(now / MINUTE), last = asked.at(-1);
+  if (last?.minute === minute) last.times++;
+  else asked.push({ minute, times: 1 });
+}
+
 /** Reads until `want(buffer)` says how much it needs is there (or that it never will be: undefined). At most `max` bytes, within `ms`. */
 async function take(conn: Deno.Conn, held: Uint8Array, max: number, enough: (b: Uint8Array) => boolean): Promise<Uint8Array | undefined> {
   let have = held;
@@ -677,8 +690,10 @@ interface ProfileState {
   key?: string;
   local: boolean;
   maxConcurrent: number;
+  /** Questions passed on within an hour at most (0: any number). */
   hourly: number;
-  asking: number;
+  /** Its questions under way and those of the hour: one count of each for a provider, whatever is changed about it meanwhile. */
+  asking: { now: number };
   asked: { minute: number; times: number }[];
 }
 
@@ -722,12 +737,16 @@ export class Gateway {
   #words: string[] = [];
   /** Multi-provider credential-less model profiles keyed by profile id (routed by per-profile capability token). */
   #profiles = new Map<string, ProfileState>();
-  /** The model's key: as the gateway was started with it, or as the door said it since (§6.9). */
+  /** The key of the person's own model: as the gateway was started with it, or as the door said it since (§6.9). Never the trial's. */
   #key?: string;
-  #came?: { promise: Promise<void>; done: () => void }; // (what waits for the door to say the key)
+  /** The key the trial lent (§18), from `trialKey` and nowhere else: sent to the trial alone, and no other key is. */
+  #trialKey?: string;
+  /** Where a key of the trial was last asked for: where one is given up once nothing here is on the trial any more. */
+  #lender?: URL;
+  #came: { own?: PromiseWithResolvers<void>; trial?: PromiseWithResolvers<void> } = {}; // (what waits for either key to come)
 
   constructor(o: GatewayOptions = {}) {
-    this.#key = o.model?.key;
+    this.#key = o.model?.trial ? undefined : o.model?.key;
     this.#o = o;
     if (o.model) this.#target = { base: new URL(o.model.base), later: !!o.model.later, trial: !!o.model.trial, ...(o.model.as ? { as: o.model.as } : {}) };
     this.#own = o.own ?? new Set();
@@ -809,14 +828,13 @@ export class Gateway {
       if (!trial && this.#key !== key) this.#setKey(key);
       return;
     }
-    clearTimeout(this.#renew);
-    this.#refused = undefined;
     this.#letGo();
     // (the same address the computer was told, said again: what was found for it stays its pin)
     const found = as === undefined && t && t.base.href === base.href && !t.trial && !trial ? t.as : as;
+    const lent = this.#lent()?.href;
     this.#target = { base, later, trial, ...(missing ? { missing } : {}), ...(found ? { as: found } : {}) };
     this.#setKey(key);
-    if (trial) this.trialAgain(true);
+    this.#onTrial(lent);
   }
 
   /**
@@ -840,13 +858,14 @@ export class Gateway {
       }
       const base = new URL(p.url);
       const later = p.keyed !== undefined, trial = p.keyed === "trial", missing = p.keyed === "missing";
-      const local = p.local === true || (p.as !== undefined && p.as !== "public");
+      const local = p.local === true || (p.as !== undefined && isPrivateAddress(p.as));
       const maxConcurrent = Number.isSafeInteger(p.maxConcurrent) && (p.maxConcurrent as number) >= 1 && (p.maxConcurrent as number) <= 256
         ? (p.maxConcurrent as number)
         : (local ? 128 : LIMITS.model);
+      // (a gateway told to count none, IO_MODEL_HOURLY=0, counts none for a local model either)
       const hourly = Number.isSafeInteger(p.hourly) && (p.hourly as number) >= 1 && (p.hourly as number) <= 600_000
         ? (p.hourly as number)
-        : (local ? 60_000 : LIMITS.hourly);
+        : (local && LIMITS.hourly ? 60_000 : LIMITS.hourly);
       const prev = this.#profiles.get(p.id);
       if (
         prev && prev.token === p.token && prev.base.href === base.href &&
@@ -868,14 +887,37 @@ export class Gateway {
           local,
           maxConcurrent,
           hourly,
-          asking: prev ? prev.asking : 0,
+          asking: prev ? prev.asking : { now: 0 },
           asked: prev ? prev.asked : [],
         });
       }
     }
     for (const [id, prev] of this.#profiles) if (!next.has(id)) this.#letGoFor(prev);
+    const lent = this.#lent()?.href;
     this.#profiles = next;
+    this.#onTrial(lent);
     if (next.size > 0) await this.#serveModel();
+  }
+
+  /** The trial's address, while anything here is on the trial: the model, or a provider's profile. */
+  #lent(): URL | undefined {
+    if (this.#target?.trial) return this.#target.base;
+    for (const p of this.#profiles.values()) if (p.trial) return p.base;
+    return undefined;
+  }
+
+  /**
+   * After the model or the profiles changed, with the trial's address as it was before: nothing of a trial that is
+   * asked no more is kept (its key, its refusal, the next asking), and one that is asked from now on is asked for a key.
+   */
+  #onTrial(was?: string): void {
+    const at = this.#lent()?.href, moved = at !== was;
+    if (moved) {
+      clearTimeout(this.#renew);
+      this.#refused = undefined;
+      this.#trialKey = undefined;
+    }
+    if (this.#trialKey === undefined) this.trialAgain(moved);
   }
 
   /**
@@ -1071,8 +1113,8 @@ export class Gateway {
 
   #setKey(key?: string): void {
     this.#key = key;
-    this.#came?.done();
-    this.#came = undefined;
+    this.#came.own?.resolve();
+    this.#came.own = undefined;
   }
 
   #renew?: ReturnType<typeof setTimeout>;
@@ -1087,7 +1129,7 @@ export class Gateway {
    */
   #trialRefusal(path: string): Response | undefined {
     const no = this.#refused;
-    if (!no || this.#key !== undefined) return undefined;
+    if (!no || this.#trialKey !== undefined) return undefined;
     const own = "Connect a model of your own to go on: in the app's settings, in the line that shows the model.";
     const [status, kind, message, retry] = no.ended ? [429, "quota", `The trial model this box was lent has ended (${no.error}): it does not renew. ${own}`, 0]
       : no.status === 404 ? [429, "quota", `The service this box was set up with lends no trial model. ${own}`, 0]
@@ -1108,30 +1150,36 @@ export class Gateway {
   }
   /** Asks the door for a request signed for the trial's key (at most once in ten seconds, unless `now`). */
   trialAgain(now = false): void {
-    if (!this.#target?.trial || (!now && performance.now() - this.#again < 10_000)) return;
+    if (!this.#lent() || (!now && performance.now() - this.#again < 10_000)) return;
     this.#again = performance.now();
     this.#o.said?.("trial again");
   }
 
   /**
-   * A request for the trial's key, signed by the door (SPEC §18): sent to the trial, whose key is then the model's
-   * key here, in this memory and nowhere else; an hour before its day is over the door is asked for the next.
+   * A request for the trial's key, signed by the door (SPEC §18): sent to the trial, whose key is then what the trial
+   * is asked with (`#trialKey`), in this memory and nowhere else; an hour before its day is over the door is asked for
+   * the next. One that gives the key up is sent also when nothing here is on the trial any more.
    */
   async trialKey(body: string): Promise<void> {
-    const m = this.#target;
-    if (!m?.trial) return;
+    const drop = /"drop":true/.test(body), at = this.#lent() ?? (drop ? this.#lender : undefined), had = this.#trialKey;
+    if (!at) return drop ? this.#o.said?.("trial dropped 0") : undefined; // (none was lent here)
+    this.#lender = at;
     let r: Response;
     try {
-      r = await fetch(`${m.base.href.replace(/\/$/, "")}/key`, { method: "POST", headers: { "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(30_000) });
+      r = await fetch(`${at.href.replace(/\/$/, "")}/key`, { method: "POST", headers: { "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(30_000) });
     } catch (e) {
-      if (this.#target !== m) return;
+      if (drop) return this.#o.said?.("trial dropped 0"); // (it did not go through: that key lapses with its day)
+      if (this.#lent()?.href !== at.href) return;
       return this.#o.said?.(`trial no 0 ${JSON.stringify({ error: (e as Error).message.slice(0, 200) })}`);
     }
     const said = await r.json().catch(() => undefined) as Record<string, unknown> | undefined;
     // (a key given up, as the door signed for it: the trial knows it no more, and this gateway asks it no more)
-    if (/"drop":true/.test(body)) return this.#o.said?.(`trial dropped ${r.status}`);
+    if (drop) {
+      if (this.#trialKey === had) this.#trialKey = undefined;
+      return this.#o.said?.(`trial dropped ${r.status}`);
+    }
     // A reply belongs to the trial that was asked, including when the service refused it.
-    if (this.#target !== m) return;
+    if (this.#lent()?.href !== at.href) return;
     const key = said?.key, until = said?.until;
     if (r.status !== 200 || typeof key !== "string" || !/^[\x21-\x7e]{1,4096}$/.test(key) || !Number.isSafeInteger(until)) {
       // (with the last time the trial took for the name, where it says it: the door signs one later than that; and
@@ -1143,7 +1191,9 @@ export class Gateway {
       return this.#o.said?.(`trial no ${r.status} ${JSON.stringify(why)}`);
     }
     this.#refused = undefined;
-    this.#setKey(key);
+    this.#trialKey = key;
+    this.#came.trial?.resolve();
+    this.#came.trial = undefined;
     clearTimeout(this.#renew);
     const left = (until as number) - Date.now() - 3600_000;
     this.#renew = setTimeout(() => this.trialAgain(true), Math.max(60_000, Math.min(left, 2 ** 31 - 1)));
@@ -1152,20 +1202,22 @@ export class Gateway {
     this.#o.said?.(`trial ok ${JSON.stringify(offer)}`);
   }
 
-  /** The key a question for the model is asked with: none if the model has none; null if the door's has not come in time (the vault is locked). */
-  async #keyNow(): Promise<string | undefined | null> {
-    if (this.#key !== undefined || !this.#target?.later) return this.#key;
-    const came = this.#came ??= (() => {
-      let done!: () => void;
-      return { promise: new Promise<void>((r) => done = r), done };
-    })();
+  /**
+   * The key a question is asked with: the trial's for the trial, and the model's own for that, never the one for the
+   * other. None if the model has none; null if it has not come in time (the vault is locked, the trial has lent none).
+   */
+  async #keyNow(of: "own" | "trial"): Promise<string | undefined | null> {
+    const key = () => of === "trial" ? this.#trialKey : this.#key;
+    if (key() !== undefined || (of === "own" && !this.#target?.later)) return key();
+    const came = this.#came[of] ??= Promise.withResolvers<void>();
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([came.promise, new Promise((r) => timer = setTimeout(r, LIMITS.locked))]);
     clearTimeout(timer);
-    return this.#key ?? null;
+    return key() ?? null;
   }
 
   #profileFull(p: ProfileState, now: number): number {
+    if (!p.hourly) return 0;
     const cutoff = Math.floor(now / MINUTE) - 60;
     while (p.asked.length && p.asked[0].minute <= cutoff) p.asked.shift();
     const total = p.asked.reduce((n, b) => n + b.times, 0);
@@ -1202,13 +1254,16 @@ export class Gateway {
     if (wait) {
       return new Response(`provider ${p.id} reached its hourly limit (${p.hourly}): ask again in ${minutes(wait)}`, { status: 429, headers: { "retry-after": `${Math.ceil(wait / 1000)}` } });
     }
-    if (p.asking >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
+    // (and the box's own measure, which every provider outside this network shares with the box's model)
+    const over = p.local ? undefined : this.#over(now);
+    if (over) return over;
+    if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
     if (p.missing) return new Response(`the key for provider ${p.id} is no longer kept on this computer: update it in Model settings`, { status: 503 });
     let key: string | undefined;
     if (p.trial) {
       const refused = this.#trialRefusal(path);
       if (refused) return refused;
-      const got = await this.#keyNow();
+      const got = await this.#keyNow("trial");
       if (got === null) return (this.trialAgain(), new Response("the trial model's key has not come yet: ask again in a minute", { status: 503, headers: { "retry-after": "60" } }));
       key = got;
     } else if (p.later && p.key === undefined) {
@@ -1217,18 +1272,18 @@ export class Gateway {
       key = p.key;
     }
     if (!this.#isLiveTarget(p)) return new Response("the provider configuration changed just now: ask again", { status: 503, headers: { "retry-after": "1" } });
-    if (p.asking >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
+    if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
     const headers = new Headers(req.headers);
     const ways = ["authorization", "x-api-key", "api-key"].filter((h) => headers.has(h));
     for (const h of ["host", "authorization", "x-api-key", "api-key", "cookie", "connection", "content-length", "accept-encoding"]) headers.delete(h);
     headers.set("accept-encoding", "identity");
     if (key) for (const h of ways.length ? ways : ["authorization"]) headers.set(h, h === "authorization" ? `Bearer ${key}` : key);
     const gone = new AbortController();
-    p.asking++;
-    void answered.catch(() => gone.abort()).finally(() => p.asking--);
-    const minute = Math.floor(now / MINUTE), last = p.asked.at(-1);
-    if (last?.minute === minute) last.times++;
-    else p.asked.push({ minute, times: 1 });
+    const { asking } = p; // (the count itself: a provider changed meanwhile goes on with the same one)
+    asking.now++;
+    void answered.catch(() => gone.abort()).finally(() => asking.now--);
+    count(p.asked, now);
+    if (!p.local) count(this.#asked, now);
     this.#use().asked++;
     if (!p.trial) return await this.#askOwn(p, req, path + from.search, key, ways, gone.signal);
     const to = new URL(base);
@@ -1238,7 +1293,7 @@ export class Gateway {
       const r = await fetch(to, { method: req.method, headers, body: req.body, redirect: "manual", signal: gone.signal });
       if (r.status === 401 && r.headers.get("io-trial") === "unknown") {
         void r.body?.cancel().catch(() => {});
-        if (this.#key === key) this.#key = undefined;
+        if (this.#trialKey === key) this.#trialKey = undefined;
         this.trialAgain(true);
         return new Response("the trial model's key is being renewed: ask again in a moment", { status: 503, headers: { "retry-after": "2" } });
       }
@@ -1295,21 +1350,8 @@ export class Gateway {
     if (!keys.length || !keys.every((k) => this.#words.some((w) => same(k, w)))) {
       return new Response("the model is asked with the word this box gave its harness in the key's place (IO_MODEL_KEY)", { status: 401 });
     }
-    // The hour's measure, from all sandboxes together (the model's socket is one): when so many questions were
-    // passed on within an hour, one more is not. It costs nothing at the model, and is told when to ask again.
-    const now = this.#now(), wait = this.#full(now);
-    if (wait) {
-      // (said of the count as it stands, which holds a question for up to a minute longer than an hour: not that
-      // all of them fell within one hour)
-      const full = `the model was asked ${times(LIMITS.hourly)}, which is this box's measure for an hour`;
-      this.#use().refused++;
-      // (in the door's log the first time in an hour; how many were refused is said with the hour's use)
-      if (now - this.#fullSaid >= HOUR) {
-        this.#fullSaid = now;
-        this.#o.log?.(`gateway: ${full} (IO_MODEL_HOURLY): what the sandboxes ask it is refused until the hour has room again, in ${minutes(wait)}`);
-      }
-      return new Response(`${full}: ask again in ${minutes(wait)}`, { status: 429, headers: { "retry-after": `${Math.ceil(wait / 1000)}` } });
-    }
+    const now = this.#now(), over = this.#over(now);
+    if (over) return over;
     // (so many questions at once, from all sandboxes together: one connection can carry many, and each is a
     // connection of the gateway's own to the model)
     if (this.#asking >= LIMITS.model) return new Response("the model is asked a lot at once: ask again", { status: 503 });
@@ -1319,7 +1361,7 @@ export class Gateway {
     // (it takes a key, and none is kept any more: said at once, and what the person does about it)
     if (t.missing) return new Response("the model's key is no longer kept on this computer: give it again in the app's settings, in the line that shows the model", { status: 503 });
     // (its key is the door's to give: while the vault is locked, a question waits a little, then is told so)
-    const key = await this.#keyNow();
+    const key = await this.#keyNow(t.trial ? "trial" : "own");
     // (the box's model was changed while this waited for its key: asked again, it goes to the model as it is now)
     if (this.#target !== t) return new Response("the box's model was changed just now: ask again", { status: 503, headers: { "retry-after": "1" } });
     if (key === null) {
@@ -1344,9 +1386,7 @@ export class Gateway {
     void answered.catch(() => gone.abort()).finally(() => this.#asking--);
     // (a question counts from the moment the gateway sets out with it, before it is sent and whatever becomes of
     // it: a model that is not reached, or an asker who has gone, was a question all the same)
-    const minute = Math.floor(now / MINUTE), last = this.#asked.at(-1);
-    if (last?.minute === minute) last.times++;
-    else this.#asked.push({ minute, times: 1 });
+    count(this.#asked, now);
     this.#use().asked++;
     if (!t.trial) return await this.#askOwn(t, req, path + from.search, key, ways, gone.signal);
     try {
@@ -1355,7 +1395,7 @@ export class Gateway {
       // harness, told to ask again, is answered with it)
       if (t.trial && r.status === 401 && r.headers.get("io-trial") === "unknown") {
         void r.body?.cancel().catch(() => {});
-        if (this.#key === key) this.#key = undefined;
+        if (this.#trialKey === key) this.#trialKey = undefined;
         this.trialAgain(true);
         return new Response("the trial model's key is being renewed: ask again in a moment", { status: 503, headers: { "retry-after": "2" } });
       }
@@ -1493,6 +1533,26 @@ export class Gateway {
     // (room again when so many of the oldest minutes have left the hour that it holds less than the measure)
     for (const m of this.#asked) if ((left -= m.times) < most) return (m.minute + 61) * MINUTE - now;
     return 0;
+  }
+
+  /**
+   * The hour's measure, from all sandboxes together (the model's socket is one) and for the box's model and every
+   * provider outside this network together: when so many questions were passed on within an hour, one more is not. It
+   * costs nothing at the model, and is told when to ask again.
+   */
+  #over(now: number): Response | undefined {
+    const wait = this.#full(now);
+    if (!wait) return undefined;
+    // (said of the count as it stands, which holds a question for up to a minute longer than an hour: not that
+    // all of them fell within one hour)
+    const full = `the model was asked ${times(LIMITS.hourly)}, which is this box's measure for an hour`;
+    this.#use().refused++;
+    // (in the door's log the first time in an hour; how many were refused is said with the hour's use)
+    if (now - this.#fullSaid >= HOUR) {
+      this.#fullSaid = now;
+      this.#o.log?.(`gateway: ${full} (IO_MODEL_HOURLY): what the sandboxes ask it is refused until the hour has room again, in ${minutes(wait)}`);
+    }
+    return new Response(`${full}: ask again in ${minutes(wait)}`, { status: 429, headers: { "retry-after": `${Math.ceil(wait / 1000)}` } });
   }
 
   /** The hour of the model's use that is being counted for the log (one that is over is said first, and a new one begun). */

@@ -276,6 +276,9 @@ export function serveDoor(door: Door, path: string, services: DoorServices = {},
         const device = typeof s.device === "string" ? s.device : "";
         if (s.op !== "get") {
           if (!device) throw new Error("invalid studio grant");
+          if (s.op === "saveProvider" && s.input && typeof s.input === "object" && "key" in s.input && (s.input as Record<string, unknown>).key !== undefined) {
+            throw new Error("provider API keys must be sealed for the Door");
+          }
           const sHash = s.sealed && isSealed(s.sealed, "model-key") ? await sealHash(s.sealed) : undefined;
           const bytes = studioGrantBytes({
             op: String(s.op ?? ""),
@@ -574,7 +577,7 @@ export function doorClient(path: string): DoorLink & OwnerConsole {
             break;
           }
           if (typeof m?.line === "string") await line(m.line);
-          else if (Number.isSafeInteger(m?.exit)) return { exit: m.exit, said: typeof m.said === "string" ? m.said.slice(0, 300) : undefined, ...(m.timeout === true ? { timeout: true as const } : {}) };
+          else if (Number.isSafeInteger(m?.exit)) return { exit: m.exit, said: typeof m.said === "string" ? m.said.slice(0, 300) : undefined, ...(m.timeout === true ? { timeout: true as const } : {}), ...(typeof m.slot === "string" && /^sub[0-9]{2}$/.test(m.slot) ? { slot: m.slot } : {}) };
           else if (typeof m?.refused === "string") throw new Error(m.refused);
           else break;
           if (gone?.aborted) break;
