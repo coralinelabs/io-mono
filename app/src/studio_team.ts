@@ -1,0 +1,38 @@
+// Keep the exact live names and steps. A graph edit can change the configured team
+// while a previous run is still working, so nesting comes from the live roster.
+import type { AgentInfo } from "../../src/core/wire.ts";
+import type { AgentInfoGraphExt } from "./studio_types.ts";
+
+type Live = AgentInfo & AgentInfoGraphExt;
+type Row<T> = T & { child: boolean; count: string };
+
+export function teamRows<T extends { agent: string }>(active: readonly T[], agents: readonly Live[]): Row<T>[] {
+  const byName = new Map(agents.filter((a) => !a.coming && a.state === "working").map((a) => [a.name, a]));
+  const listed = new Set(active.map((a) => a.agent));
+  const children = new Map<string, T[]>();
+  const roots: T[] = [];
+  for (const row of active) {
+    const info = byName.get(row.agent);
+    const parent = info?.tier === 2 && info.parent ? byName.get(info.parent) : undefined;
+    if (!parent || !listed.has(parent.name) || parent.tier === 2 || parent.name === "lead" ||
+      (parent.graphId && info?.graphId && parent.graphId !== info.graphId)) {
+      roots.push(row);
+      continue;
+    }
+    const group = children.get(parent.name) ?? [];
+    group.push(row);
+    children.set(parent.name, group);
+  }
+
+  const rows: Row<T>[] = [];
+  for (const row of roots) {
+    const parent = byName.get(row.agent), group = children.get(row.agent) ?? [];
+    const running = Math.max(parent?.subsubActive ?? 0, group.length);
+    const limit = parent?.subsubMax ?? 0;
+    const count = limit > 0 && limit >= running ? `${running} of ${limit} ${limit === 1 ? "worker" : "workers"}`
+      : running ? `${running} ${running === 1 ? "worker" : "workers"}` : "";
+    rows.push({ ...row, child: false, count });
+    for (const child of group) rows.push({ ...child, child: true, count: "" });
+  }
+  return rows;
+}

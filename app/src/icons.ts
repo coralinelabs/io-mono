@@ -46,7 +46,7 @@ export function fileIcon(name: string): string {
 }
 
 // Each project gets its colour from its name, from a set chosen to sit well on the evening sky.
-const PAIRS: [string, string][] = [
+export const PAIRS: [string, string][] = [
   ["#b8674a", "#e3916f"], ["#3e6dac", "#73a0e2"], ["#a8873a", "#e3c06c"], ["#57866a", "#8ec29d"],
   ["#7a5a9c", "#b296d6"], ["#2f7f86", "#6cc0c4"], ["#a65674", "#dd8fae"], ["#5d6578", "#8f98ab"],
 ];

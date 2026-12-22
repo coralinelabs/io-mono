@@ -2,6 +2,10 @@
 // and everything that signs is the session's (session.ts); a press that signs is a control's (press.ts); what is shown
 // of the logs is worked out without a page (model.ts) and drawn by the views (chat.ts, island.ts, gate.ts). Here: what
 // the session says goes to the views, and the composer.
+import { ModelStudio, studioRPC } from "./studio.ts";
+import type { ModelStudioState } from "./studio_types.ts";
+import { modelLabel, workerCount } from "./studio_graph.ts";
+import { CLIENT_NAME } from "./client_name.ts";
 import { initAppearance } from "./appearance.ts";
 import { RemoteSession } from "./remote.ts";
 import { fingerprint, idOf } from "../../src/core/keys.ts";
@@ -52,6 +56,13 @@ const day = (t: number) => new Date(t).toLocaleDateString([], { day: "numeric", 
 let wanted = wantedName(); // a name the address brought: used once, and only by a browser that has nothing
 // (the served page holds the session itself; the extension's page is a view of the one its background holds, §16)
 const views: SessionEvents = {
+  studio: (n) => {
+    if (online() && (!studioState || studioState.n < n)) {
+      void readStudio().then((state) => {
+        if (state) studio?.external(state);
+      }).catch(() => {}); // A subsequent open always does a fresh read.
+    }
+  },
   stage: (s) => {
     // signed out, moved, or never in: nothing of a box stays on this page
     if (!["member", "asked", "joining", "failed", "update"].includes(s.at) && shown) leaveWorkspace();
@@ -101,6 +112,7 @@ const views: SessionEvents = {
     syncSend();
     void marks(c);
     void island.refreshModel();
+    void readStudio().catch(() => {}); // the picker and Settings offer retry on demand
   },
   entry: (c, log, e) => {
     if (c !== shown) return;
@@ -145,6 +157,81 @@ const views: SessionEvents = {
   said: (text) => void (gateSays(text) || island.says(text) || note(text)),
 };
 const session: SessionLike = EXTENSION ? new RemoteSession(views) : new Session(views);
+
+document.body.append(el('<dialog class="studio" id="studio" aria-labelledby="gs-title"></dialog>'));
+$("team-state").after(el('<button type="button" id="team-graph" hidden aria-haspopup="dialog" aria-controls="mpick"><span></span><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button>'));
+
+// Keep the legacy single-model client intact when the connected bridge has no studio.
+const bridge = studioRPC(session);
+let studioState: ModelStudioState | undefined;
+let studioUnsupported = false;
+const studio = bridge && new ModelStudio($<HTMLDialogElement>("studio"), bridge, studioChanged);
+
+function graphSummary() {
+  if (!bridge || bridge.hasStudio === false || studioUnsupported) return;
+  const graph = studioState?.graphs.find((g) => g.id === studioState!.activeGraphId);
+  if (!graph) return { name: "Model Studio", summary: studioState ? "Set up a provider and graph" : "Graphs and providers" };
+  const n = graph.subagents.length, count = workerCount(graph);
+  return { name: graph.name, summary: [modelLabel(graph.orchestrator.model), n ? `${n} subagent${n === 1 ? "" : "s"}` : "",
+    count ? `${count} worker${count === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") };
+}
+
+function studioChanged(next: ModelStudioState): void {
+  if (studioState && next.n < studioState.n) return;
+  studioState = next;
+  const graph = graphSummary();
+  if (!graph) return;
+  $("model-name").textContent = graph.name;
+  $("choose-model").title = `${graph.name} · ${graph.summary} — Switch graph or model`;
+  $("team-graph").hidden = false;
+  $("team-graph").querySelector("span")!.textContent = graph.name;
+  island.studioChanged();
+}
+
+async function readStudio(): Promise<ModelStudioState | undefined> {
+  if (!bridge || bridge.hasStudio === false || studioUnsupported || !online()) return;
+  const here = visit;
+  try {
+    const next = await bridge.studio();
+    if (visit !== here || !online()) return;
+    if (!next) studioUnsupported = true;
+    else studioChanged(next);
+  } catch (e) {
+    if (visit !== here) return;
+    if ((e as { code?: string })?.code !== "unsupported") throw e;
+    studioUnsupported = true;
+  }
+  if (studioUnsupported) island.studioChanged();
+  return studioState;
+}
+
+async function openStudio(tab: "graphs" | "providers" = "graphs"): Promise<void> {
+  const here = visit, fromSettings = island.settings.open;
+  const origin = fromSettings ? document.getElementById("open-studio") : document.getElementById("choose-model");
+  if (!online()) return note("Reconnect to edit models.");
+  // An outstanding read does not own navigation after the next user action.
+  const intent = new AbortController();
+  const cancel = () => intent.abort();
+  document.addEventListener("pointerdown", cancel, { capture: true, signal: intent.signal });
+  document.addEventListener("keydown", cancel, { capture: true, signal: intent.signal });
+  try {
+    const state = await readStudio();
+    if (here !== visit || !online() || intent.signal.aborted || island.settings.open !== fromSettings) return;
+    if (studioUnsupported) return island.switchModel();
+    if (state) studio?.open(state, tab, origin ?? undefined);
+  } catch {
+    if (!intent.signal.aborted && here === visit) {
+      const msg = "Couldn’t load Model Studio. Try again.";
+      if (island.settings.hidden) note(msg);
+      else {
+        const line = island.settings.querySelector<HTMLElement>("#gs-load-error");
+        if (line) { line.hidden = false; line.textContent = msg; }
+      }
+    }
+  } finally {
+    intent.abort();
+  }
+}
 
 // ---- after a setup by a note: the card that takes the six numbers the installer ended with (numbers.ts) ----
 const numbersBox = el(`<section class="lend in-app" id="numbers" hidden aria-live="polite"></section>`);
@@ -304,10 +391,19 @@ const island = new Island({
   forget: (p) => session.forget(p),
   revoke: (p, request) => session.revoke(p, request),
   secrets: () => session.secrets(),
-  forgetSecret: (p, name) => session.forgetSecret(p, name),
+  forgetSecret: async (p, name) => {
+    const here = visit;
+    const next = await session.forgetSecret(p, name);
+    if (here === visit && studioState) void readStudio().catch(() => {});
+    return next;
+  },
   model: (p, q, shown) => session.model(p, q, shown),
   lookModel: (q) => session.lookModel(q),
+  studio: graphSummary,
+  providersUsing: (name) => studioState?.providers.filter((p) => p.key === "kept" && p.secret === name).map((p) => p.label) ?? [],
+  openStudio,
   onModel: (m) => {
+    if (studioState) return;
     $("model-name").textContent = m && "own" in m ? m.name || "Your model" : m && "trial" in m ? "Trial model" : "Model";
     $("choose-model").title = `Switch model (${$("model-name").textContent})`;
     status();
@@ -346,7 +442,7 @@ function status(): void {
     : link === "garbled" ? "Reconnecting…"
     : needs ? "Needs you" : leadComing() ? "Getting ready…" : working(S.agents) ? busy(now?.now) : leadGone() ? "Starting again…" : "";
   island.pill(text, needs, on);
-  document.title = st.at === "member" && needs ? `${S.name} needs you (Io)` : "Io";
+  document.title = st.at === "member" && needs ? `${S.name} needs you (${CLIENT_NAME})` : CLIENT_NAME;
   const quiet = session.quiet();
   const door = !on ? "" : session.client?.standing === "behind" && quiet > 20_000 ? "Syncing the latest changes…"
     : quiet > 60_000 ? `No response from the computer running Io for ${Math.round(quiet / 60_000)} min` : "";
@@ -375,12 +471,12 @@ function span(ms: number): string {
 }
 
 /** Who is at work now, by name, and on what (the last step each took in the turn under way): for the agents panel. */
-function atWork(now = Date.now()): { name: string; doing: string; since?: string }[] {
+function atWork(now = Date.now()): { agent: string; name: string; doing: string; since?: string }[] {
   const t = conv.answering();
   return S.agents.filter((a) => a.state === "working" && !a.coming).map((a) => {
     const theirs = t?.steps.filter((s) => s.agent === a.name) ?? [], step = theirs.findLast((s) => s.state === "running") ?? theirs.at(-1);
     const lead = a.name === "lead", since = lead && t ? span(now - t.first.at) : "";
-    return { name: lead ? S.name : a.name.split("/").pop() || a.name, doing: step?.text ?? (lead ? "Thinking it through" : "Working"), ...(since ? { since: `for ${since}` } : {}) };
+    return { agent: a.name, name: lead ? S.name : a.name.split("/").pop() || a.name, doing: step?.text ?? (lead ? "Thinking it through" : "Working"), ...(since ? { since: `for ${since}` } : {}) };
   }).sort((x, y) => Number(y.name === S.name) - Number(x.name === S.name));
 }
 
@@ -426,6 +522,7 @@ function hello(link: string | undefined, on: boolean): void {
  * the model's switcher open, the keyboard in its first field. Nothing is signed by opening it: Use is the press.
  */
 function openModel(): void {
+  if (island.hasStudio) return void openStudio();
   island.switchModel();
   setTimeout(() => {
     const at = $("settings");
@@ -489,6 +586,11 @@ let draining = false, visit = 0;
 // pending local work, including any file reads that finish after the switch.
 function leaveWorkspace(): void {
   visit++;
+  studioState = undefined;
+  studioUnsupported = false;
+  studio?.reset();
+  $("team-graph").hidden = true;
+  $("team-graph").querySelector("span")!.textContent = "";
   shown = undefined;
   conv = new Conversation();
   boxSeq = -1;
@@ -727,6 +829,13 @@ const menu = new CommandMenu(input, $("composer"), (c, toolbar) => command(c, ""
 const modelPicker = new ModelPicker(input, $("composer"), {
   connected: online,
   current: () => island.modelNow(),
+  ...(bridge ? {
+    studio: readStudio,
+    currentGraph: () => studioState,
+    activateGraph: bridge.activateGraph.bind(bridge),
+    saveGraph: bridge.saveGraph.bind(bridge),
+    switchedGraph: studioChanged,
+  } : {}),
   secrets: () => session.secrets(),
   lookModel: (q) => session.lookModel(q),
   model: (p, q, shown) => session.model(p, q, shown),
@@ -781,6 +890,10 @@ $("command-toggle").addEventListener("click", () => {
   input.focus();
   if (menu.open) menu.close();
   else menu.showAll();
+});
+$("team-graph").addEventListener("click", () => {
+  $("agent-panel").hidePopover();
+  $("choose-model").click();
 });
 $("choose-model").addEventListener("click", () => {
   menu.close();

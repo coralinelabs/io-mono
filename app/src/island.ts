@@ -8,6 +8,7 @@
 // device or window it was drawn for; a press counts only while the device list is the one that was drawn.
 // In the extension's page (target.ts) the settings also hold the field where a pairing link is pasted: the served page
 // takes one from its address, and the extension's takes nothing from there.
+import { teamRows } from "./studio_team.ts";
 import { b64 as b64Bytes, UNSEEN } from "../../src/core/bytes.ts";
 import { checkPublic, fingerprint, fpOf, safetyCode } from "../../src/core/keys.ts";
 import { normalizeModelUrl } from "../../src/core/log.ts";
@@ -24,7 +25,7 @@ import { onPress, type Press } from "./press.ts";
 import type { ModelPress } from "./session.ts";
 import { chooseMode, choosePlace, chooseTheme, syncAppearance } from "./appearance.ts";
 import * as store from "./store.ts";
-import { DOMAIN, EXTENSION, OWN_PAGE } from "./target.ts";
+import { DOMAIN, EXTENSION, GUIDE_DOMAIN, OWN_PAGE } from "./target.ts";
 import { esc, fileHTML, hostOf, lineChanges, modelLine, modelLocation } from "./text.ts";
 import { apiOf } from "./asks.ts";
 
@@ -39,6 +40,7 @@ export interface Device {
 
 /** Someone at work now: their name, what they are doing (the last step they took), and since when (the lead's). */
 export interface Work {
+  agent: string;
   name: string;
   doing: string;
   since?: string;
@@ -93,6 +95,9 @@ export interface IslandActions {
   /** What an address lists (§18), asked of the door: nothing changes, and no press is spent on it. */
   lookModel(q: { url: string; name?: string }): Promise<ModelAnswer>;
   explain(e: unknown, signed: boolean): string;
+  studio?(): { name: string; summary: string } | undefined;
+  providersUsing?(secret: string): string[];
+  openStudio?(tab?: "graphs" | "providers"): void;
   /** Called when the current model state is loaded/updated so the arrival card can stay accurate. */
   onModel?(m: ModelSaid | undefined): void;
   /** The pill and what is beside it, again (something a press came to is to be said there). */
@@ -327,7 +332,8 @@ export class Island {
     });
     $("scrim").addEventListener("click", () => this.rest());
     document.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || e.defaultPrevented || $("agent-panel").matches(":popover-open")) return; // (in the picture of the desktop, Escape leaves the picture)
+      // The frontmost Studio dialog owns Escape, including a pending discard prompt.
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector("#studio[open]") || $("agent-panel").matches(":popover-open")) return;
       // (the settings or account menu close, and the keyboard is back on the account row)
       if (!this.settings.hidden) return void (e.preventDefault(), this.#closeSettings());
       if (this.#menu) return void this.#acctMenu(false, true);
@@ -612,11 +618,12 @@ export class Island {
 
   /** Activity lives behind the dots so adding helpers never displaces projects or files. */
   atWork(list: Work[]): void {
-    const drawn = JSON.stringify(list);
+    const rows = teamRows(list, S.agents);
+    const drawn = JSON.stringify(rows);
     if (drawn === this.#workDrawn) return;
     this.#workDrawn = drawn;
-    html($("atwork"), list.map((w) =>
-      `<div class="wk"><span class="pulse"></span><span class="wk-t"><b>${esc(w.name)}</b>${w.since ? `<small>${esc(w.since)}</small>` : ""}${
+    html($("atwork"), rows.map((w) =>
+      `<div class="wk${w.child ? " nested" : ""}"><span class="pulse"></span><span class="wk-t"><b>${esc(w.name)}</b>${w.since ? `<small>${esc(w.since)}</small>` : ""}${w.count ? `<small class="wk-count">${esc(w.count)}</small>` : ""}${
         w.doing === "Working" ? "" : `<span title="${esc(w.doing)}">${esc(w.doing)}</span>`
       }</span></div>`
     ).join(""));
@@ -823,13 +830,13 @@ export class Island {
     const handle = this.#act.how() || S.name;
     const [ab, af] = colorsOf(handle);
     const initial = (handle.replace(/^[^a-zA-Z0-9]+/, "")[0] ?? "I").toUpperCase();
-    const curModelLabel = this.#model && "own" in this.#model ? (this.#model.name ?? "Your model") : this.#model && "trial" in this.#model ? "Trial model" : "";
+    const curModelLabel = this.#act.studio?.()?.name ?? (this.#model && "own" in this.#model ? (this.#model.name ?? "Your model") : this.#model && "trial" in this.#model ? "Trial model" : "");
     html(this.faces.open, `<div class="scrollpart"><div class="inner">${this.where.length ? "" : this.#screenCard()}${body}</div></div>
       <div class="foot"><button class="acct gear" type="button" data-go="account" aria-haspopup="menu" aria-expanded="${this.#menu}" aria-controls="acct-menu" aria-label="${esc(handle)}, account menu" title="${esc(handle)}"><span class="avatar" data-paint="${esc(`${af},${ab}`)}" aria-hidden="true">${esc(initial)}</span><span class="acct-t"><b class="addr">${esc(handle)}</b></span><span class="acct-i" aria-hidden="true">${ICON.prev}</span></button>
         <button type="button" class="utility pref-shortcut" data-go="prefs" title="Settings" aria-label="Settings"><svg viewBox="0 0 20 20"><path d="M3 6h3m4 0h7M3 14h7m4 0h3"/><circle cx="8" cy="6" r="2"/><circle cx="12" cy="14" r="2"/></svg></button>
         <div class="acct-menu" id="acct-menu" role="menu" aria-label="Account" hidden>
           <button class="am-i" type="button" role="menuitem" data-go="settings">Settings</button>
-          <button class="am-i" type="button" role="menuitem" data-go="menu-model"><span>Switch model</span>${curModelLabel ? `<span class="am-sub">${esc(curModelLabel)}</span>` : ""}</button>
+          <button class="am-i" type="button" role="menuitem" data-go="menu-model"><span>${this.hasStudio ? "Model Studio" : "Switch model"}</span>${curModelLabel ? `<span class="am-sub">${esc(curModelLabel)}</span>` : ""}</button>
           <button class="am-i" type="button" role="menuitem" data-go="menu-devices">Add a device</button>
           <div class="am-sep" role="separator"></div>
           <button class="am-i am-out" type="button" role="menuitem" data-go="menu-signout">Sign out</button>
@@ -1474,7 +1481,8 @@ export class Island {
   #syncMenuModel(): void {
     const btn = this.faces.open.querySelector<HTMLElement>('[data-go="menu-model"]');
     if (!btn) return;
-    const label = this.#model && "own" in this.#model ? (this.#model.name ?? "Your model") : this.#model && "trial" in this.#model ? "Trial model" : "";
+    if (btn.firstElementChild) btn.firstElementChild.textContent = this.hasStudio ? "Model Studio" : "Switch model";
+    const label = this.#act.studio?.()?.name ?? (this.#model && "own" in this.#model ? (this.#model.name ?? "Your model") : this.#model && "trial" in this.#model ? "Trial model" : "");
     let sub = btn.querySelector<HTMLElement>(".am-sub");
     if (!label) return void sub?.remove();
     if (!sub) {
@@ -1533,11 +1541,21 @@ export class Island {
     if (!this.settings.hidden) this.drawSecrets();
   }
 
+  get hasStudio(): boolean {
+    return !!this.#act.studio?.();
+  }
+
+  studioChanged(): void {
+    this.#syncMenuModel();
+    if (!this.settings.hidden) this.drawSecrets();
+  }
+
   /**
    * Settings, with the model's switcher open (what Switch opens). Nothing is
    * signed or sent by opening it: Use is the press.
    */
-  switchModel(): void {
+  switchModel(tab: "graphs" | "providers" = "graphs"): void {
+    if (this.hasStudio && this.#act.openStudio) return this.#act.openStudio(tab);
     setTimeout(() => {
       const m = this.#model;
       const own = m && "own" in m ? m : undefined;
@@ -1799,7 +1817,7 @@ export class Island {
         !EXTENSION
           ? `<p class="s-note">With the Io extension, you can let <span data-agent-name>${esc(S.name)}</span> use your open tabs and signed-in accounts in this browser. <a class="s-link" href="/extension/" target="_blank" rel="noopener">Add the extension</a></p>`
           : `<p class="s-note">When you allow access, <span data-agent-name>${esc(S.name)}</span> can use your open tabs and signed-in accounts in this browser.${
-            DOMAIN ? ` <a class="s-link" href="https://${esc(DOMAIN)}/extension/" target="_blank" rel="noopener">Add the extension to another browser</a>` : ""
+            DOMAIN ? ` <a class="s-link" href="https://${esc(GUIDE_DOMAIN)}/extension/" target="_blank" rel="noopener">Add the extension to another browser</a>` : ""
           }</p>
         <form class="g-paste s-pad" id="s-paste"><input class="s-in" id="s-link" placeholder="Paste a pairing link" aria-label="A pairing link" autocomplete="off" spellcheck="false"><button class="cbtn" type="submit">Open</button></form>
         <div><p class="s-note s-fine" id="s-own">${esc(OWN_PAGE.paste)}</p><small class="said" id="s-said"></small></div>`
@@ -1976,21 +1994,23 @@ export class Island {
       const key = `secret:${s.name}`, from = S.devices.get(s.device)?.name, open = this.#det.has(key);
       // (the secret the model's key was copied from, by the door's own word: removing it takes the model's key too, SPEC §18)
       const models = !!this.#model && "own" in this.#model && this.#model.secret === s.name && this.#model.key === "kept";
+      const providers = a.providersUsing?.(s.name) ?? [];
+      const destinations = providers.length ? new Intl.ListFormat("en").format(providers) : models ? S.name + "’s model" : "";
       // one line: its name and where it goes, and Remove; how it is sent, where it was typed and when, behind its name
       const row = el(`<div class="dev-row"><div class="dev">${ICON.key}<button class="dn" type="button" data-det="${esc(key)}" aria-expanded="${open}" title="Secret details"><span>${esc(s.name)}</span>${
         s.host ? ` <em>${esc(s.host)}</em>` : ""
       }</button><button class="s-link" type="button" data-press="remove"${off}${this.#busy.has(key) ? " disabled" : ""}>Remove</button><small class="s-d" data-detof="${esc(key)}"${open ? "" : " hidden"}>${
         scope(s)
       }<br>Entered ${new Date(s.at).toLocaleDateString([], { day: "numeric", month: "short" })} ${s.device === S.me ? "on this device" : `on ${esc(from ?? "another device")}`}.${
-        models ? `<br>This is the API key for ${esc(S.name)}’s model.` : ""
+        destinations ? `<br>This is the API key for ${esc(destinations)}.` : ""
       }</small></div>${note(key)}</div>`);
       onPress(row.querySelector<HTMLElement>('[data-press="remove"]')!, `remove:${key}`, { still: () => a.connected(), stale: again, act: () => (this.#notes.delete(key), this.#confirmRemoval(key, again)) });
       if (this.#sure === key) {
-        const sure = el(`<div class="dev-sure"><span>Remove ${esc(s.name)}? Io will delete this secret. Anything that uses it will stop working until you enter it again.${
-          models ? ` This also removes the API key for ${esc(S.name)}’s model. ${esc(S.name)} can’t use that model without a key.` : ""
-        }</span><div class="ask-b"><button class="cbtn danger solid" type="button" data-press="sure"${off}>Remove</button><button class="cbtn ghost" type="button">Keep it</button></div></div>`);
-        onPress(sure.querySelector<HTMLElement>('[data-press="sure"]')!, `sure:${key}`, {
-          still: () => this.#sure === key && a.connected(),
+        const sure = el(`<div class="dev-sure"><span>Remove ${esc(s.name)}?${
+          destinations ? ` This also removes the API key for ${esc(destinations)}.` : ""
+        } Anything that uses this secret will stop working until you enter it again.</span><div class="ask-b"><button class="cbtn danger solid" type="button" data-press="sure"${off}>Remove</button><button class="cbtn ghost" type="button">Keep it</button></div></div>`);
+        onPress(sure.querySelector<HTMLElement>('[data-press="sure"]')!, `sure:${key}:${destinations}`, {
+          still: () => this.#sure === key && a.connected() && JSON.stringify(a.providersUsing?.(s.name) ?? []) === JSON.stringify(providers),
           stale: again,
           act: (p) => (this.#sure = undefined, void this.#do(key, false, () => a.forgetSecret(p, s.name).then((l) => this.#secrets = l.secrets), again)),
         });
@@ -2023,7 +2043,18 @@ export class Island {
     }
     host.replaceChildren(...rows);
     // (and the model, on its own line, from the same list: whose it is, and who reads what the agent asks it; and Switch)
-    this.settings.querySelector<HTMLElement>("#s-model")?.replaceChildren(
+    const studio = a.studio?.();
+    const modelHost = this.settings.querySelector<HTMLElement>("#s-model");
+    if (studio && modelHost) {
+      const focus = field?.id === "open-studio";
+      const row = el(`<div class="gs-entry"><span><b dir="auto">${esc(studio.name)}</b>
+        <small>${esc(studio.summary)}</small></span>
+        <button type="button" class="s-link" id="open-studio" aria-haspopup="dialog" aria-controls="studio"${off}>Model Studio${ICON.next}</button><small id="gs-load-error" role="alert" hidden></small></div>`);
+      modelHost.replaceChildren(row);
+      const btn = row.querySelector("button")!;
+      btn.onclick = () => a.openStudio?.();
+      if (focus) btn.focus({ preventScroll: true });
+    } else modelHost?.replaceChildren(
       this.#secrets ? this.#modelRow(off, again) : el(`<p class="s-note">${a.connected() ? "Loading model…" : "Connect to Io to see the current model."}</p>`),
     );
     if (selector) {

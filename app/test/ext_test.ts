@@ -23,7 +23,7 @@ interface Manifest {
   manifest_version: number;
   name: string;
   version: string;
-  action: { default_popup?: string };
+  action: { default_popup?: string; default_title: string };
   background: { service_worker: string; scripts: string[] };
   content_scripts: { matches: string[]; js: string[]; run_at: string }[];
   content_security_policy: { extension_pages: string };
@@ -65,6 +65,41 @@ Deno.test("extension: the app's web address is /app or /app/ at the homepage or 
   const test: Site = { home: "io.example", name: NAME.source, origin: "http://127.0.0.1:9441" };
   assertEquals([read("http://127.0.0.1:9441/app/?name=ada", test), read("http://127.0.0.1:9441/app", test)], ["ada", ""]);
   for (const no of ["http://127.0.0.1:9442/app", "http://localhost:9441/app", "https://io.example/app", "http://127.0.0.1:9441/application"]) assertEquals(read(no, test), undefined, no);
+});
+
+Deno.test("Io Next: only the preview host's /open address opens the preview, leaving /app to Io", () => {
+  const site = { ...LAB, next: true };
+  for (const url of ["https://next.io.example/open", "https://next.io.example/open/"]) {
+    assertEquals(appAddress(url, LAB), undefined);
+    assertEquals(appAddress(url, site), "");
+    assertEquals(appAddress(url + "?name=ada#pair=example", site), "ada");
+    assertEquals(appAddress(url + "?name=bad.name", site), "");
+  }
+  for (const no of [
+    "https://next.io.example/app/", "https://io.example/app/", "https://io.example/open/", "https://ada.io.example/open/",
+    "http://next.io.example/open", "https://next.io.example:8443/open", "https://test@next.io.example/open",
+    "https://next.io.example/opened", "https://next.io.example/open/x", "https://next.io.example/open//",
+  ]) assertEquals(appAddress(no, site), undefined, no);
+});
+
+Deno.test("Io Next: separate identity and launch address, no competing shortcut, same release policy and permissions", () => {
+  const build = { home: "io.example", gecko: "io@io.example", test: false, next: true };
+  for (const firefox of [true, false]) {
+    const stable = manifest({ ...build, firefox, next: false });
+    const preview = manifest({ ...build, firefox }) as unknown as Manifest;
+    assertEquals([preview.name, preview.action.default_title, preview.version], ["Io Next", "Io Next", "0.4.0.10"]);
+    assertEquals(preview.content_scripts, [{ matches: ["https://next.io.example/open*"], js: ["opener.js"], run_at: "document_start" }]);
+    assertEquals(preview.commands, { "stop-cora": { description: "Stop Cora using this browser" } });
+    assertEquals(stable.commands, { "stop-cora": { suggested_key: { default: "Alt+Shift+X" }, description: "Stop Cora using this browser" } });
+    assertEquals(preview.content_security_policy, { extension_pages: POLICY });
+    for (const key of ["permissions", "host_permissions", "optional_host_permissions", "cross_origin_opener_policy"]) assertEquals(preview[key], stable[key]);
+    if (firefox) {
+      assertEquals((preview.sidebar_action as { default_title: string }).default_title, "Io Next");
+      assertEquals((preview.browser_specific_settings as { gecko: { id: string } }).gecko.id, "next-io@io.example");
+    }
+  }
+  refused(() => manifest({ ...build, test: true }), "local relay in a preview");
+  refused(() => manifest({ ...build, address: "http://127.0.0.1:9441" }), "local opener in a preview");
 });
 
 Deno.test("extension: a pairing link in the app's web address is the text after #pair=, decoded, for the background to hold to a link's form", () => {

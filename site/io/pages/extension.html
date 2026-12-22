@@ -1,11 +1,11 @@
 <!--
-title: Get the extension · Io
+title: Get the extension · {{client}}
 description: Why Io runs in an extension, how to verify the download and how to install it in Firefox or Chrome.
 -->
 <div class="doc-page with-toc wrap"><article class="prose">
   <h1>Get the extension</h1>
   <p class="lede">Your browser runs the encryption code you install. Our website can’t silently change it the next time you open Io. <a href="{{root}}cyber/#app">Why an extension?</a></p>
-  <p>During pre-alpha, install and <a href="#changes">update Io by hand</a>. You can <a href="#checksums">check the ZIP</a> before you open it.</p>
+  <p>During pre-alpha, install and <a href="#changes">update {{client}} by hand</a>. You can <a href="#checksums">check the ZIP</a> before you open it.</p>
   {{> install}}
 
   <h2 id="start">Set up your first workspace</h2>
@@ -22,7 +22,7 @@ description: Why Io runs in an extension, how to verify the download and how to 
   <h2 id="link">Pair another browser</h2>
   <ol class="steps-of">
     <li><strong>On a connected device</strong> go to Settings, then Devices. Choose <strong>Create a pairing link</strong>.</li>
-    <li><strong>In the new browser</strong> open Io and choose <strong>Already have Io? Pair this browser</strong>. If it's connected elsewhere, go to Settings, then This browser. Paste the link, select Open and confirm the workspace. Choose <strong>Copy enrollment note</strong>.</li>
+    <li><strong>In the new browser</strong> open {{client}} and choose <strong>Already have Io? Pair this browser</strong>. If it's connected elsewhere, go to Settings, then This browser. Paste the link, select Open and confirm the workspace. Choose <strong>Copy enrollment note</strong>.</li>
     <li><strong>Back on the connected device</strong> paste the private note under Add a device. Select Review. Approve only if the safety codes on both browsers match.</li>
   </ol>
   <p>Keep the link and note between your devices. If you just <a href="{{root}}recover/#how">recovered your name</a>, return the first note to the waiting terminal.</p>
@@ -31,26 +31,37 @@ description: Why Io runs in an extension, how to verify the download and how to 
   <p>Cora has her own browser on her virtual computer. If she needs yours, Io shows you what she wants to do. You can decline, lend it for one task (up to an hour), or lend it for an hour.</p>
   <p>While you lend it, Cora can use open tabs and sites where you're signed in. Page addresses, text and screenshots can reach your computer and <a href="{{root}}privacy/#your-browser-when-you-lend-it-to-cora">the model you chose</a>.</p>
   <p>Firefox asks for access to sites when you first lend your browser. Chrome asks for broad permissions when you install Io, including access to the debugger and site data. You still decide when to lend your browser.</p>
-  <p>Use <strong>Take over</strong> to take one tab back. Choose <strong>Stop access</strong> to end the whole session, or press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd>.</p>
+  <p>Use <strong>Take over</strong> to take one tab back. Choose <strong>Stop access</strong> to end the whole session{{#stable}}, or press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd>{{/stable}}.</p>
 
-  <h2 id="changes">Update Io</h2>
-  <p>Update the browser extension and your Io installation together. Keep the same browser profile and leave the extension installed to preserve your keys.</p>
+  <h2 id="changes">Update {{client}}</h2>
+{{#stable}}  <p>Update the browser extension and your Io installation together. Keep the same browser profile and leave the extension installed to preserve your keys.</p>
   <p><strong>Firefox</strong> · Load the latest ZIP using the <a href="#firefox">Firefox instructions</a>. If asked, <a href="#link">pair it again</a>, then remove the previous device in Settings.</p>
   <p><strong>Chrome</strong> · Replace the files in the original folder and press Reload for Io at <code>chrome://extensions</code>. If the toolbar stays on the loading screen, restart Chrome.</p>
 
-  <h2 id="checksums">Check your download</h2>
+{{/stable}}{{#next}}  <p><strong>Io Next {{buildVersion}}</strong> adds Model Studio to Io {{version}}. We withdrew previews 0.4.0.7, 0.4.0.8 and 0.4.0.9. Their other changes, including computer approval for new browsers, have been removed. To add another browser, <a href="#link">pair it from a connected device</a>.</p>
+  <p><a href="#download">Download the latest ZIP</a> and keep the same browser profile. Leave Io Next installed to preserve your keys.</p>
+  <p><strong>Firefox</strong> · Keep Firefox open. Replace the original ZIP in the same location with the same filename. At <code>about:debugging#/runtime/this-firefox</code>, choose <strong>Reload</strong> beside Io Next.</p>
+  <p><strong>Chrome</strong> · Unzip into the original Io Next folder, replacing its contents. At <code>chrome://extensions</code>, click <strong>Reload</strong> on the existing Io Next card.</p>
+
+  <h2 id="computer">Update the computer running Io</h2>
+  <p>Model Studio needs both the <a href="#changes">new extension</a> and this computer update. Wait for tasks to finish, then run this command as the user who installed Io. It verifies the download and restarts Io in place.</p>
+  <pre class="line" data-line>{{updateLine}}</pre>
+  <p>After both updates, open <strong>Settings → Cora → Model Studio</strong> to add providers and build a team.</p>
+
+{{/next}}  <h2 id="checksums">Check your download</h2>
   {{> sums}}
-  <p>A site that can change the ZIP can also change the checksum displayed here. You can <a href="https://github.com/coralinelabs/io-mono/tree/v{{version}}/app">inspect the client code</a> and <a href="{{root}}open-source/#build">build the extension from source</a> to compare the files yourself.</p>
+  <p>A site that can change the ZIP can also change the checksum displayed here.{{#stable}} You can <a href="https://github.com/coralinelabs/io-mono/tree/v{{version}}/app">inspect the client code</a> and <a href="{{root}}open-source/#build">build the extension from source</a> to compare the files yourself.{{/stable}}</p>
 </article>
 <nav class="toc" aria-label="On this page">
 <p>On this page</p>
 <ul>
-  <li><a href="#download">Install Io</a></li>
+  <li><a href="#download">Install {{client}}</a></li>
   <li><a href="#start">First workspace</a></li>
   <li><a href="#link">Pair a browser</a></li>
   <li><a href="#lend">Browser access</a></li>
   <li><a href="#changes">Updates</a></li>
-  <li><a href="#checksums">Checksums</a></li>
+{{#next}}  <li><a href="#computer">Computer update</a></li>
+{{/next}}  <li><a href="#checksums">Checksums</a></li>
 </ul>
 </nav>
 </div>

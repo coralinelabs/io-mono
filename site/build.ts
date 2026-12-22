@@ -4,11 +4,12 @@
 // page writes one) is the deployment's, read from its file (deploy/deployment.ts) and put in where a page says
 // {{domain}}. Plain pages: each one is a fragment in io/pages or org/pages, wrapped here in its site's frame. Every
 // link inside a site is relative, so the same build serves at a draft path and at the root.
-//   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--draft] [--legal-drafts] [--app URL] [--io URL]
+//   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
 //       [--org URL] [--deployment FILE]
 //   --extension  where the extension's two packages are (io-chrome.zip, io-firefox.zip: app/build.ts --extension, and
 //            with --firefox, built for the same deployment; deploy/site-cf/build.sh makes them): until the extension
 //            is in the browsers' stores, they are served beside the page that says how to add them by hand
+//   --next   isolate the preview's site, downloads, installer and /open/ launcher. Workspace addresses stay on the same relay.
 //   --draft  the pages ask not to be indexed, and the legal pages say they are drafts
 //   --legal-drafts  only the second of those: the pages are public, the legal ones still say they are drafts
 //   --app    Io's own address, which the extension answers (default /app/): its page there is for a browser without it
@@ -16,29 +17,33 @@
 //   --org    the lab's site, as Io's homepage links to it (default ../org/)
 //   --deployment  another deployment's file than the one this repository carries
 import { homepageFile, mapCredit, type Place, places } from "./places.ts";
-import { VERSION } from "../app/ext/manifest.ts";
+import { NEXT_VERSION, VERSION } from "../app/ext/manifest.ts";
 import { deployment } from "../deploy/deployment.ts";
 import { installLine } from "../src/core/setup.ts";
 
-const here = new URL(".", import.meta.url).pathname, out = `${here}dist`;
+const here = new URL(".", import.meta.url).pathname;
+const next = Deno.args.includes("--next");
+const out = next ? new URL("../deploy/next-cf/dist", import.meta.url).pathname : `${here}dist`;
 const flag = (name: string, otherwise: string) => {
   const at = Deno.args.indexOf(`--${name}`);
   return at >= 0 && Deno.args[at + 1] ? Deno.args[at + 1] : otherwise;
 };
-const draft = Deno.args.includes("--draft"), legalDrafts = draft || Deno.args.includes("--legal-drafts");
-const APP = flag("app", "/app/");
+const draft = next || Deno.args.includes("--draft"), legalDrafts = draft || Deno.args.includes("--legal-drafts");
+const APP = flag("app", next ? "/open/" : "/app/");
 /** The service's domain: what a name's address ends in, where a page writes one. */
-const DOMAIN = (await deployment(flag("deployment", "") || undefined)).domain;
+const operator = await deployment(flag("deployment", "") || undefined);
+const DOMAIN = operator.domain, SITE = next ? `next.${DOMAIN}` : DOMAIN;
+const CLIENT = next ? "Io Next" : "Io";
 
 /**
  * The installer these pages vouch for, as the app does (app/build.ts): the SHA-256 of install.sh as it is now, which
  * the page for recovering a name writes into the line it gives ({{installer}}). The installer is built first
  * (deploy/relay-cf/build-package.sh).
  */
-const INSTALLER = await Deno.readFile(`${here}../deploy/relay-cf/install.sh`).then(
+const INSTALLER = await Deno.readFile(`${here}../deploy/${next ? "next-cf/.host" : "relay-cf"}/install.sh`).then(
   async (f) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", f))].map((b) => b.toString(16).padStart(2, "0")).join(""),
   () => {
-    throw new Error("the installer is not built, and the page for recovering a name names it: sh deploy/relay-cf/build-package.sh");
+    throw new Error("the installer is not built, and the page for recovering a name names it: sh deploy/relay-cf/build-package.sh" + (next ? " --next" : ""));
   },
 );
 
@@ -57,8 +62,10 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 // The recovery page uses the same installer and command as the extension.
 const RELAY_HERE = `https://${DOMAIN}/relay`, A_NAME = "@NAME@";
+const DOWNLOAD = next ? `https://${SITE}/host` : RELAY_HERE;
 const LINES = {
-  recoverLine: esc(installLine(RELAY_HERE, INSTALLER, `IO_RECOVER=${A_NAME} IO_RELAY=${RELAY_HERE}`)).replace(A_NAME, "<b data-name>you</b>"),
+  updateLine: esc(installLine(DOWNLOAD, INSTALLER)),
+  recoverLine: esc(installLine(DOWNLOAD, INSTALLER, `IO_RECOVER=${A_NAME} IO_RELAY=${RELAY_HERE}`)).replace(A_NAME, "<b data-name>you</b>"),
 };
 
 /** A short mark of a file's content, so a changed stylesheet or script is fetched again. */
@@ -83,7 +90,7 @@ async function page(dir: string, file: string): Promise<Page> {
   const meta = new Map(head[1].replaceAll("{{domain}}", DOMAIN).split("\n").map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]));
   return {
     name: file.replace(/\.html$/, ""),
-    title: meta.get("title") ?? "",
+    title: (meta.get("title") ?? "").replaceAll("{{client}}", CLIENT),
     description: meta.get("description") ?? "",
     flags: new Set((meta.get("flags") ?? "").split(/\s+/).filter(Boolean)),
     body: text.slice(head[0].length),
@@ -94,6 +101,8 @@ async function page(dir: string, file: string): Promise<Page> {
 async function fill(dir: string, text: string, vars: Record<string, string>): Promise<string> {
   let outText = text;
   for (const m of text.matchAll(/\{\{> ([\w-]+)\}\}/g)) outText = outText.replace(m[0], await read(`${dir}/partials/${m[1]}.html`));
+  // Select the channel's install instructions before substituting values. Blocks never nest.
+  outText = outText.replace(/\{\{#(next|stable)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, channel, copy) => (channel === "next") === next ? copy : "");
   return outText.replace(/\{\{(\w+)\}\}/g, (all, k) => vars[k] ?? all);
 }
 
@@ -113,7 +122,7 @@ const ICON = (fill: string) =>
 // One stable link preview for all daily views. Link fetchers read the initial HTML.
 function preview(p: Page, image: string): string {
   const alt = "Io. An agent of your own. Mont-Saint-Michel reflected in the bay at dusk.";
-  const url = `https://${DOMAIN}/`;
+  const url = `https://${SITE}/`;
   return `
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="coralinelabs">
@@ -149,7 +158,7 @@ ${draft || p.flags.has("noindex") ? '<meta name="robots" content="noindex">\n' :
 
 // ---- Io's homepage, and what stands behind it ----
 async function io(): Promise<void> {
-  const dir = "io", dest = `${out}/home`, org = flag("org", "../org/");
+  const dir = "io", dest = `${out}/home`, org = flag("org", next && operator.org ? `https://${operator.org}/` : "../org/");
   const css = await stamp("io/site.css"), js = await stamp("io/site.js");
   // The site uses smaller posters than the extension. Stamp all cached art
   // with its own content hash, including inside the generated stylesheet.
@@ -219,7 +228,9 @@ async function io(): Promise<void> {
     const p = await page(dir, file), home = p.name === "index", lost = p.name === "404", root = lost ? "/" : home ? "./" : "../";
     // the lab's site, from a page one folder down, when it is given as a path beside this one
     const orgHref = /^(https?:)?\/\//.test(org) || org.startsWith("/") ? org : `${root}${org}`;
-    const vars = { root, downloadRoot: p.name === "extension" ? "" : root + "extension/", mark: MARK, version: VERSION, app: APP, org: orgHref, domain: DOMAIN, installer: INSTALLER, ...LINES, ...SUMS, draft: legalDrafts ? '<p class="draft">Draft, not yet in force.</p>' : "" };
+    const vars = { root, downloadRoot: p.name === "extension" ? "" : root + "extension/", mark: MARK, version: VERSION,
+      client: CLIENT, buildVersion: next ? NEXT_VERSION : VERSION, zipPrefix: next ? "io-next" : "io",
+      app: APP, org: orgHref, domain: DOMAIN, installer: INSTALLER, ...LINES, ...SUMS, draft: legalDrafts ? '<p class="draft">Draft, not yet in force.</p>' : "" };
     const landscape = place && place.slug !== "crossing" ? place : undefined;
     const view: Record<string, string> = place ? {
       view: place.slug, viewName: landscape?.name ?? "The Crossing",
@@ -237,7 +248,7 @@ ${home ? "" : '<div class="backdrop" aria-hidden="true"><div class="sky"></div><
 <div class="page">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top wrap">
-  <a class="brand" href="${root}" aria-label="Io, home">${MARK}<span>Io</span></a>
+  <a class="brand" href="${root}" aria-label="${CLIENT}, home">${MARK}<span>${CLIENT}</span></a>
   <nav class="top-nav" aria-label="Main">
     <a href="${root}open-source/"${p.name === "open-source" ? ' aria-current="page"' : ""}>Open Source</a>
     <a href="${root}cyber/"${p.name === "cyber" ? ' aria-current="page"' : ""}>Cyber</a>
@@ -252,7 +263,7 @@ ${await fill(dir, p.body, { ...vars, ...view })}
     <a href="${root}privacy/">Privacy</a>
     <a href="${root}terms/">Terms</a>
     <a href="${root}recover/">Recover a name</a>
-    ${home ? "" : `<a href="${root}download/">Download Io</a>`}${home ? `\n    <button type="button" popovertarget="film-credits">${landscape ? "Scene" : "Film"} credits</button>` : ""}
+    ${home ? "" : `<a href="${root}download/">Download ${CLIENT}</a>`}${home ? `\n    <button type="button" popovertarget="film-credits">${landscape ? "Scene" : "Film"} credits</button>` : ""}
   </nav>
 </footer>
 </div>
@@ -328,5 +339,5 @@ ${await fill(dir, p.body, { io: ioHref, app: APP, mark: MARK, domain: DOMAIN })}
 
 await Deno.remove(out, { recursive: true }).catch(() => {});
 await io();
-await org();
-console.log(`site/dist: home (${DOMAIN}) and org${draft ? ", as drafts" : ""}`);
+if (!next) await org();
+console.log(next ? `deploy/next-cf/dist: preview (${SITE})` : `site/dist: home (${DOMAIN}) and org${draft ? ", as drafts" : ""}`);

@@ -7,6 +7,8 @@ import { ICON } from "./icons.ts";
 import { html, S } from "./page.ts";
 import { onPress, type Press } from "./press.ts";
 import type { ModelPress } from "./session.ts";
+import { StudioPicker } from "./studio_picker.ts";
+import type { ModelStudioState, StudioRPC } from "./studio_types.ts";
 import { esc, hostOf } from "./text.ts";
 
 export interface Command {
@@ -199,6 +201,11 @@ export class CommandMenu {
 
 export interface ModelPickerActions {
   connected(): boolean;
+  studio?(): Promise<ModelStudioState | undefined>;
+  currentGraph?(): ModelStudioState | undefined;
+  activateGraph?: StudioRPC["activateGraph"];
+  saveGraph?: StudioRPC["saveGraph"];
+  switchedGraph?(state: ModelStudioState): void;
   current(): ModelSaid | undefined;
   secrets(): Promise<{ model?: ModelSaid }>;
   lookModel(q: { url: string; name?: string }): Promise<ModelAnswer>;
@@ -210,9 +217,8 @@ export interface ModelPickerActions {
 }
 
 /**
- * Inline `/model` switcher above the composer: shows the models offered by the current endpoint (plus trial and a link
- * to Settings for another server/key), filtered live as one types. Every switch is wired through `onPress` so the
- * device only signs on an explicit, rested press.
+ * The composer and /model share a picker. Hosts with Model Studio offer saved graphs and quick changes
+ * to the lead model. Older hosts retain their endpoint picker. Each switch needs a rested press.
  */
 export class ModelPicker {
   readonly el: HTMLElement;
@@ -227,6 +233,8 @@ export class ModelPicker {
   #seq = 0;
   #toolbar = false;
   #focusAfterLoad = false;
+  #studio?: StudioPicker;
+  #visit = 0;
 
   constructor(input: HTMLTextAreaElement, place: HTMLElement, act: ModelPickerActions) {
     this.#input = input;
@@ -242,14 +250,24 @@ export class ModelPicker {
     const toggle = document.getElementById("choose-model")!;
     const outside = (target: Node) => !this.el.contains(target) && target !== this.#input && !toggle.contains(target);
     document.addEventListener("keydown", (e) => {
-      if (this.el.hidden || e.isComposing || outside(e.target as Node)) return;
+      if (this.el.hidden || e.isComposing || e.keyCode === 229 || outside(e.target as Node)) return;
+      // A filter is inside the composer form. Enter only moves to a result. The actual switch
+      // still requires a separate, rested press, and never submits the background draft.
+      if (e.key === "Enter" && (e.target === this.el.querySelector(".mp-find input") || (e.repeat && this.el.contains(e.target as Node)))) {
+        e.preventDefault();
+        if (!e.repeat) this.el.querySelector<HTMLElement>(".mp-i:not(:disabled,[hidden]), [data-mp-trial]:not(:disabled,[hidden])")?.focus();
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
         this.close();
         this.#input.focus();
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        const items = [...this.el.querySelectorAll<HTMLElement>(".mp-i:not([disabled]), .mp-act:not([disabled])")];
+        const filter = this.el.querySelector(".mp-find input");
+        const items = [...this.el.querySelectorAll<HTMLElement>(filter
+          ? ".mp-i:not(:disabled,[hidden]), [data-mp-trial]:not(:disabled,[hidden])"
+          : ".mp-i:not(:disabled,[hidden]), .mp-act:not(:disabled,[hidden])")];
         if (!items.length) return;
         e.preventDefault();
         const at = items.indexOf(document.activeElement as HTMLElement);
@@ -271,6 +289,7 @@ export class ModelPicker {
         this.#toolbar = false;
         this.#filter = m[1].trim();
         if (this.el.hidden) void this.open(this.#filter);
+        else if (this.#studio) this.#studio.filter(this.#filter);
         else this.#draw();
       } else this.close();
     });
@@ -285,7 +304,7 @@ export class ModelPicker {
     if (this.el.hidden || this.#toolbar || this.#filter !== filter) return false;
     this.#focusAfterLoad = this.#loading;
     if (!this.#loading) {
-      const result = this.el.querySelector<HTMLElement>(".mp-i:not([disabled]), [data-mp-trial]:not([disabled])");
+      const result = this.el.querySelector<HTMLElement>(".mp-i:not(:disabled,[hidden]), [data-mp-trial]:not(:disabled,[hidden])");
       result?.focus();
     }
     return true;
@@ -293,6 +312,8 @@ export class ModelPicker {
 
   close(): void {
     if (this.el.hidden) return;
+    this.#studio?.dispose();
+    this.#studio = undefined;
     this.el.hidden = true;
     this.#focusAfterLoad = false;
     document.getElementById("choose-model")?.setAttribute("aria-expanded", "false");
@@ -302,12 +323,15 @@ export class ModelPicker {
 
   reset(): void {
     this.close();
+    this.#visit++;
     this.#seq++;
     this.#cache = this.#model = undefined;
     this.el.replaceChildren();
   }
 
   async open(filter = "", toolbar = false): Promise<void> {
+    this.#studio?.dispose();
+    this.#studio = undefined;
     this.#toolbar = toolbar;
     document.getElementById("choose-model")?.setAttribute("aria-expanded", "true");
     this.#filter = filter.trim();
@@ -321,6 +345,24 @@ export class ModelPicker {
       return;
     }
     this.#loading = true;
+    if (this.#act.studio && this.#act.activateGraph && this.#act.saveGraph) {
+      this.el.replaceChildren();
+      const visit = this.#visit;
+      const picker = this.#studio = new StudioPicker(this.el, this.#input, this.#act, toolbar, () => this.close(), (next) => {
+        // Dismissing the picker doesn't cancel an explicit switch. Leaving this workspace does invalidate its reply.
+        if (visit === this.#visit) this.#act.switchedGraph?.(next);
+      });
+      const supported = await picker.load(this.#filter);
+      if (seq !== this.#seq || this.el.hidden) return;
+      if (supported) {
+        this.#loading = false;
+        if (this.#focusAfterLoad && document.activeElement === this.#input) this.focusMatch(this.#filter);
+        this.#focusAfterLoad = false;
+        return;
+      }
+      picker.dispose();
+      this.#studio = undefined;
+    }
     this.#draw();
     try {
       const s = await this.#act.secrets();

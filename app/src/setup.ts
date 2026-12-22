@@ -30,7 +30,8 @@ import {
 import { hash2, SIZE } from "../../src/core/suite.ts";
 import type { Address } from "./link.ts";
 import * as store from "./store.ts";
-import { addressOf, DOMAIN, RELAY } from "./target.ts";
+import { NEXT_CLIENT } from "./client_name.ts";
+import { addressOf, DOMAIN, GUIDE_DOMAIN, RELAY } from "./target.ts";
 
 export { RELAY };
 
@@ -44,7 +45,8 @@ export const INSTALLER_SHA256 = typeof __INSTALLER_SHA256__ === "string" ? __INS
 
 function installLine(relay: string, run = ""): string {
   const sha = INSTALLER_SHA256;
-  return `d=$(mktemp -d) && c=$(curl -sSL -o "$d/install.sh" -w '%{http_code}' ${relay}/install/${sha}.sh) && ` +
+  const download = NEXT_CLIENT ? `https://${GUIDE_DOMAIN}/host` : relay;
+  return `d=$(mktemp -d) && c=$(curl -sSL -o "$d/install.sh" -w '%{http_code}' ${download}/install/${sha}.sh) && ` +
     `{ [ "$c" = 200 ] || { tr -cd '\\11\\12\\40-\\176' < "$d/install.sh"; false; }; } && ` +
     `echo "${sha}  $d/install.sh" | sha256sum -c - && ${run ? `${run} ` : ""}sh "$d/install.sh"`;
 }
@@ -256,7 +258,7 @@ export const recoverCommand = (name: string, relay: string): string => installLi
  * computer and nothing else of Io at hand.
  */
 export function recoveryNote(p: SetupView, day = new Date()): string {
-  const page = DOMAIN ? `https://${DOMAIN}/recover/` : "";
+  const page = DOMAIN ? `https://${GUIDE_DOMAIN}/recover/` : "";
   return `Recovery key for ${addressOf(p.name)}
 
 ${p.recovery.code}
@@ -273,7 +275,7 @@ Recover your Io address
 
 2. When the installer asks for the recovery code, enter the key at the top of this file. It stays hidden as you type.
 
-3. Copy the pairing link from the terminal. If you closed it, run ~/.io/bin/io pair on the new computer.${DOMAIN ? ` If you need the Io extension, install it from https://${DOMAIN}/extension/` : ""}
+3. Copy the pairing link from the terminal. If you closed it, run ~/.io/bin/io pair on the new computer.${DOMAIN ? ` If you need the Io extension, install it from https://${GUIDE_DOMAIN}/extension/` : ""}
 
 4. Open Io using its extension button. Choose “Already have Io? Pair this browser” or, if already connected, open Settings and select This browser. Paste the pairing link and confirm.
 

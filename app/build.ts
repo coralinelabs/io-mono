@@ -11,7 +11,9 @@
 // styles and fonts as the extension's own page (app.html), its manifest, the background, the opener, the page script
 // of browser use, the menu and the side panel, and the icons (app/ext). For Firefox (--firefox), into
 // app/dist-ext-firefox: the same files, with Firefox's manifest (app/ext/manifest.ts says what differs). The package's
-// bytes depend on the source alone: built again, anywhere, it has the same SHA-256, which the build prints. For tests,
+// bytes depend on the source alone: built again, anywhere, it has the same SHA-256, which the build prints.
+//   --next               Io Next, into dist-ext-next or dist-ext-next-firefox. Same service, separate web opener.
+// For tests,
 // a build that says in its name that it is one:
 //   --relay <address>    the relay whose names service the app asks, in place of the deployment's
 //   --address <origin>   an origin on this computer (http://127.0.0.1:<port>) that stands for the app's web address:
@@ -20,6 +22,7 @@ import { NAME } from "../src/core/setup.ts";
 import type { Site } from "./ext/address.ts";
 import { manifest } from "./ext/manifest.ts";
 import { zip } from "./ext/zip.ts";
+import { clientName } from "./src/client_name.ts";
 import { mapCredit, places as scenes } from "../site/places.ts";
 import { wallpapers } from "./src/places.ts";
 
@@ -30,10 +33,13 @@ const flag = (name: string): string | undefined => {
   if (at >= 0 && (Deno.args[at + 1] === undefined || Deno.args[at + 1].startsWith("--"))) throw new Error(`--${name} takes a value`);
   return at < 0 ? undefined : Deno.args[at + 1];
 };
-const extension = Deno.args.includes("--extension"), firefox = Deno.args.includes("--firefox");
+const extension = Deno.args.includes("--extension"), firefox = Deno.args.includes("--firefox"), next = Deno.args.includes("--next");
+const client = clientName(next);
 const given = flag("out")?.replace(/\/$/, "");
-const out = given === undefined ? `${here}${extension ? (firefox ? "dist-ext-firefox" : "dist-ext") : "dist"}` : given.startsWith("/") ? given : `${Deno.cwd()}/${given}`;
+const folder = extension ? `dist-ext${next ? "-next" : ""}${firefox ? "-firefox" : ""}` : "dist";
+const out = given === undefined ? `${here}${folder}` : given.startsWith("/") ? given : `${Deno.cwd()}/${given}`;
 const relay = flag("relay")?.replace(/\/$/, ""), address = flag("address");
+if (next && (!extension || relay !== undefined || address !== undefined)) throw new Error("--next requires --extension without --relay or --address");
 // whose service this build is for
 const named = flag("deployment");
 const deploymentPath = named ?? new URL("../deploy/deployment.json", import.meta.url);
@@ -79,7 +85,7 @@ await Deno.mkdir(`${out}/fonts`, { recursive: true });
 await bundle(`${here}src/main.ts`, `${out}/app.js`);
 // The installer this build vouches for: the hash of install.sh as it is now goes into the app, and the command the
 // app hands out checks the installer against it before running it (app/src/setup.ts).
-const installer = await Deno.readFile(`${here}../deploy/relay-cf/install.sh`);
+const installer = await Deno.readFile(`${here}../deploy/${next ? "next-cf/.host" : "relay-cf"}/install.sh`);
 const sha = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", installer)), (b) => b.toString(16).padStart(2, "0")).join("");
 await Deno.mkdir(`${out}/places`);
 for (const sky of ["dusk.webp", "morning.webp"]) await Deno.copyFile(`${here}${sky}`, `${out}/${sky}`);
@@ -101,16 +107,17 @@ for (const scene of scenes) {
 }
 await Deno.writeTextFile(`${out}/places/credits.html`, `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Scene credits | Io</title>
+<title>Scene credits | ${client}</title>
 <link rel="stylesheet" href="../app.css">
 <body class="scene-notes"><main><h1>Scene credits</h1>${credits.join("\n")}</main></body></html>`);
 await Deno.copyFile(`${here}app.css`, `${out}/app.css`);
 for await (const f of Deno.readDir(`${here}fonts`)) await Deno.copyFile(`${here}fonts/${f.name}`, `${out}/fonts/${f.name}`);
 const size = async () => Math.round((await Deno.stat(`${out}/app.js`)).size / 1024);
 
+const appPage = (await Deno.readTextFile(`${here}index.html`)).replace("<title>Io</title>", `<title>${client}</title>`);
 if (!extension) {
   await before(`${out}/app.js`, { __INSTALLER_SHA256__: sha, __IO_SITE__: { domain: service.domain } });
-  await Deno.copyFile(`${here}index.html`, `${out}/index.html`);
+  await Deno.writeTextFile(`${out}/index.html`, appPage);
   // (the page names its own icon for its tab: the extension has it among its icons, the served page is given it there too)
   await Deno.mkdir(`${out}/icons`);
   await Deno.copyFile(`${here}ext/icons/32.png`, `${out}/icons/32.png`);
@@ -118,9 +125,9 @@ if (!extension) {
 } else {
   const test = relay !== undefined || address !== undefined;
   // the app's page: the same markup (its own policy in it), as the extension's own file, and told which build it is
-  const told = { __INSTALLER_SHA256__: sha, __IO_SITE__: { domain: service.domain }, __IO_EXTENSION__: { relay: relay ?? service.relay } };
+  const told = { ...(next ? { __IO_NEXT__: true } : {}), __INSTALLER_SHA256__: sha, __IO_SITE__: { domain: service.domain }, __IO_EXTENSION__: { relay: relay ?? service.relay } };
   await before(`${out}/app.js`, told);
-  await Deno.copyFile(`${here}index.html`, `${out}/app.html`);
+  await Deno.writeTextFile(`${out}/app.html`, appPage);
   // the page script of browser use (app/ext/page.ts), one script for both browsers: Firefox runs the file, and
   // Chromium's background is given its text (the debugger puts it into the agent's tabs), so that nothing is fetched
   await bundle(`${here}ext/page.ts`, `${out}/page.js`);
@@ -136,11 +143,12 @@ if (!extension) {
   // the menu under the toolbar button and the side panel: one script and one markup, two pages
   await bundle(`${here}src/side.ts`, `${out}/side.js`);
   await before(`${out}/side.js`, told);
-  for (const page of ["menu", "panel"]) await Deno.copyFile(`${here}ext/side.html`, `${out}/${page}.html`);
+  const sidePage = (await Deno.readTextFile(`${here}ext/side.html`)).replaceAll("{{client}}", client);
+  for (const page of ["menu", "panel"]) await Deno.writeTextFile(`${out}/${page}.html`, sidePage);
   // the background and the opener, each one script, told the service's domain, how a name is spelled and (a build
   // for tests) the one origin that stands for the address; the background, which holds the session, what the page is
   // told, and the page script's text
-  const site: Site = { home: service.domain, name: NAME.source, ...(address === undefined ? {} : { origin: address }) };
+  const site: Site = { home: service.domain, name: NAME.source, ...(next ? { next } : {}), ...(address === undefined ? {} : { origin: address }) };
   for (const part of ["background", "opener"]) {
     await bundle(`${here}ext/${part}.ts`, `${out}/${part}.js`);
     await before(`${out}/${part}.js`, { __IO_OPENER__: site, ...(part === "background" ? { ...told, __IO_PAGE__: await Deno.readTextFile(`${out}/page.js`) } : {}) });
@@ -148,7 +156,7 @@ if (!extension) {
   for (const script of ["app", "background", "opener", "side"]) await placeless(`${out}/${script}.js`);
   await Deno.mkdir(`${out}/icons`);
   for (const n of [16, 32, 48, 128]) await Deno.copyFile(`${here}ext/icons/${n}.png`, `${out}/icons/${n}.png`);
-  await Deno.writeTextFile(`${out}/manifest.json`, JSON.stringify(manifest({ home: service.domain, gecko: service.gecko, address, test, firefox }), null, 2) + "\n");
+  await Deno.writeTextFile(`${out}/manifest.json`, JSON.stringify(manifest({ home: service.domain, gecko: service.gecko, address, test, firefox, next }), null, 2) + "\n");
   // Include the complete notices even when bundling strips source comments.
   await Deno.copyFile(`${repo}LICENSE`, `${out}/LICENSE`);
   await Deno.mkdir(`${out}/licenses`);
