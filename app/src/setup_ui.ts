@@ -6,6 +6,42 @@ import { esc } from "./text.ts";
 export type Method = "agent" | "terminal";
 type Journey = "install" | "connect";
 
+// The only hint that survives a refresh is which tab was selected. Neither
+// copying nor consent can be inferred from storage, even on the same device.
+const METHOD = "io-app.setup-method";
+export function preferredMethod(): Method {
+  try {
+    return sessionStorage.getItem(METHOD) === "terminal" ? "terminal" : "agent";
+  } catch {
+    return "agent";
+  }
+}
+
+export function rememberMethod(method?: Method): void {
+  try {
+    if (method) sessionStorage.setItem(METHOD, method);
+    else sessionStorage.removeItem(METHOD);
+  } catch { /* setup works with tab storage disabled */ }
+}
+
+/** Manual copy is a useful cue only for a full selection of this one item.
+ * Let the browser finish copying before hiding a fallback or moving focus. */
+export function onFullCopy(node: HTMLElement, copied: () => void): void {
+  node.addEventListener("copy", (event) => {
+    if (!event.isTrusted) return;
+    if (node instanceof HTMLTextAreaElement) {
+      if (!node.value || node.selectionStart !== 0 || node.selectionEnd !== node.value.length) return;
+    } else {
+      const selection = document.getSelection();
+      if (!node.textContent || !selection || !node.contains(selection.anchorNode) ||
+        !node.contains(selection.focusNode) || selection.toString() !== node.textContent) return;
+    }
+    setTimeout(() => {
+      if (!event.defaultPrevented && node.isConnected && !node.closest("[hidden]")) copied();
+    }, 0);
+  });
+}
+
 export function brand(at: 0 | 1 | 2 | 3 = 0, journey: Journey = "install"): string {
   const steps = journey === "install"
     ? ["Io address", "Recovery key", "Install Io"]
@@ -32,8 +68,7 @@ export function methodTabs(journey: Journey, selected: Method, panels: Record<Me
   const methods = ["agent", "terminal"] as const;
   const tab = (w: Method) =>
     `<button type="button" role="tab" class="g-way-b" data-way="${w}" id="g-tab-${w}" aria-controls="g-panel-${w}" aria-selected="${selected === w}" tabindex="${selected === w ? 0 : -1}">
-      ${w === "agent" ? ICON.spark + "With an AI agent" : ICON.term + "Terminal"}${
-      w === "terminal" && journey === "install" ? '<span class="g-explain">Run one line and paste the note when it asks.</span>' : ""}
+      ${w === "agent" ? ICON.spark + "With an AI agent" : ICON.term + "Terminal"}
     </button>`;
   return `<div class="g-ways" role="tablist" aria-label="${journey === "install" ? "Installation" : "Connection"} method">${methods.map(tab).join("")}</div>${
     methods.map((w) => `<div class="g-panel" role="tabpanel" id="g-panel-${w}" aria-labelledby="g-tab-${w}" data-for="${w}"${selected === w ? "" : " hidden"}>${panels[w]}</div>`).join("")
@@ -51,6 +86,7 @@ export function bindMethods(g: HTMLElement, changed: (method: Method) => void): 
         t.tabIndex = t === b ? 0 : -1;
       }
       for (const panel of g.querySelectorAll<HTMLElement>("[data-for]")) panel.hidden = panel.dataset.for !== method;
+      rememberMethod(method);
       changed(method);
     });
     b.addEventListener("keydown", (e) => {

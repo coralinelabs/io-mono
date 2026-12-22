@@ -187,8 +187,61 @@
     const name = new URLSearchParams(location.search).get("name") ?? "";
     if (NAME.test(name) && !location.hash.startsWith("#pair=")) {
       for (const b of $$("[data-name]", add)) b.textContent = `${name}.${b.dataset.name}`;
-      void availability(name).then((a) => show(a === "free" ? "claim" : a));
+      // Keep the download in place while checking which instructions to show.
+      add.querySelector("[data-intro]").hidden = true;
+      const pending = add.querySelector("[data-pending]");
+      pending.hidden = false;
+      void availability(name).then((a) => {
+        pending.hidden = true;
+        const route = a === "free" ? "claim" : a;
+        if (route === "claim" || route === "existing") {
+          for (const path of $$("[data-path]", add)) {
+            path.hidden = path.dataset.path !== route;
+            path.querySelector("span").hidden = true;
+          }
+        }
+        show(route);
+      });
+      if (!location.hash && /^\/(?:open|app)\/?$/.test(location.pathname)) continueSetup(add);
     }
+  }
+
+  // Reload the opener in place so the extension gets the address chosen on the homepage.
+  // The toolbar opens a fresh tab without it. No name or token needs to be stored here.
+  function continueSetup(page) {
+    const next = page.querySelector("[data-continue]"), toolbar = page.querySelector("[data-toolbar]");
+    const sync = () => {
+      next.hidden = !!location.hash;
+      toolbar.hidden = !next.hidden;
+    };
+    sync();
+    addEventListener("hashchange", sync);
+    if (history.state === "io:opening") {
+      history.replaceState(null, "");
+      next.querySelector("[data-return]").hidden = true;
+      next.querySelector("[data-retry]").hidden = false;
+    }
+    next.querySelector("button").addEventListener("click", () => {
+      if (location.hash) return;
+      if (history.state === null) history.replaceState("io:opening", "");
+      location.reload();
+    });
+
+    // Firefox runs the opener on installation. Chromium needs a new load. Try once
+    // when the user returns from chrome://extensions, never just on window focus.
+    if (!/Chrome\//.test(navigator.userAgent)) return;
+    const chrome = page.querySelector("#chrome");
+    let awaiting = "";
+    chrome.querySelector(".copy-url").addEventListener("click", () => {
+      if (!location.hash && !document.hidden) awaiting = "leave";
+    });
+    addEventListener("pagehide", () => awaiting = "");
+    document.addEventListener("visibilitychange", () => {
+      if (awaiting === "leave" && document.hidden) awaiting = "return";
+      if (awaiting !== "return" || document.hidden) return;
+      awaiting = "";
+      if (!location.hash && !chrome.hidden) location.reload();
+    });
   }
 
   function selectText(node) {

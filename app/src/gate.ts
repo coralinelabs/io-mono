@@ -2,12 +2,12 @@
 // screen starts enrollment. Terminal recovery is a separate, first-browser path.
 import { b64, random } from "../../src/core/bytes.ts";
 import { pairLink } from "../../src/core/wire.ts";
-import { connectCard, stopCopy, waitingCard } from "./connect.ts";
+import { connectCard, expiredCard, stopCopy, waitingCard } from "./connect.ts";
 import { fingerprintOf } from "../../src/core/keys.ts";
 import { ICON } from "./icons.ts";
 import { NAME } from "../../src/core/setup.ts";
 import { $, html } from "./page.ts";
-import { bindMethods, brand, focusTitle, type Method, methodTabs, workspaceLine } from "./setup_ui.ts";
+import { bindMethods, brand, focusTitle, methodTabs, onFullCopy, preferredMethod, rememberMethod, workspaceLine } from "./setup_ui.ts";
 import { onPress } from "./press.ts";
 import type { SessionLike as Session, Stage } from "./session.ts";
 import { availability, type Availability, existingWorkspace, handoff, recoveryNote } from "./setup.ts";
@@ -81,7 +81,8 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
   g.hidden = !up;
   $("app").classList.toggle("gated", up);
   if (s.at !== "claiming") picked = "";
-  if (s.at === "member" || s.at === "removed" || s.at === "claiming") reconnect = undefined;
+  if (s.at === "member" || s.at === "removed") reconnect = undefined;
+  if (s.at === "member" || s.at === "none" || s.at === "removed") rememberMethod();
   if (!up) return html(g, "");
   g.scrollTop = 0;
   g.setAttribute("role", "main");
@@ -98,7 +99,9 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
     reconnect = s.name;
     return waitingCard(g, session, s);
   }
+  if (s.at === "failed" && s.expired) return expiredCard(g, session, s.expired === "checking");
   if (s.at === "claiming") {
+    reconnect = s.pending.name;
     if (NAME.test(wanted) && wanted !== s.pending.name) picked = wanted;
     return handoffScreen(g, session, s);
   }
@@ -133,10 +136,6 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
         <dl class="g-codes"><dt>Safety code</dt><dd>${esc(s.safety)}</dd><dt>Fingerprint</dt><dd>${esc(s.fp)}</dd></dl>
         ${EXTENSION ? `<p class="g-hint g-own">${esc(OWN_PAGE.code)}</p>` : ""}</details>
       <p class="g-wait" role="status"><span class="pulse"></span><span id="g-join-status">${joinStatus(s.waiting)}</span></p><p class="g-hint" id="g-said" role="status"></p>`
-    : s.at === "failed" && s.expired ? `<h1>Connection request expired</h1><p role="status">${esc(s.why)}</p>
-      <div class="g-actions"><button class="cbtn solid" type="button" id="g-back">Start over</button>${
-        s.expired === "ended" ? '<button class="cbtn" type="button" id="g-again">Check connection</button>' : ""
-      }</div>`
     : s.at === "failed" ? `<h1>Couldn’t connect</h1><p>${esc(s.why)}</p><div class="g-actions"><button class="cbtn solid" type="button" id="g-again">Try again</button><button class="cbtn" type="button" id="g-back">Back</button></div>`
     : s.at === "removed" ? `<h1>Signed out</h1>${
         s.own ? "" : s.cleared ? "<p>This browser’s Io data was cleared, or you signed out in another tab.</p>" : "<p>This browser was removed from your workspace.</p>"
@@ -154,7 +153,7 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
   if (s.at === "joining") {
     const field = $<HTMLTextAreaElement>("g-enrollment");
     field.value = s.note;
-    copyButton("g-copy-enrollment", s.note, () => gateSays(""), () => {
+    copyActions().bind("g-copy-enrollment", s.note, () => gateSays(""), () => {
       field.closest("details")!.open = true;
       field.focus();
       field.select();
@@ -188,42 +187,65 @@ function wirePaste(g: HTMLElement, session: Session): void {
   });
 }
 
-/** Keep the label in place during feedback. A slow clipboard reply belongs only to its own screen. */
-function copyButton(id: string, value: string, copied: () => void, blocked: () => void) {
-  const button = $<HTMLButtonElement>(id), label = button.innerHTML;
-  const visible = () => button.isConnected && !button.closest("[hidden]");
-  let timer = 0;
-  button.setAttribute("aria-live", "polite");
-  button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-    } catch {
-      if (visible()) blocked();
-      return;
-    }
-    if (!visible()) return;
-    clearTimeout(timer);
-    button.textContent = "Copied";
-    timer = setTimeout(() => html(button, label), 1600);
-    copied();
-  });
+/** A setup card has a single clipboard. Never let the command and the note race
+ * to overwrite it, or acknowledge an old write after a change of method. */
+function copyActions() {
+  const buttons: HTMLButtonElement[] = [];
+  let writing = false, restore = () => {};
+  function bind(id: string, value: string, copied: () => void, blocked: () => void, feedback = "Copied") {
+    const button = $<HTMLButtonElement>(id), label = button.innerHTML;
+    buttons.push(button);
+    button.setAttribute("aria-live", "polite");
+    button.addEventListener("click", async () => {
+      if (writing) return;
+      restore();
+      let current = true, timer = 0;
+      restore = () => {
+        current = false;
+        clearTimeout(timer);
+        html(button, label);
+      };
+      writing = true;
+      for (const b of buttons) b.setAttribute("aria-disabled", "true");
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(value);
+        ok = true;
+      } catch { /* offer a manual copy */ }
+      writing = false;
+      for (const b of buttons) b.removeAttribute("aria-disabled");
+      if (!current || !button.isConnected || button.closest("[hidden],[inert]")) return;
+      if (!ok) return blocked();
+      html(button, ICON.check + feedback);
+      timer = setTimeout(restore, 1600);
+      copied();
+    });
+  }
+  return { bind, reset: () => restore() };
 }
 
 /** What the name's field says at rest, and of an emptied field. */
-const RESTING = "Use the name or paste the full address.";
+const RESTING = "Use 3–32 letters, numbers or hyphens. Start with a letter.";
 
 function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: string): void {
   const brought = NAME.test(wanted);
   html(g, `<div class="g-card">${brand(1)}<h1>Your Io address</h1>
-    <p id="g-intro">Enter your workspace address or choose a new one.</p>
-    <form class="g-claim" id="g-claim"><label class="g-name"><input class="s-in" id="g-name" aria-label="Io address" aria-describedby="g-domain g-hint" placeholder="you"
-      autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><span id="g-domain">${esc(DOMAIN && `.${DOMAIN}`)}</span></label>
+    <p id="g-intro">Choose a new name or paste your workspace address.</p>
+    <form class="g-claim" id="g-claim"><label class="g-name"><span class="g-stem"><span id="g-width" aria-hidden="true"></span><input class="s-in" id="g-name" aria-label="Io address" aria-describedby="g-domain g-hint" placeholder="you"
+      autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></span><span id="g-domain">${esc(DOMAIN && `.${DOMAIN}`)}</span></label>
       <p class="g-hint" id="g-hint" role="status">${RESTING}</p>
       <button class="cbtn solid lg" type="submit" id="g-go" disabled>Continue</button></form>
     <div class="g-routes">
       <button class="s-link" id="g-recover" type="button">Recover a workspace</button>
     </div></div>`);
   const input = $<HTMLInputElement>("g-name"), hint = $("g-hint"), go = $<HTMLButtonElement>("g-go");
+  // The name and its suffix read as one address. Never append a second
+  // domain to an incomplete URL or make a foreign address look local.
+  const sizeField = () => {
+    $("g-width").textContent = input.value.slice(0, 64) || input.placeholder;
+    $("g-domain").hidden = /[^a-z0-9-]/.test(input.value);
+  };
+  sizeField();
   let asked = 0, timer = 0, submitted = false;
   const form = $<HTMLFormElement>("g-claim"), routes = g.querySelector<HTMLElement>(".g-routes")!;
   const resting = hint.textContent!;
@@ -238,7 +260,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
   };
   const words: Record<Exclude<Availability, "bad">, string> = {
     free: "Available for a new workspace.",
-    taken: "You’ll approve access on the computer running Io.",
+    taken: "You’ll approve this browser on the computer running Io.",
     busy: "Someone is setting up that address.",
     reserved: "That address isn't available.",
     unknown: "Couldn’t check the address. Try again.",
@@ -272,6 +294,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
       input.value = name;
       input.setSelectionRange(cursor, cursor);
     }
+    sizeField();
     go.textContent = "Continue";
     go.disabled = true;
     if (!name) return say(resting);
@@ -348,6 +371,8 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
   else input.focus();
   if (brought) {
     input.value = wanted;
+    sizeField();
+    input.select();
     if (claimError) {
       action = "retry";
       go.disabled = false;
@@ -364,21 +389,24 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
  * out, and one quiet way back (a name with a typo in it is noticed here, where the name is said again).
  */
 function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "claiming" }>["pending"]): void {
-  html(g, `<div class="g-card wide">${brand(2)}<h1>Save your recovery key</h1>${other(p.name)}
-    <p>This key recovers only your Io address, ${esc(addressOf(p.name))}. It cannot unlock your vault or restore your conversations or files.</p>
+  html(g, `<div class="g-card wide">${brand(2)}<h1>Save your recovery key</h1>${workspaceLine(p.name)}${other(p.name)}
+    <p>This key lets you move your address to a new computer. It can’t unlock your vault or restore chats or files.</p>
     <div class="g-keep" id="g-keep">
-      <details class="g-peek"><summary>View recovery key</summary><pre class="g-cmd" id="g-recovery"></pre></details>
-      <div class="g-actions"><button class="cbtn solid" type="button" id="g-file-recovery">${ICON.down}Download key</button><button class="cbtn" type="button" id="g-copy-recovery">${ICON.copy}Copy</button></div></div>
-    <p class="g-hint" id="g-saved" role="status">Keep it somewhere private. Io won’t show it again after this step.</p>
+      <div class="g-actions"><button class="cbtn solid" type="button" id="g-file-recovery">${ICON.down}Download key</button><button class="cbtn" type="button" id="g-copy-recovery">${ICON.copy}Copy key</button></div>
+      <details class="g-peek"><summary>View recovery key</summary><pre class="g-cmd" id="g-recovery" tabindex="0"></pre></details></div>
+    <p class="g-hint" id="g-saved" role="status">Keep it private. You won’t see it again after this step.</p>
     <div class="g-actions g-foot"><button class="cbtn lg" type="button" id="g-kept" disabled>I saved it</button><button class="s-link g-other" type="button" id="g-back">Choose another address</button></div></div>`);
   focusTitle(g);
-  $("g-recovery").textContent = p.recovery.code;
+  const key = $("g-recovery");
+  key.textContent = p.recovery.code;
   $("g-back").addEventListener("click", () => void session.back());
   // (what the file says is setup.ts's: the code, and how a person recovers the name with it at a new computer)
   const kept = recoveryNote(p);
   // (a download or a copy: the key turns to a kept one, and "I saved it" is the one main button from then on)
   const next = $<HTMLButtonElement>("g-kept");
-  const have = () => {
+  const have = (message: string) => {
+    if (key.closest("[inert]")) return;
+    $("g-saved").textContent = message;
     next.disabled = false;
     next.classList.add("solid");
     $("g-file-recovery").classList.remove("solid");
@@ -390,23 +418,25 @@ function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "cl
     a.download = `io-recovery-key-${p.name}.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    $("g-saved").textContent = "Check that the file finished downloading before continuing.";
-    have();
+    have("Check that the file finished downloading before continuing.");
   });
-  copyButton("g-copy-recovery", p.recovery.code, () => {
-    $("g-saved").textContent = "Save the key somewhere private before continuing.";
-    have();
-  }, () => {
-    $("g-saved").textContent = "Clipboard unavailable. Download the key to continue.";
-    $("g-file-recovery").focus();
+  const copied = () => have("Save the key somewhere private before continuing.");
+  onFullCopy(key, copied);
+  copyActions().bind("g-copy-recovery", p.recovery.code, copied, () => {
+    $("g-saved").textContent = "Copy the selected key manually or download it.";
+    key.closest("details")!.open = true;
+    key.focus();
+    document.getSelection()?.selectAllChildren(key);
   });
   // (said by the person, after the download: a save that was cancelled is simply made again first)
   next.addEventListener("click", async () => {
     next.disabled = true;
+    $("g-keep").inert = $("g-back").inert = true;
     try {
       await session.savedRecovery();
     } catch {
       if (!next.isConnected) return;
+      $("g-keep").inert = $("g-back").inert = false;
       next.disabled = false;
       $("g-saved").textContent = "Io couldn’t finish this step. Keep your key and try again.";
     }
@@ -417,17 +447,9 @@ function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "cl
 const other = (name: string) =>
   picked ? `<p class="g-hint" id="g-picked" data-ok="false">You chose ${esc(addressOf(picked))} on the homepage. This browser is still setting up ${esc(addressOf(name))}.</p>` : "";
 
-/**
- * Which way the person hands the setup to their computer, and since when they have (a press on a Copy or a Download):
- * a choice of this page's, kept across redraws of the same setup, and nothing kept anywhere.
- */
-const hand = { setup: "", way: "agent" as Method, at: 0 };
-let ticking = 0;
-
-function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at: "claiming" }>): void {
+function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at: "claiming" }>, retry = false): void {
   if (s.pending.recovery.code && !s.pending.recovery.saved && s.state === "waiting") return keyScreen(g, session, s.pending);
   const p = s.pending;
-  if (hand.setup !== p.claimDigest) Object.assign(hand, { setup: p.claimDigest, way: "agent", at: 0 });
   // More than one computer answered this note: the person's installer ended with six numbers, which say which is theirs.
   if (s.state === "several") {
     html(g, `<div class="g-card wide">${brand(3)}<h1>Which computer is yours?</h1>${other(p.name)}
@@ -469,82 +491,110 @@ function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at:
     });
     return;
   }
-  const { text, link, line } = handoff(p);
   const until = new Date(p.until - p.ahead).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  html(g, `<div class="g-card wide">${brand(3)}<h1>Install Io</h1>${other(p.name)}
-    ${workspaceLine(p.name)}
-    ${methodTabs("install", hand.way, {
-      agent: `<p>On the Linux computer that will run Io, give this private setup note to an AI agent you trust.</p>
+  const connecting = p.answered && !retry;
+  const help = connecting
+    ? `Check that Io is running and both devices are online. This browser will keep trying. <button class="s-link" id="g-show-note" type="button">Show setup instructions</button>`
+    : `Installation usually takes 1 to 3 minutes. If it stops, follow the installer’s instructions and try again. The setup note expires at ${esc(until)}.`;
+  html(g, `<div class="g-card wide">${brand(3)}<h1>Install Io</h1>${workspaceLine(p.name)}${other(p.name)}
+    ${connecting ? `<p class="g-wait" role="status"><span class="pulse"></span>Connecting to your workspace…</p>` :
+    methodTabs("install", preferredMethod(), {
+      agent: `<p id="g-agent-step" role="status">Give the private setup note to an AI agent you trust on the Linux computer where you want to install Io.</p>
       <div class="g-actions"><button class="cbtn solid lg" type="button" id="g-copy">${ICON.copy}Copy setup note</button>
         <button class="cbtn" type="button" id="g-file">${ICON.down}Download</button></div>
       <details class="g-peek"><summary>Preview the note</summary><pre class="g-handoff" tabindex="0" id="g-text"></pre></details>`,
-      terminal: `<p>Run this command on the Linux computer that will run Io. Paste the setup note only when the installer asks.</p>
-      <pre class="g-cmd" id="g-cmd" tabindex="0"></pre>
-      <div class="g-actions"><button class="cbtn solid" type="button" id="g-copy-cmd">${ICON.copy}Copy command</button><button class="cbtn" type="button" id="g-copy-link">${ICON.copy}Copy setup note</button></div>`,
+      terminal: `<p id="g-terminal-step" role="status">Run the command on your Linux computer. The installer will ask for a separate setup note.</p>
+      <div class="g-actions"><button class="cbtn solid" type="button" id="g-copy-cmd">${ICON.copy}Copy command</button><button class="cbtn" type="button" id="g-copy-link">${ICON.copy}Copy setup note</button></div>
+      <details class="g-peek"><summary>View command</summary><pre class="g-cmd" id="g-cmd" tabindex="0"></pre></details>`,
     })}
     <div class="g-manual" id="g-manual" hidden>
-      <label for="g-selection" role="status">Clipboard unavailable. Copy the selected text manually.</label>
+      <label for="g-selection" id="g-manual-label" role="status"></label>
       <textarea id="g-selection" readonly spellcheck="false" rows="2"></textarea>
     </div>
-    <div class="g-progress${hand.at ? " on" : ""}" id="g-progress">
-      <p class="g-wait" id="g-wait"><span class="pulse"></span><span>Waiting for Io to start<span class="g-el" id="g-el"></span></span></p>
-      <p class="g-small">Leave this tab open. It connects automatically when setup finishes.</p>
-    </div>
-    <div class="g-out"><details class="g-help" id="g-help"><summary>Need help?</summary><p class="g-small">Installation usually takes 1 to 3 minutes. If it stops, follow the installer’s instructions and try again. The setup note expires at ${esc(until)}.</p></details>
+    <p class="g-progress g-wait" id="g-progress" role="status" hidden>Io will open here when installation finishes.</p>
+    <div class="g-out"><details class="g-help" id="g-help"><summary>Need help?</summary><p class="g-small">${help}</p></details>
     <button class="s-link" type="button" id="g-back">Choose another address</button></div></div>`);
   focusTitle(g);
+  if (connecting) {
+    $("g-show-note").onclick = () => {
+      if (session.stage === s) handoffScreen(g, session, s, true);
+    };
+    // The shorter card can put Back under the pointer that just copied a note.
+    onPress($("g-back"), `leave:${p.claimDigest}`, { still: () => session.stage === s, act: () => void session.back() });
+    return;
+  }
+  $("g-back").addEventListener("click", () => void session.back());
+
+  const { text, link, line } = handoff(p);
   $("g-text").textContent = text;
   $("g-cmd").textContent = line;
-  const handed = () => {
-    if (!hand.at) hand.at = Date.now();
-    $("g-progress").classList.add("on");
-    tick();
-  };
   const selection = $<HTMLTextAreaElement>("g-selection");
   const clearSelection = () => {
     $("g-manual").hidden = true;
     selection.value = "";
   };
-  for (const [id, what] of [["g-copy", text], ["g-copy-link", link], ["g-copy-cmd", line]]) {
-    copyButton(id, what, () => {
-      clearSelection();
-      handed();
-    }, () => {
+  // A command and a note are separate pastes. Keep both targets in place
+  // and move the emphasis, so a double click can't overwrite the command.
+  type Item = "command" | "note" | "agent" | "file";
+  const copies = copyActions();
+  const handed = (item: Item) => {
+    clearSelection();
+    $("g-progress").hidden = item === "command";
+    if (item === "command" || item === "note") {
+      $("g-terminal-step").textContent = item === "command"
+        ? "Run the command in Terminal. When the installer asks for your setup note, copy it here."
+        : "Paste the note only at the installer’s setup prompt, then press Enter.";
+      $("g-copy-cmd").classList.remove("solid");
+      $("g-copy-link").classList.toggle("solid", item === "command");
+    } else {
+      $("g-agent-step").textContent = item === "file"
+        ? "Attach the downloaded note to your agent’s chat on the Linux computer where you want to install Io."
+        : "Paste the note into your agent’s chat on the Linux computer where you want to install Io.";
+      $("g-copy").classList.remove("solid");
+    }
+  };
+  let manual: Item;
+  for (const [id, what, item] of [["g-copy", text, "agent"], ["g-copy-link", link, "note"], ["g-copy-cmd", line, "command"]] as const) {
+    copies.bind(id, what, () => handed(item), () => {
+      resetGuidance();
+      $("g-manual-label").textContent = item === "command" ? "Copy the selected command and run it in Terminal."
+        : item === "note" ? "Copy the selected note. Paste it only when the installer asks."
+        : "Copy the selected note and paste it into your agent’s chat.";
+      manual = item;
       $("g-manual").hidden = false;
       selection.value = what;
       selection.focus();
       selection.select();
-    });
+    }, item === "command" ? "Command copied" : "Note copied");
   }
-  selection.addEventListener("copy", () => handed());
+  onFullCopy(selection, () => {
+    const focus = manual === "agent" ? "g-copy" : "g-copy-link";
+    handed(manual);
+    $(focus).focus();
+  });
+  onFullCopy($("g-text"), () => { copies.reset(); handed("agent"); });
+  onFullCopy($("g-cmd"), () => { copies.reset(); handed("command"); });
   $("g-file").addEventListener("click", () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
     a.download = `io-handoff-${p.name}.md`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    handed();
+    copies.reset();
+    handed("file");
   });
-  bindMethods(g, (method) => {
-    hand.way = method;
+  // Switching method changes what to paste. Don't carry over the last
+  // clipboard instruction when the other method can have replaced it.
+  const agent = $("g-agent-step").textContent, terminal = $("g-terminal-step").textContent;
+  function resetGuidance() {
+    copies.reset();
     clearSelection();
-  });
-  $("g-back").addEventListener("click", () => void session.back());
-  tick();
-}
-
-/** How long the computer has had the note, while this screen is up; past five minutes, the help opens by itself. */
-function tick(): void {
-  clearInterval(ticking);
-  const draw = () => {
-    const at = document.getElementById("g-el");
-    if (!at || !hand.at) return void clearInterval(ticking);
-    const s = Math.floor((Date.now() - hand.at) / 1000);
-    at.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-    const help = document.getElementById("g-help") as HTMLDetailsElement | null;
-    if (help && s >= 300 && !help.dataset.opened) (help.open = true, help.dataset.opened = "1");
-  };
-  if (!hand.at) return;
-  draw();
-  ticking = setInterval(draw, 1000);
+    $("g-agent-step").textContent = agent;
+    $("g-terminal-step").textContent = terminal;
+    $("g-copy").classList.add("solid");
+    $("g-copy-cmd").classList.add("solid");
+    $("g-copy-link").classList.remove("solid");
+    $("g-progress").hidden = true;
+  }
+  bindMethods(g, resetGuidance);
 }

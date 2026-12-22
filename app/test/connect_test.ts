@@ -3,8 +3,22 @@ import { extractBrowserRequests, formatInspect } from "../../src/connect_cli.ts"
 import { BROWSER_REQUEST_MOST } from "../../src/core/connect.ts";
 import { SAY_MAX } from "../../src/core/wire.ts";
 import { typed } from "../src/chat.ts";
-import { browserCommand, browserHandoff } from "../src/connect.ts";
+import { browserCommand, browserHandoff, handoffInstruction } from "../src/connect.ts";
 import { esc, hasLetNote } from "../src/text.ts";
+
+Deno.test("only a completed copy leads with Paste and each method identifies its destination", () => {
+  for (const method of ["agent", "terminal"] as const) {
+    assert(handoffInstruction(method, "copying").startsWith("Copying"));
+    assert(handoffInstruction(method, "manual").startsWith("Copy and paste"));
+    assert(handoffInstruction(method, "copied").startsWith("Paste"));
+    assert(!/paste|copied/i.test(handoffInstruction(method, "resumed")));
+    for (const state of ["copied", "manual"] as const) {
+      const line = handoffInstruction(method, state);
+      assertEquals(line.includes("Run once"), method === "agent");
+      assertEquals(line.includes("Terminal"), method === "terminal");
+    }
+  }
+});
 
 Deno.test("both handoffs carry one identical request bounded for Terminal, chat and host inspection", () => {
   for (const length of [23_300, BROWSER_REQUEST_MOST]) {

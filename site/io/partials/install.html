@@ -12,7 +12,7 @@
     <p><strong>Temporary add-on.</strong> Firefox removes it when you quit. Load the ZIP again and <a href="{{downloadRoot}}#link">reconnect this browser</a> if asked.{{#next}} <a href="{{downloadRoot}}#changes">Update Io Next in place</a>.{{/next}}</p>
     <ol class="install-steps">
       <li>Keep <strong>{{zipPrefix}}-firefox.zip</strong> zipped.</li>
-      <li>Open <code>about:debugging#/runtime/this-firefox</code> in Firefox. <button type="button" class="copy-url" hidden>Copy address</button></li>
+      <li>Open <code>about:debugging#/runtime/this-firefox</code> in a new tab. <button type="button" class="copy-url" hidden>Copy address</button></li>
       <li>Choose <strong>Load Temporary Add-on…</strong> and select the ZIP file.</li>
     </ol>
   </section>
@@ -22,9 +22,14 @@
     <p>These steps also work in Edge, Brave and other Chromium browsers.{{#next}} <a href="{{downloadRoot}}#changes">Update Io Next in place</a>.{{/next}}</p>
     <ol class="install-steps">
       <li>Unzip <strong>{{zipPrefix}}-chrome.zip</strong> into {{#stable}}a folder you can keep{{/stable}}{{#next}}a separate folder for Io Next{{/next}}.</li>
-      <li>Open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>. <button type="button" class="copy-url" hidden>Copy address</button></li>
+      <li>Open <code>chrome://extensions</code> in a new tab and turn on <strong>Developer mode</strong>. <button type="button" class="copy-url" hidden>Copy address</button></li>
       <li>Choose <strong>Load unpacked</strong> and select the folder containing <code>manifest.json</code>.</li>
     </ol>
   </section>
-  <div class="next-up">Select the {{client}} icon in your toolbar, then <strong>Open {{client}}</strong>. If you chose a name on the homepage, reload the tab with your name in its address.</div>
+  <div class="next-up" data-toolbar>Select the {{client}} icon in your toolbar, then <strong>Open {{client}}</strong>. If you chose a name on the homepage, reload the tab with your name in its address.</div>
+  <div class="next-up" data-continue hidden>
+    <span data-return>Return to this tab after installation. Your address will be filled in.</span>
+    <span data-retry hidden>Check that {{client}} is enabled in this browser, then try again.</span>
+    <button class="btn" type="button">Open {{client}}</button>
+  </div>
 </div>

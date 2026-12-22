@@ -1530,7 +1530,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .gate{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;
   padding:max(22px,env(safe-area-inset-top)) 16px max(22px,env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;
   scrollbar-width:thin;scrollbar-color:var(--ring) transparent;scroll-padding-block:18px}
-.gate[hidden],.gate [hidden],#g-said:empty,#s-said:empty,.g-wait:empty{display:none}
+.gate[hidden],.gate .g-card [hidden],#g-said:empty,#s-said:empty,.g-wait:empty{display:none}
 .app.gated .chat,.app.gated .island,.app.gated .island .face,.app.gated .bar{visibility:hidden}
 .app.gated .settings,.app.gated .scrim{display:none}
 .g-card{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;flex:none;margin:auto 0;width:min(472px,100%);padding:32px 34px 26px;
@@ -1561,6 +1561,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-card .g-hint[data-ok="false"],.g-card #g-said{color:var(--warn)}
 .g-actions{gap:9px;flex-wrap:wrap}
 .g-card .cbtn,.g-card .cbtn.lg{min-height:44px;height:auto;font-size:14px;line-height:1.3;white-space:normal;text-wrap:balance;padding:9px 18px}
+.g-card .cbtn[aria-disabled=true]{opacity:.65;cursor:progress}
 .g-card .s-link{min-height:38px}
 .g-card .s-link:hover{text-decoration:underline;text-underline-offset:3px}
 .g-card .s-in{font:400 16px/1.4 var(--sans);height:46px}
@@ -1570,9 +1571,12 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-paste .s-in{flex:1;min-width:0}
 .g-paste .cbtn{height:38px}
 .g-claim{display:grid;gap:9px;margin-top:3px}
-.g-name{gap:4px;border-radius:var(--r-sm);padding:0 14px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--ring);min-width:0;cursor:text}
-.g-name .s-in,.g-name .s-in:is(:hover,:focus){flex:1;min-width:0;height:50px;padding:0;background:transparent;box-shadow:none}
-#g-domain{color:var(--t2);font-size:14px;max-width:64%;padding-block:6px}
+.g-name{border-radius:var(--r-sm);padding:0 14px;background:var(--fill);box-shadow:inset 0 0 0 1px var(--ring);min-width:0;cursor:text}
+.g-stem,#g-domain{font:400 16px/1.4 var(--sans);letter-spacing:normal}
+.g-stem{position:relative;height:50px;min-width:0;padding-right:1px;overflow:hidden}
+#g-width{visibility:hidden;white-space:pre}
+.g-name .s-in,.g-name .s-in:is(:hover,:focus){position:absolute;inset:0;min-width:0;height:100%;padding:0;letter-spacing:inherit;background:transparent;box-shadow:none}
+#g-domain{color:var(--t2);max-width:64%;padding-block:6px;flex:none;user-select:none}
 #g-go{margin-top:10px;width:100%}
 .g-claim[aria-busy] #g-go{cursor:wait}
 .g-routes{display:flex;justify-content:center;margin-top:-6px}
@@ -1581,15 +1585,15 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-connect .g-out{margin-top:-6px;align-items:center}
 .g-connect a.s-link{display:inline-flex;align-items:center}
 .g-connect .g-out a.s-link{margin-left:0}
-.g-connect .g-number{display:grid;gap:6px;justify-items:center;padding:16px;border-radius:var(--r-md);background:var(--well)}
+.g-connect .g-number{display:grid;gap:6px;justify-items:center;text-align:center;padding:16px;border-radius:var(--r-md);background:var(--well)}
 .g-number span{font-size:13px;line-height:1.45;color:var(--t2);overflow-wrap:anywhere}
-.g-number strong{font:500 34px/1.2 var(--mono);letter-spacing:.07em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.g-number .g-digits{font:500 34px/1.2 var(--mono);letter-spacing:.07em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .g-connect .g-actions .s-link{padding-inline:8px}
 .g-connect .g-foot{padding-top:10px}
 .g-connect #g-count{font-variant-numeric:tabular-nums}
 .g-connect .g-wait .pulse{background:var(--acc)}
 .g-connect .g-foot+#g-said{margin-top:-12px;font-size:13px}
-.g-connect #g-instruction{min-height:4.56em}
+.g-connect #g-instruction{min-height:3.04em}
 .g-progress,.g-foot{padding-top:16px;border-top:1px solid var(--ring)}
 .g-card summary{display:flex;gap:10px;align-items:center;min-height:32px;width:fit-content;max-width:100%;
   color:var(--t2);font-size:13.5px;cursor:pointer;list-style:none;border-radius:6px}
@@ -1599,7 +1603,6 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-card details[open] summary::after{transform:translateY(2px) rotate(225deg)}
 .g-card summary:hover{color:var(--t1)}
 .g-address{font-size:14px;font-weight:400;color:var(--t2)}
-.g-explain{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .g-codes dd{text-wrap:balance}
 .g-card #g-copy-enrollment{min-width:180px}
 .g-card #g-enrollment{margin-top:8px}
@@ -1607,16 +1610,16 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-card .g-own{padding-left:12px;border-left:2px solid var(--acc)}
 .g-keep,.g-panel,.g-manual{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .g-keep,.g-card #g-enrollment,.g-manual textarea,.g-cmd,.g-handoff{border-radius:var(--r-md);background:var(--well);box-shadow:inset 0 0 0 1px var(--ring)}
-.g-keep{padding:12px 16px 16px}
-.g-keep.kept{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ok) 54%,transparent)}
+.g-keep{padding:16px 16px 10px;gap:6px}
+.g-keep.kept+#g-saved{color:var(--t1)}
 #g-recovery{padding:10px 0;margin:0;font-size:16px;letter-spacing:.045em;background:none;box-shadow:none;max-height:none;color:var(--t1);user-select:all}
 .g-handoff,.g-cmd,.g-card #g-enrollment,.g-manual textarea{display:block;margin:0;max-height:200px;overflow:auto;scrollbar-width:thin;
   font:400 12.5px/1.6 var(--mono);padding:14px;color:var(--t2);white-space:pre-wrap;overflow-wrap:anywhere}
 .g-card #g-enrollment,.g-manual textarea{width:100%;height:88px;resize:vertical;border:0}
-.g-handoff{margin-top:8px}
+.g-handoff,#g-cmd{margin-top:8px}
 .g-cmd{max-height:112px;user-select:all}
-.g-panel .g-actions .cbtn,.g-keep .g-actions .cbtn{flex:1 1 auto}
-.g-panel .g-actions .cbtn:first-child{flex:2 1 auto}
+.g-panel .g-actions .cbtn,.g-keep .g-actions .cbtn{flex:1 1 140px}
+#g-panel-agent .g-actions .cbtn:first-child,.g-keep .g-actions .cbtn:first-child{flex:1.5 1 204px}
 .g-card .g-panel p{font-size:14px}
 .g-panel .g-peek{margin-bottom:-6px}
 .g-ways{padding:4px;border-radius:var(--r-md);background:var(--well);gap:3px}
@@ -1626,12 +1629,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-way-b[aria-selected="true"]{background:var(--fill-2);color:var(--t1);box-shadow:inset 0 0 0 1px var(--ring)}
 .g-way-b svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .g-way-b[aria-selected="true"] svg{color:var(--acc)}
-.g-progress{margin-top:0}
 .g-wait{gap:10px}
-.g-progress .pulse{background:var(--acc);box-shadow:0 0 8px color-mix(in srgb,var(--acc) 45%,transparent)}
-.g-progress .g-small{margin:4px 0 0 18px}
-.g-progress:not(.on) .g-small{display:none}
-.g-el{margin-left:8px;font-variant-numeric:tabular-nums}
 .g-out{margin-top:-10px;align-items:baseline;flex-wrap:wrap}
 .g-out:has(details[open]) .g-help{width:100%}
 .g-out .g-help p{margin-top:6px}

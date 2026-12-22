@@ -300,7 +300,7 @@
   {
     "id": "open-extension",
     "question": "I installed the extension. How do I open Io or finish claiming my name?",
-    "answer": "Select Io in your browser’s toolbar, then Open Io. If you already picked an address, reload the tab with your name in its address. Finish setup in that same browser to complete the claim.",
+    "answer": "If you chose an address on the homepage, return to the setup tab. Select Open Io if it hasn’t opened automatically. Otherwise, open Io from your browser’s toolbar.",
     "href": "/extension/#start",
     "label": "Set up your first workspace"
   },

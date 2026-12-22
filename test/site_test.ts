@@ -42,6 +42,20 @@ const FILES = {
 };
 const get = (s: ReturnType<typeof store>, url: string, method = "GET") => site.fetch(new Request(url, { method }), s.env);
 
+Deno.test("site: both named setup routes keep the address and offer a same-tab open after installation", async () => {
+  const app = await Deno.readTextFile(new URL("../site/io/pages/app.html", import.meta.url));
+  const install = await Deno.readTextFile(new URL("../site/io/partials/install.html", import.meta.url));
+  for (const [route, action] of [["claim", "Create workspace"], ["existing", "Connect this browser"]]) {
+    const intro = app.split(`data-for="${route}"`)[1]?.split("</p>")[0] ?? "";
+    const help = app.split(`data-path="${route}"`)[1]?.split("</p>")[0] ?? "";
+    assert(intro.includes('data-name="{{domain}}"') && !/enter|reload|toolbar/i.test(intro));
+    assert(help.includes(action));
+  }
+  const next = install.split("data-continue hidden>")[1]?.split("</div>")[0] ?? "";
+  assert(next.includes("this tab") && next.includes("Open {{client}}</button>"));
+  assert(!/toolbar|href=|target=/.test(next));
+});
+
 Deno.test("site: setup help sends additional browsers to the computer and reserves the terminal link for recovery", async () => {
   const read = (file: string) => Deno.readTextFile(new URL(`../site/io/${file}.html`, import.meta.url));
   const [extension, app, security, recovery, install] = await Promise.all(

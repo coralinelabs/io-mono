@@ -244,7 +244,7 @@ summary::marker{color:var(--t3)}
 .browser-guide{padding:24px var(--pad) 26px}
 .browser-guide[role="tabpanel"] h2{display:none}
 .browser-guide h2{margin:0 0 18px}
-.browser-guide p{font-size:15px;line-height:1.55}
+.browser-guide p{font-size:15px;line-height:1.55;text-wrap:pretty}
 .prose .btn.solid{color:#141829}
 .prose .install-steps{padding:0;list-style:none;counter-reset:guide;gap:12px;margin-top:20px}
 .install-steps li{position:relative;padding-left:36px;font-size:15.5px;line-height:1.55;counter-increment:guide}
@@ -252,6 +252,8 @@ summary::marker{color:var(--t3)}
 .copy-url{padding:0;border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4);color:var(--t1);font-size:14px}
 .copy-url:hover{text-decoration-color:currentColor}
 .next-up{border-top:1px solid var(--ring);padding:16px var(--pad) 20px;font-size:15px;line-height:1.6;color:var(--t2)}
+.next-up[data-continue]{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px}
+.next-up[data-continue] span{flex:1 1 18em}
 .prose kbd{font:500 .88em/1.3 var(--sans);padding:2px 6px;border:1px solid var(--ring);border-radius:6px}
 .prose .contents{display:none}
 .toc{overflow-y:auto;max-height:calc(100vh - 56px)}

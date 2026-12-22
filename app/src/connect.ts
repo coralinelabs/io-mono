@@ -5,7 +5,7 @@ import { ICON } from "./icons.ts";
 import { html } from "./page.ts";
 import { onPress } from "./press.ts";
 import type { SessionLike, Stage } from "./session.ts";
-import { bindMethods, brand, focusTitle, type Method, methodTabs, workspaceLine } from "./setup_ui.ts";
+import { bindMethods, brand, focusTitle, type Method, methodTabs, onFullCopy, preferredMethod, rememberMethod, workspaceLine } from "./setup_ui.ts";
 import { GUIDE_DOMAIN } from "./target.ts";
 import { esc } from "./text.ts";
 
@@ -108,9 +108,9 @@ export function connectCard(g: HTMLElement, session: SessionLike, s: Offer, name
     <button class="cbtn solid lg" data-request="${method}" type="button">${ICON.copy}${label(method)}</button>`;
   html(g, `<div class="g-card wide g-connect">${brand(2, "connect")}<h1>Connect this browser</h1>
     ${workspaceLine(name)}
-    ${methodTabs("connect", "agent", {
-      agent: panel("agent", "Use Cora or a trusted agent on the computer running Io. With Cora, end any timed script access first."),
-      terminal: panel("terminal", "Run the command on the computer running Io, locally or over SSH. You’ll check a number before approving."),
+    ${methodTabs("connect", preferredMethod(), {
+      agent: panel("agent", "Use Cora or a trusted agent on the computer running Io. If Cora has timed script access, end it first."),
+      terminal: panel("terminal", "Run one command on the computer running Io, locally or over SSH. You’ll check a number before approving."),
     })}
     <p id="g-said" role="status"></p>
     <div class="g-out">${guide}<button type="button" class="s-link" id="g-stay">Choose another address</button></div></div>`);
@@ -140,18 +140,49 @@ export function connectCard(g: HTMLElement, session: SessionLike, s: Offer, name
   focusTitle(g);
 }
 
+type CopyPhase = "copying" | "copied" | "manual" | "resumed";
+
+/** A refresh or another tab has no evidence about the contents of the clipboard. */
+export function handoffInstruction(method: Method, phase: CopyPhase): string {
+  if (phase === "resumed") return "Compare these details with the ones on your Io computer.";
+  if (phase === "copying") return method === "agent" ? "Copying instructions…" : "Copying command…";
+  const verb = phase === "copied" ? "Paste" : "Copy and paste";
+  return method === "agent"
+    ? `${verb} the instructions into your agent’s chat. With Cora, choose Run once for each command.`
+    : `${verb} the command in Terminal on the computer running Io, then press Enter.`;
+}
+
+/** The countdown and the background connection can notice expiry in either
+ * order. An approval may have gone through just before the deadline. */
+export function expiredCard(g: HTMLElement, session: SessionLike, checking = false): void {
+  html(g, `<div class="g-card">${brand()}<h1>Connection request expired</h1>
+    <p role="status">${checking ? "Checking whether this browser was approved…"
+      : "If you already approved this browser, check the connection. Otherwise, start over."}</p>
+    <div class="g-actions"><button class="cbtn solid" type="button" id="g-again"${checking ? " disabled" : ""}>Check connection</button>
+      <button class="cbtn" type="button" id="g-back">Start over</button></div></div>`);
+  focusTitle(g);
+  g.querySelector("#g-again")!.addEventListener("click", () => session.again());
+  g.querySelector("#g-back")!.addEventListener("click", () => void session.back());
+}
+
 export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): void {
   const copy = pending?.nonce === s.nonce ? pending : undefined;
   if (!copy) stopCopy();
   pending = undefined;
-  html(g, `<div class="g-card wide g-connect">${brand(3, "connect")}
-    <h1>Approve this browser</h1>${workspaceLine(s.name)}
-    <div class="g-number"><span>${esc(s.label)}</span><strong aria-label="Check number ${esc(s.code)}">${esc(s.code)}</strong></div>
+  html(g, `<div class="g-card wide g-connect">
+    <div id="g-stage">${brand(copy ? 2 : 3, "connect")}</div>
+    <h1>${copy ? "Connect this browser" : "Approve this browser"}</h1>
+    <p id="g-instruction" aria-live="polite"></p>
+    <div class="g-number">
+      ${workspaceLine(s.name)}
+      <span>${esc(s.label)}</span>
+      <strong class="g-digits" aria-label="Check number ${esc(s.code)}">${esc(s.code)}</strong>
+    </div>
     <div class="g-panel">
-      <p id="g-instruction" aria-live="polite"></p>
+      <p id="g-match"></p>
       <div class="g-actions"><button type="button" class="cbtn" id="g-copy-again" aria-live="polite"></button>
         <button type="button" class="s-link" id="g-alternative"></button></div>
-      <div class="g-manual" hidden><label for="g-selection" role="status">Clipboard unavailable. Copy the selected text.</label>
+      <div class="g-manual" hidden><label for="g-selection" role="status">Clipboard unavailable. Copy the selected text manually.</label>
         <textarea id="g-selection" readonly spellcheck="false"></textarea></div>
     </div>
     <div class="g-foot"><p class="g-wait"><span class="pulse"></span><span id="g-count"></span></p>
@@ -163,40 +194,55 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
   const manual = g.querySelector<HTMLElement>(".g-manual")!;
   const selection = g.querySelector<HTMLTextAreaElement>("textarea")!;
   const count = g.querySelector<HTMLElement>("#g-count")!, message = g.querySelector<HTMLElement>("#g-instruction")!;
-  const status = g.querySelector<HTMLElement>("#g-said")!;
+  const match = g.querySelector<HTMLElement>("#g-match")!, status = g.querySelector<HTMLElement>("#g-said")!;
   const current = () => again.isConnected && session.stage.at === "connecting" && session.stage.nonce === s.nonce;
   const live = () => current() && !stop.disabled && s.expires > Date.now();
-  let attempt = 0, feedback = 0, method: Method = copy?.method ?? "agent";
-  const show = (copied: boolean, resumed = false) => {
+  let method = copy?.method ?? preferredMethod(), feedback = 0, preparing = !!copy;
+  const show = (phase: CopyPhase) => {
     clearTimeout(feedback);
-    const verb = copied ? "Paste" : "Copy and paste";
-    message.textContent = resumed
-      ? "Confirm only if the workspace, browser and number on your computer match. Io will open automatically."
-      : method === "agent"
-      ? `${verb} the instructions into your agent’s chat. Check the workspace, browser and number before confirming. With Cora, choose Run once for each command.`
-      : `${verb} the command in Terminal on the computer running Io. If the workspace, browser and number match, type y and press Enter.`;
-    alternate.textContent = method === "agent" ? "Use Terminal" : "Use an AI agent";
-    const restore = () => html(again, ICON.copy + label(method) + (copied ? " again" : ""));
+    const agent = method === "agent";
+    const copied = phase === "copied";
+    const busy = phase === "copying";
+    if (preparing && copied) {
+      preparing = false;
+      html(g.querySelector("#g-stage")!, brand(3, "connect"));
+      g.querySelector("h1")!.textContent = "Approve this browser";
+    }
+    g.querySelector<HTMLElement>(".g-number")!.hidden = match.hidden = preparing;
+    message.textContent = handoffInstruction(method, phase);
+    match.textContent = agent
+      ? "Confirm with your agent only if the workspace, browser and number match. Io will open here."
+      : "If the workspace, browser and number match, type y and press Enter. Io will open here.";
+    alternate.textContent = agent ? "Copy for Terminal" : "Copy for AI agent";
+    again.disabled = alternate.disabled = busy;
+    again.classList.toggle("solid", preparing);
+    const restore = () => html(again, ICON.copy + (copied ? "Copy again" : label(method)));
     if (copied) {
-      again.textContent = "Copied";
-      feedback = setTimeout(restore, 1500);
+      html(again, ICON.check + (agent ? "Instructions copied" : "Command copied"));
+      feedback = setTimeout(restore, 1600);
     } else restore();
-    again.classList.toggle("solid", !copied && !resumed);
     status.textContent = "";
+    manual.hidden = phase !== "manual";
+    if (manual.hidden) selection.value = "";
   };
   const report = async (text: string, write: () => Promise<boolean>) => {
-    const id = ++attempt;
+    rememberMethod(method);
+    show("copying");
     let ok = false;
     try { ok = await write(); } catch { /* allow manual copy */ }
-    if (!live() || id !== attempt) return;
-    show(ok);
-    manual.hidden = ok;
-    selection.value = ok ? "" : text;
+    if (!live()) return;
+    show(ok ? "copied" : "manual");
     if (!ok) {
+      selection.value = text;
       selection.focus();
       selection.select();
     }
   };
+  onFullCopy(selection, () => {
+    if (!live()) return;
+    show("copied");
+    focusTitle(g);
+  });
   stop.onclick = () => {
     if (!current() || stop.disabled) return;
     stop.disabled = true;
@@ -206,44 +252,33 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
       status.textContent = "Couldn’t stop waiting. Try again.";
     });
   };
-  alternate.onclick = () => {
-    if (!live()) return;
-    ++attempt;
-    manual.hidden = true;
-    selection.value = "";
-    method = method === "agent" ? "terminal" : "agent";
-    show(false);
-  };
-  again.onclick = () => {
-    if (!live()) return;
+  const recopy = (choice: Method) => {
+    if (!live() || again.disabled) return;
+    method = choice;
     const text = browserHandoff(s.request, method);
     void report(text, async () => {
       await navigator.clipboard.writeText(text);
       return true;
     });
   };
+  alternate.onclick = () => recopy(method === "agent" ? "terminal" : "agent");
+  again.onclick = () => recopy(method);
   focusTitle(g);
-  show(false, !copy);
-  if (copy) {
-    if (live()) {
-      const text = browserHandoff(s.request, method);
-      void report(text, () => copy.finish(text));
-    } else copy.cancel();
-  }
+  if (!copy) show("resumed");
+  else if (live()) {
+    const text = browserHandoff(s.request, method);
+    void report(text, () => copy.finish(text));
+  } else copy.cancel();
   const tick = () => {
     if (!current()) return;
     const left = Math.ceil((s.expires - Date.now()) / 1000);
     if (left <= 0) {
-      manual.hidden = true;
+      clearTimeout(feedback);
       selection.value = "";
-      alternate.disabled = again.disabled = true;
-      count.textContent = "Request expired";
-      message.textContent = "Start over to get a new check number.";
-      stop.textContent = "Start over";
-      status.textContent = "";
-      return;
+      return expiredCard(g, session);
     }
-    count.textContent = `Waiting for approval · Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    const time = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    count.textContent = preparing ? `Request expires in ${time}` : `Waiting for approval · ${time} left`;
     setTimeout(tick, 1000);
   };
   tick();

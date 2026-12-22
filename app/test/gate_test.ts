@@ -4,7 +4,7 @@ import { pastedName } from "../src/gate.ts";
 import { carried } from "../src/press.ts";
 import { Session, type Stage } from "../src/session.ts";
 import { recoveryNote } from "../src/setup.ts";
-import { brand, methodTabs } from "../src/setup_ui.ts";
+import { brand, methodTabs, preferredMethod, rememberMethod } from "../src/setup_ui.ts";
 import * as store from "../src/store.ts";
 
 Deno.test("both setup paths share an address step and announce the remaining two steps in order", () => {
@@ -32,6 +32,31 @@ Deno.test("installing and connecting offer the same two methods with a single se
       assert(html.includes(`aria-controls="g-panel-${selected}" aria-selected="true" tabindex="0"`));
       assert(html.includes(`aria-labelledby="g-tab-${selected}" data-for="${selected}">`));
     }
+  }
+});
+
+Deno.test("a refresh restores only the method and setup works without tab storage", () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  const tab = new Map<string, string>();
+  try {
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: {
+      getItem: tab.get.bind(tab), setItem: tab.set.bind(tab), removeItem: tab.delete.bind(tab),
+    } });
+    assertEquals(preferredMethod(), "agent");
+    rememberMethod("terminal");
+    assertEquals([...tab], [["io-app.setup-method", "terminal"]]);
+    assertEquals(preferredMethod(), "terminal");
+    tab.set("io-app.setup-method", "copied");
+    assertEquals(preferredMethod(), "agent");
+    rememberMethod();
+    assertEquals(tab.size, 0);
+    Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get() { throw new Error("disabled"); } });
+    rememberMethod("terminal");
+    assertEquals(preferredMethod(), "agent");
+    rememberMethod();
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "sessionStorage", previous);
+    else Reflect.deleteProperty(globalThis, "sessionStorage");
   }
 });
 
