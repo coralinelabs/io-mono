@@ -47,8 +47,16 @@ Deno.test("site: setup help sends additional browsers to the computer and reserv
   const [extension, app, security, recovery, install] = await Promise.all(
     ["pages/extension", "pages/app", "pages/cyber", "pages/recover", "partials/install"].map(read),
   );
+  const start = extension.split('id="start"')[1]?.split("<h2")[0] ?? "";
   const connect = extension.split('id="link"')[1]?.split("<h2")[0] ?? "";
-  for (const label of ["Connect this browser", "With an AI agent", "Terminal", "io connect", "Check number", "Run once", "End now"]) {
+  const answer = (id: string) => guide.find((item) => item.id === id)?.answer ?? "";
+  for (const source of [start, app, answer("get-started")]) {
+    assert(/Enter [^\n]*name[^\n]*Create workspace/i.test(source), "Choose a name before creating the workspace");
+  }
+  for (const source of [connect, app.split("Already have Io?")[1] ?? "", answer("pair-browser")]) {
+    assert(/Enter [^\n]*address[^\n]*Connect this browser/i.test(source), "Enter the address before connecting");
+  }
+  for (const label of ["With an AI agent", "Copy instructions", "Terminal", "Copy command", "io connect", "Check number", "Run once", "End now"]) {
     assert(connect.includes(label), `The browser guide is missing ${label}`);
   }
   assert(!/io pair|enrollment note|pairing link/i.test(connect));

@@ -16,7 +16,7 @@
   {
     "id": "get-started",
     "question": "How do I set up Io for the first time?",
-    "answer": "Add the extension to your desktop browser, open Io and choose an address. Save your recovery key somewhere private, separate from the computer that will run Io. Then follow the Terminal instructions or give the setup note to an AI agent you trust on that computer.",
+    "answer": "Open the Io extension, enter an available name and select Create workspace. Save your recovery key somewhere private, separate from the computer that will run Io. Then follow the Terminal instructions or give the setup note to an AI agent you trust on that computer.",
     "href": "/extension/",
     "label": "Setup guide"
   },
@@ -30,7 +30,7 @@
   {
     "id": "claim-name",
     "question": "How do I choose or claim an Io name?",
-    "answer": "Choose 3 to 32 lowercase letters, numbers or hyphens. Start with a letter and end with a letter or number. Check availability on the homepage, then claim the name in the extension and finish setup.",
+    "answer": "Choose 3 to 32 lowercase letters, numbers or hyphens. Start with a letter and end with a letter or number. Enter the name in the extension. If it’s available, choose Create workspace and finish setup to claim it.",
     "href": "/app/",
     "label": "Open Io"
   },
@@ -65,7 +65,7 @@
   {
     "id": "install-firefox",
     "question": "How do I install Io in Firefox, and why does it disappear after a restart?",
-    "answer": "Keep io-firefox.zip zipped and use Load Temporary Add-on on Firefox’s debugging page. Firefox removes temporary add-ons when you quit. Load the ZIP again and choose Connect this browser if asked.",
+    "answer": "Keep io-firefox.zip zipped and use Load Temporary Add-on on Firefox’s debugging page. Firefox removes temporary add-ons when you quit. Load the ZIP again. If you need to reconnect, enter your Io address and choose Connect this browser.",
     "href": "/extension/",
     "label": "Firefox installation"
   },
@@ -173,7 +173,7 @@
     "id": "pair-browser",
     "question": "How do I connect another browser or add a second device?",
     "linkTerms": ["pair", "pairing"],
-    "answer": "In the new browser, open Io, choose Connect this browser and enter your workspace address. Run the copied io connect command in a terminal on the computer running Io, or give the instructions to a trusted agent there or to Cora in Io. Check the workspace and browser. Approve only if the six digits match the new browser.",
+    "answer": "In the new browser, open Io, enter your workspace name or full address and choose Connect this browser. Copy the instructions for Cora or a trusted agent on the computer running Io, or run the copied io connect command in Terminal there. Approve only if the workspace, browser and six digits match. Io opens automatically.",
     "href": "/extension/#link",
     "label": "Connect another browser"
   },
@@ -314,7 +314,7 @@
   {
     "id": "name-busy",
     "question": "Why does my chosen address say busy or taken?",
-    "answer": "Busy means setup is underway. If you started it, continue in the original browser. If the address is taken and belongs to you, open Io in the new browser and choose Connect this browser. Otherwise choose another name.",
+    "answer": "Busy means setup is underway. If you started it, continue in the original browser. If the address is taken and belongs to you, enter it in the Io extension and choose Connect this browser. Otherwise choose another name.",
     "href": "/extension/#link",
     "label": "Connect a browser"
   },

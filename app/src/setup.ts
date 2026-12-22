@@ -358,7 +358,7 @@ Recover your Io address
 
 5. Copy the enrollment note into that terminal. Press Enter to approve this browser. Keep the note out of chats.
 
-For each additional browser, open Io there, choose “Connect this browser” and enter ${addressOf(p.name)}. Approve on the computer running Io.
+For each additional browser, open Io there, enter ${addressOf(p.name)} and choose “Connect this browser”. Approve on the computer running Io.
 
 If someone else may have seen your key, replace it. Run this command on the computer running Io.
 

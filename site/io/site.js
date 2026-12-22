@@ -48,7 +48,7 @@
   // ---- the claim: a name, whether it is free, and on to the app with it ----
   const WORDS = {
     free: t("site.claim.free", "Available. Finish setup in the extension."),
-    taken: t("site.claim.taken", "That one is taken."),
+    existing: t("site.claim.existing", "Already yours? Connect in the extension."),
     reserved: t("site.claim.reserved", "That one isn't available."),
     busy: t("site.claim.busy", "Someone is setting that one up right now."),
     bad: t("site.claim.bad", "Use 3 to 32 letters, digits or hyphens. Start with a letter and end with a letter or digit."),
@@ -62,7 +62,8 @@
       if (!response.ok) return "unknown";
       const answer = await response.json();
       const state = answer.head?.state ?? answer.state;
-      if (state === "bound" || state === "released") return "taken";
+      if (state === "bound") return "existing";
+      if (state === "released") return "reserved";
       if (state === "claimed") return "busy";
       return state === "free" || state === "reserved" ? state : "unknown";
     } catch {
@@ -74,12 +75,20 @@
     const input = form.querySelector("input"), hint = form.parentElement.querySelector("[data-hint]");
     hint.id = `claim-hint-${i}`;
     input.setAttribute("aria-describedby", hint.id);
-    return { form, input, hint, mirror: form.querySelector(".claim-mirror"), go: form.querySelector(".claim-go") };
+    const go = form.querySelector(".claim-go");
+    return { form, input, hint, mirror: form.querySelector(".claim-mirror"), go, claim: go.textContent };
   });
   if (claims.length) bindClaims();
   function bindClaims() {
     let asked = 0, timer = 0, state = "";
     const addresses = $$("[data-address]"), initials = $$("[data-initial]");
+    const suffix = claims[0].form.querySelector(".claim-suffix").textContent;
+    function addressName(value) {
+      const raw = value.trim().replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+      const address = raw.replace(/^https:\/\//, "").replace(/\/$/, "");
+      const name = address.slice(0, -suffix.length);
+      return address.endsWith(suffix) && NAME.test(name) ? name : raw;
+    }
     function preview(name) {
       const label = name || "you";
       for (const address of addresses) {
@@ -90,7 +99,8 @@
     }
     const disable = (value) => claims.forEach(({ go }) => go.disabled = value);
     function say(text, result = "") {
-      for (const { form, hint } of claims) {
+      for (const { form, hint, go, claim } of claims) {
+        go.textContent = result === "existing" ? t("site.claim.connect", "Connect") : claim;
         form.dataset.state = result;
         hint.textContent = text;
         if (result === "free") hint.dataset.ok = "true";
@@ -100,7 +110,7 @@
       }
     }
     function show(result) {
-      say(WORDS[result], result === "free" ? "free" : result === "unknown" ? "" : "taken");
+      say(WORDS[result], result === "free" || result === "existing" ? result : result === "unknown" ? "" : "taken");
     }
     function guidance(name) {
       if (!name) return t("site.claim.choose", "Choose a name for your address.");
@@ -111,7 +121,7 @@
       return t("site.claim.endChar", "End with a letter or number.");
     }
     function change(value) {
-      const name = value.toLowerCase().trim(), n = ++asked;
+      const name = addressName(value), n = ++asked;
       for (const { input, mirror } of claims) {
         if (input.value !== name) input.value = name;
         mirror.textContent = name || input.placeholder;
@@ -130,9 +140,15 @@
         show(result);
       }, 300);
     }
-    for (const { form, input, hint } of claims) {
+    for (const { form, input, hint, mirror } of claims) {
       input.addEventListener("focus", () => {
         for (const entry of claims) entry.hint.setAttribute("aria-live", entry.hint === hint ? "polite" : "off");
+      });
+      input.addEventListener("paste", (event) => {
+        const raw = event.clipboardData?.getData("text/plain") ?? "";
+        if (!raw.includes(".") || !NAME.test(addressName(raw))) return;
+        event.preventDefault();
+        change(raw);
       });
       input.addEventListener("input", () => change(input.value));
       form.addEventListener("submit", async (event) => {
@@ -145,9 +161,9 @@
         disable(true);
         clearTimeout(timer);
         if (!state) say(t("site.claim.checking", "Checking…"), "wait");
-        const n = ++asked, result = state || await availability(name);
-        if (n !== asked) return;
-        if (result !== "free" && result !== "unknown") {
+        const n = ++asked, result = state && name === mirror.textContent ? state : await availability(name);
+        if (n !== asked || name !== input.value) return;
+        if (result !== "free" && result !== "existing" && result !== "unknown") {
           disable(false);
           return show(result);
         }

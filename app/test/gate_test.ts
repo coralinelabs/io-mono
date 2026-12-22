@@ -4,7 +4,36 @@ import { pastedName } from "../src/gate.ts";
 import { carried } from "../src/press.ts";
 import { Session, type Stage } from "../src/session.ts";
 import { recoveryNote } from "../src/setup.ts";
+import { brand, methodTabs } from "../src/setup_ui.ts";
 import * as store from "../src/store.ts";
+
+Deno.test("both setup paths share an address step and announce the remaining two steps in order", () => {
+  assertEquals(brand(1, "install"), brand(1, "connect"));
+  assert(!brand().includes("Step "), "recovery stays outside the setup steps");
+  for (const [journey, titles] of [
+    ["install", ["Io address", "Recovery key", "Install Io"]],
+    ["connect", ["Io address", "Connect this browser", "Approve this browser"]],
+  ] as const) {
+    for (const step of [1, 2, 3] as const) {
+      const head = brand(step, journey);
+      assert(head.includes(`aria-label="Step ${step} of 3, ${titles[step - 1]}"`));
+      assertEquals(head.match(/class="done"/g)?.length, step);
+    }
+  }
+});
+
+Deno.test("installing and connecting offer the same two methods with a single selected tab and panel", () => {
+  for (const flow of ["install", "connect"] as const) {
+    for (const selected of ["agent", "terminal"] as const) {
+      const html = methodTabs(flow, selected, { agent: "Instructions", terminal: "Command" });
+      assertEquals(html.match(/role="tab"/g)?.length, 2);
+      assertEquals(html.match(/aria-selected="true"/g)?.length, 1);
+      assertEquals(html.match(/ hidden>/g)?.length, 1);
+      assert(html.includes(`aria-controls="g-panel-${selected}" aria-selected="true" tabindex="0"`));
+      assert(html.includes(`aria-labelledby="g-tab-${selected}" data-for="${selected}">`));
+    }
+  }
+});
 
 Deno.test("Connect accepts the short name or a complete workspace address on this deployment", () => {
   const domain = "io.example", longest = "a".repeat(32);
@@ -54,5 +83,5 @@ Deno.test("the saved recovery instructions separate first-browser recovery from 
   const [recovery, additional] = note.split("For each additional browser");
   assert(recovery.includes("~/.io/bin/io pair") && recovery.includes("Recover a workspace") && recovery.includes("Review link"));
   assert(recovery.includes("enrollment note into that terminal"));
-  assert(additional.includes("Connect this browser") && !additional.includes("pairing link"));
+  assert(/enter studio.*Connect this browser/.test(additional) && !additional.includes("pairing link"));
 });

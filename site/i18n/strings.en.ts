@@ -39,7 +39,8 @@ export const EN_STRINGS = {
 
   // site.js interactive UI strings
   "site.claim.free": "Available. Finish setup in the extension.",
-  "site.claim.taken": "That one is taken.",
+  "site.claim.existing": "Already yours? Connect in the extension.",
+  "site.claim.connect": "Connect",
   "site.claim.reserved": "That one isn't available.",
   "site.claim.busy": "Someone is setting that one up right now.",
   "site.claim.bad": "Use 3 to 32 letters, digits or hyphens. Start with a letter and end with a letter or digit.",

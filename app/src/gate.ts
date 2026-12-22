@@ -7,6 +7,7 @@ import { fingerprintOf } from "../../src/core/keys.ts";
 import { ICON } from "./icons.ts";
 import { NAME } from "../../src/core/setup.ts";
 import { $, html } from "./page.ts";
+import { bindMethods, brand, focusTitle, type Method, methodTabs, workspaceLine } from "./setup_ui.ts";
 import { onPress } from "./press.ts";
 import type { SessionLike as Session, Stage } from "./session.ts";
 import { availability, type Availability, existingWorkspace, handoff, recoveryNote } from "./setup.ts";
@@ -87,7 +88,7 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
   if (s.at === "none") {
     const name = reconnect;
     reconnect = undefined;
-    return welcome(g, session, name ?? wanted, name !== undefined);
+    return welcome(g, session, name ?? wanted);
   }
   if (s.at === "asked" && s.does === "join" && s.name !== undefined) {
     reconnect = s.name;
@@ -187,25 +188,6 @@ function wirePaste(g: HTMLElement, session: Session): void {
   });
 }
 
-// ---- setup: claim a name, hand your computer the note, and it is yours ----
-/** Set-up has three steps inside the app. Neither build needs to ask about an extension here. */
-function brand(at = 0): string {
-  const steps = ["Io address", "Recovery key", "Install Io"];
-  const label = `Step ${at} of ${steps.length}`;
-  return `<div class="g-head"><span class="mark" aria-hidden="true">${ICON.mark}</span>${
-    at ? `<div class="g-steps" role="img" aria-label="${label}, ${steps[at - 1]}" data-label="${label}">${
-      steps.map((_, i) => `<span class="${i < at ? "done" : ""}"></span>`).join("")
-    }</div>` : ""
-  }</div>`;
-}
-
-/** On navigation announce the new screen. Never move focus straight to a control that signs. */
-function focusTitle(g: HTMLElement) {
-  const title = g.querySelector("h1")!;
-  title.tabIndex = -1;
-  title.focus({ preventScroll: true });
-}
-
 /** Keep the label in place during feedback. A slow clipboard reply belongs only to its own screen. */
 function copyButton(id: string, value: string, copied: () => void, blocked: () => void) {
   const button = $<HTMLButtonElement>(id), label = button.innerHTML;
@@ -228,41 +210,35 @@ function copyButton(id: string, value: string, copied: () => void, blocked: () =
 }
 
 /** What the name's field says at rest, and of an emptied field. */
-const RESTING = "Lowercase letters, numbers and hyphens.";
+const RESTING = "Use the name or paste the full address.";
 
-function welcome(g: HTMLElement, session: Session, wanted: string, connect = false, claimError?: string): void {
+function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: string): void {
   const brought = NAME.test(wanted);
-  html(g, `<div class="g-card">${brand(connect ? 0 : 1)}<h1>${connect ? "Connect this browser" : "Your Io address"}</h1>
-    <p id="g-intro">${connect ? "Enter your workspace address. You’ll approve access on the computer running Io." : "Choose a name for your new workspace."}</p>
-    <form class="g-claim" id="g-claim"><label class="g-name"><input class="s-in" id="g-name" aria-label="${connect ? "Workspace address" : "Name for your Io address"}" aria-describedby="g-domain g-hint" placeholder="you"
+  html(g, `<div class="g-card">${brand(1)}<h1>Your Io address</h1>
+    <p id="g-intro">Enter your workspace address or choose a new one.</p>
+    <form class="g-claim" id="g-claim"><label class="g-name"><input class="s-in" id="g-name" aria-label="Io address" aria-describedby="g-domain g-hint" placeholder="you"
       autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"><span id="g-domain">${esc(DOMAIN && `.${DOMAIN}`)}</span></label>
-      <p class="g-hint" id="g-hint" role="status">${connect ? "Use the name or the full address from Devices." : RESTING}</p>
-      <button class="cbtn solid lg" type="submit" id="g-go">${connect || brought ? "Continue" : "Claim"}</button></form>
-    <div class="g-foot g-routes">
-      <button class="s-link" id="g-connect" type="button">${connect ? "Choose a new address" : "Connect this browser"}</button>
+      <p class="g-hint" id="g-hint" role="status">${RESTING}</p>
+      <button class="cbtn solid lg" type="submit" id="g-go" disabled>Continue</button></form>
+    <div class="g-routes">
       <button class="s-link" id="g-recover" type="button">Recover a workspace</button>
     </div></div>`);
   const input = $<HTMLInputElement>("g-name"), hint = $("g-hint"), go = $<HTMLButtonElement>("g-go");
-  let asked = 0, timer = 0;
-  const form = $("g-claim"), routes = g.querySelector<HTMLElement>(".g-routes")!;
+  let asked = 0, timer = 0, submitted = false;
+  const form = $<HTMLFormElement>("g-claim"), routes = g.querySelector<HTMLElement>(".g-routes")!;
   const resting = hint.textContent!;
   let action: "claim" | "connect" | "retry" | undefined;
-  const switchRoute = $("g-connect");
-  switchRoute.onclick = () => {
-    clearTimeout(timer);
-    welcome(g, session, connect ? "" : input.value, !connect);
-  };
   $("g-recover").onclick = () => {
     clearTimeout(timer);
     html(g, `<div class="g-card">${brand()}<h1>Recover a workspace</h1>${PASTE}
       <div class="g-actions g-foot"><button class="s-link" type="button" id="g-return">Back</button></div></div>`);
     wirePaste(g, session);
-    $("g-return").onclick = () => welcome(g, session, input.value, connect);
+    $("g-return").onclick = () => welcome(g, session, input.value);
     focusTitle(g);
   };
   const words: Record<Exclude<Availability, "bad">, string> = {
-    free: "Available.",
-    taken: "This address has a workspace.",
+    free: "Available for a new workspace.",
+    taken: "You’ll approve access on the computer running Io.",
     busy: "Someone is setting up that address.",
     reserved: "That address isn't available.",
     unknown: "Couldn’t check the address. Try again.",
@@ -288,7 +264,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, connect = fal
     clearTimeout(timer);
     const n = ++asked;
     action = undefined;
-    switchRoute.hidden = false;
+    submitted = false;
     const text = lowercase(input.value);
     const name = pastedName(text, DOMAIN) ?? text;
     if (input.value !== name) {
@@ -296,33 +272,32 @@ function welcome(g: HTMLElement, session: Session, wanted: string, connect = fal
       input.value = name;
       input.setSelectionRange(cursor, cursor);
     }
-    go.textContent = connect || brought && name === wanted ? "Continue" : "Claim";
-    if (!name) return void (say(resting), go.disabled = false);
+    go.textContent = "Continue";
     go.disabled = true;
+    if (!name) return say(resting);
     if (!NAME.test(name)) {
       say(/[^a-z0-9-]/.test(name) ? "Enter a name or a full Io address." : broken(name), name.length < 3 ? undefined : false);
       return;
     }
-    if (connect) {
-      action = "connect";
-      go.disabled = false;
-      return say(resting);
-    }
+    // Enter can finish an existing-address lookup immediately. A free name must
+    // first be identified as new and explicitly accepted with Create workspace.
+    go.disabled = false;
     say("Checking…");
     timer = setTimeout(async () => {
       if (!input.isConnected || n !== asked) return;
       const a = await availability(name);
       if (!input.isConnected || n !== asked || name !== input.value) return;
-      if (a === "bad") return say(broken(name), false);
+      if (a === "bad") {
+        go.disabled = true;
+        return say(broken(name), false);
+      }
       say(words[a], a === "taken" || a === "unknown" ? undefined : a === "free");
       action = a === "taken" ? "connect" : a === "free" ? "claim" : a === "unknown" ? "retry" : undefined;
-      if (action === "connect") {
-        go.textContent = "Connect this browser";
-        switchRoute.hidden = true;
-      }
-      if (action === "retry") go.textContent = "Try again";
+      go.textContent = action === "connect" ? "Connect this browser"
+        : action === "claim" ? "Create workspace" : action === "retry" ? "Try again" : "Continue";
       go.disabled = !action;
-    }, 350);
+      if (submitted && action === "connect") form.requestSubmit();
+    }, 300);
   });
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -333,7 +308,11 @@ function welcome(g: HTMLElement, session: Session, wanted: string, connect = fal
       input.focus();
       return;
     }
-    if (!action) return;
+    if (!action) {
+      submitted = true;
+      go.disabled = true;
+      return;
+    }
     if (action === "retry") return void input.dispatchEvent(new Event("input"));
     const attempt = ++asked;
     clearTimeout(timer);
@@ -342,7 +321,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, connect = fal
     form.setAttribute("aria-busy", "true");
     go.disabled = true;
     const connecting = action === "connect";
-    say(connecting ? "Checking workspace…" : "Claiming…");
+    say(connecting ? "Checking workspace…" : "Creating workspace…");
     try {
       if (!connecting) return await session.claim(name);
       const { box, relay } = await existingWorkspace(name);
@@ -354,7 +333,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, connect = fal
       if (!input.isConnected) {
         const fresh = g.querySelector<HTMLInputElement>("#g-name");
         if (connecting || !fresh || (fresh.value && fresh.value !== name)) return;
-        welcome(g, session, name, false, (err as Error).message);
+        welcome(g, session, name, (err as Error).message);
         return;
       }
       input.readOnly = false;
@@ -371,6 +350,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, connect = fal
     input.value = wanted;
     if (claimError) {
       action = "retry";
+      go.disabled = false;
       go.textContent = "Try again";
       say(claimError, false);
     } else input.dispatchEvent(new Event("input"));
@@ -441,7 +421,7 @@ const other = (name: string) =>
  * Which way the person hands the setup to their computer, and since when they have (a press on a Copy or a Download):
  * a choice of this page's, kept across redraws of the same setup, and nothing kept anywhere.
  */
-const hand = { setup: "", way: "agent" as "agent" | "terminal", at: 0 };
+const hand = { setup: "", way: "agent" as Method, at: 0 };
 let ticking = 0;
 
 function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at: "claiming" }>): void {
@@ -491,24 +471,17 @@ function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at:
   }
   const { text, link, line } = handoff(p);
   const until = new Date(p.until - p.ahead).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  const way = (w: "agent" | "terminal", title: string, icon: string) =>
-    `<button type="button" role="tab" class="g-way-b" data-way="${w}" id="g-tab-${w}" aria-controls="g-panel-${w}" aria-selected="${hand.way === w}" tabindex="${hand.way === w ? 0 : -1}">
-      ${icon}${title}${w === "terminal" ? '<span class="g-explain">Run one line and paste the note when it asks.</span>' : ""}
-    </button>`;
   html(g, `<div class="g-card wide">${brand(3)}<h1>Install Io</h1>${other(p.name)}
-    <p><strong class="g-address">${esc(addressOf(p.name))}</strong></p>
-    <div class="g-ways" role="tablist" aria-label="Installation method">${way("agent", "With an AI agent", ICON.spark)}${way("terminal", "Terminal", ICON.term)}</div>
-    <div class="g-panel" role="tabpanel" id="g-panel-agent" aria-labelledby="g-tab-agent" data-for="agent"${hand.way === "agent" ? "" : " hidden"}>
-      <p>On the Linux computer that will run Io, give this private setup note to an AI agent you trust.</p>
+    ${workspaceLine(p.name)}
+    ${methodTabs("install", hand.way, {
+      agent: `<p>On the Linux computer that will run Io, give this private setup note to an AI agent you trust.</p>
       <div class="g-actions"><button class="cbtn solid lg" type="button" id="g-copy">${ICON.copy}Copy setup note</button>
         <button class="cbtn" type="button" id="g-file">${ICON.down}Download</button></div>
-      <details class="g-peek"><summary>Preview the note</summary><pre class="g-handoff" tabindex="0" id="g-text"></pre></details>
-    </div>
-    <div class="g-panel" role="tabpanel" id="g-panel-terminal" aria-labelledby="g-tab-terminal" data-for="terminal"${hand.way === "terminal" ? "" : " hidden"}>
-      <p>Run this command on the Linux computer that will run Io. Paste the setup note only when the installer asks.</p>
+      <details class="g-peek"><summary>Preview the note</summary><pre class="g-handoff" tabindex="0" id="g-text"></pre></details>`,
+      terminal: `<p>Run this command on the Linux computer that will run Io. Paste the setup note only when the installer asks.</p>
       <pre class="g-cmd" id="g-cmd" tabindex="0"></pre>
-      <div class="g-actions"><button class="cbtn solid" type="button" id="g-copy-cmd">${ICON.copy}Copy command</button><button class="cbtn" type="button" id="g-copy-link">${ICON.copy}Copy setup note</button></div>
-    </div>
+      <div class="g-actions"><button class="cbtn solid" type="button" id="g-copy-cmd">${ICON.copy}Copy command</button><button class="cbtn" type="button" id="g-copy-link">${ICON.copy}Copy setup note</button></div>`,
+    })}
     <div class="g-manual" id="g-manual" hidden>
       <label for="g-selection" role="status">Clipboard unavailable. Copy the selected text manually.</label>
       <textarea id="g-selection" readonly spellcheck="false" rows="2"></textarea>
@@ -552,25 +525,10 @@ function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at:
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     handed();
   });
-  const tabs = [...g.querySelectorAll<HTMLElement>("[data-way]")];
-  for (const b of tabs) {
-    b.addEventListener("click", () => {
-      hand.way = b.dataset.way as "agent" | "terminal";
-      for (const t of tabs) {
-        t.setAttribute("aria-selected", String(t === b));
-        t.tabIndex = t === b ? 0 : -1;
-      }
-      clearSelection();
-      for (const panel of g.querySelectorAll<HTMLElement>("[data-for]")) panel.hidden = panel.dataset.for !== hand.way;
-    });
-    b.addEventListener("keydown", (e) => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-      e.preventDefault();
-      const next = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[1] : tabs.find((tab) => tab !== b)!;
-      next.focus();
-      next.click();
-    });
-  }
+  bindMethods(g, (method) => {
+    hand.way = method;
+    clearSelection();
+  });
   $("g-back").addEventListener("click", () => void session.back());
   tick();
 }

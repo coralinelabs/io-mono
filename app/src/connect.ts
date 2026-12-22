@@ -5,10 +5,10 @@ import { ICON } from "./icons.ts";
 import { html } from "./page.ts";
 import { onPress } from "./press.ts";
 import type { SessionLike, Stage } from "./session.ts";
-import { addressOf, GUIDE_DOMAIN } from "./target.ts";
+import { bindMethods, brand, focusTitle, type Method, methodTabs, workspaceLine } from "./setup_ui.ts";
+import { GUIDE_DOMAIN } from "./target.ts";
 import { esc } from "./text.ts";
 
-type Method = "agent" | "terminal";
 type Waiting = Extract<Stage, { at: "connecting" }>;
 type Offer = Extract<Stage, { at: "asked" }>;
 const INSPECT = "~/.io/bin/io connect <<'IO_REQUEST'";
@@ -47,18 +47,6 @@ Show me the workspace, browser and six-digit check number. Explain that this gra
 2. Only after I confirm, insert the approval flag and digits printed by Io before << and rerun the same heredoc. If you used --inspect, replace it with that flag and number and keep stdin empty.
 
 ${command}`;
-}
-
-const head = (name: string) =>
-  `<div class="g-head"><span class="mark" aria-hidden="true">${ICON.mark}</span><span class="g-address">${esc(addressOf(name))}</span></div>`;
-
-const tab = (method: Method, label: string, icon: string) =>
-  `<button type="button" id="g-via-${method}" class="g-way-b" role="tab" aria-controls="g-method" data-method="${method}">${icon}${label}</button>`;
-
-function title(g: HTMLElement): void {
-  const h = g.querySelector("h1")!;
-  h.tabIndex = -1;
-  h.focus({ preventScroll: true });
 }
 
 // Only the initiating tab may write the clipboard, once. A background restart
@@ -110,52 +98,28 @@ function beginCopy(nonce: string, method: Method): Copy {
 }
 
 const label = (method: Method) => method === "agent" ? "Copy instructions" : "Copy command";
-const methods = `<div class="g-ways" role="tablist" aria-label="Connection method">
-  ${tab("agent", "With an AI agent", ICON.spark)}${tab("terminal", "Terminal", ICON.term)}
-</div>`;
 const guide = GUIDE_DOMAIN
   ? `<a class="s-link" href="https://${esc(GUIDE_DOMAIN)}/extension/#link" target="_blank" rel="noopener">Connection help</a>`
   : "";
 
-function switcher(g: HTMLElement, initial: Method, show: (method: Method) => void) {
-  const ways = [...g.querySelectorAll<HTMLButtonElement>("[data-method]")];
-  const select = (method: Method, focus = false) => {
-    for (const w of ways) {
-      const active = w.dataset.method === method;
-      w.setAttribute("aria-selected", String(active));
-      w.tabIndex = active ? 0 : -1;
-      if (active && focus) w.focus();
-    }
-    g.querySelector("#g-method")!.setAttribute("aria-labelledby", "g-via-" + method);
-    show(method);
-  };
-  for (const w of ways) {
-    const method = w.dataset.method as Method;
-    w.onclick = () => { if (w.tabIndex !== 0) select(method); };
-    w.onkeydown = (event) => {
-      if (!["Home", "End", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
-      event.preventDefault();
-      select(event.key === "Home" ? "agent" : event.key === "End" ? "terminal" : method === "agent" ? "terminal" : "agent", true);
-    };
-  }
-  select(initial);
-}
-
-/** A name alone can propose a connection. The computer independently checks it. */
+/** An address can propose a workspace. Only the copy action starts a request. */
 export function connectCard(g: HTMLElement, session: SessionLike, s: Offer, name: string): void {
-  html(g, `<div class="g-card wide g-connect">${head(name)}<h1>Connect this browser</h1>
-    ${methods}<div class="g-panel" id="g-method" role="tabpanel"></div>
-    <div class="g-out">${guide}<button type="button" class="s-link" id="g-stay">Back</button></div></div>`);
-  const body = g.querySelector<HTMLElement>("#g-method")!;
-  const show = (method: Method) => {
-    html(body, `<p>${method === "agent"
-      ? "Give these instructions to Cora or an agent you trust on the computer running Io. You’ll compare a number before approving."
-      : "Run the command in Terminal on the computer running Io. You can also use SSH. Compare the number before approving."}</p>
-      <button class="cbtn solid" id="g-send-request" type="button">${ICON.copy}${label(method)}</button>
-      <p id="g-said" role="status"></p>`);
-    const button = body.querySelector<HTMLButtonElement>("button")!;
+  const panel = (method: Method, help: string) => `<p>${help}</p>
+    <button class="cbtn solid lg" data-request="${method}" type="button">${ICON.copy}${label(method)}</button>`;
+  html(g, `<div class="g-card wide g-connect">${brand(2, "connect")}<h1>Connect this browser</h1>
+    ${workspaceLine(name)}
+    ${methodTabs("connect", "agent", {
+      agent: panel("agent", "Use Cora or a trusted agent on the computer running Io. With Cora, end any timed script access first."),
+      terminal: panel("terminal", "Run the command on the computer running Io, locally or over SSH. You’ll check a number before approving."),
+    })}
+    <p id="g-said" role="status"></p>
+    <div class="g-out">${guide}<button type="button" class="s-link" id="g-stay">Choose another address</button></div></div>`);
+  bindMethods(g, () => { g.querySelector("#g-said")!.textContent = ""; });
+  for (const button of g.querySelectorAll<HTMLButtonElement>("[data-request]")) {
+    const method = button.dataset.request as Method;
+    const active = () => session.stage === s && button.isConnected && !button.disabled && !button.closest("[hidden]");
     onPress(button, `connect:${s.link.box}:${s.link.code}:${method}`, {
-      still: () => session.stage === s && button.isConnected && !button.disabled,
+      still: active,
       act: (p) => {
         const copy = beginCopy(s.link.code, method);
         for (const b of g.querySelectorAll("button")) b.disabled = true;
@@ -164,29 +128,29 @@ export function connectCard(g: HTMLElement, session: SessionLike, s: Offer, name
         void session.go(p, name).catch(() => {
           if (pending === copy) stopCopy();
           if (!button.isConnected) return;
-          show(method);
+          html(button, ICON.copy + label(method));
+          button.removeAttribute("aria-busy");
           for (const b of g.querySelectorAll("button")) b.disabled = false;
-          body.querySelector("#g-said")!.textContent = "Couldn’t prepare the request. Go back and check the address.";
+          g.querySelector("#g-said")!.textContent = "Couldn’t prepare the request. Check the address and try again.";
         });
       },
     });
-  };
-  switcher(g, "agent", show);
+  }
   g.querySelector<HTMLButtonElement>("#g-stay")!.onclick = () => session.stay();
-  title(g);
+  focusTitle(g);
 }
 
 export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): void {
   const copy = pending?.nonce === s.nonce ? pending : undefined;
   if (!copy) stopCopy();
   pending = undefined;
-  html(g, `<div class="g-card wide g-connect">${head(s.name)}
-    <h1>Check the number</h1>
+  html(g, `<div class="g-card wide g-connect">${brand(3, "connect")}
+    <h1>Approve this browser</h1>${workspaceLine(s.name)}
     <div class="g-number"><span>${esc(s.label)}</span><strong aria-label="Check number ${esc(s.code)}">${esc(s.code)}</strong></div>
-    ${methods}
-    <div class="g-panel" id="g-method" role="tabpanel">
-      <p id="g-instruction"></p>
-      <div class="g-actions"><button type="button" class="cbtn" id="g-copy-again" aria-live="polite"></button>${guide}</div>
+    <div class="g-panel">
+      <p id="g-instruction" aria-live="polite"></p>
+      <div class="g-actions"><button type="button" class="cbtn" id="g-copy-again" aria-live="polite"></button>
+        <button type="button" class="s-link" id="g-alternative"></button></div>
       <div class="g-manual" hidden><label for="g-selection" role="status">Clipboard unavailable. Copy the selected text.</label>
         <textarea id="g-selection" readonly spellcheck="false"></textarea></div>
     </div>
@@ -194,6 +158,7 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
       <button class="s-link" id="g-stop" type="button">Stop waiting</button></div>
     <p id="g-said" role="status"></p></div>`);
   const again = g.querySelector<HTMLButtonElement>("#g-copy-again")!;
+  const alternate = g.querySelector<HTMLButtonElement>("#g-alternative")!;
   const stop = g.querySelector<HTMLButtonElement>("#g-stop")!;
   const manual = g.querySelector<HTMLElement>(".g-manual")!;
   const selection = g.querySelector<HTMLTextAreaElement>("textarea")!;
@@ -201,27 +166,30 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
   const status = g.querySelector<HTMLElement>("#g-said")!;
   const current = () => again.isConnected && session.stage.at === "connecting" && session.stage.nonce === s.nonce;
   const live = () => current() && !stop.disabled && s.expires > Date.now();
-  let attempt = 0, feedback = 0;
-  const show = (method: Method, copied: boolean) => {
+  let attempt = 0, feedback = 0, method: Method = copy?.method ?? "agent";
+  const show = (copied: boolean, resumed = false) => {
     clearTimeout(feedback);
     const verb = copied ? "Paste" : "Copy and paste";
-    message.textContent = method === "agent"
-      ? `${verb} the instructions into your agent’s chat. With Cora, choose End now for any timed access, then Run once for each command. Confirm only if the details match.`
-      : `${verb} the command in Terminal on the computer running Io. If the details match, type y and press Enter.`;
+    message.textContent = resumed
+      ? "Confirm only if the workspace, browser and number on your computer match. Io will open automatically."
+      : method === "agent"
+      ? `${verb} the instructions into your agent’s chat. Check the workspace, browser and number before confirming. With Cora, choose Run once for each command.`
+      : `${verb} the command in Terminal on the computer running Io. If the workspace, browser and number match, type y and press Enter.`;
+    alternate.textContent = method === "agent" ? "Use Terminal" : "Use an AI agent";
     const restore = () => html(again, ICON.copy + label(method) + (copied ? " again" : ""));
     if (copied) {
       again.textContent = "Copied";
       feedback = setTimeout(restore, 1500);
     } else restore();
-    again.classList.toggle("solid", !copied);
+    again.classList.toggle("solid", !copied && !resumed);
     status.textContent = "";
   };
-  const report = async (method: Method, text: string, write: () => Promise<boolean>) => {
+  const report = async (text: string, write: () => Promise<boolean>) => {
     const id = ++attempt;
     let ok = false;
     try { ok = await write(); } catch { /* allow manual copy */ }
     if (!live() || id !== attempt) return;
-    show(method, ok);
+    show(ok);
     manual.hidden = ok;
     selection.value = ok ? "" : text;
     if (!ok) {
@@ -238,26 +206,28 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
       status.textContent = "Couldn’t stop waiting. Try again.";
     });
   };
-  title(g);
-  const initial = copy?.method ?? "agent";
-  switcher(g, initial, (method) => {
+  alternate.onclick = () => {
+    if (!live()) return;
     ++attempt;
     manual.hidden = true;
     selection.value = "";
-    show(method, false);
-    again.onclick = () => {
-      if (!live()) return;
-      const text = browserHandoff(s.request, method);
-      void report(method, text, async () => {
-        await navigator.clipboard.writeText(text);
-        return true;
-      });
-    };
-  });
+    method = method === "agent" ? "terminal" : "agent";
+    show(false);
+  };
+  again.onclick = () => {
+    if (!live()) return;
+    const text = browserHandoff(s.request, method);
+    void report(text, async () => {
+      await navigator.clipboard.writeText(text);
+      return true;
+    });
+  };
+  focusTitle(g);
+  show(false, !copy);
   if (copy) {
     if (live()) {
-      const text = browserHandoff(s.request, initial);
-      void report(initial, text, () => copy.finish(text));
+      const text = browserHandoff(s.request, method);
+      void report(text, () => copy.finish(text));
     } else copy.cancel();
   }
   const tick = () => {
@@ -266,14 +236,14 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
     if (left <= 0) {
       manual.hidden = true;
       selection.value = "";
-      for (const b of g.querySelectorAll<HTMLButtonElement>("[data-method],#g-copy-again")) b.disabled = true;
+      alternate.disabled = again.disabled = true;
       count.textContent = "Request expired";
       message.textContent = "Start over to get a new check number.";
       stop.textContent = "Start over";
       status.textContent = "";
       return;
     }
-    count.textContent = `Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    count.textContent = `Waiting for approval · Expires in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
     setTimeout(tick, 1000);
   };
   tick();
