@@ -15,7 +15,7 @@
 //            the box's gateway, and again in a new one if that network goes away (the runbook runs the daemon so)
 //   io pair  [--dir D]   at the computer: show a link at a terminal and approve the first device's enrollment note.
 //   io connect [--dir D] [--inspect | --approve CODE]   at the computer: inspect or approve a new browser's sealed
-//            request; prompts interactively at a terminal, or requires --approve <6-digits> when non-interactive.
+//            request; prompts interactively at a terminal, or requires --approve <check code> when non-interactive.
 //   io model [--dir D] [ADDRESS [NAME] [--secret NAME | --kept] | trial]   at the computer: the box's model as its door
 //            says it, read at the computer's own socket; or set by the device this account let in (io join), whose
 //            key signs as a device's press does: an address and the name of the model there, with a kept secret as its
@@ -1670,8 +1670,8 @@ async function connectFromChat(
   }
   if (wantCode !== undefined) {
     if (matches.length === 1) return matches[0];
-    if (matches.length > 1) throw new Error("More than one pending browser request matches that check number. Start again in Io.");
-    throw new Error("No recent browser request in this workspace's chat matches that check number. Copy the command from the new browser and run it here.");
+    if (matches.length > 1) throw new Error("More than one pending browser request matches that check code. Start again in Io.");
+    throw new Error("No recent browser request in this workspace's chat matches that check code. Copy the command from the new browser and run it here.");
   }
   throw new Error("Copy the command from the new browser and run it here.");
 }
@@ -1686,7 +1686,7 @@ async function connect() {
   }
   const wantCode = args.approve === undefined ? undefined : normalizeCheckCode(args.approve);
   if (args.approve !== undefined && !wantCode) {
-    throw new Error("Use the 6-digit check number shown in the new browser (for example: --approve 482917).");
+    throw new Error("Use the whole check code shown in the new browser (--approve XXXXX-XXXXX-XXXXX-XXXXX).");
   }
   const pasted = browserInputOptional();
   if (pasted === undefined && isInteractiveTty() && args.inspect === undefined && wantCode === undefined) {
@@ -1724,20 +1724,20 @@ async function connect() {
     }
     if (isInteractiveTty()) {
       if (wantCode && wantCode !== code) {
-        throw new Error("Check number does not match this browser request. No access granted.");
+        throw new Error("Check code does not match this browser request. No access granted.");
       }
       if (!await confirmBrowser(workspace, label, code)) {
         throw new Error("Request declined. No access granted.");
       }
     } else {
       // Non-interactive callers (such as host agents or explicit one-time host escalations)
-      // default to read-only inspection and must supply the verified 6-digit check number to enroll.
+      // default to read-only inspection and must supply the verified check code to enroll.
       if (!wantCode) {
         print(formatInspect(workspace, label, code));
         return;
       }
       if (wantCode !== code) {
-        throw new Error("Check number does not match this browser request. No access granted.");
+        throw new Error("Check code does not match this browser request. No access granted.");
       }
     }
     await checkWorkspace();

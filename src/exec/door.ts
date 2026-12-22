@@ -175,9 +175,19 @@ async function processes(which = "[0-9]*"): Promise<Map<number, { group: number;
   const all = new Map<number, { group: number; started: string }>();
   for (const line of (await proc(`/proc/${which}/stat`)).split("\n")) {
     const rest = line.slice(line.lastIndexOf(")") + 2).split(" "); // (after the name, which may hold anything)
-    if (rest.length > 19) all.set(parseInt(line), { group: +rest[2], started: rest[19] });
+    if (rest.length > 19 && rest[0] !== "Z" && rest[0] !== "X") all.set(parseInt(line), { group: +rest[2], started: rest[19] });
   }
   return all;
+}
+
+/**
+ * Whether anything of a script's process group is alive among `all`: its first process, if that is still the one that
+ * was started (a number that was given out again has another start), or else any other of the group (a group's number
+ * is not given out again while one of it lives).
+ */
+function lives(g: { pid: number; started?: string }, all: Map<number, { group: number; started: string }>): boolean {
+  const first = all.get(g.pid);
+  return first ? first.started === g.started : [...all.values()].some((p) => p.group === g.pid);
 }
 
 /** The kinds of record in the door's own journal. One this door does not know stops it: another Io wrote there. */
@@ -278,17 +288,14 @@ export class Door {
   /**
    * A door that was killed outright (not stopped) may have left a script running with nobody to stop it. At its
    * next start the door ends what is still there of it, before it says the script was interrupted: on the same boot,
-   * and only the very group it started. That is the group whose first process is still the one that was started
-   * (a number that was given out again has another start); or, when that one is gone, the group as long as any of
-   * it lives (a group's number is not given out again while one does).
+   * and only the very group it started (see lives).
    */
   async #leftovers(): Promise<void> {
     const left = [...this.#groups].filter(([hash, g]) => !this.#finished.has(hash) && g.boot === this.#boot);
     if (!left.length) return;
     const all = await processes();
     for (const [hash, g] of left) {
-      const first = all.get(g.pid), others = [...all.values()].some((p) => p.group === g.pid);
-      if (!(first ? first.started === g.started : others)) continue;
+      if (!lives(g, all)) continue;
       try {
         Deno.kill(-g.pid, "SIGKILL");
         console.error(`door: ended what an earlier door left running (request ${hash.slice(0, 8)})`);
@@ -563,14 +570,35 @@ export class Door {
   }
 
   /**
-   * Whether a standing timed script window is open or a script started under one is still running.
-   * Owner browser enrollment is refused while either holds so unattended timed windows cannot
-   * silently admit new browsers; explicit one-time host approvals carry no window grant and pass.
+   * Whether a timed script window is open, or something a script left from one is still seen to run: a script that
+   * opened a window or ran under one, until it ends, and from then on for as long as its process group has anything
+   * alive in it (the group is on the door's own record: a door started again on the same boot looks for it as well).
+   * Owner browser enrollment is refused while any of that holds, so that an unattended window does not admit a
+   * browser by itself; a one-time approval carries no window, and passes.
+   *
+   * It sees no more than the system tells it. Not covered: a program that left its group (`setsid`, a service, a timer
+   * or a job it set up), what a script for root left running (the helper's groups are not on this record), and a
+   * computer without /proc. Such a program runs as the person, or as root, and can read the computer's own key: this
+   * guards against a window that admits more than was meant, and is no wall around what was let run on the computer.
    */
-  timedWindowActive(): boolean {
-    for (const hash of this.#claimed) {
-      if (this.#started.get(hash)?.grant !== undefined) return true;
-    }
+  async timedWindowActive(): Promise<boolean> {
+    if (this.#windowNow()) return true;
+    const left = [...this.#finished].filter(([hash, r]) => r.left && this.#ofWindow(hash))
+      .flatMap(([hash]) => this.#groups.get(hash) ?? []).filter((g) => g.boot === this.#boot);
+    if (!left.length) return false;
+    const all = await processes();
+    // (and once more: a window may have been opened while the processes were read)
+    return left.some((g) => lives(g, all)) || this.#windowNow();
+  }
+
+  /** Whether a script ran under a window, or its own approval opened one (whatever became of that window since). */
+  #ofWindow(hash: string): boolean {
+    return this.#started.get(hash)?.grant !== undefined || this.#roster?.decisions.get(hash)?.grant !== undefined;
+  }
+
+  /** Whether a window is open, or a script of one is running, being checked or being signed for. */
+  #windowNow(): boolean {
+    for (const hash of this.#claimed) if (this.#ofWindow(hash)) return true;
     const roster = this.#roster;
     if (!roster) return false;
     for (const d of roster.decisions.values()) {

@@ -10,7 +10,7 @@ Keep the existing Next browser profile and extension folder. Follow `/extension/
 
 Both paths start on **Your Io address**. Enter a new name and choose **Create workspace**, or enter your existing name or full address and choose **Connect this browser**.
 
-For an existing workspace, copy the instructions for Cora or a trusted agent on your computer, or copy the `io connect` command for Terminal. Check the workspace, browser and six digits before approving. Io opens automatically. No second browser is required.
+For an existing workspace, copy the instructions for Cora or a trusted agent on your computer, or copy the `io connect` command for Terminal. Check the workspace, browser and whole check code before approving. Io opens automatically. No second browser is required.
 
 End any timed host or sudo access and let scripts started under that access finish before approval. With Cora, choose **Run once** for each command. Use `io pair` only for the first browser on a workspace with no devices, such as after address recovery.
 

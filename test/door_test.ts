@@ -1283,7 +1283,7 @@ Deno.test("door: ownerEnrollment is refused while a timed script window is open 
     await w.run(opener.hash);
     const duringWindow = await makeRequest(browsers[0], "Chrome on Linux");
     await assertRejects(() => rpc.ownerEnrollment(duringWindow.text, duringWindow.after, duringWindow.sig), "timed script window");
-    assert(w.door.timedWindowActive());
+    assert(await w.door.timedWindowActive());
 
     // 2. Start a script covered by that timed window, then revoke the window while the script is still running:
     //    timedWindowActive stays true until that window-authorized script finishes.
@@ -1295,10 +1295,10 @@ Deno.test("door: ownerEnrollment is refused while a timed script window is open 
     off();
     await w.state(w.laptop, { type: "revoke", request: opener.hash });
     const whileRunning = await makeRequest(browsers[1], "Firefox on Linux");
-    assert(w.door.timedWindowActive(), "still active while window-started script runs");
+    assert(await w.door.timedWindowActive(), "still active while window-started script runs");
     await assertRejects(() => rpc.ownerEnrollment(whileRunning.text, whileRunning.after, whileRunning.sig), "timed script window");
     await runningWindow;
-    assert(!w.door.timedWindowActive());
+    assert(!await w.door.timedWindowActive());
 
     // 3. Explicit one-time "Run once" host script (no window grant): ownerEnrollment succeeds while it runs.
     const oneTime = await w.ask("sleep 2; echo one-time");
@@ -1308,7 +1308,7 @@ Deno.test("door: ownerEnrollment is refused while a timed script window is open 
     const runningOneTime = w.run(oneTime.hash);
     await oneStarted;
     offOne();
-    assert(!w.door.timedWindowActive());
+    assert(!await w.door.timedWindowActive());
     const explicit = await makeRequest(browsers[2], "Safari on Mac");
     await rpc.ownerEnrollment(explicit.text, explicit.after, explicit.sig);
     await runningOneTime;
@@ -1317,6 +1317,81 @@ Deno.test("door: ownerEnrollment is refused while a timed script window is open 
     await serving;
     await w.door.shutdown();
     w.door.close();
+    w.close();
+    await Deno.remove(w.dir, { recursive: true });
+  }
+});
+
+Deno.test("door: the script that opened a window counts until it ends, and what a window's script left running counts for as long as it lives, also for a door started again", async () => {
+  const w = await world();
+  let door = w.door;
+  const begun = async (hash: string) => {
+    let off = () => {};
+    const started = new Promise<void>((ok) => off = door.follow((s) => body(s).type === "start" && body(s).request === hash && ok()));
+    const running = w.run(hash);
+    await started;
+    off();
+    return running;
+  };
+  const left: number[] = [];
+  try {
+    // the window is ended while the very script that opened it still runs
+    const opener = await w.ask("sleep 2; echo opened");
+    await w.grant(opener.hash, "you", 60);
+    const running = begun(opener.hash);
+    await sleep(500);
+    await w.state(w.laptop, { type: "revoke", request: opener.hash });
+    await door.reading();
+    assert(await door.timedWindowActive(), "the script that opened the window still runs");
+    assertEquals(said((await running).result).output, "opened\n");
+    assert(!await door.timedWindowActive());
+
+    // what a one-time approval left running is no window's
+    const once = await w.ask("sleep 30 >/dev/null 2>&1 & sleep 0.3; echo $!");
+    await w.decide(once.hash, true);
+    const kept = said((await w.run(once.hash)).result);
+    left.push(+kept.output!);
+    assertEquals([kept.outcome, kept.left], ["ran", true]);
+    assert(!await door.timedWindowActive());
+
+    // what the window's own script and one that ran under it left running is, after both have ended and so has the window
+    const first = await w.ask("sleep 30 >/dev/null 2>&1 & sleep 0.3; echo $!");
+    await w.grant(first.hash, "you", 60);
+    const under = await w.ask("sleep 30 >/dev/null 2>&1 & sleep 0.3; echo $!");
+    const pids: number[] = [];
+    for (const hash of [first.hash, under.hash]) {
+      const r = said((await w.run(hash)).result);
+      assertEquals([r.outcome, r.left], ["ran", true]);
+      pids.push(+r.output!);
+      left.push(+r.output!);
+    }
+    await w.state(w.laptop, { type: "revoke", request: first.hash });
+    await door.reading();
+    assert(await door.timedWindowActive(), "both left something running");
+
+    // a door started again finds them by its own record, one after the other
+    await door.shutdown();
+    door.close();
+    door = await w.open();
+    await door.reading();
+    assert(await door.timedWindowActive(), "after a restart of the door");
+    const gone = async () => {
+      for (let i = 0; i < 40 && await door.timedWindowActive(); i++) await sleep(50);
+      return !await door.timedWindowActive();
+    };
+    Deno.kill(pids[0], "SIGKILL");
+    await sleep(200);
+    assert(await door.timedWindowActive(), "the other one still runs");
+    Deno.kill(pids[1], "SIGKILL");
+    assert(await gone(), "nothing of a window is left");
+  } finally {
+    for (const pid of left) {
+      try {
+        Deno.kill(pid, "SIGKILL");
+      } catch { /* ended above */ }
+    }
+    await door.shutdown();
+    door.close();
     w.close();
     await Deno.remove(w.dir, { recursive: true });
   }

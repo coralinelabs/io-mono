@@ -10,6 +10,7 @@ import { appAddress, pairingIn, type Site } from "../ext/address.ts";
 import { IO_CODE } from "../ext/codes.ts";
 import { type Build, manifest, POLICY } from "../ext/manifest.ts";
 import { crc32, unzip, zip } from "../ext/zip.ts";
+import { browserCommand } from "../src/connect.ts";
 import { addressOf, DOMAIN, EXTENSION, nameIn, RELAY } from "../src/target.ts";
 
 Deno.test("the extension distinguishes unsent input from a request that might still arrive", () => {
@@ -227,6 +228,17 @@ Deno.test("extension: the reader never gives the agent Io's own codes: a recover
     }
   }
   assertEquals(read(`Your recovery code: ${code}. Keep it safe.`), "Your recovery code: [Io's own code, not read]. Keep it safe.");
+  // a browser's request is hidden whole as its command wraps it (a last line of one character, of some, and a full
+  // one), with its lines as they are or run into one, as the reader takes them; what stands around it is read
+  for (const length of [2 * 512 + 1, 23_300, 4 * 512]) {
+    const command = browserCommand("io-connect1.".padEnd(length, "Xy7_-a"));
+    for (const text of [command, command.replace(/\s+/g, " ")]) {
+      const out = read(`Paste this: ${text} Then wait for Io.`);
+      assert(/^Paste this: ~\/\.io\/bin\/io connect <<'IO_REQUEST'\s\[Io's own code, not read\]\sIO_REQUEST Then wait for Io\.$/.test(out), out.slice(0, 200));
+    }
+  }
+  // (and one with no wrapped lines takes nothing of what comes after it)
+  assertEquals(read("io-connect1.ABC and more words"), "[Io's own code, not read] and more words");
   // what only looks like a code is read: a device's fingerprint and safety code, ids side by side, a hash, a key's
   // fingerprint as gpg writes it, rows of years and of short words, and a code's first eleven groups (36 bits short)
   for (const text of [

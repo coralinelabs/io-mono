@@ -43,7 +43,7 @@ export function devicesSection(address: string | undefined, agent: string): stri
     : "";
   return `<section class="s-sec" data-s="devices"><h3 class="s-h s-title">Devices</h3><div id="s-devs">
     <div class="s-group" id="s-device-rows"></div>
-    <div class="s-group"><p class="s-note">In the new browser, open ${CLIENT_NAME}, enter ${where} and choose <strong>Connect this browser</strong>. Confirm the check number with <span data-agent-name>${esc(agent)}</span>, another AI agent on your computer, or Terminal.${download}</p></div>
+    <div class="s-group"><p class="s-note">In the new browser, open ${CLIENT_NAME}, enter ${where} and choose <strong>Connect this browser</strong>. Confirm the check code with <span data-agent-name>${esc(agent)}</span>, another AI agent on your computer, or Terminal.${download}</p></div>
   </div></section>`;
 }
 

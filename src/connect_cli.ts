@@ -2,12 +2,12 @@
 // the sealed here-document in IO_CONNECT_INPUT.
 //
 // Two safe approval modes:
-//   1. Interactive terminal (/dev/tty): shows workspace, browser and 6-digit check number,
+//   1. Interactive terminal (/dev/tty): shows workspace, browser and check code,
 //      refuses pre-buffered stdin, and requires an explicit live 'y' keystroke.
 //   2. Non-interactive (Cora via existing host escalation, or non-TTY host agents):
-//      - Without --approve: read-only inspect (prints workspace, browser, check number; never enrolls).
-//      - With --approve <6-digits>: verifies the 6 digits cryptographically match the sealed request
-//        (preventing ciphertext substitution) before submitting ownerEnrollment to the Door.
+//      - Without --approve: read-only inspect (prints workspace, browser, check code; never enrolls).
+//      - With --approve <check code>: verifies that the code is the fingerprint of the key that signed the
+//        sealed request (preventing substitution) before submitting ownerEnrollment to the Door.
 import { BROWSER_REQUEST_MOST } from "./core/connect.ts";
 import { utf8 } from "./core/bytes.ts";
 import { inline } from "./view.ts";
@@ -64,14 +64,13 @@ export function extractBrowserRequests(text: string): string[] {
 
 /** Sanitized read-only review summary for non-interactive callers (never grants access). */
 export function formatInspect(workspace: string, label: string, code: string): string {
-  const compact = code.replace(/\s+/g, "");
   return [
-    `Workspace:     ${inline(workspace)}`,
-    `Browser:       ${inline(label)}`,
-    `Check number:  ${inline(code)}`,
+    `Workspace:   ${inline(workspace)}`,
+    `Browser:     ${inline(label)}`,
+    `Check code:  ${inline(code)}`,
     "",
-    "No access granted yet. Confirm the check number matches your new browser, then re-run with:",
-    `  --approve ${compact}`,
+    "No access granted yet. Confirm the whole check code matches your new browser, then re-run with:",
+    `  --approve ${inline(code)}`,
   ].join("\n");
 }
 
@@ -95,8 +94,8 @@ export async function confirmBrowser(workspace: string, label: string, code: str
     if (!ready) throw new Error("Input arrived before review. Run the command again.");
     write(`\r\nConnect ${inline(JSON.stringify(label))} to ${inline(workspace)}?\r\n` +
       `It can read conversations and files, and approve actions.\r\n\r\n` +
-      `Check number   ${inline(code)}\r\n\r\n` +
-      `If the number matches the new browser, allow access? [y/N] `);
+      `Check code   ${inline(code)}\r\n\r\n` +
+      `If the whole code matches the new browser, allow access? [y/N] `);
     let answer = "";
     for (;;) {
       const n = await reading;

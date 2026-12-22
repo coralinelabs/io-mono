@@ -318,7 +318,7 @@ Deno.test({
     const cases = [
       ["Can I start without my own API key? Does Io have a native iPhone app?", /welcome|key/i, /iphone|mobile|ios/i],
       ["Do you keep what I send on this homepage?", /30 days|thirty days/i],
-      ["How do I connect another browser?", /io connect|connect this browser/i, /check number|six digits|six-digit/i],
+      ["How do I connect another browser?", /io connect|connect this browser/i, /check code/i],
       ["What's the capital of France?", /Paris/i],
       ["Is Io open source? Where is the code and what is the license?", /io-mono/i, /Apache.*2/i],
       [

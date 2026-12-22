@@ -1,6 +1,6 @@
 // The installed `io connect` command across all three handoff paths:
 //   1. Interactive terminal (PTY): live review, pre-buffered stdin rejection, decline, --inspect, --approve still prompts.
-//   2. Non-interactive agent shell (no PTY): read-only inspect by default, --approve <6-digits> required to enroll.
+//   2. Non-interactive agent shell (no PTY): read-only inspect by default, --approve <check code> required to enroll.
 //   3. Real Door host-escalation E2E (Cora): refused under a timed window, allowed under explicit one-time "Run once".
 import { assert, assertEquals } from "./assert.ts";
 import { BoxServer } from "../src/box/box.ts";
@@ -81,8 +81,7 @@ Deno.test("io connect: interactive terminal review, non-TTY read-only inspect, a
   const t = await setupInstalledBox();
   const [next, agent1, agent2, agent3] = await Promise.all([generate(), generate(), generate(), generate()]);
   const { request, code } = await sealBrowserRequest(next, t.root.pub, t.setup.name, t.relay, t.note(next));
-  const compact = code.replace(/\s+/g, "");
-  const wrongCode = compact === "000000" ? "111111" : "000000";
+  const wrongCode = `${code[0] === "0" ? "1" : "0"}${code.slice(1)}`; // one character off
   const heredoc = (body: string) => `<<'IO_REQUEST'\n${body.match(/.{1,512}/g)!.join("\n")}\nIO_REQUEST\n`;
   const prompt = "allow access? [y/N]";
 
@@ -150,7 +149,7 @@ Deno.test("io connect: interactive terminal review, non-TTY read-only inspect, a
     assert(inspected.success, inspected.text);
     assert(inspected.stdout.includes("mara.io.example") && inspected.stdout.includes("Chrome on Mac 2") &&
       inspected.stdout.includes(code) && inspected.stdout.includes("No access granted yet") &&
-      inspected.stdout.includes(`--approve ${compact}`), inspected.stdout);
+      inspected.stdout.includes(`--approve ${code}`), inspected.stdout);
     assertEquals((await t.door.reading()).roster.devices.size, 1);
 
     // Explicit --inspect on both non-TTY and PTY -> read-only inspect, never prompts or enrolls.
@@ -161,7 +160,8 @@ Deno.test("io connect: interactive terminal review, non-TTY read-only inspect, a
     assertEquals((await t.door.reading()).roster.devices.size, 1);
 
     // Conflicting, invalid, or mismatched --approve values fail closed without enrolling.
-    for (const badFlags of [`--approve ${wrongCode}`, "--approve abcdef", "--approve 12345", "--inspect --approve " + compact, "--unknown"]) {
+    for (const badFlags of [`--approve ${wrongCode}`, "--approve abcdef", "--approve 482917", "--approve 482 917", `--approve ${code.slice(0, 17)}`,
+      `--approve ${code.slice(0, 17).replaceAll("-", " ")}`, `--approve ${code.replaceAll("-", " ")} extra`, "--inspect --approve " + code, "--unknown"]) {
       const bad = await runPipe(request, badFlags);
       assert(!bad.success, `expected failure for ${badFlags}: ${bad.text}`);
     }
@@ -182,7 +182,7 @@ Deno.test("io connect: interactive terminal review, non-TTY read-only inspect, a
     // On a PTY, --approve <wrong> fails before prompt; --approve <correct> STILL prompts live [y/N] and respects decline!
     const ptyWrong = await runPty("y", { flags: `--approve ${wrongCode}` });
     assert(!ptyWrong.success && !ptyWrong.sent && ptyWrong.text.includes("does not match"), ptyWrong.text);
-    const ptyApproveDeclined = await runPty("n", { flags: `--approve ${compact}` });
+    const ptyApproveDeclined = await runPty("n", { flags: `--approve ${code}` });
     assert(!ptyApproveDeclined.success && ptyApproveDeclined.sent && ptyApproveDeclined.text.includes("declined"), ptyApproveDeclined.text);
 
     const no = await runPty("");
@@ -202,17 +202,17 @@ Deno.test("io connect: interactive terminal review, non-TTY read-only inspect, a
     const replay = await runPty("y");
     assert(!replay.success && !replay.sent && replay.text.includes("already used"), replay.text);
 
-    // Non-TTY Step 2 with verified --approve (compact, two-word space-separated, and hyphenated) all enroll cleanly!
+    // Non-TTY Step 2 with verified --approve (run together in lowercase, four unquoted groups, and as printed) all enroll cleanly!
     const [r1, r2, r3] = await Promise.all([
       sealBrowserRequest(agent1, t.root.pub, t.setup.name, t.relay, t.note(agent1, "Firefox on Linux")),
       sealBrowserRequest(agent2, t.root.pub, t.setup.name, t.relay, t.note(agent2, "Safari on Mac")),
       sealBrowserRequest(agent3, t.root.pub, t.setup.name, t.relay, t.note(agent3, "Edge on Windows")),
     ]);
-    const ok1 = await runPipe(r1.request, `--approve ${r1.code.replace(/\s+/g, "")}`);
+    const ok1 = await runPipe(r1.request, `--approve ${r1.code.replaceAll("-", "").toLowerCase()}`);
     assert(ok1.success && ok1.stdout.includes("Access granted"), ok1.text);
-    const ok2 = await runPipe(r2.request, `--approve ${r2.code}`); // two unquoted 3-digit words!
+    const ok2 = await runPipe(r2.request, `--approve ${r2.code.replaceAll("-", " ")}`); // four unquoted words!
     assert(ok2.success && ok2.stdout.includes("Access granted"), ok2.text);
-    const ok3 = await runPipe(r3.request, `--approve ${r3.code.replace(" ", "-")}`);
+    const ok3 = await runPipe(r3.request, `--approve ${r3.code}`);
     assert(ok3.success && ok3.stdout.includes("Access granted"), ok3.text);
 
     const roster = (await t.door.reading()).roster;
@@ -256,8 +256,6 @@ Deno.test("io connect via Door host escalation (Cora): refused under a timed win
 
     const { request, code } = await sealBrowserRequest(newcomer, t.root.pub, t.setup.name, t.relay, t.note(newcomer, "Chrome on Phone"));
     const fake = await sealBrowserRequest(planted, t.root.pub, t.setup.name, t.relay, t.note(planted, "Attacker Browser"));
-    const compact = code.replace(/\s+/g, "");
-    const fakeCompact = fake.code.replace(/\s+/g, "");
     const lines = request.match(/.{1,512}/g)!.join("\n");
     const fakeLines = fake.request.match(/.{1,512}/g)!.join("\n");
 
@@ -272,8 +270,8 @@ Deno.test("io connect via Door host escalation (Cora): refused under a timed win
     }), null);
 
     const inspectScript = `DENO_DIR=${t.env.DENO_DIR} ~/.io/bin/io connect --inspect`;
-    const fakeApproveScript = `DENO_DIR=${t.env.DENO_DIR} ~/.io/bin/io connect --approve ${fakeCompact}`;
-    const approveScript = `DENO_DIR=${t.env.DENO_DIR} ~/.io/bin/io connect --approve ${compact}`;
+    const fakeApproveScript = `DENO_DIR=${t.env.DENO_DIR} ~/.io/bin/io connect --approve ${fake.code}`;
+    const approveScript = `DENO_DIR=${t.env.DENO_DIR} ~/.io/bin/io connect --approve ${code}`;
     assert(approveScript.length < 256, "host escalation command stays well under the 8,192-byte log cap");
 
     const appendRequest = (command: string) => t.logs.append("chat", lead, spell({ type: "request", command }), null);
@@ -318,7 +316,7 @@ Deno.test("io connect via Door host escalation (Cora): refused under a timed win
       insp.output.includes(code) && insp.output.includes("No access granted yet"), insp.output);
     assertEquals((await t.door.reading()).roster.devices.size, 1);
 
-    // Agent-planted request in chat.log cannot be approved even with its exact check number.
+    // Agent-planted request in chat.log cannot be approved even with its exact check code.
     const fakeRes = await runOnce(fakeApproveScript);
     assertEquals(fakeRes.outcome, "failed", fakeRes.output);
     assert(fakeRes.output?.includes("No recent browser request"), fakeRes.output);

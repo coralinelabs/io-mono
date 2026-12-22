@@ -3,12 +3,12 @@
 // owner action, after checking the local workspace and showing the person the request.
 import { b64, concat, hex, unb64, unutf8, utf8 } from "./bytes.ts";
 import { deviceLabel } from "./channel.ts";
-import { checkPublic, type Identity, type Public, sameKey, sign, verify } from "./keys.ts";
+import { checkPublic, fingerprint, type Identity, type Public, sameKey, sign, typedFingerprint, verify } from "./keys.ts";
 import { fpOfPublic5, isPlainObject } from "./names5.ts";
 import { decodeLetNote } from "./note.ts";
 import { BROWSER_REQUEST_MS } from "./owner_enrollment.ts";
-import { openBrowserEnvelope, relayOk, sealBrowserEnvelope, takes, typedNumbers } from "./setup.ts";
-import { encodeTuple, hash2, id, SIZE } from "./suite.ts";
+import { openBrowserEnvelope, relayOk, sealBrowserEnvelope, takes } from "./setup.ts";
+import { encodeTuple, id, SIZE } from "./suite.ts";
 
 const PREFIX = "io-connect1.";
 const DOMAIN = "browser request";
@@ -23,8 +23,8 @@ interface Request {
 
 const invalid = () => new Error("Couldn't verify this browser request. Copy a new request from Io.");
 
-/** Normalize a typed 6-digit check number (spaces/dashes optional) to "XXX XXX", or "" if invalid. */
-export const normalizeCheckCode = (text: unknown): string => typedNumbers(text);
+/** A typed check code (case, spaces and dashes do not matter) as "XXXXX-XXXXX-XXXXX-XXXXX", or "" if it is not one. */
+export const normalizeCheckCode = (text: unknown): string => typedFingerprint(text);
 
 function read(value: unknown, rootFp: Uint8Array): { data: Request; device: Public; expires: number } {
   if (!isPlainObject(value, ["name", "relay", "text"])) throw invalid();
@@ -52,20 +52,12 @@ function current(expires: number): void {
   if (left > BROWSER_REQUEST_MS) throw new Error("Check the clocks on both computers, then copy a new request from Io.");
 }
 
-/** These digits distinguish the two windows' requests. They never grant access on their own. */
-async function checkNumber(sealed: Uint8Array): Promise<string> {
-  const digest = await hash2(encodeTuple("browser-request-number", sealed));
-  let value = 0;
-  for (let i = 0; i < 5; i++) value = value * 256 + digest[i];
-  const digits = String(value % 1_000_000).padStart(6, "0");
-  return `${digits.slice(0, 3)} ${digits.slice(3)}`;
-}
-
 /**
  * The signature covers the full recipient fingerprint and the exact JSON bytes,
  * including the browser key, target, request ID, label, expiry and token in the note.
- * The setup envelope protects both signature and body. Save this ciphertext for
- * retries, since sealing the same note again produces a different check number.
+ * The setup envelope protects both signature and body. The check code is the browser
+ * key's own fingerprint (100 bits), so no other key can be made to show the same one.
+ * It never grants access on its own.
  */
 export async function sealBrowserRequest(
   me: Identity,
@@ -91,7 +83,7 @@ export async function sealBrowserRequest(
     const sealed = await sealBrowserEnvelope(root, plain);
     const request = PREFIX + b64(sealed);
     if (request.length > BROWSER_REQUEST_MOST) throw invalid();
-    return { request, code: await checkNumber(sealed) };
+    return { request, code: await fingerprint(device) };
   } catch {
     throw invalid();
   } finally {
@@ -113,7 +105,7 @@ export async function openBrowserRequest(root: Identity, request: string): Promi
     if (JSON.stringify(data) !== json || sameKey(device, root.pub)) throw invalid();
     message = encodeTuple("browser-request", root.party.fp, body);
     if (!await verify(device, DOMAIN, message, b64(plain.subarray(0, SIZE.signature)))) throw invalid();
-    verified = { ...data, code: await checkNumber(sealed) };
+    verified = { ...data, code: await fingerprint(device) };
     until = expires;
   } catch {
     // Parser errors can contain parts of the decrypted note. Never display them.

@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { b64, concat, hex, unb64, utf8 } from "../src/core/bytes.ts";
 import { BROWSER_REQUEST_MOST, BROWSER_REQUEST_MS, normalizeCheckCode, openBrowserRequest, sealBrowserRequest } from "../src/core/connect.ts";
-import { generate, publicBytes, sign } from "../src/core/keys.ts";
+import { fingerprint, generate, publicBytes, sign } from "../src/core/keys.ts";
 import { encodeLetNote, type LetNote } from "../src/core/note.ts";
 import { openOffer, sealBrowserEnvelope } from "../src/core/setup.ts";
 import { encodeTuple, random, SIZE } from "../src/core/suite.ts";
@@ -25,9 +25,16 @@ Deno.test("an owner handoff carries one signed browser request sealed to the wor
     assertEquals(error.message, "Couldn't verify this browser request. Copy a new request from Io.");
   };
 
-  await t.step("only the intended host reads the note, and its displayed digits match", async () => {
+  await t.step("only the intended host reads the note, and both show the browser key's own fingerprint", async () => {
     assert(/^io-connect1\.[\w-]+$/.test(request) && request.length <= BROWSER_REQUEST_MOST);
-    assert(/^[0-9]{3} [0-9]{3}$/.test(code));
+    assert(/^([0-9A-HJKMNP-TV-Z]{5}-){3}[0-9A-HJKMNP-TV-Z]{5}$/.test(code));
+    assertEquals(code, await fingerprint(me.pub));
+    // Sealing again gives other bytes under the same code. Another key's request never shows it.
+    const again = await sealBrowserRequest(me, root.pub, name, relay, text);
+    assert(again.request !== request && again.code === code);
+    const swapped = await sealBrowserRequest(other, root.pub, name, relay, encodeLetNote({ ...note, public: publicBytes(other.pub) }));
+    assertEquals((await openBrowserRequest(root, swapped.request)).code, await fingerprint(other.pub));
+    assert(swapped.code !== code);
     assert(!request.includes(b64(note.token)) && !request.includes(b64(note.requestId)) && !request.includes(text));
     const opened = await openBrowserRequest(root, request);
     assert(opened.text === text);
@@ -37,13 +44,12 @@ Deno.test("an owner handoff carries one signed browser request sealed to the wor
     assertEquals(await openOffer(root.party, { name, origin: relay, claimDigest: b64(random(SIZE.hash)) }, sealed), undefined);
   });
 
-  await t.step("normalizeCheckCode accepts 6 digits with optional spacing or dash and rejects everything else", () => {
-    const compact = code.replace(/\s+/g, "");
-    assertEquals(normalizeCheckCode(code), code);
-    assertEquals(normalizeCheckCode(compact), code);
-    assertEquals(normalizeCheckCode(`${compact.slice(0, 3)}-${compact.slice(3)}`), code);
-    assertEquals(normalizeCheckCode(`  ${compact.slice(0, 3)}  ${compact.slice(3)}  `), code);
-    for (const bad of ["", "12345", "1234567", "123 45a", "abcdef", "123_456"]) {
+  await t.step("normalizeCheckCode accepts the whole code in any case or spacing and rejects everything else", () => {
+    for (const typed of [code, code.replaceAll("-", ""), code.replaceAll("-", " "), `  ${code.toLowerCase()}  `]) {
+      assertEquals(normalizeCheckCode(typed), code);
+    }
+    // (six digits were the whole of an earlier check number: they are never a check code)
+    for (const bad of ["", "123456", "123 456", code.slice(0, -1), code.slice(0, 17), code + "0", code.replaceAll("-", "_"), true, undefined]) {
       assertEquals(normalizeCheckCode(bad), "");
     }
   });

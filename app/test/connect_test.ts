@@ -40,16 +40,17 @@ Deno.test("both handoffs carry one identical request bounded for Terminal, chat 
   assert(hasLetNote("io-let5.private"));
 });
 
-Deno.test("the agent gets a read-only first step and must wait for the person and the host’s number", () => {
+Deno.test("the agent gets a read-only first step and must wait for the person and the host’s check code", () => {
   const prompt = browserHandoff("io-connect1.example", "agent");
   for (const words of ["without a TTY", "8 KB", "~/.io/bin/io connect --inspect", "empty stdin", "Run once",
-    "timed script access", "workspace, browser and six-digit check number", "explicit confirmation", "same heredoc"]) {
+    "timed script access", "workspace, browser and whole check code", "explicit confirmation", "same heredoc"]) {
     assert(prompt.includes(words), words);
   }
   assert(prompt.indexOf("explicit confirmation") < prompt.indexOf("approval flag"));
-  assert(!/--approve|\d{3}\s?\d{3}|\bsudo\b/.test(prompt));
-  // The agent must get the actual approval switch and digits from the host's review.
-  assert(formatInspect("studio", "Browser", "012 345").includes("--approve 012345"));
+  assert(!/--approve|[0-9A-Z]{5}-[0-9A-Z]{5}|\bsudo\b/.test(prompt));
+  // The agent must get the actual approval switch and code from the host's review.
+  const code = "3TMHV-ZBWSG-0WF5S-V7SYM";
+  assert(formatInspect("studio", "Browser", code).includes(`--approve ${code}`));
 });
 
 Deno.test("command generation rejects raw notes, shell syntax, oversized requests and standalone delimiters", () => {
@@ -68,7 +69,7 @@ Deno.test("the chat view bounds only the exact inspection command, preserving ev
   const html = typed(text);
   assert(html.includes('class="browser-command"'));
   assertEquals(html.replace(/<[^>]+>/g, ""), esc(text));
-  for (const other of [text + "\ny", text.replace("connect <<", "connect --approve 123456 <<"),
+  for (const other of [text + "\ny", text.replace("connect <<", "connect --approve 3TMHV-ZBWSG-0WF5S-V7SYM <<"),
     text.replace("aaa", "x\nIO_REQUEST\ny\n"), text.replace("aaa", "<script>")]) {
     assertEquals(typed(other), `<p dir="auto">${esc(other)}</p>`);
   }

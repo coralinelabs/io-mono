@@ -37,7 +37,7 @@ export interface Kept {
   joining?: {
     me: Identity; link: PairLink; box: Saved;
     note: { requestId: Uint8Array; expires: number; label: string; token: Uint8Array };
-    // The same sealed request and check number survive background suspension or a reload.
+    // The same sealed request and check code survive background suspension or a reload.
     owner?: { name: string; request: string; code: string };
   };
   pairing?: { code: string; until: number }; // an invitation address for the new device

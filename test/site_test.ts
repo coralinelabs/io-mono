@@ -70,7 +70,7 @@ Deno.test("site: setup help sends additional browsers to the computer and reserv
   for (const source of [connect, app.split("Already have Io?")[1] ?? "", answer("pair-browser")]) {
     assert(/Enter [^\n]*address[^\n]*Connect this browser/i.test(source), "Enter the address before connecting");
   }
-  for (const label of ["With an AI agent", "Copy instructions", "Terminal", "Copy command", "io connect", "Check number", "Run once", "End now"]) {
+  for (const label of ["With an AI agent", "Copy instructions", "Terminal", "Copy command", "io connect", "Check code", "Run once", "End now"]) {
     assert(connect.includes(label), `The browser guide is missing ${label}`);
   }
   assert(!/io pair|enrollment note|pairing link/i.test(connect));

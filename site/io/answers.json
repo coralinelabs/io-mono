@@ -173,14 +173,14 @@
     "id": "pair-browser",
     "question": "How do I connect another browser or add a second device?",
     "linkTerms": ["pair", "pairing"],
-    "answer": "In the new browser, open Io, enter your workspace name or full address and choose Connect this browser. Copy the instructions for Cora or a trusted agent on the computer running Io, or run the copied io connect command in Terminal there. Approve only if the workspace, browser and six digits match. Io opens automatically.",
+    "answer": "In the new browser, open Io, enter your workspace name or full address and choose Connect this browser. Copy the instructions for Cora or a trusted agent on the computer running Io, or run the copied io connect command in Terminal there. Approve only if the workspace, browser and whole check code match. Io opens automatically.",
     "href": "/extension/#link",
     "label": "Connect another browser"
   },
   {
     "id": "connect-cora",
     "question": "Can Cora help connect a new browser? Why does timed script access block approval?",
-    "answer": "Choose With an AI agent and paste the instructions into your workspace chat with Cora. End any timed script access and wait for scripts it started to finish. Choose Run once to inspect the request. If the workspace, browser and six-digit check number match, confirm with Cora, review her approval command and choose Run once again.",
+    "answer": "Choose With an AI agent and paste the instructions into your workspace chat with Cora. End any timed script access and wait for scripts it started to finish. Choose Run once to inspect the request. If the workspace, browser and whole check code match, confirm with Cora, review her approval command and choose Run once again.",
     "href": "/extension/#link",
     "label": "Connect with Cora"
   },

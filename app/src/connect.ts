@@ -42,9 +42,9 @@ export function browserHandoff(request: string, method: Method): string {
 
 1. Inspect only. Run the command below without a TTY. If your host tool has an 8 KB limit like Cora’s, omit the heredoc and run ~/.io/bin/io connect --inspect with empty stdin to read this chat. Use Run once for each host command. Ask me to end any timed script access first and wait for running scripts to finish.
 
-Show me the workspace, browser and six-digit check number. Explain that this grants access to chats, files and approvals. Wait for my explicit confirmation that the details match the new browser. Stop on mismatch, error or expiry.
+Show me the workspace, browser and whole check code. Explain that this grants access to chats, files and approvals. Wait for my explicit confirmation that the details match the new browser. Stop on mismatch, error or expiry.
 
-2. Only after I confirm, insert the approval flag and digits printed by Io before << and rerun the same heredoc. If you used --inspect, replace it with that flag and number and keep stdin empty.
+2. Only after I confirm, insert the approval flag and check code printed by Io before << and rerun the same heredoc. If you used --inspect, replace it with that flag and code and keep stdin empty.
 
 ${command}`;
 }
@@ -110,7 +110,7 @@ export function connectCard(g: HTMLElement, session: SessionLike, s: Offer, name
     ${workspaceLine(name)}
     ${methodTabs("connect", preferredMethod(), {
       agent: panel("agent", "Use Cora or a trusted agent on the computer running Io. If Cora has timed script access, end it first."),
-      terminal: panel("terminal", "Run one command on the computer running Io, locally or over SSH. You’ll check a number before approving."),
+      terminal: panel("terminal", "Run one command on the computer running Io, locally or over SSH. You’ll compare a check code before approving."),
     })}
     <p id="g-said" role="status"></p>
     <div class="g-out">${guide}<button type="button" class="s-link" id="g-stay">Choose another address</button></div></div>`);
@@ -176,7 +176,7 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
     <div class="g-number">
       ${workspaceLine(s.name)}
       <span>${esc(s.label)}</span>
-      <strong class="g-digits" aria-label="Check number ${esc(s.code)}">${esc(s.code)}</strong>
+      <strong class="g-code" aria-label="Check code ${esc(s.code)}">${esc(s.code)}</strong>
     </div>
     <div class="g-panel">
       <p id="g-match"></p>
@@ -208,11 +208,12 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
       html(g.querySelector("#g-stage")!, brand(3, "connect"));
       g.querySelector("h1")!.textContent = "Approve this browser";
     }
-    g.querySelector<HTMLElement>(".g-number")!.hidden = match.hidden = preparing;
+    // (copied by hand, no copy tells this page so: the code to compare is there from the start)
+    g.querySelector<HTMLElement>(".g-number")!.hidden = match.hidden = preparing && phase !== "manual";
     message.textContent = handoffInstruction(method, phase);
     match.textContent = agent
-      ? "Confirm with your agent only if the workspace, browser and number match. Io will open here."
-      : "If the workspace, browser and number match, type y and press Enter. Io will open here.";
+      ? "Confirm with your agent only if the workspace, browser and whole check code match. Io will open here."
+      : "If the workspace, browser and whole check code match, type y and press Enter. Io will open here.";
     alternate.textContent = agent ? "Copy for Terminal" : "Copy for AI agent";
     again.disabled = alternate.disabled = busy;
     again.classList.toggle("solid", preparing);

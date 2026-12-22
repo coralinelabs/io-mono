@@ -207,8 +207,8 @@ export function serveDoor(door: Door, path: string, services: DoorServices = {},
           return { ok: true };
         }
         if (m.ownerEnrollment) {
-          if (door.timedWindowActive()) {
-            throw new Error("A timed script window is open. End the window in Io before connecting a new browser.");
+          if (await door.timedWindowActive()) {
+            throw new Error("A timed script window is open, or something started under one is still running. End the window in Io and let that finish before connecting a new browser.");
           }
           await authority.ownerEnrollment(roster, m.ownerEnrollment?.note, m.ownerEnrollment?.after, m.ownerEnrollment?.signature);
           return { ok: true };

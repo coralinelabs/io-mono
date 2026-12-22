@@ -490,9 +490,10 @@ pairing() { run --allow-read="$M" --allow-write="$M" --allow-net=unix:"$M/box/co
 # The pasted here-document contains only ciphertext. Keep it off argv and separate from
 # interactive approval. On an interactive terminal, open /dev/tty for live [y/N] confirmation;
 # non-interactive callers (host agents or explicit one-time host escalations) run with /dev/null
-# and default to read-only inspection unless --approve <6-digits> is passed.
+# and default to read-only inspection unless --approve <check code> is passed (in one word, or as its four groups).
 connecting() {
   shift
+  group='[0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z]'
   case "$#" in
   0)
     if [ -t 0 ]; then echo "Copy the command from the new browser and run it here." >&2; return 2; fi
@@ -503,9 +504,9 @@ connecting() {
   2)
     [ "$1" = "--approve" ] && [ -n "$2" ] || { echo "Run the command copied from the new browser without extra options." >&2; return 2; }
     ;;
-  3)
-    case "$1:$2:$3" in
-    --approve:[0-9][0-9][0-9]:[0-9][0-9][0-9]) set -- --approve "$2$3" ;;
+  5)
+    case "$1:$2:$3:$4:$5" in
+    --approve:$group:$group:$group:$group) set -- --approve "$2-$3-$4-$5" ;;
     *) echo "Run the command copied from the new browser without extra options." >&2; return 2 ;;
     esac
     ;;
