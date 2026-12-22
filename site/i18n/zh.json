@@ -147,10 +147,15 @@
       "hash": "46aeb0009f87",
       "text": "可用。请在扩展中完成设置。"
     },
-    "site.claim.taken": {
-      "en": "That one is taken.",
-      "hash": "92788b29fe5c",
-      "text": "该名称已被使用。"
+    "site.claim.existing": {
+      "en": "Already yours? Connect in the extension.",
+      "hash": "eb3b3dc07790",
+      "text": "已经是你的？在扩展中连接。"
+    },
+    "site.claim.connect": {
+      "en": "Connect",
+      "hash": "1a2303ede074",
+      "text": "连接"
     },
     "site.claim.reserved": {
       "en": "That one isn't available.",
@@ -773,9 +778,9 @@
       "text": "在桌面端的 Firefox 或 Chrome 中完成设置。在 Pre-Alpha 阶段，你还需要一台配备 KVM 的 Linux 计算机。<1>安装指南</1>"
     },
     "partials/access.html:label.0": {
-      "en": "<1>Choose your Io name</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>",
-      "hash": "1e8aff2857ff",
-      "text": "<1>选择你的 Io 名称</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>"
+      "en": "<1>Your Io address</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>",
+      "hash": "bd696f817897",
+      "text": "<1>你的 Io 地址</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>"
     },
     "partials/access.html:button.0": {
       "en": "Claim",
@@ -1013,9 +1018,9 @@
       "text": "保持 <1>{{zipPrefix}}-firefox.zip</1> 压缩状态。"
     },
     "partials/install.html:li.1": {
-      "en": "Open <1>about:debugging#/runtime/this-firefox</1> in Firefox.",
-      "hash": "e21412d3825c",
-      "text": "在 Firefox 中打开 <1>about:debugging#/runtime/this-firefox</1>。"
+      "en": "Open <1>about:debugging#/runtime/this-firefox</1> in a new tab.",
+      "hash": "482bb8ccf89f",
+      "text": "在新标签页中打开 <1>about:debugging#/runtime/this-firefox</1>。"
     },
     "partials/install.html:button.0": {
       "en": "Copy address",
@@ -1043,9 +1048,9 @@
       "text": "将 <1>{{zipPrefix}}-chrome.zip</1> 解压到{{#stable}}一个你可以保留的文件夹{{/stable}}{{#next}}一个用于 Io Next 的独立文件夹{{/next}}。"
     },
     "partials/install.html:li.4": {
-      "en": "Open <1>chrome://extensions</1> and turn on <2>Developer mode</2>.",
-      "hash": "0ff192f5c63c",
-      "text": "打开 <1>chrome://extensions</1>，并启用 <2>开发者模式</2>。"
+      "en": "Open <1>chrome://extensions</1> in a new tab and turn on <2>Developer mode</2>.",
+      "hash": "6989effd1fd4",
+      "text": "在新标签页中打开 <1>chrome://extensions</1>，并启用 <2>开发者模式</2>。"
     },
     "partials/install.html:button.1": {
       "en": "Copy address",
@@ -1061,6 +1066,16 @@
       "en": "Select the {{client}} icon in your toolbar, then <1>Open {{client}}</1>. If you chose a name on the homepage, reload the tab with your name in its address.",
       "hash": "4fafeecbb728",
       "text": "在工具栏中选择 {{client}} 图标，然后 <1>打开 {{client}}</1>。如果你在主页上选择了名称，请在标签页地址中加入该名称后重新加载。"
+    },
+    "partials/install.html:div.1": {
+      "en": "<1>Return to this tab after installation. Your address will be filled in.</1>\n    <2>Check that {{client}} is enabled in this browser, then try again.</2>",
+      "hash": "74d2ee0b3c1d",
+      "text": "<1>安装完成后返回此标签页，你的地址将自动填入。</1>\n    <2>确认此浏览器中已启用 {{client}}，然后重试。</2>"
+    },
+    "partials/install.html:button.2": {
+      "en": "Open {{client}}",
+      "hash": "41319c8d9f5b",
+      "text": "打开 {{client}}"
     },
     "partials/sums.html:p.0": {
       "en": "Compare your ZIP’s SHA-256 checksum with the entry for your browser in <1>SHA256SUMS</1> on the <2>Io {{version}} GitHub release</2>. If they differ, don’t install it.",
@@ -1563,9 +1578,9 @@
       "text": "仅凭一次回复无法注册该名称。只有发起认领的浏览器才能对首条条目签名。计算机会根据设置说明中的浏览器密钥核验该签名。"
     },
     "pages/cyber.html:li.37": {
-      "en": "<1>To <2>connect another browser</2>,</1> the extension signs a request and encrypts it for your computer. The request expires in ten minutes. Check that <3>io connect</3> shows your workspace and browser. Approve only if the six digits match the new browser.",
-      "hash": "21c7e3e32c06",
-      "text": "<1>要<2>连接另一个浏览器</2>，</1>扩展会对请求签名，并加密后发送给你的计算机。该请求将在十分钟后失效。检查 <3>io connect</3> 是否显示你的工作区和浏览器。仅在六位数字与新浏览器显示的一致时才批准。"
+      "en": "<1>To <2>connect another browser</2>,</1> the extension signs a request and encrypts it for your computer. The request expires in ten minutes. Check that <3>io connect</3> shows your workspace and browser. The check code is the fingerprint of the new browser's key. Approve only if the whole code matches.",
+      "hash": "b9ea1fe89fd0",
+      "text": "<1>要<2>连接另一个浏览器</2>，</1>扩展会对请求签名，并加密后发送给你的计算机。该请求将在十分钟后失效。检查 <3>io connect</3> 是否显示你的工作区和浏览器。校验码是新浏览器密钥的指纹。仅在完整校验码一致时才批准。"
     },
     "pages/cyber.html:li.38": {
       "en": "<1>Choose an agent you trust.</1> An agent running as you on the computer can add a browser. Cora works inside the virtual machine and can ask you to run the commands on your computer. Choose <2>Run once</2> to check the request, then review the approval command separately.",
@@ -2243,9 +2258,9 @@
       "text": "设置第一个工作区"
     },
     "pages/extension.html:li.0": {
-      "en": "<1>Choose an Io address.</1> Your name at {{domain}} points to your workspace. It becomes yours when you finish setup.",
-      "hash": "04f355e4fa4d",
-      "text": "<1>选择一个 Io 地址。</1>你在 {{domain}} 的名称指向你的工作区。完成设置后，该名称即归你所有。"
+      "en": "<1>Choose an Io address.</1> Enter an available name and select <2>Create workspace</2>. Finish setup to claim your address at {{domain}}.",
+      "hash": "3233c1f7e4f6",
+      "text": "<1>选择一个 Io 地址。</1>输入一个可用名称，然后选择 <2>创建工作区</2>。完成设置后，即可在 {{domain}} 认领你的地址。"
     },
     "pages/extension.html:li.1": {
       "en": "<1>Save your recovery key.</1> Store it somewhere safe outside the computer that runs Io. The key lets you move your name to a new computer. You'll need a separate backup for your files.",
@@ -2278,9 +2293,9 @@
       "text": "在运行 Io 的计算机上批准新浏览器。你无需访问另一个浏览器。"
     },
     "pages/extension.html:li.3": {
-      "en": "<1>Open {{client}} in the new browser.</1> Choose <2>Connect this browser</2>, enter your workspace address and select <3>Continue</3>. Leave the tab open.",
-      "hash": "6c24486db3f8",
-      "text": "<1>在新浏览器中打开 {{client}}。</1>选择 <2>连接此浏览器</2>，输入你的工作区地址，然后选择 <3>继续</3>。保持该标签页打开。"
+      "en": "<1>Open {{client}} in the new browser.</1> Enter your workspace name or full address and select <2>Connect this browser</2>. Leave the tab open.",
+      "hash": "04a00424ad0e",
+      "text": "<1>在新浏览器中打开 {{client}}。</1>输入你的工作区名称或完整地址，然后选择 <2>连接此浏览器</2>。保持该标签页打开。"
     },
     "pages/extension.html:li.4": {
       "en": "<1>Send the request to your computer.</1>",
@@ -2298,9 +2313,9 @@
       "text": "<1>终端</1> · 选择 <2>复制命令</2>。以运行 Io 的用户身份执行完整的 <3>io connect</3> 命令。"
     },
     "pages/extension.html:li.7": {
-      "en": "<1>Check the workspace, browser and six digits.</1> Io may add a number to a duplicate browser name. The <2>Check number</2> must match exactly. Confirm with the agent or type <3>y</3> and press Enter in the terminal. The browser connects automatically.",
-      "hash": "406410cc066a",
-      "text": "<1>检查工作区、浏览器和六位数字。</1>Io 可能会在重复的浏览器名称后添加一个数字。<2>检查数字</2>必须完全一致。请智能体确认，或在终端中输入 <3>y</3> 并按 Enter。浏览器将自动连接。"
+      "en": "<1>Check the workspace, browser and check code.</1> Io may add a number to a duplicate browser name. All 20 characters of the <2>Check code</2> must match. Confirm with the agent or type <3>y</3> and press Enter in the terminal. The browser connects automatically.",
+      "hash": "3a19bc28ce59",
+      "text": "<1>检查工作区、浏览器和校验码。</1>Io 可能会在重复的浏览器名称后添加一个数字。<2>校验码</2>的 20 个字符必须全部匹配。请智能体确认，或在终端中输入 <3>y</3> 并按 Enter。浏览器将自动连接。"
     },
     "pages/extension.html:p.4": {
       "en": "If timed script access is active, choose <1>End now</1> in Io and wait for any scripts it started to finish. Io blocks new browser approvals until then.",
@@ -2608,14 +2623,14 @@
       "text": "添加扩展以打开你的工作区，或设置新的工作区。它会将设备密钥与网页隔离开，并运行你安装的加密代码。<1>为什么使用扩展？</1>"
     },
     "pages/app.html:p.1": {
-      "en": "To claim [[1]], open this page in desktop Firefox or Chrome, add the extension and reload. The name is yours once you finish setup.",
-      "hash": "d4e61c6deb45",
-      "text": "要领取 [[1]]，请在桌面版 Firefox 或 Chrome 中打开此页面，添加扩展并重新加载。完成设置后，该名称即归你所有。"
+      "en": "Add the extension to set up [[1]]. <2>Why an extension?</2>",
+      "hash": "30e146866133",
+      "text": "添加扩展以设置 [[1]]。 <2>为什么需要扩展？</2>"
     },
     "pages/app.html:p.2": {
-      "en": "[[1]] is already taken. If it's yours, add the extension and choose <2>Connect this browser</2>.",
-      "hash": "5cc7db90bec2",
-      "text": "[[1]] 已被占用。如果这是你的名称，请添加扩展，并选择 <2>连接此浏览器</2>。"
+      "en": "Add the extension to connect to [[1]]. <2>Why an extension?</2>",
+      "hash": "d573ea05449f",
+      "text": "添加扩展以连接到 [[1]]。 <2>为什么需要扩展？</2>"
     },
     "pages/app.html:p.3": {
       "en": "Someone is setting up [[1]] right now. If that's you, carry on in the browser you started in.",
@@ -2623,9 +2638,9 @@
       "text": "目前有人正在设置 [[1]]。如果是你，请在最初打开的浏览器中继续操作。"
     },
     "pages/app.html:p.4": {
-      "en": "Only use a link from your own recovery terminal. Open {{client}} from your browser toolbar and choose <1>Recover a workspace</1>. To add another browser, choose <2>Connect this browser</2>.",
-      "hash": "15b41e1a9fe8",
-      "text": "仅使用你自己的恢复终端提供的链接。在浏览器工具栏中打开 {{client}}，并选择 <1>恢复工作区</1>。要添加另一个浏览器，请选择 <2>连接此浏览器</2>。"
+      "en": "Only use a link from your own recovery terminal. Open {{client}} from your browser toolbar and choose <1>Recover a workspace</1>. To <2>connect another browser</2>, enter your workspace address instead.",
+      "hash": "70494b924dd3",
+      "text": "仅使用你自己的恢复终端提供的链接。在浏览器工具栏中打开 {{client}}，并选择 <1>恢复工作区</1>。要 <2>连接另一个浏览器</2>，请改为输入你的工作区地址。"
     },
     "pages/app.html:p.5": {
       "en": "Io couldn't check [[1]] just now. Open the extension to try again.",
@@ -2638,19 +2653,19 @@
       "text": "[[1]] 不可用。<2>选择其他地址</2>。"
     },
     "pages/app.html:h2#then.0": {
-      "en": "Once you're in",
-      "hash": "5ea0203e8e9b",
-      "text": "进入后"
+      "en": "In the extension",
+      "hash": "629757398a17",
+      "text": "在扩展中"
     },
     "pages/app.html:p.7": {
-      "en": "<1>New to Io?</1> Choose your address, save your recovery key, then <2>set up your computer</2>. You'll need a Linux host with KVM for the standard setup.",
-      "hash": "76fa52be0526",
-      "text": "<1>第一次使用 Io？</1> 选择你的地址，保存恢复密钥，然后 <2>设置你的计算机</2>。标准设置需要一台配备 KVM 的 Linux 主机。"
+      "en": "<1><2>New to Io?</2> Enter an available name.</1> Choose <3>Create workspace</3>. Save your recovery key, then <4>set up your computer</4>. You'll need a Linux host with KVM for the standard setup.",
+      "hash": "b0e4eed13108",
+      "text": "<1><2>第一次使用 Io？</2> 输入一个可用的名称。</1> 选择 <3>创建工作区</3>。保存你的恢复密钥，然后 <4>设置你的计算机</4>。标准设置需要一台配备 KVM 的 Linux 主机。"
     },
     "pages/app.html:p.8": {
-      "en": "<1>Already have Io?</1> Choose <2>Connect this browser</2> and enter your workspace address. Approve the request with a terminal, an AI agent on the computer running Io or Cora.",
-      "hash": "398960ff86e6",
-      "text": "<1>已有 Io？</1> 选择 <2>连接此浏览器</2>，并输入你的工作区地址。通过终端，或通过运行 Io 或 Cora 的计算机上的 AI 智能体，批准此请求。"
+      "en": "<1><2>Already have Io?</2> Enter your workspace name or full address.</1> Choose <3>Connect this browser</3>. Compare the check code, then approve the request with Terminal, an AI agent on the computer running Io or Cora.",
+      "hash": "a7d2b067bd45",
+      "text": "<1><2>已有 Io？</2> 输入你的工作区名称或完整地址。</1> 选择 <3>连接此浏览器</3>。核对校验码，然后通过 Terminal，或通过运行 Io 或 Cora 的计算机上的 AI 智能体，批准此请求。"
     },
     "pages/app.html:p.9": {
       "en": "Just recovered your name? <1>Finish setup in the recovery terminal</1>.",

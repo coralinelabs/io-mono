@@ -147,10 +147,15 @@
       "hash": "46aeb0009f87",
       "text": "Имя свободно. Завершите настройку в расширении."
     },
-    "site.claim.taken": {
-      "en": "That one is taken.",
-      "hash": "92788b29fe5c",
-      "text": "Это имя уже занято."
+    "site.claim.existing": {
+      "en": "Already yours? Connect in the extension.",
+      "hash": "eb3b3dc07790",
+      "text": "Уже ваши? Подключитесь в расширении."
+    },
+    "site.claim.connect": {
+      "en": "Connect",
+      "hash": "1a2303ede074",
+      "text": "Подключить"
     },
     "site.claim.reserved": {
       "en": "That one isn't available.",
@@ -773,9 +778,9 @@
       "text": "Завершите настройку в Firefox или Chrome на компьютере. На этапе пре-альфы также понадобится компьютер с Linux и KVM. <1>Инструкция по установке</1>"
     },
     "partials/access.html:label.0": {
-      "en": "<1>Choose your Io name</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>",
-      "hash": "1e8aff2857ff",
-      "text": "<1>Выберите имя в Io</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>"
+      "en": "<1>Your Io address</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>",
+      "hash": "bd696f817897",
+      "text": "<1>Ваш адрес в Io</1>\n      <2><3>вы</3>[[4]]</2><5>.{{domain}}</5>"
     },
     "partials/access.html:button.0": {
       "en": "Claim",
@@ -1013,9 +1018,9 @@
       "text": "Не распаковывайте <1>{{zipPrefix}}-firefox.zip</1>."
     },
     "partials/install.html:li.1": {
-      "en": "Open <1>about:debugging#/runtime/this-firefox</1> in Firefox.",
-      "hash": "e21412d3825c",
-      "text": "В Firefox откройте <1>about:debugging#/runtime/this-firefox</1>."
+      "en": "Open <1>about:debugging#/runtime/this-firefox</1> in a new tab.",
+      "hash": "482bb8ccf89f",
+      "text": "Откройте <1>about:debugging#/runtime/this-firefox</1> в новой вкладке."
     },
     "partials/install.html:button.0": {
       "en": "Copy address",
@@ -1043,9 +1048,9 @@
       "text": "Распакуйте <1>{{zipPrefix}}-chrome.zip</1> в {{#stable}}папку, которую не будете удалять{{/stable}}{{#next}}отдельную папку для Io Next{{/next}}."
     },
     "partials/install.html:li.4": {
-      "en": "Open <1>chrome://extensions</1> and turn on <2>Developer mode</2>.",
-      "hash": "0ff192f5c63c",
-      "text": "Откройте <1>chrome://extensions</1> и включите <2>«Режим разработчика»</2>."
+      "en": "Open <1>chrome://extensions</1> in a new tab and turn on <2>Developer mode</2>.",
+      "hash": "6989effd1fd4",
+      "text": "Откройте <1>chrome://extensions</1> в новой вкладке и включите <2>«Режим разработчика»</2>."
     },
     "partials/install.html:button.1": {
       "en": "Copy address",
@@ -1061,6 +1066,16 @@
       "en": "Select the {{client}} icon in your toolbar, then <1>Open {{client}}</1>. If you chose a name on the homepage, reload the tab with your name in its address.",
       "hash": "4fafeecbb728",
       "text": "Нажмите на значок {{client}} на панели браузера, затем на <1>Open {{client}}</1>. Если вы уже выбрали имя на главной странице, обновите вкладку с этим именем в адресе."
+    },
+    "partials/install.html:div.1": {
+      "en": "<1>Return to this tab after installation. Your address will be filled in.</1>\n    <2>Check that {{client}} is enabled in this browser, then try again.</2>",
+      "hash": "74d2ee0b3c1d",
+      "text": "<1>Вернитесь на эту вкладку после установки — ваш адрес заполнится.</1>\n    <2>Проверьте, что {{client}} включён в этом браузере, и повторите попытку.</2>"
+    },
+    "partials/install.html:button.2": {
+      "en": "Open {{client}}",
+      "hash": "41319c8d9f5b",
+      "text": "Открыть {{client}}"
     },
     "partials/sums.html:p.0": {
       "en": "Compare your ZIP’s SHA-256 checksum with the entry for your browser in <1>SHA256SUMS</1> on the <2>Io {{version}} GitHub release</2>. If they differ, don’t install it.",
@@ -1563,9 +1578,9 @@
       "text": "Одного ответа недостаточно для регистрации имени. Подписать первую запись может только браузер, подавший заявку. Компьютер проверяет подпись по ключу браузера из данных для настройки."
     },
     "pages/cyber.html:li.37": {
-      "en": "<1>To <2>connect another browser</2>,</1> the extension signs a request and encrypts it for your computer. The request expires in ten minutes. Check that <3>io connect</3> shows your workspace and browser. Approve only if the six digits match the new browser.",
-      "hash": "21c7e3e32c06",
-      "text": "<1>Чтобы <2>подключить другой браузер</2>,</1> расширение подписывает запрос и шифрует его для вашего компьютера. Срок действия запроса — десять минут. Проверьте, что <3>io connect</3> показывает ваше рабочее пространство и браузер. Подтверждайте запрос только если шесть цифр совпадают с цифрами нового браузера."
+      "en": "<1>To <2>connect another browser</2>,</1> the extension signs a request and encrypts it for your computer. The request expires in ten minutes. Check that <3>io connect</3> shows your workspace and browser. The check code is the fingerprint of the new browser's key. Approve only if the whole code matches.",
+      "hash": "b9ea1fe89fd0",
+      "text": "<1>Чтобы <2>подключить другой браузер</2>,</1> расширение подписывает запрос и шифрует его для вашего компьютера. Срок действия запроса истекает через десять минут. Проверьте, что <3>io connect</3> показывает ваше рабочее пространство и браузер. Код проверки — это отпечаток ключа нового браузера. Подтверждайте запрос только в том случае, если весь код совпадает."
     },
     "pages/cyber.html:li.38": {
       "en": "<1>Choose an agent you trust.</1> An agent running as you on the computer can add a browser. Cora works inside the virtual machine and can ask you to run the commands on your computer. Choose <2>Run once</2> to check the request, then review the approval command separately.",
@@ -2243,9 +2258,9 @@
       "text": "Первое рабочее пространство"
     },
     "pages/extension.html:li.0": {
-      "en": "<1>Choose an Io address.</1> Your name at {{domain}} points to your workspace. It becomes yours when you finish setup.",
-      "hash": "04f355e4fa4d",
-      "text": "<1>Выберите адрес Io.</1> По этому адресу в домене {{domain}} будет доступно ваше рабочее пространство. Имя закрепится за вами после настройки."
+      "en": "<1>Choose an Io address.</1> Enter an available name and select <2>Create workspace</2>. Finish setup to claim your address at {{domain}}.",
+      "hash": "3233c1f7e4f6",
+      "text": "<1>Выберите адрес Io.</1> Введите свободное имя и выберите <2>«Создать рабочее пространство»</2>. Завершите настройку, чтобы закрепить за собой адрес в {{domain}}."
     },
     "pages/extension.html:li.1": {
       "en": "<1>Save your recovery key.</1> Store it somewhere safe outside the computer that runs Io. The key lets you move your name to a new computer. You'll need a separate backup for your files.",
@@ -2278,9 +2293,9 @@
       "text": "Подтвердите подключение нового браузера на компьютере, где запущен Io. Доступ к другому браузеру не нужен."
     },
     "pages/extension.html:li.3": {
-      "en": "<1>Open {{client}} in the new browser.</1> Choose <2>Connect this browser</2>, enter your workspace address and select <3>Continue</3>. Leave the tab open.",
-      "hash": "6c24486db3f8",
-      "text": "<1>Откройте {{client}} в новом браузере.</1> Выберите <2>«Подключить этот браузер»</2>, введите адрес рабочего пространства и нажмите <3>«Продолжить»</3>. Оставьте вкладку открытой."
+      "en": "<1>Open {{client}} in the new browser.</1> Enter your workspace name or full address and select <2>Connect this browser</2>. Leave the tab open.",
+      "hash": "04a00424ad0e",
+      "text": "<1>Откройте {{client}} в новом браузере.</1> Введите имя рабочего пространства или полный адрес и выберите <2>«Подключить этот браузер»</2>. Оставьте вкладку открытой."
     },
     "pages/extension.html:li.4": {
       "en": "<1>Send the request to your computer.</1>",
@@ -2298,9 +2313,9 @@
       "text": "<1>Терминал</1> · Нажмите <2>«Копировать команду»</2>. Выполните полную команду <3>io connect</3> от имени пользователя, который запускает Io."
     },
     "pages/extension.html:li.7": {
-      "en": "<1>Check the workspace, browser and six digits.</1> Io may add a number to a duplicate browser name. The <2>Check number</2> must match exactly. Confirm with the agent or type <3>y</3> and press Enter in the terminal. The browser connects automatically.",
-      "hash": "406410cc066a",
-      "text": "<1>Проверьте рабочее пространство, браузер и шесть цифр.</1> Io может добавить номер к имени браузера, если имя уже используется. <2>«Контрольный номер»</2> должен совпадать точно. Подтвердите через агента или введите <3>y</3> и нажмите Enter в терминале. Браузер подключится автоматически."
+      "en": "<1>Check the workspace, browser and check code.</1> Io may add a number to a duplicate browser name. All 20 characters of the <2>Check code</2> must match. Confirm with the agent or type <3>y</3> and press Enter in the terminal. The browser connects automatically.",
+      "hash": "3a19bc28ce59",
+      "text": "<1>Проверьте рабочее пространство, браузер и контрольный код.</1> Io может добавить номер к имени браузера, если имя уже используется. Все 20 символов <2>«Контрольного кода»</2> должны совпадать. Подтвердите через агента или введите <3>y</3> и нажмите Enter в терминале. Браузер подключится автоматически."
     },
     "pages/extension.html:p.4": {
       "en": "If timed script access is active, choose <1>End now</1> in Io and wait for any scripts it started to finish. Io blocks new browser approvals until then.",
@@ -2608,14 +2623,14 @@
       "text": "Установите расширение, чтобы открыть своё рабочее пространство или создать новое. Расширение хранит ключи устройства отдельно от веб-страниц и запускает установленный вами код шифрования. <1>Зачем нужно расширение?</1>"
     },
     "pages/app.html:p.1": {
-      "en": "To claim [[1]], open this page in desktop Firefox or Chrome, add the extension and reload. The name is yours once you finish setup.",
-      "hash": "d4e61c6deb45",
-      "text": "Чтобы закрепить за собой адрес [[1]], откройте эту страницу в Firefox или Chrome на компьютере, установите расширение и обновите страницу. Адрес станет вашим после настройки."
+      "en": "Add the extension to set up [[1]]. <2>Why an extension?</2>",
+      "hash": "30e146866133",
+      "text": "Добавьте расширение, чтобы настроить [[1]]. <2>Зачем нужно расширение?</2>"
     },
     "pages/app.html:p.2": {
-      "en": "[[1]] is already taken. If it's yours, add the extension and choose <2>Connect this browser</2>.",
-      "hash": "5cc7db90bec2",
-      "text": "[[1]] уже занят. Если это ваш браузер, добавьте расширение и выберите <2>Подключить этот браузер</2>."
+      "en": "Add the extension to connect to [[1]]. <2>Why an extension?</2>",
+      "hash": "d573ea05449f",
+      "text": "Добавьте расширение, чтобы подключиться к [[1]]. <2>Зачем нужно расширение?</2>"
     },
     "pages/app.html:p.3": {
       "en": "Someone is setting up [[1]] right now. If that's you, carry on in the browser you started in.",
@@ -2623,9 +2638,9 @@
       "text": "Кто-то уже настраивает [[1]]. Если это вы, продолжите в том же браузере, где начали настройку."
     },
     "pages/app.html:p.4": {
-      "en": "Only use a link from your own recovery terminal. Open {{client}} from your browser toolbar and choose <1>Recover a workspace</1>. To add another browser, choose <2>Connect this browser</2>.",
-      "hash": "15b41e1a9fe8",
-      "text": "Используйте только ссылку из собственного терминала восстановления. Откройте {{client}} на панели инструментов браузера и выберите <1>Восстановить рабочее пространство</1>. Чтобы добавить другой браузер, выберите <2>Подключить этот браузер</2>."
+      "en": "Only use a link from your own recovery terminal. Open {{client}} from your browser toolbar and choose <1>Recover a workspace</1>. To <2>connect another browser</2>, enter your workspace address instead.",
+      "hash": "70494b924dd3",
+      "text": "Используйте только ссылку из собственного терминала восстановления. Откройте {{client}} на панели инструментов браузера и выберите <1>Восстановить рабочее пространство</1>. Чтобы <2>подключить другой браузер</2>, вместо этого введите адрес вашего рабочего пространства."
     },
     "pages/app.html:p.5": {
       "en": "Io couldn't check [[1]] just now. Open the extension to try again.",
@@ -2638,19 +2653,19 @@
       "text": "Адрес [[1]] недоступен. <2>Выберите другой адрес</2>."
     },
     "pages/app.html:h2#then.0": {
-      "en": "Once you're in",
-      "hash": "5ea0203e8e9b",
-      "text": "После установки"
+      "en": "In the extension",
+      "hash": "629757398a17",
+      "text": "В расширении"
     },
     "pages/app.html:p.7": {
-      "en": "<1>New to Io?</1> Choose your address, save your recovery key, then <2>set up your computer</2>. You'll need a Linux host with KVM for the standard setup.",
-      "hash": "76fa52be0526",
-      "text": "<1>Впервые в Io?</1> Выберите адрес, сохраните ключ восстановления и <2>настройте компьютер</2>. Для стандартной установки нужен Linux с KVM."
+      "en": "<1><2>New to Io?</2> Enter an available name.</1> Choose <3>Create workspace</3>. Save your recovery key, then <4>set up your computer</4>. You'll need a Linux host with KVM for the standard setup.",
+      "hash": "b0e4eed13108",
+      "text": "<1><2>Впервые в Io?</2> Введите свободное имя.</1> Выберите <3>Создать рабочее пространство</3>. Сохраните ключ восстановления, затем <4>настройте компьютер</4>. Для стандартной настройки нужен хост Linux с KVM."
     },
     "pages/app.html:p.8": {
-      "en": "<1>Already have Io?</1> Choose <2>Connect this browser</2> and enter your workspace address. Approve the request with a terminal, an AI agent on the computer running Io or Cora.",
-      "hash": "398960ff86e6",
-      "text": "<1>Уже используете Io?</1> Выберите <2>Подключить этот браузер</2> и введите адрес вашего рабочего пространства. Подтвердите запрос через терминал или ИИ-агента на компьютере, где запущены Io или Cora."
+      "en": "<1><2>Already have Io?</2> Enter your workspace name or full address.</1> Choose <3>Connect this browser</3>. Compare the check code, then approve the request with Terminal, an AI agent on the computer running Io or Cora.",
+      "hash": "a7d2b067bd45",
+      "text": "<1><2>Уже используете Io?</2> Введите имя рабочего пространства или полный адрес.</1> Выберите <3>Подключить этот браузер</3>. Сверьте контрольный код, затем подтвердите запрос в Терминале, через ИИ-агента на компьютере с запущенным Io или через Cora."
     },
     "pages/app.html:p.9": {
       "en": "Just recovered your name? <1>Finish setup in the recovery terminal</1>.",

@@ -2,9 +2,9 @@
 
 The preview at `next.<domain>` uses its own browser identity and a single Worker. The release extension owns the web path `/app/`. Next uses `/open/`. Both clients share the service and can change real workspace data.
 
-## 0.4.0.11
+## 0.4.0.12
 
-This candidate adds host approval for new browsers to the v0.3.7 + Model Studio preview. The workspace remains on rules 5. The withdrawn chat, search and file changes from 0.4.0.7 through 0.4.0.9 remain out of the preview.
+This candidate hardens host approval (100-bit device key fingerprint check codes, Door timed-window background-process guard, multi-line redaction), unifies the three-step setup flow, isolates Model Studio trial/provider keys and Tier 2 worker homes, and adds localized mobile security tables and UX/a11y polish. The workspace remains on rules 5. The withdrawn chat, search and file changes from 0.4.0.7 through 0.4.0.9 remain out of the preview.
 
 Keep the existing Next browser profile and extension folder. Follow `/extension/#changes` to reload the browser package in place. Update the computer too using the pinned command at `/extension/#computer`. Publishing the Worker only changes available downloads.
 

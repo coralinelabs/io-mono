@@ -88,7 +88,7 @@ Deno.test("Io Next: separate identity and launch address, no competing shortcut,
   for (const firefox of [true, false]) {
     const stable = manifest({ ...build, firefox, next: false });
     const preview = manifest({ ...build, firefox }) as unknown as Manifest;
-    assertEquals([preview.name, preview.action.default_title, preview.version], ["Io Next", "Io Next", "0.4.0.11"]);
+    assertEquals([preview.name, preview.action.default_title, preview.version], ["Io Next", "Io Next", "0.4.0.12"]);
     assertEquals(preview.content_scripts, [{ matches: ["https://next.io.example/open*"], js: ["opener.js"], run_at: "document_start" }]);
     assertEquals(preview.commands, { "stop-cora": { description: "Stop Cora using this browser" } });
     assertEquals(stable.commands, { "stop-cora": { suggested_key: { default: "Alt+Shift+X" }, description: "Stop Cora using this browser" } });

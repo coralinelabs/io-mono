@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 632,
+  "count": 635,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -148,10 +148,15 @@
       "en": "Available. Finish setup in the extension.",
       "hash": "46aeb0009f87"
     },
-    "site.claim.taken": {
+    "site.claim.existing": {
       "source": "strings.en.ts",
-      "en": "That one is taken.",
-      "hash": "92788b29fe5c"
+      "en": "Already yours? Connect in the extension.",
+      "hash": "eb3b3dc07790"
+    },
+    "site.claim.connect": {
+      "source": "strings.en.ts",
+      "en": "Connect",
+      "hash": "1a2303ede074"
     },
     "site.claim.reserved": {
       "source": "strings.en.ts",
@@ -775,8 +780,8 @@
     },
     "partials/access.html:label.0": {
       "source": "partials/access.html",
-      "en": "<1>Choose your Io name</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>",
-      "hash": "1e8aff2857ff"
+      "en": "<1>Your Io address</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>",
+      "hash": "bd696f817897"
     },
     "partials/access.html:button.0": {
       "source": "partials/access.html",
@@ -1015,8 +1020,8 @@
     },
     "partials/install.html:li.1": {
       "source": "partials/install.html",
-      "en": "Open <1>about:debugging#/runtime/this-firefox</1> in Firefox.",
-      "hash": "e21412d3825c"
+      "en": "Open <1>about:debugging#/runtime/this-firefox</1> in a new tab.",
+      "hash": "482bb8ccf89f"
     },
     "partials/install.html:button.0": {
       "source": "partials/install.html",
@@ -1045,8 +1050,8 @@
     },
     "partials/install.html:li.4": {
       "source": "partials/install.html",
-      "en": "Open <1>chrome://extensions</1> and turn on <2>Developer mode</2>.",
-      "hash": "0ff192f5c63c"
+      "en": "Open <1>chrome://extensions</1> in a new tab and turn on <2>Developer mode</2>.",
+      "hash": "6989effd1fd4"
     },
     "partials/install.html:button.1": {
       "source": "partials/install.html",
@@ -1062,6 +1067,16 @@
       "source": "partials/install.html",
       "en": "Select the {{client}} icon in your toolbar, then <1>Open {{client}}</1>. If you chose a name on the homepage, reload the tab with your name in its address.",
       "hash": "4fafeecbb728"
+    },
+    "partials/install.html:div.1": {
+      "source": "partials/install.html",
+      "en": "<1>Return to this tab after installation. Your address will be filled in.</1>\n    <2>Check that {{client}} is enabled in this browser, then try again.</2>",
+      "hash": "74d2ee0b3c1d"
+    },
+    "partials/install.html:button.2": {
+      "source": "partials/install.html",
+      "en": "Open {{client}}",
+      "hash": "41319c8d9f5b"
     },
     "partials/sums.html:p.0": {
       "source": "partials/sums.html",
@@ -1565,8 +1580,8 @@
     },
     "pages/cyber.html:li.37": {
       "source": "pages/cyber.html",
-      "en": "<1>To <2>connect another browser</2>,</1> the extension signs a request and encrypts it for your computer. The request expires in ten minutes. Check that <3>io connect</3> shows your workspace and browser. Approve only if the six digits match the new browser.",
-      "hash": "21c7e3e32c06"
+      "en": "<1>To <2>connect another browser</2>,</1> the extension signs a request and encrypts it for your computer. The request expires in ten minutes. Check that <3>io connect</3> shows your workspace and browser. The check code is the fingerprint of the new browser's key. Approve only if the whole code matches.",
+      "hash": "b9ea1fe89fd0"
     },
     "pages/cyber.html:li.38": {
       "source": "pages/cyber.html",
@@ -2245,8 +2260,8 @@
     },
     "pages/extension.html:li.0": {
       "source": "pages/extension.html",
-      "en": "<1>Choose an Io address.</1> Your name at {{domain}} points to your workspace. It becomes yours when you finish setup.",
-      "hash": "04f355e4fa4d"
+      "en": "<1>Choose an Io address.</1> Enter an available name and select <2>Create workspace</2>. Finish setup to claim your address at {{domain}}.",
+      "hash": "3233c1f7e4f6"
     },
     "pages/extension.html:li.1": {
       "source": "pages/extension.html",
@@ -2280,8 +2295,8 @@
     },
     "pages/extension.html:li.3": {
       "source": "pages/extension.html",
-      "en": "<1>Open {{client}} in the new browser.</1> Choose <2>Connect this browser</2>, enter your workspace address and select <3>Continue</3>. Leave the tab open.",
-      "hash": "6c24486db3f8"
+      "en": "<1>Open {{client}} in the new browser.</1> Enter your workspace name or full address and select <2>Connect this browser</2>. Leave the tab open.",
+      "hash": "04a00424ad0e"
     },
     "pages/extension.html:li.4": {
       "source": "pages/extension.html",
@@ -2300,8 +2315,8 @@
     },
     "pages/extension.html:li.7": {
       "source": "pages/extension.html",
-      "en": "<1>Check the workspace, browser and six digits.</1> Io may add a number to a duplicate browser name. The <2>Check number</2> must match exactly. Confirm with the agent or type <3>y</3> and press Enter in the terminal. The browser connects automatically.",
-      "hash": "406410cc066a"
+      "en": "<1>Check the workspace, browser and check code.</1> Io may add a number to a duplicate browser name. All 20 characters of the <2>Check code</2> must match. Confirm with the agent or type <3>y</3> and press Enter in the terminal. The browser connects automatically.",
+      "hash": "3a19bc28ce59"
     },
     "pages/extension.html:p.4": {
       "source": "pages/extension.html",
@@ -2610,13 +2625,13 @@
     },
     "pages/app.html:p.1": {
       "source": "pages/app.html",
-      "en": "To claim [[1]], open this page in desktop Firefox or Chrome, add the extension and reload. The name is yours once you finish setup.",
-      "hash": "d4e61c6deb45"
+      "en": "Add the extension to set up [[1]]. <2>Why an extension?</2>",
+      "hash": "30e146866133"
     },
     "pages/app.html:p.2": {
       "source": "pages/app.html",
-      "en": "[[1]] is already taken. If it's yours, add the extension and choose <2>Connect this browser</2>.",
-      "hash": "5cc7db90bec2"
+      "en": "Add the extension to connect to [[1]]. <2>Why an extension?</2>",
+      "hash": "d573ea05449f"
     },
     "pages/app.html:p.3": {
       "source": "pages/app.html",
@@ -2625,8 +2640,8 @@
     },
     "pages/app.html:p.4": {
       "source": "pages/app.html",
-      "en": "Only use a link from your own recovery terminal. Open {{client}} from your browser toolbar and choose <1>Recover a workspace</1>. To add another browser, choose <2>Connect this browser</2>.",
-      "hash": "15b41e1a9fe8"
+      "en": "Only use a link from your own recovery terminal. Open {{client}} from your browser toolbar and choose <1>Recover a workspace</1>. To <2>connect another browser</2>, enter your workspace address instead.",
+      "hash": "70494b924dd3"
     },
     "pages/app.html:p.5": {
       "source": "pages/app.html",
@@ -2640,18 +2655,18 @@
     },
     "pages/app.html:h2#then.0": {
       "source": "pages/app.html",
-      "en": "Once you're in",
-      "hash": "5ea0203e8e9b"
+      "en": "In the extension",
+      "hash": "629757398a17"
     },
     "pages/app.html:p.7": {
       "source": "pages/app.html",
-      "en": "<1>New to Io?</1> Choose your address, save your recovery key, then <2>set up your computer</2>. You'll need a Linux host with KVM for the standard setup.",
-      "hash": "76fa52be0526"
+      "en": "<1><2>New to Io?</2> Enter an available name.</1> Choose <3>Create workspace</3>. Save your recovery key, then <4>set up your computer</4>. You'll need a Linux host with KVM for the standard setup.",
+      "hash": "b0e4eed13108"
     },
     "pages/app.html:p.8": {
       "source": "pages/app.html",
-      "en": "<1>Already have Io?</1> Choose <2>Connect this browser</2> and enter your workspace address. Approve the request with a terminal, an AI agent on the computer running Io or Cora.",
-      "hash": "398960ff86e6"
+      "en": "<1><2>Already have Io?</2> Enter your workspace name or full address.</1> Choose <3>Connect this browser</3>. Compare the check code, then approve the request with Terminal, an AI agent on the computer running Io or Cora.",
+      "hash": "a7d2b067bd45"
     },
     "pages/app.html:p.9": {
       "source": "pages/app.html",
