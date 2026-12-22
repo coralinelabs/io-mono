@@ -260,7 +260,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
   };
   const words: Record<Exclude<Availability, "bad">, string> = {
     free: "Available for a new workspace.",
-    taken: "You’ll approve this browser on the computer running Io.",
+    taken: "This address already has a workspace. If it’s yours, approve this browser on the computer running Io.",
     busy: "Someone is setting up that address.",
     reserved: "That address isn't available.",
     unknown: "Couldn’t check the address. Try again.",
@@ -394,7 +394,7 @@ function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "cl
     <div class="g-keep" id="g-keep">
       <div class="g-actions"><button class="cbtn solid" type="button" id="g-file-recovery">${ICON.down}Download key</button><button class="cbtn" type="button" id="g-copy-recovery">${ICON.copy}Copy key</button></div>
       <details class="g-peek"><summary>View recovery key</summary><pre class="g-cmd" id="g-recovery" tabindex="0"></pre></details></div>
-    <p class="g-hint" id="g-saved" role="status">Keep it private. You won’t see it again after this step.</p>
+    <p class="g-hint" id="g-saved" role="status">Keep it private. You won’t see it again after this step. Download or copy it to continue.</p>
     <div class="g-actions g-foot"><button class="cbtn lg" type="button" id="g-kept" disabled>I saved it</button><button class="s-link g-other" type="button" id="g-back">Choose another address</button></div></div>`);
   focusTitle(g);
   const key = $("g-recovery");

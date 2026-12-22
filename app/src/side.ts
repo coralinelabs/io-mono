@@ -22,7 +22,7 @@ function where(): [string, string] {
   const s = glance.stage;
   if (s.at === "loading") return ["…", ""];
   if (s.at === "member") return s.link === "open" ? ["Connected", "on"] : s.link === "connecting" ? ["Connecting…", "wait"] : ["Can’t reach Io", "off"];
-  if (s.at === "none" || s.at === "claiming") return ["Not set up yet", ""];
+  if (s.at === "none") return ["Not set up yet", ""];
   return ["Open Io to continue", ""];
 }
 

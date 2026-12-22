@@ -208,6 +208,13 @@ async function openStudio(tab: "graphs" | "providers" = "graphs"): Promise<void>
   const here = visit, fromSettings = island.settings.open;
   const origin = fromSettings ? document.getElementById("open-studio") : document.getElementById("choose-model");
   if (!online()) return note("Reconnect to edit models.");
+  island.setStudioError("");
+  const loadingBtn = fromSettings ? document.getElementById("open-studio") : null;
+  const prevLabel = loadingBtn?.innerHTML;
+  if (loadingBtn) {
+    loadingBtn.setAttribute("aria-busy", "true");
+    loadingBtn.textContent = "Opening…";
+  }
   // An outstanding read does not own navigation after the next user action.
   const intent = new AbortController();
   const cancel = () => intent.abort();
@@ -222,12 +229,13 @@ async function openStudio(tab: "graphs" | "providers" = "graphs"): Promise<void>
     if (!intent.signal.aborted && here === visit) {
       const msg = "Couldn’t load Model Studio. Try again.";
       if (island.settings.hidden) note(msg);
-      else {
-        const line = island.settings.querySelector<HTMLElement>("#gs-load-error");
-        if (line) { line.hidden = false; line.textContent = msg; }
-      }
+      else island.setStudioError(msg);
     }
   } finally {
+    if (loadingBtn && loadingBtn.isConnected && prevLabel !== undefined) {
+      loadingBtn.removeAttribute("aria-busy");
+      html(loadingBtn, prevLabel);
+    }
     intent.abort();
   }
 }

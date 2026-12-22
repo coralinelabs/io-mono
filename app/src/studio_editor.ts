@@ -3,7 +3,7 @@ import { html } from "./page.ts";
 import { esc } from "./text.ts";
 import { onPress, type Press } from "./press.ts";
 import {
-  availableAgents, firstModel, graphIssue, graphRecipients, modelLabel, newGraph, providerIssue, workerCount, workerLimit,
+  availableAgents, firstModel, graphIssueDetail, graphRecipients, modelLabel, newGraph, providerIssue, workerCount, workerLimit,
 } from "./studio_graph.ts";
 import { type Selection, StudioMap, plus, seatName } from "./studio_map.ts";
 import type { AgentGraph, ModelStudioState, StudioRPC } from "./studio_types.ts";
@@ -115,7 +115,7 @@ export class GraphEditor {
       <div class="gs-summary"><span id="gs-total"></span><button type="button" class="gs-btn quiet" data-add-seat>${plus} Add subagent</button></div>
       <div class="gs-stage" role="group" aria-label="Agent graph"></div>
       <div class="gs-inspector" role="group" aria-label="Selected seat"></div>
-    </div><div class="gs-foot"></div>`);
+    </div><div class="gs-foot"><div class="gs-context"><span role="status" class="gs-error"></span><span class="gs-recipients"></span></div><div class="gs-actions"></div></div>`);
     const graphSelect = this.#get<HTMLSelectElement>("#graph-select");
     if (graphSelect) graphSelect.onchange = () => {
       const next = graphSelect.value;
@@ -178,7 +178,7 @@ export class GraphEditor {
 
   #draw(): void {
     const state = this.#state, g = this.#graph, n = g.subagents.length, workers = workerCount(g);
-    this.#map?.draw(state, g, this.#selection);
+    this.#map?.draw(state, g, this.#selection, graphIssueDetail(state, g)?.target);
     this.#get("#gs-total").textContent = n ? `${n} subagent${n === 1 ? "" : "s"} · ${workers} worker${workers === 1 ? "" : "s"}` : "Solo";
     const add = this.#get<HTMLButtonElement>(".gs-summary [data-add-seat]");
     add.hidden = n === 0;
@@ -316,21 +316,39 @@ export class GraphEditor {
 
   #footer(): void {
     const g = this.#graph, state = this.#state, active = state.activeGraphId === g.id;
-    const issue = graphIssue(state, g), dirty = this.dirty, revision = ++this.#revision;
+    const detail = graphIssueDetail(state, g), issue = detail?.message, dirty = this.dirty, revision = ++this.#revision;
     const foot = this.#get(".gs-foot");
+    const status = this.#get(".gs-foot .gs-error");
+    const recEl = this.#get(".gs-foot .gs-recipients");
+    const actionsEl = this.#get(".gs-foot .gs-actions");
     const recipients = graphRecipients(state, g);
     const warning = this.#notice || (this.#conflict ? "Models changed on another device. Reload to review." : issue);
     const del = this.#get<HTMLButtonElement>("[data-graph-delete]");
     if (del) del.disabled = this.#conflict;
-    html(foot, `<div class="gs-context">${warning ?
-      `<span role="status" class="gs-error">${esc(warning)}</span>` : ""}
-      ${issue ? "" : `<span class="gs-recipients">Shares work with <b>${esc(recipients)}</b></span>`}</div>
-      <div class="gs-actions">
-      ${this.#conflict ? '<button type="button" class="gs-btn" data-reload>Reload</button>' : ""}
+    const jumpable = !this.#notice && !this.#conflict && detail?.target;
+    if (warning) {
+      status.hidden = false;
+      if (jumpable) {
+        html(status, `<button type="button" class="gs-error-jump">${esc(warning)}</button>`);
+        status.querySelector<HTMLButtonElement>(".gs-error-jump")!.onclick = () => this.#select(detail.target!);
+      } else {
+        status.textContent = warning;
+      }
+    } else {
+      status.hidden = true;
+      status.textContent = "";
+    }
+    if (issue) {
+      recEl.hidden = true;
+      recEl.textContent = "";
+    } else {
+      recEl.hidden = false;
+      html(recEl, `Shares work with <b>${esc(recipients)}</b>`);
+    }
+    html(actionsEl, `${this.#conflict ? '<button type="button" class="gs-btn" data-reload>Reload</button>' : ""}
       ${dirty ? '<button type="button" class="gs-btn quiet" data-reset>Revert</button>' : ""}
       ${dirty || active ? `<button class="gs-btn${active ? " primary" : ""}" data-graph-save type="button"${issue || !dirty || this.#conflict ? " disabled" : ""}>${active ? "Apply changes" : "Save"}</button>` : ""}
-      ${active ? "" : `<button class="gs-btn primary" data-graph-activate type="button"${issue || this.#conflict ? " disabled" : ""}>${dirty ? "Save &amp; use" : "Use graph"}</button>`}
-      </div>`);
+      ${active ? "" : `<button class="gs-btn primary" data-graph-activate type="button"${issue || this.#conflict ? " disabled" : ""}>${dirty ? "Save &amp; use" : "Use graph"}</button>`}`);
     const reset = this.#get("[data-reset]");
     if (reset) reset.onclick = () => this.#guard(() => this.#load(g.id));
     const reload = this.#get("[data-reload]");

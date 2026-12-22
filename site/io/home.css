@@ -26,6 +26,7 @@
 .home a{text-underline-offset:3px}
 .home :is(h1,h2,h3,p){margin:0}
 .home h1,.home h2{font:400 clamp(42px,4.7vw,70px)/1.06 var(--serif);letter-spacing:-.028em;text-wrap:balance}
+:lang(zh) .home h1,:lang(zh) .home h2{letter-spacing:0;line-height:1.2}
 .home svg{flex:none}
 .glyph{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .home .wrap{width:min(1180px,90%)}
@@ -95,6 +96,8 @@
 /* An address, an availability hint and a separate download. */
 .access{position:relative;display:flex;gap:10px;justify-content:center;align-items:center;margin:auto;width:min(100%,524px)}
 .home .claim{margin:0;gap:6px;min-height:52px;padding:6px 6px 6px 22px;min-width:0;background:var(--sheet);box-shadow:var(--edge),var(--lift)}
+.home .claim[data-state="free"]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ok) 65%,transparent),inset 0 1px 0 var(--shine),var(--lift)}
+.home .claim[data-state="taken"]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 65%,transparent),inset 0 1px 0 var(--shine),var(--lift)}
 .home .claim-field{font-size:17px}
 /* Give the name and the localized action their natural width before scrolling the field. */
 @media(min-width:761px){
@@ -209,7 +212,7 @@ html:not(.js) .claim-or{display:none}
   top:48%;width:39%;transform:translateY(-50%);font:450 9.1cqw/.96 var(--serif);
   letter-spacing:-.047em;text-wrap:balance
 }
-[data-study="great-wall"] .study-title,[data-study="landwasser"] .study-title,
+[data-study="landwasser"] .study-title,
 [data-study="mont-saint-michel"] .study-title{font-size:6.8cqw}
 .study-label,.study-light{display:flex;align-items:center;font:530 3.25cqw/1 var(--sans);gap:1.9cqw}
 .study-label{top:10%}

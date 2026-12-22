@@ -16,25 +16,50 @@ function displayModel(id: string): string {
   return modelLabel(id).replace(/-(?=[A-Za-z0-9])/g, " ") || "Choose a model";
 }
 
-function branch(state: ModelStudioState, s: SubAgentSeat, i: number, selection: Selection): string {
+function collidingModels(graph: AgentGraph): Set<string> {
+  const seen = new Map<string, Set<string>>();
+  const record = (providerId: string, model: string) => {
+    const key = displayModel(model).toLowerCase();
+    let set = seen.get(key);
+    if (!set) seen.set(key, set = new Set());
+    set.add(providerId);
+  };
+  record(graph.orchestrator.providerId, graph.orchestrator.model);
+  for (const s of graph.subagents) {
+    if (s.binding.kind === "provider") record(s.binding.providerId, s.binding.model);
+    if (s.subsub) record(s.subsub.providerId, s.subsub.model);
+  }
+  return new Set([...seen].filter(([, providers]) => providers.size > 1).map(([k]) => k));
+}
+
+function modelCaption(state: ModelStudioState, providerId: string, model: string, collisions: Set<string>, trimYear = false): string {
+  const base = displayModel(model);
+  const shown = trimYear ? base.replace(/ \d{4}$/, "") : base;
+  return collisions.has(base.toLowerCase()) ? `${shown} · ${providerLabel(state, providerId)}` : shown;
+}
+
+function branch(state: ModelStudioState, s: SubAgentSeat, i: number, selection: Selection, collisions: Set<string>, invalid?: Selection): string {
   const { binding: b, subsub: pool } = s;
   const target = b.kind === "provider" ? `${providerLabel(state, b.providerId)} · ${b.model}` : "Own login";
-  const short = b.kind === "provider" ? displayModel(b.model).replace(/ \d{4}$/, "") : target;
+  const short = b.kind === "provider" ? modelCaption(state, b.providerId, b.model, collisions, true) : target;
   const name = seatName(s);
-  const workerLabel = pool ? `${pool.count} × ${displayModel(pool.model)}` : "Add workers";
+  const poolShown = pool ? modelCaption(state, pool.providerId, pool.model, collisions) : "";
+  const workerLabel = pool ? `${pool.count} × ${poolShown}` : "Add workers";
   const selected = selection.kind !== "lead" && selection.id === s.id;
+  const seatInvalid = invalid?.kind === "seat" && invalid.id === s.id;
+  const poolInvalid = invalid?.kind === "pool" && invalid.id === s.id;
   return `<div class="gs-branch${selected ? " gs-path" : ""}" data-color="${s.color ?? i}">
-    <button type="button" data-seat="${esc(s.id)}" class="gs-node gs-agent" aria-pressed="${selected && selection.kind === "seat"}"
-      title="${esc(s.agent)} · ${esc(target)}" aria-label="${esc(name)}, ${esc(s.agent)}, ${esc(target)}">
+    <button type="button" data-seat="${esc(s.id)}" class="gs-node gs-agent${seatInvalid ? " gs-invalid" : ""}" aria-pressed="${selected && selection.kind === "seat"}"${seatInvalid ? ' aria-invalid="true"' : ""}
+      title="${esc(s.agent)} · ${esc(target)}" aria-label="${esc(name)}, ${esc(s.agent)}, ${esc(target)}${seatInvalid ? ", needs attention" : ""}">
       <span class="gs-ident"><i></i><strong dir="auto">${esc(name)}</strong></span>
       <span class="gs-runtime" dir="auto">${esc(s.label?.trim() ? s.agent : "Subagent")}</span>
       <span class="gs-model" dir="auto">${esc(short)}</span>
     </button>
-    <button type="button" data-workers="${esc(s.id)}" class="gs-node gs-pool${pool ? pool.count > 1 ? " gs-stack" : "" : " gs-empty-pool"}"
-      aria-pressed="${selected && selection.kind === "pool"}"
-      aria-label="${esc(workerLabel)} for ${esc(name)}" title="${esc(pool ? providerLabel(state, pool.providerId) + " · " + pool.model : "Add workers to " + name)}">
+    <button type="button" data-workers="${esc(s.id)}" class="gs-node gs-pool${pool ? pool.count > 1 ? " gs-stack" : "" : " gs-empty-pool"}${poolInvalid ? " gs-invalid" : ""}"
+      aria-pressed="${selected && selection.kind === "pool"}"${poolInvalid ? ' aria-invalid="true"' : ""}
+      aria-label="${esc(workerLabel)} for ${esc(name)}${poolInvalid ? ", needs attention" : ""}" title="${esc(pool ? providerLabel(state, pool.providerId) + " · " + pool.model : "Add workers to " + name)}">
       ${pool ? `<span class="gs-count">${stack}${pool.count} ${pool.count === 1 ? "worker" : "workers"}</span>
-      <span class="gs-model" dir="auto">${esc(displayModel(pool.model))}</span>` : `${plus} Add workers`}</button></div>`;
+      <span class="gs-model" dir="auto">${esc(poolShown)}</span>` : `${plus} Add workers`}</button></div>`;
 }
 
 export class StudioMap {
@@ -51,18 +76,20 @@ export class StudioMap {
     this.#observer.disconnect();
   }
 
-  draw(state: ModelStudioState, graph: AgentGraph, selection: Selection): void {
+  draw(state: ModelStudioState, graph: AgentGraph, selection: Selection, invalid?: Selection): void {
     const { model, providerId } = graph.orchestrator, subs = graph.subagents;
     this.#columns = subs.length;
     const available = state.installedAgents.some((a) => a.protocol !== "unset");
     const label = providerLabel(state, providerId);
+    const collisions = collidingModels(graph);
+    const leadInvalid = invalid?.kind === "lead";
     html(this.#root, `<svg class="gs-lines" aria-hidden="true"></svg>
-      <button type="button" data-seat="lead" class="gs-node gs-lead" aria-pressed="${selection.kind === "lead"}"
-        title="${esc(label)} · ${esc(model)}" aria-label="${esc(S.name)}, orchestrator, ${esc(label)}, ${esc(model)}">
+      <button type="button" data-seat="lead" class="gs-node gs-lead${leadInvalid ? " gs-invalid" : ""}" aria-pressed="${selection.kind === "lead"}"${leadInvalid ? ' aria-invalid="true"' : ""}
+        title="${esc(label)} · ${esc(model)}" aria-label="${esc(S.name)}, orchestrator, ${esc(label)}, ${esc(model)}${leadInvalid ? ", needs attention" : ""}">
         <span class="gs-mark">${ICON.mark}</span>
-        <span><strong dir="auto">${esc(S.name)}</strong><span class="gs-model" dir="auto">${esc(displayModel(model))}</span></span>
+        <span><strong dir="auto">${esc(S.name)}</strong><span class="gs-model" dir="auto">${esc(modelCaption(state, providerId, model, collisions))}</span></span>
       </button>
-      <div class="gs-branches">${subs.length ? subs.map((s, i) => branch(state, s, i, selection)).join("") :
+      <div class="gs-branches">${subs.length ? subs.map((s, i) => branch(state, s, i, selection, collisions, invalid)).join("") :
         available ? `<button type="button" class="gs-node gs-start" data-add-seat>${plus} Add subagent</button>`
         : '<span class="gs-solo">No subagents installed</span>'}</div>`);
     for (const el of this.#root.querySelectorAll<HTMLElement>(".gs-branch")) {

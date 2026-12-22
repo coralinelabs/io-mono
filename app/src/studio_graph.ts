@@ -39,10 +39,16 @@ function validLabel(value: string, max: number): boolean {
   return value.trim().length > 0 && value.length <= max && !/\p{Cc}/u.test(value);
 }
 
-export function graphIssue(state: ModelStudioState, graph: AgentGraph): string | undefined {
+export type IssueTarget = { kind: "lead" } | { kind: "seat" | "pool"; id: string };
+export interface GraphIssue {
+  message: string;
+  target?: IssueTarget;
+}
+
+export function graphIssueDetail(state: ModelStudioState, graph: AgentGraph): GraphIssue | undefined {
   const name = graph.name.trim().toLowerCase();
-  if (!validLabel(graph.name, 64)) return "Give this graph a name of up to 64 characters.";
-  if (state.graphs.some((g) => g.id !== graph.id && g.name.trim().toLowerCase() === name)) return "A graph already has that name.";
+  if (!validLabel(graph.name, 64)) return { message: "Give this graph a name of up to 64 characters." };
+  if (state.graphs.some((g) => g.id !== graph.id && g.name.trim().toLowerCase() === name)) return { message: "A graph already has that name." };
   const check = (target: AgentGraph["orchestrator"]) => {
     const provider = state.providers.find((p) => p.id === target.providerId);
     const problem = providerIssue(provider);
@@ -51,34 +57,38 @@ export function graphIssue(state: ModelStudioState, graph: AgentGraph): string |
     if (!/^[!-~]{1,200}$/.test(target.model)) return "Choose a model or enter its ID.";
   };
   const lead = check(graph.orchestrator);
-  if (lead) return lead;
+  if (lead) return { message: lead, target: { kind: "lead" } };
   const max = Math.min(8, state.limits.maxSubagents);
-  if (graph.subagents.length > max) return `Keep up to ${max} subagents.`;
+  if (graph.subagents.length > max) return { message: `Keep up to ${max} subagents.` };
   const agents = new Set<string>(), seats = new Set<string>();
   for (const seat of graph.subagents) {
-    if (!seat.id || seat.id === "lead" || seats.has(seat.id)) return "Each seat needs a unique ID.";
+    if (!seat.id || seat.id === "lead" || seats.has(seat.id)) return { message: "Each seat needs a unique ID.", target: { kind: "seat", id: seat.id } };
     seats.add(seat.id);
-    if (agents.has(seat.agent)) return `${seat.agent} already has a seat.`;
+    if (agents.has(seat.agent)) return { message: `${seat.agent} already has a seat.`, target: { kind: "seat", id: seat.id } };
     agents.add(seat.agent);
     const agent = state.installedAgents.find((a) => a.name === seat.agent && a.protocol !== "unset");
-    if (!agent) return `Choose an installed agent for ${seat.label || seat.agent || "this seat"}.`;
-    if (seat.label !== undefined && !validLabel(seat.label, 40)) return "Use up to 40 characters for the role.";
+    if (!agent) return { message: `Choose an installed agent for ${seat.label || seat.agent || "this seat"}.`, target: { kind: "seat", id: seat.id } };
+    if (seat.label !== undefined && !validLabel(seat.label, 40)) return { message: "Use up to 40 characters for the role.", target: { kind: "seat", id: seat.id } };
     if (seat.binding.kind === "provider") {
-      if (!agent.supportsManagedModel) return `Use ${agent.name}’s own login.`;
+      if (!agent.supportsManagedModel) return { message: `Use ${agent.name}’s own login.`, target: { kind: "seat", id: seat.id } };
       const issue = check(seat.binding);
-      if (issue) return issue;
+      if (issue) return { message: issue, target: { kind: "seat", id: seat.id } };
     }
     if (seat.subsub) {
-      if (seat.subsub.label !== undefined && !validLabel(seat.subsub.label, 40)) return "Use up to 40 characters for the worker role.";
+      if (seat.subsub.label !== undefined && !validLabel(seat.subsub.label, 40)) return { message: "Use up to 40 characters for the worker role.", target: { kind: "pool", id: seat.id } };
       const { count } = seat.subsub;
       if (!Number.isInteger(count) || count < 1 || count > state.limits.maxSubSubPerAgent) {
-        return `Choose 1–${state.limits.maxSubSubPerAgent} workers for ${agent.name}.`;
+        return { message: `Choose 1–${state.limits.maxSubSubPerAgent} workers for ${agent.name}.`, target: { kind: "pool", id: seat.id } };
       }
       const issue = check(seat.subsub);
-      if (issue) return issue;
+      if (issue) return { message: issue, target: { kind: "pool", id: seat.id } };
     }
   }
-  if (workerCount(graph) > state.limits.maxTotalSubSub) return `Use up to ${state.limits.maxTotalSubSub} workers in total.`;
+  if (workerCount(graph) > state.limits.maxTotalSubSub) return { message: `Use up to ${state.limits.maxTotalSubSub} workers in total.` };
+}
+
+export function graphIssue(state: ModelStudioState, graph: AgentGraph): string | undefined {
+  return graphIssueDetail(state, graph)?.message;
 }
 
 // Display the destination, even for friendly provider names. Never echo paths or query strings.

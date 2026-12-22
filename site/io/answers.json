@@ -378,7 +378,7 @@
   {
     "id": "home-scene",
     "question": "What is the background? How does the scenery and wallpaper change?",
-    "answer": "The homepage rotates globally at midnight UTC between Mont-Saint-Michel, Jinshanling on the Great Wall, the Golden Gate Bridge and Landwasser Viaduct. The day or night scene follows the system color scheme. Scene credits are at the bottom.",
+    "answer": "The homepage rotates globally at midnight UTC between Mont-Saint-Michel, the Golden Gate Bridge and Landwasser Viaduct. The day or night scene follows the system color scheme. Scene credits are at the bottom.",
     "href": "/#agents",
     "label": "See today’s colors"
   },

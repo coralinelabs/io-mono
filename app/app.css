@@ -708,7 +708,8 @@ select.s-in{font:inherit;color-scheme:dark}
 .s-note.s-warn .s-link{padding:0 0 0 4px;font-size:12px}
 .s-title{margin:0;font:500 12px/1.4 var(--sans);color:var(--t3)}
 .s-link{justify-self:start;border:0;background:none;padding:4px 0;font-size:13.5px;color:var(--acc)}
-.s-in{width:100%;height:40px;border:0;border-radius:var(--r-sm);padding:0 13px;background:var(--fill);box-shadow:inset 0 0 0 1px rgba(var(--neutral),.13);color:var(--t1);font-size:14.5px;outline:none;transition:box-shadow var(--quick),background var(--quick)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.s-in{width:100%;height:40px;border:0;border-radius:var(--r-sm);padding:0 13px;background:var(--fill);box-shadow:inset 0 0 0 1px rgba(var(--neutral),.13);color:var(--t1);font-size:14.5px;outline:2px solid transparent;outline-offset:-2px;transition:box-shadow var(--quick),background var(--quick)}
 .s-in:hover{background:rgba(var(--neutral),.1)}
 .s-in:focus{background:rgba(var(--neutral),.1);box-shadow:inset 0 0 0 1px rgba(var(--accent),.75),0 0 0 3px rgba(var(--accent),.16)}
 .s-in::placeholder{color:var(--t3)}
@@ -1542,7 +1543,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-head .mark{width:38px;height:38px}
 .g-steps{gap:5px}
 .g-steps::before{content:attr(data-label);margin-right:6px;font-size:12px;color:var(--t2);font-variant-numeric:tabular-nums}
-.g-steps span{width:20px;height:3px;border-radius:8px;background:var(--ring)}
+.g-steps span{width:20px;height:3px;border-radius:8px;background:rgba(var(--neutral),.26)}
 .g-steps .done{background:var(--acc)}
 .g-card h1{margin:0;font:400 clamp(28px,4.3vw,35px)/1.1 var(--serif);letter-spacing:-.033em;text-wrap:balance;outline:none}
 .g-card p{margin:0;font-size:15px;line-height:1.52;color:var(--t2);text-wrap:pretty}
@@ -1775,7 +1776,7 @@ select.gs-field{cursor:pointer}
 .gs-stage{position:relative;display:flex;flex:1 0 auto;flex-direction:column;align-items:center;justify-content:center;
   gap:clamp(42px,6.5vh,70px);padding:12px 0 25px;isolation:isolate}
 .gs-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:-1}
-.gs-lines path{stroke:rgba(var(--neutral),.24);stroke-width:1.4;fill:none}
+.gs-lines path{stroke:rgba(var(--neutral),.42);stroke-width:1.4;fill:none}
 .gs-lines .chosen{stroke:var(--acc);stroke-width:2}
 .gs-branches{display:flex;justify-content:center;gap:12px;width:100%;align-items:flex-start}
 .gs-branch{flex:1;min-width:0;max-width:212px;display:flex;flex-direction:column;gap:26px;align-items:center;--tone:var(--tone-night)}
@@ -1786,6 +1787,10 @@ select.gs-field{cursor:pointer}
 [data-bg="light"] .gs-node{background:var(--shine),color-mix(in srgb,var(--menu) 46%,white)}
 .gs-node:enabled:hover{box-shadow:inset 0 0 0 1px rgba(var(--neutral),.28),var(--shadow)}
 .gs-node[aria-pressed="true"],.gs-node[aria-pressed="true"]:enabled:hover{box-shadow:inset 0 0 0 1.7px var(--acc),var(--shadow)}
+.gs-node.gs-invalid{box-shadow:inset 0 0 0 1.7px var(--danger),var(--shadow)}
+.gs-node.gs-invalid[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--danger),0 0 0 3px color-mix(in srgb,var(--danger) 18%,transparent),var(--shadow)}
+.gs-error-jump{border:0;background:none;padding:0;color:var(--danger);font:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.gs-error-jump:hover{opacity:.85}
 .gs-node:focus-visible{outline-offset:4px}
 .gs-node strong{font-size:15px;font-weight:570;letter-spacing:-.02em}
 .gs-model,.gs-runtime,.gs-node strong,.gs-count{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1863,9 +1868,10 @@ select.gs-field{cursor:pointer}
   .gs-head h2{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
   .gs-tools{gap:3px;padding-top:8px;min-height:49px}
   .gs-summary{font-size:12px;gap:6px}.gs-summary .gs-btn{font-size:12px;padding-inline:8px}.gs-context{font-size:12px}
-  .gs-heading{gap:0}
+  .gs-heading{gap:4px}
+  .gs-heading .gs-icon{width:34px;height:34px}
   .gs-select strong{font-size:18px}
-  .gs-active{font-size:0;gap:0;margin-inline:5px}
+  .gs-active{font-size:12px;gap:5px;margin-inline:6px}
   .gs-tools .gs-btn{font-size:13px;padding-inline:5px}
   .gs-lead{min-height:60px;padding:8px 15px}
   .gs-lead>span:last-child{max-width:calc(100vw - 132px)}

@@ -155,7 +155,7 @@ export function handoffInstruction(method: Method, phase: CopyPhase): string {
 /** The countdown and the background connection can notice expiry in either
  * order. An approval may have gone through just before the deadline. */
 export function expiredCard(g: HTMLElement, session: SessionLike, checking = false): void {
-  html(g, `<div class="g-card">${brand()}<h1>Connection request expired</h1>
+  html(g, `<div class="g-card">${brand(3, "connect")}<h1>Connection request expired</h1>
     <p role="status">${checking ? "Checking whether this browser was approved…"
       : "If you already approved this browser, check the connection. Otherwise, start over."}</p>
     <div class="g-actions"><button class="cbtn solid" type="button" id="g-again"${checking ? " disabled" : ""}>Check connection</button>
@@ -176,7 +176,7 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
     <div class="g-number">
       ${workspaceLine(s.name)}
       <span>${esc(s.label)}</span>
-      <strong class="g-code" aria-label="Check code ${esc(s.code)}">${esc(s.code)}</strong>
+      <strong class="g-code"><span class="sr-only">Check code </span>${esc(s.code)}</strong>
     </div>
     <div class="g-panel">
       <p id="g-match"></p>
@@ -215,7 +215,8 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
       ? "Confirm with your agent only if the workspace, browser and whole check code match. Io will open here."
       : "If the workspace, browser and whole check code match, type y and press Enter. Io will open here.";
     alternate.textContent = agent ? "Copy for Terminal" : "Copy for AI agent";
-    again.disabled = alternate.disabled = busy;
+    again.setAttribute("aria-disabled", String(busy));
+    alternate.setAttribute("aria-disabled", String(busy));
     again.classList.toggle("solid", preparing);
     const restore = () => html(again, ICON.copy + (copied ? "Copy again" : label(method)));
     if (copied) {
@@ -254,7 +255,7 @@ export function waitingCard(g: HTMLElement, session: SessionLike, s: Waiting): v
     });
   };
   const recopy = (choice: Method) => {
-    if (!live() || again.disabled) return;
+    if (!live() || again.getAttribute("aria-disabled") === "true") return;
     method = choice;
     const text = browserHandoff(s.request, method);
     void report(text, async () => {

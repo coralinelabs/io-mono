@@ -1529,9 +1529,20 @@ export class Island {
     return !!this.#act.studio?.();
   }
 
+  #studioError = "";
   studioChanged(): void {
+    this.#studioError = "";
     this.#syncMenuModel();
     if (!this.settings.hidden) this.drawSecrets();
+  }
+
+  setStudioError(msg: string): void {
+    this.#studioError = msg;
+    const line = this.settings.querySelector<HTMLElement>("#gs-load-error");
+    if (line) {
+      line.hidden = !msg;
+      line.textContent = msg;
+    }
   }
 
   /**
@@ -1940,7 +1951,7 @@ export class Island {
       const focus = field?.id === "open-studio";
       const row = el(`<div class="gs-entry"><span><b dir="auto">${esc(studio.name)}</b>
         <small>${esc(studio.summary)}</small></span>
-        <button type="button" class="s-link" id="open-studio" aria-haspopup="dialog" aria-controls="studio"${off}>Model Studio${ICON.next}</button><small id="gs-load-error" role="alert" hidden></small></div>`);
+        <button type="button" class="s-link" id="open-studio" aria-haspopup="dialog" aria-controls="studio"${off}>Model Studio${ICON.next}</button><small id="gs-load-error" role="alert"${this.#studioError ? "" : " hidden"}>${esc(this.#studioError)}</small></div>`);
       modelHost.replaceChildren(row);
       const btn = row.querySelector("button")!;
       btn.onclick = () => a.openStudio?.();

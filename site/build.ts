@@ -115,6 +115,26 @@ async function page(dir: string, file: string, lookup?: (seg: ExtractedSegment) 
   };
 }
 
+/** Stamps each non-first table cell with its localized column heading for mobile stacked layouts. */
+function labelTables(htmlText: string): string {
+  return htmlText.replace(/<table\b[^>]*>[\s\S]*?<\/table>/g, (table) => {
+    const thead = table.match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/);
+    if (!thead) return table;
+    const headers = [...thead[1].matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)]
+      .map((m) => m[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim());
+    if (headers.length < 2) return table;
+    return table.replace(/<tbody\b[^>]*>[\s\S]*?<\/tbody>/, (tbody) =>
+      tbody.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/g, (row) => {
+        let col = 0;
+        return row.replace(/<td(\b[^>]*)>/g, (tag, attrs) => {
+          const i = col++;
+          if (i === 0 || i >= headers.length || /\bdata-label=/.test(attrs)) return tag;
+          return `<td${attrs} data-label="${esc(headers[i])}">`;
+        });
+      }));
+  });
+}
+
 /** Fills a page's `{{name}}` places: links, and pieces kept in the site's partials folder. */
 async function fill(
   dir: string,
@@ -130,7 +150,7 @@ async function fill(
   }
   // Select the channel's install instructions before substituting values. Blocks never nest.
   outText = outText.replace(/\{\{#(next|stable)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, channel, copy) => (channel === "next") === next ? copy : "");
-  return outText.replace(/\{\{(\w+)\}\}/g, (all, k) => vars[k] ?? all);
+  return labelTables(outText.replace(/\{\{(\w+)\}\}/g, (all, k) => vars[k] ?? all));
 }
 
 async function copyDir(from: string, to: string): Promise<void> {

@@ -168,7 +168,7 @@ export class StudioProviders {
         : p.trial?.tokens === 0 ? "Trial unavailable" : "";
       return `<button type="button" class="sp-item" aria-current="${p === selected && view !== "new"}"${editing ? " disabled" : ""}>
         <span aria-hidden="true">${icon}</span>
-        <span><bdi>${esc(p.label)}</bdi><small${warning ? ' class="sp-warning"' : ""}>${esc(warning || server(p))}</small></span>
+        <span><bdi title="${esc(p.label)}">${esc(p.label)}</bdi><small${warning ? ' class="sp-warning"' : ""}>${esc(warning || server(p))}</small></span>
         <span class="sp-more" aria-hidden="true">${ICON.back}</span></button>`;
     }).join("");
     if (!providers.length && !editing) {
@@ -274,9 +274,9 @@ export class StudioProviders {
       </div>
       <fieldset class="sp-form">
         <label>Server URL<input type="text" inputmode="url" autocomplete="off" autocapitalize="off" maxlength="2000" spellcheck="false" class="gs-field sp-url"
-          placeholder="https://api.example.com/v1" value="${esc(original)}"></label>
+          placeholder="https://api.example.com/v1" value="${esc(original)}" aria-describedby="sp-form-status"></label>
         <label>Provider name<input type="text" autocomplete="off" spellcheck="false" maxlength="64" class="gs-field sp-label"
-          placeholder="Ganymede" value="${esc(p?.label ?? "")}"></label>
+          placeholder="Local server" value="${esc(p?.label ?? "")}" aria-describedby="sp-form-status"></label>
         <div class="sp-auth" hidden>
           <label>API key<select class="gs-field sp-mode">
             <option value="keep">Keep saved key</option>
@@ -284,11 +284,11 @@ export class StudioProviders {
             <option value="enter">Enter a new key</option>
             ${names.length ? `<optgroup label="From Secrets">${names.map((name, i) => `<option value="${i}">${esc(name)}</option>`).join("")}</optgroup>` : ""}
           </select></label>
-          <input class="gs-field sp-password" type="password" aria-label="New API key" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Paste the key" hidden>
+          <input class="gs-field sp-password" type="password" aria-label="New API key" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Paste the key" aria-describedby="sp-form-status" hidden>
         </div>
         <p class="sp-note sp-secret" dir="auto"></p>
         <p class="sp-note sp-place"></p>
-        <p class="sp-note sp-status" role="status"></p>
+        <p class="sp-note sp-status" id="sp-form-status" role="status"></p>
         <div class="sp-actions">
           ${p ? '<button type="button" class="gs-btn quiet sp-remove">Remove provider</button>' : ""}
           <button type="button" class="gs-btn quiet sp-cancel">Cancel</button>
@@ -307,9 +307,13 @@ export class StudioProviders {
     const status = get<HTMLElement>("status"), place = get<HTMLElement>("place"), probe = get("probe"), save = get("save");
     const remove = get("remove"), confirm = get<HTMLElement>("confirm"), del = get("delete");
     const secret = get<HTMLElement>("secret"), actions = get<HTMLElement>("actions");
-    const notice = (text: string) => {
+    const notice = (text: string, invalidField?: HTMLElement) => {
       status.textContent = text;
       status.classList.toggle("sp-warning", !!text);
+      for (const el of [url, name, key]) {
+        if (text && invalidField === el) el.setAttribute("aria-invalid", "true");
+        else el.removeAttribute("aria-invalid");
+      }
     };
     let address = original, checked: ModelAnswer | undefined, attempt = 0;
     let initial = "none";
@@ -357,6 +361,15 @@ export class StudioProviders {
       if (!key.hidden) key.focus();
     };
     name.oninput = key.oninput = () => notice("");
+    // Enter runs "Check server" while probing; it never auto-triggers a signing Save.
+    const onEnterProbe = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && !e.isComposing && !probe.hidden && !probe.disabled) {
+        e.preventDefault();
+        probe.click();
+      }
+    };
+    url.addEventListener("keydown", onEnterProbe);
+    name.addEventListener("keydown", onEnterProbe);
     url.oninput = () => {
       const next = normalizeModelUrl(url.value);
       if (next === address) return;
@@ -371,7 +384,7 @@ export class StudioProviders {
     probe.onclick = async () => {
       const target = providerUrl(url.value);
       if (!target) {
-        notice("Enter a server URL without a password, query or fragment.");
+        notice("Enter a server URL without a password, query or fragment.", url);
         return url.focus();
       }
       const request = ++attempt;
