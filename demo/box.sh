@@ -203,13 +203,13 @@ door() {
   # (in place of this shell, so that the number noted for it is the door's own; "$@": how it is put in the background)
   # (--allow-ffi: one call, to make itself non-dumpable; it may write `env`, to take the model's key out of it once
   # the vault holds it)
-  net_allow="unix:$M/run/door.sock,unix:$M/sandbox/run/vsock.sock,unix:$M/sandbox/run/api.sock,unix:$M/agents/host.sock,unix:$M/abroad/shared.sock,unix:$M/run/reach/sandbox/screen.sock"
+  net_allow="unix:$M/run/door.sock,unix:$M/sandbox/run/vsock.sock,unix:$M/sandbox/run/api.sock,unix:$M/agents/host.sock,unix:$M/agents/delegate.sock,unix:$M/abroad/shared.sock,unix:$M/run/reach/sandbox/screen.sock"
   bare_flag=
   if bare_metal; then
     net_allow="127.0.0.1,$net_allow"
     bare_flag="--dangerously-bare-metal"
   fi
-  exec "$@" "$DENO" run --quiet --allow-read --allow-ffi --allow-write="$M/door,$M/run,$M/net,$M/sandbox,$M/abroad,$M/gateway,$M/agents/host.sock,$D/env,$D/env.door" --allow-net="$net_allow" \
+  exec "$@" "$DENO" run --quiet --allow-read --allow-ffi --allow-write="$M/door,$M/run,$M/net,$M/sandbox,$M/abroad,$M/gateway,$M/agents/host.sock,$M/agents/delegate.sock,$D/env,$D/env.door" --allow-net="$net_allow" \
     --allow-run --allow-env --allow-sys=osUptime,uid,systemMemoryInfo src/main.ts door --dir "$M" --env "$D/env" --harness "$recipe" --vm "${IO_VM:-$APP/vm}" \
     ${bare_flag:+"$bare_flag"} ${vrecipe:+--visit-harness "$vrecipe"}
 }

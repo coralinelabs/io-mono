@@ -753,6 +753,8 @@ async function door() {
       opt["io-subagent"] = new URL("./inside/io-subagent", import.meta.url).pathname;
       // the recipes, as the door staged them (read once, those very bytes): read-only in the workspace with Io's
       // programs, and run there by their paths
+      opt["worker.sh"] = decodeURIComponent(new URL("../harness/dsh-acp.sh", import.meta.url).pathname);
+      opt["managed-agent.sh"] = decodeURIComponent(new URL("../harness/agents/managed.sh", import.meta.url).pathname);
       opt["harness.sh"] = recipes.harness!.host;
       if (recipes.visits) opt["visit-harness.sh"] = recipes.visits.host;
       await Deno.mkdir(`${dir()}/abroad`, { recursive: true, mode: 0o700 });

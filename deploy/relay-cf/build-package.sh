@@ -21,6 +21,8 @@ rm -rf "$P/src/lab"
 cp demo/box.sh "$P/demo/"
 cp harness/*.sh harness/README.md "$P/harness/" # (the recipes Io comes with; a box may be given any other, as a file)
 mkdir "$P/harness/locked"
+mkdir "$P/harness/agents"
+cp harness/agents/managed.sh "$P/harness/agents/"
 cp harness/locked/setup.ts harness/locked/package.json harness/locked/package-lock.json "$P/harness/locked/"
 cc -O2 -static -o "$P/tools/io-scope" tools/io-scope.c
 cc -O2 -static -o "$P/tools/io-net" tools/io-net.c

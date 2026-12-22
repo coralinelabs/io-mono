@@ -332,6 +332,28 @@ async function text({ r, child, quit, ended }: Running): Promise<Outcome> {
   return code === 0 ? { how: "done", ...out } : { how: "failed", why: await ended(), ...out };
 }
 
+/** Only a delegated Tier 1 process receives this server. Restrict each permission to its one socket. */
+export function delegationServers(env: Record<string, string>) {
+  const sock = env.IO_DELEGATE_SOCK, token = env.IO_DELEGATE_TOKEN, opt = env.IO_OPT || "/opt/io";
+  if (!sock || !token || env.IO_TIER === "2") return [];
+  return [{
+    name: "io-subagents",
+    command: `${opt}/deno`,
+    args: [
+      "run", "--quiet", "--no-config",
+      `--allow-net=unix:${sock}`, `--allow-read=${sock}`, `--allow-write=${sock}`,
+      "--allow-env=IO_DELEGATE_SOCK,IO_DELEGATE_TOKEN,IO_SUBSUB_MAX,IO_SUBSUB_MODEL",
+      `${opt}/sub-mcp.ts`,
+    ],
+    env: [
+      { name: "IO_DELEGATE_SOCK", value: sock },
+      { name: "IO_DELEGATE_TOKEN", value: token },
+      ...(env.IO_SUBSUB_MAX ? [{ name: "IO_SUBSUB_MAX", value: env.IO_SUBSUB_MAX }] : []),
+      ...(env.IO_SUBSUB_MODEL ? [{ name: "IO_SUBSUB_MODEL", value: env.IO_SUBSUB_MODEL }] : []),
+    ],
+  }];
+}
+
 /**
  * `acp`: the Agent Client Protocol on the program's input and output, one JSON-RPC message a line, as Io's bridge for
  * the person's own agent frames it (src/inside/acp.ts). Io is the client: it offers no files and no terminal of its
@@ -425,26 +447,9 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
   });
   const until = <T>(p: Promise<T>) => Promise.race([p, stop]);
   let result: any, failed: unknown, stage = "it did not begin to speak ACP";
-  const subMcp = r.env.IO_DELEGATE_TOKEN && r.env.IO_DELEGATE_SOCK
-    ? [{
-      name: "io-subagents",
-      command: "/opt/io/deno",
-      args: [
-        "run", "--quiet", "--no-config",
-        "--allow-net=unix:", "--allow-read=/run/io-delegate", "--allow-write=/run/io-delegate",
-        "--allow-env=IO_DELEGATE_SOCK,IO_DELEGATE_TOKEN,IO_SUBSUB_MAX,IO_SUBSUB_MODEL",
-        "/opt/io/sub-mcp.ts",
-      ],
-      env: [
-        { name: "IO_DELEGATE_SOCK", value: r.env.IO_DELEGATE_SOCK },
-        { name: "IO_DELEGATE_TOKEN", value: r.env.IO_DELEGATE_TOKEN },
-        ...(r.env.IO_SUBSUB_MAX ? [{ name: "IO_SUBSUB_MAX", value: r.env.IO_SUBSUB_MAX }] : []),
-        ...(r.env.IO_SUBSUB_MODEL ? [{ name: "IO_SUBSUB_MODEL", value: r.env.IO_SUBSUB_MODEL }] : []),
-      ],
-    }]
-    : [];
+  const subMcp = delegationServers(r.env);
   try {
-    const hello = await until(call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } }, patience.start));
+    const hello = await until(call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } }, r.env.IO_TIER === "2" ? 600_000 : patience.start));
     if (hello !== "stopped" && r.session && hello?.agentCapabilities?.loadSession === true) {
       const loaded = await until(call("session/load", { sessionId: r.session, cwd: r.cwd, mcpServers: subMcp }, patience.call).then(() => true, () => false));
       if (loaded === true) sid = r.session; // (else a new one: it says so, `anew`)
@@ -987,14 +992,11 @@ async function exec(): Promise<number> {
     return 2;
   }
   const isTier2 = env.IO_TIER === "2";
-  let way = wayOf(await Deno.readTextFile(`${ENTRIES}/${name}`).catch(() => ""));
-  if (!way && isTier2) {
-    // Reusable Tier 2 worker slots run managed dsh/acp via Gateway IO_MODEL_* without needing /etc/io-agents/subXX.
-    const harness = env.IO_SUBSUB_HARNESS === "acp" ? "acp" : "dsh";
-    way = harness === "acp"
-      ? { protocol: "acp", command: ["/bin/sh", "/opt/io/harness.sh"] }
-      : { protocol: "acp", command: ["dsh", "--profile", "acp"] };
-  }
+  const bare = env.IO_BARE_METAL === "1", opt = bare && env.IO_OPT || "/opt/io";
+  // Use the pinned stdio recipe in the worker’s own home, even on the first task.
+  const way: Way | undefined = isTier2
+    ? { protocol: "acp", command: ["/bin/sh", `${opt}/worker.sh`, "--worker"] }
+    : wayOf(await Deno.readTextFile(`${ENTRIES}/${name}`).catch(() => ""));
   if (!way) {
     end({ how: "failed", why: `${name} has not been told how a task is handed to it: io-agent set ${name} --protocol acp|events|text -- COMMAND (io-agent alone says what each is)` });
     return 2;
@@ -1004,11 +1006,14 @@ async function exec(): Promise<number> {
   for (const k of ["IO_MODEL_URL", "IO_MODEL_KEY", "IO_MODEL_NAME", "IO_MODEL_ADDRESS", "IO_MODEL_TRIAL", "IO_MODEL_TRIAL_BY"]) {
     if (env[k]) passedEnv[k] = env[k];
   }
-  if (env.IO_MODEL_URL && env.IO_MODEL_KEY) {
-    passedEnv.OPENAI_BASE_URL = env.IO_MODEL_URL;
-    passedEnv.OPENAI_API_KEY = env.IO_MODEL_KEY;
-    passedEnv.DEEPSEEK_BASE_URL = env.IO_MODEL_URL;
-    passedEnv.DEEPSEEK_API_KEY = env.IO_MODEL_KEY;
+  if (!isTier2 && env.IO_MODEL_URL && env.IO_MODEL_KEY) {
+    // Only managed seats need the CLI aliases. Keep an agent's own login untouched.
+    way.command = ["/bin/sh", `${opt}/managed-agent.sh`, ...way.command];
+  }
+  if (isTier2) passedEnv.IO_TIER = "2";
+  if (bare) {
+    passedEnv.IO_OPT = opt;
+    passedEnv.IO_BARE_METAL = "1";
   }
   if (!isTier2 && env.IO_DELEGATE_TOKEN && env.IO_DELEGATE_SOCK) {
     passedEnv.IO_DELEGATE_TOKEN = env.IO_DELEGATE_TOKEN;
@@ -1019,7 +1024,14 @@ async function exec(): Promise<number> {
   // Stopped is stopped: when this run is ended (its asker hung up, or the door went away), what is under way is told
   // to cancel, and a moment later every program of this user ends, wherever it went. (The door ends them too, as
   // root in the machine: this is for a door that is gone.)
-  const stop = new AbortController(), all = () => void new Deno.Command("/usr/bin/kill", { args: ["-KILL", "--", "-1"] }).spawn();
+  // A bare workspace shares its host UID. Only the dedicated guest users may use UID-wide cleanup.
+  const stop = new AbortController(), all = () => {
+    if (bare) return;
+    const uid = Deno.uid();
+    if (uid !== null && uid >= FIRST && uid <= SUB_LAST) {
+      new Deno.Command("/usr/bin/kill", { args: ["-KILL", "--", "-1"] }).spawn();
+    }
+  };
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"] as const) {
     Deno.addSignalListener(sig, () => {
       if (stop.signal.aborted) return;
@@ -1033,22 +1045,26 @@ async function exec(): Promise<number> {
     await Deno.mkdir(`${env.HOME}/work`, { recursive: true, mode: 0o700 });
     Deno.chdir(`${env.HOME}/work`);
   }
-  const mine = `${RUNS}/${name}`, cwd = Deno.cwd();
+  const mine = bare ? `${env.HOME}/.io-runs` : `${RUNS}/${name}`, cwd = Deno.cwd();
   await Deno.mkdir(`${mine}/runs`, { recursive: true, mode: 0o750 });
   // (asked to go on: the session kept, or none)
-  const session = env.IO_CONTINUE === "1" ? (await Deno.readTextFile(`${mine}/session`).catch(() => "")).trim() : undefined;
+  // A pool UID can be reassigned to a different parent. Only named agents can resume.
+  const session = !isTier2 && env.IO_CONTINUE === "1" ? (await Deno.readTextFile(`${mine}/session`).catch(() => "")).trim() : undefined;
   const before = await look(cwd);
   // All that it prints is kept, as it printed it (what it said apart, each line as JSON), in the folder the person's
   // own agent reads: the transcript.
   const transcript = new Transcript(await Deno.open(`${mine}/runs/${runId}.jsonl`, { create: true, write: true, truncate: true, mode: 0o640 }));
+  const childEnv = own(env.HOME, name, passedEnv);
+  if (passedEnv.IO_DELEGATE_TOKEN) childEnv.PATH = `${opt}:${childEnv.PATH}`;
   const out = await runTask({
     way, task: env.IO_TASK, session, cwd,
     // (its own environment: nothing of the runner's, whose cache that root fills is no program's of the agent's)
-    env: own(env.HOME, name, passedEnv),
+    env: childEnv,
     transcript, stop: stop.signal,
     told: (t) => said(JSON.stringify(t)),
     // (written at once, and whole before anything else is done: a session said last is kept though the runner ends then)
     keep: (id) => {
+      if (isTier2) return;
       try {
         Deno.writeTextFileSync(`${mine}/session`, `${id}\n`, { mode: 0o640 });
       } catch { /* not kept: the next task begins anew, and says so */ }

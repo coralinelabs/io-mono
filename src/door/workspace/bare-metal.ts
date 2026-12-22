@@ -91,7 +91,7 @@ export class BareMetal implements Workspace {
         await Deno.chmod(dst, 0o500);
       } else {
         await Deno.copyFile(src, dst);
-        const exec = name.endsWith(".sh") || name === "io-agent";
+        const exec = name.endsWith(".sh") || name === "io-agent" || name === "io-subagent";
         await Deno.chmod(dst, exec ? 0o500 : 0o400);
       }
     }

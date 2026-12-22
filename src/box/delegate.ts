@@ -564,7 +564,7 @@ export class Delegations {
     else if (end) lines.push(`It changed no file${where}.`);
     if (!o.refused) lines.push(`Its transcript: /var/lib/io-agents/${r.agent}/runs/${r.handle}.jsonl (all it printed; you can read it, no other agent can).`);
     // (where its program said a session to go on with: the protocol it speaks keeps one, SPEC §13)
-    if (!r.stopped && typeof end?.session === "string" && end.session) lines.push(`To go on with it: delegate {agent: "${r.agent}", continue: true, task: …}.`);
+    if (r.tier !== 2 && !r.stopped && typeof end?.session === "string" && end.session) lines.push(`To go on with it: delegate {agent: "${r.agent}", continue: true, task: …}.`);
     return lines.join("\n");
   }
 }

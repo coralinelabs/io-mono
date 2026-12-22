@@ -2,8 +2,9 @@
 # io-subagent: CLI interface for Tier 1 events/text agents to spawn, wait, inspect, or stop
 # their dedicated Tier 2 subsubagents over IO_DELEGATE_SOCK using IO_DELEGATE_TOKEN.
 set -eu
-exec /opt/io/deno run --quiet --no-config \
-  --allow-net=unix: --allow-read=/run/io-delegate --allow-write=/run/io-delegate \
+sock=${IO_DELEGATE_SOCK:-/run/io-delegate/delegate.sock}
+exec "${IO_OPT:-/opt/io}/deno" run --quiet --no-config \
+  "--allow-net=unix:$sock" "--allow-read=$sock" "--allow-write=$sock" \
   --allow-env=IO_DELEGATE_SOCK,IO_DELEGATE_TOKEN \
   - "$@" <<'EOF'
 const sock = Deno.env.get("IO_DELEGATE_SOCK") ?? "/run/io-delegate/delegate.sock";

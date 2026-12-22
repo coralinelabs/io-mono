@@ -14,6 +14,13 @@ IO_WORK=${IO_WORK:-/work}
 # Only the read-only programs disk supplies the bootstrap. The installer prints one verified path.
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 unset NODE_PATH NODE_OPTIONS
+if [ "${1:-}" = --worker ]; then
+  # A managed Tier 2 worker has only its own home and its Gateway profile. Never fall back to a
+  # default endpoint or open an ACP listener on behalf of a task.
+  : "${IO_MODEL_URL:?A worker needs a Gateway address}" "${IO_MODEL_KEY:?A worker needs a Gateway token}"
+  unset IO_TOKEN IO_BOX IO_AGENT IO_DELEGATE_SOCK IO_DELEGATE_TOKEN IO_SUBSUB_MODEL IO_SUBSUB_MAX
+  unset OPENAI_API_KEY OPENAI_BASE_URL INSTALL_ONLY
+fi
 DCACHE=/var/cache/io-deno
 [ "${IO_BARE_METAL:-}" != 1 ] || DCACHE="$HOME/.cache/io-deno"
 runtime=$(env -i PATH="$PATH" HOME="$HOME" DENO_DIR="$DCACHE" DENO_NO_UPDATE_CHECK=1 "${IO_OPT}deno" run \
@@ -44,6 +51,21 @@ mkdir -p "$HOME/.dsh"
 model=$(DENO_DIR="$DCACHE" DENO_NO_UPDATE_CHECK=1 "${IO_OPT}deno" run --quiet --no-config --allow-net --allow-env=IO_MODEL_URL,IO_MODEL_KEY,IO_MODEL_NAME "${IO_OPT}agent.ts" model 2> /dev/null) || model=
 said() { printf '%s\n' "$model" | sed -n "s/^$1 //p"; }
 ID=$(said id) WINDOW=$(said window) OUTPUT=$(said output) HEADROOM=$(said headroom) INPUT=$(said input | sed 's/ /, /g')
+if [ "${1:-}" = --worker ]; then
+  # Some providers omit a manually entered model from /models. Never use the first model's
+  # name, limits or capabilities when the graph explicitly selected a different one.
+  if [ -n "${IO_MODEL_NAME:-}" ] && [ "$IO_MODEL_NAME" != "$ID" ]; then
+    ID=$IO_MODEL_NAME WINDOW= OUTPUT= HEADROOM= INPUT=text
+  fi
+  # Trial relies on discovery. Graph ids may contain quotes and backslashes in addition
+  # to the narrower alphabet of discovered ids. Escape them for both YAML strings below.
+  ID=$(
+    export LC_ALL=C
+    case "$ID" in ''|*[![:graph:]]*) echo 'No valid model for this worker' >&2; exit 1;; esac
+    [ "${#ID}" -le 200 ] || { echo 'Worker model id is too long' >&2; exit 1; }
+    printf '%s\n' "$ID" | sed 's/\\/\\\\/g; s/"/\\"/g'
+  )
+fi
 if [ -n "$ID" ]; then
   MODELS="- id: llm-deepseek
   name: '@deepseek-ai/dsh-llm-deepseek-api-key'
@@ -73,6 +95,11 @@ printf '%s\n' '- id: tool-ask-user' '  disabled: true' '- id: session-log-deepse
 export PATH="$runtime/node/bin:$runtime/node_modules/.bin:$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.npm-global/bin" NPM_CONFIG_PREFIX="$HOME/.npm-global"
 export DSH_PERMISSION_MODE=danger-full-access DSH_TELEMETRY_MODE=DISABLED
 export DEEPSEEK_BASE_URL="${IO_MODEL_URL:-http://10.0.2.2}" DEEPSEEK_API_KEY="${IO_MODEL_KEY:-local}"
+if [ "${1:-}" = --worker ]; then
+  # agent.ts already speaks ACP over this task's stdin/stdout. Keep its working directory.
+  unset IO_MODEL_URL IO_MODEL_KEY IO_MODEL_NAME IO_MODEL_ADDRESS
+  exec "$node" --no-global-search-paths "$dsh" --profile acp
+fi
 cd "$IO_WORK" 2> /dev/null || cd "$HOME" # (the projects are the sandbox's own agent's: an account has its home)
 exec "${IO_OPT}deno" run --quiet --no-config --no-lock --no-npm --no-remote --allow-net --allow-run --allow-env "${IO_OPT}acp.ts" --host "$SANDBOX_IP" --port 0 -- \
   "$node" --no-global-search-paths "$dsh" --profile acp
