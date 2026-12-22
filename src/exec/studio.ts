@@ -674,7 +674,7 @@ export class Studio {
 
       if (op === "saveGraph") {
         const graph = normalizeGraphShape(req.graph, STUDIO_LIMITS);
-        if (req.activate === true) await this.#fitToRun(graph, cur);
+        if (req.activate === true || cur.activeGraphId === graph.id) await this.#fitToRun(graph, cur);
         else validateGraphReferences(graph, this.#providersInfo(cur), await this.#d.installedAgents().catch(() => []), cur.graphs);
         const exists = cur.graphs.some((g) => g.id === graph.id);
         if (!exists && cur.graphs.length >= STUDIO_LIMITS.maxGraphs) {

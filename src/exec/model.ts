@@ -212,6 +212,7 @@ export class Model {
   #held?: { choice: Choice; key?: string; timer: ReturnType<typeof setTimeout> };
   #studioMoved?: { by: string; n: number; timer: ReturnType<typeof setTimeout> };
   #lending = false;
+  #pointedTrial = false;
   #applying?: Promise<void>;
   #chain: Promise<unknown> = Promise.resolve();
   /** When the daemon's own looks were asked, in the computer's running time: they count for an hour of it (SPEC §6.2, §18). */
@@ -300,9 +301,9 @@ export class Model {
     };
   }
 
-  /** Whether anything in the box needs the trial: the box's own model, or a seat in the active Studio graph. */
+  /** Whether anything in the box needs the trial: the box's own model, an in-flight switch off trial, or a seat in the active Studio graph. */
   #wantsTrial(): boolean {
-    return !this.#own() || (this.#d.seatsOnTrial?.() ?? false);
+    return !this.#own() || (!!this.#studioMoved && this.#pointedTrial) || (this.#d.seatsOnTrial?.() ?? false);
   }
 
   /** At the door's start: the trial is not asked while nothing in the box needs it, and the gateway is told the model. */
@@ -368,6 +369,7 @@ export class Model {
         this.#pointed = line;
         await this.#d.point(p).catch((e) => (this.#pointed = undefined, Promise.reject(e)));
       }
+      this.#pointedTrial = p.keyed === "trial";
     }
     this.reach.changed();
   }

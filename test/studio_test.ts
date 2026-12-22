@@ -1326,6 +1326,37 @@ Deno.test({
       seatTrial = false;
       await mdl.lend();
       assertEquals([againCalls, dropCalls], [1, 1], "removing last trial seat calls trial.drop()");
+
+      // Pending orchestrator switch off trial must NOT drop trial key until idle apply runs!
+      let activeChoice: { trial: true } | { url: string; name: string; as: string } = { trial: true };
+      let pendingDrops = 0;
+      const mdl2 = new Model({
+        store: {
+          get choice() { return activeChoice; },
+          locked: false,
+          hasModel: false,
+          modelKey: () => undefined,
+          setModel: () => Promise.resolve(),
+        },
+        trial: { ...trialMock, drop: () => { pendingDrops++; return Promise.resolve(); } },
+        lent: "https://trial.example/model",
+        seatsOnTrial: () => false,
+        point: () => Promise.resolve(),
+        probe: () => Promise.resolve({ status: 200, count: 1, models: [{ id: "m" }], as: "127.0.0.1" }),
+        stated: () => Promise.resolve(undefined),
+        lookSigned: () => Promise.resolve(false),
+        secret: () => undefined,
+        unseal: () => Promise.reject(new Error("unused")),
+        restart: () => {},
+        log: () => {},
+      });
+      await mdl2.start();
+      activeChoice = { url: "http://127.0.0.1:18000/v1", name: "m", as: "127.0.0.1" };
+      mdl2.moved("dev1", 2);
+      await mdl2.lend();
+      assertEquals(pendingDrops, 0, "trial key stays alive while Cora finishes turn before idle switch");
+      await mdl2.ask({ now: true });
+      assertEquals(pendingDrops, 1, "trial key is dropped once idle switch applies");
     } finally {
       gw.close();
       await ownSrv.shutdown();
