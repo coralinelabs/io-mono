@@ -669,8 +669,9 @@ export class Session implements SessionLike {
       return this.ev.said("That isn't a pairing link.");
     }
     // (while what this browser kept cannot be read, nothing is known of where it is: no link moves it then)
-    if (["loading", "cannot", "moved"].includes(this.#under.at) || this.rec?.joining?.owner) return;
+    // (nor from a request the computer's owner may still approve; one that expired is no reason to turn a fresh link away)
     const rec = this.rec;
+    if (["loading", "cannot", "moved"].includes(this.#under.at) || (rec?.joining?.owner && rec.joining.note.expires > Date.now())) return;
     const does = whatLinkDoes(rec?.joining && rec.joining.note.expires <= Date.now() ? { ...rec, joining: undefined } : rec, link);
     if (does === "in") return this.ev.said("This browser is already connected to that workspace.");
     this.ev.stage(this.stage = { at: "asked", does, link, name });
@@ -748,7 +749,11 @@ export class Session implements SessionLike {
     }
     if (joining.owner) {
       // No plaintext note crosses into the app window on this path.
-      this.#set({ at: "connecting", ...joining.owner, label: note.label, expires: note.expires, nonce: joining.link.code });
+      // (the check code is this key's own fingerprint, as the computer shows it: made anew from the key and never read
+      // back, since an Io before this one may have kept a code of another form, six digits, beside the same request)
+      const code = await fingerprint(me.pub);
+      if (run.stopped || this.rec?.joining?.me.id !== me.id) return;
+      this.#set({ at: "connecting", ...joining.owner, code, label: note.label, expires: note.expires, nonce: joining.link.code });
       this.#connect(me, box, undefined, note.expires);
       return;
     }

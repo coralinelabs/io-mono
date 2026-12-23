@@ -108,6 +108,35 @@ Deno.test({
   },
 });
 
+// A file that ends before the size it was said to have, each time and with no race: one of the kernel's, which says it
+// has a page and gives a few characters. (Deno takes --allow-all to read those.)
+const SHORT = "/sys/devices/system/cpu/online";
+const short = Deno.build.os === "linux" && await new Deno.Command("sh", { args: ["-c", `[ "$(stat -c %s ${SHORT})" -gt "$(wc -c < ${SHORT})" ]`], stdout: "null", stderr: "null" }).output().then((o) => o.success, () => false);
+
+Deno.test({
+  name: "files: a file that is cut short while a piece of it is read is an error that says to download it again, never the last piece",
+  ignore: !short,
+  sanitizeOps: false,
+  sanitizeResources: false,
+  fn: async () => {
+    const svc = new Deno.Command(Deno.execPath(), {
+      args: ["run", "--quiet", "--allow-all", new URL("../src/inside/files.ts", import.meta.url).pathname, "--port", "0"],
+      stdout: "piped",
+    }).spawn();
+    try {
+      const reader = svc.stdout.pipeThrough(new TextDecoderStream()).getReader();
+      let said = "";
+      while (!said) said = ((await reader.read()).value ?? "").match(/http\S+/)?.[0] ?? "";
+      const at = new URL(said);
+      const r = await fetch(`${at.origin}/chunk?path=${SHORT}&offset=0&len=${1 << 20}`, { headers: { authorization: `Bearer ${at.searchParams.get("token")}` } });
+      assertEquals([r.status, await r.text()], [409, "file changed while downloading: download it again"]);
+    } finally {
+      svc.kill();
+      await svc.status;
+    }
+  },
+});
+
 async function unpackZip(buf: Uint8Array): Promise<Map<string, Uint8Array>> {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let eocd = -1;

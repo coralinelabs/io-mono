@@ -42,6 +42,8 @@ export class Inside {
   #waiting = new Map<string, Set<() => void>>(); // whoever waits for a program to have an address
   #terms = new Map<Port, Map<number, Terminal>>();
   #inputs = new Map<Port, { last: Promise<unknown>; waiting: number }>();
+  /** The connections with a button down on the desktop, each with its one listener for its leaving or the desktop ending. */
+  #pressed = new Map<Port, { at: Attachment; buttons: Set<number>; left: () => void; ended: () => void }>();
   #watching = new Map<Port, () => void>(); // the connections that watch the desktop, each with its one listener for its leaving
   #frame?: Extract<FromBox, { t: "screen" }>; // the newest picture, for a device that starts watching
   #polling = false;
@@ -188,7 +190,7 @@ export class Inside {
     const at = this.program("screen"); // (none at the moment: said at once)
     // In the order they were made: a click lands before the typing that follows it. Only so many wait, each of a
     // size, and each for the desktop that was there when it was made.
-    const input = JSON.stringify(step(m.input)), q = this.#inputs.get(port) ?? { last: Promise.resolve(), waiting: 0 };
+    const i = m.input, input = JSON.stringify(step(i)), q = this.#inputs.get(port) ?? { last: Promise.resolve(), waiting: 0 };
     if (utf8.encode(input).length > STEP) return port.send({ t: "error", message: "That is more than the desktop takes at once." });
     if (q.waiting >= INPUTS) return port.send({ t: "error", message: "The desktop is not taking that as fast as it comes." });
     q.waiting++;
@@ -197,10 +199,58 @@ export class Inside {
       // what a device that has left still had waiting is let go; and so is what waited for a desktop that has been
       // started again since: a click meant for the old page does not land on the new one
       if (port.gone.aborted || at.ended.aborted) return;
-      // (whose step it is, is said by the token: the person's own, which the door gives out with the address)
-      const r = await at.call("/input", { method: "POST", headers: { authorization: `Bearer ${at.token}`, "content-type": "application/json" }, body: input, ms: 10_000, max: 1 << 16 });
-      if (r.status !== 200) throw new Error(`it answered ${r.status}`);
+      const btn = i.type === "down" ? (i.button ?? 1) : undefined;
+      const added = btn !== undefined && !(this.#pressed.get(port)?.at === at && this.#pressed.get(port)?.buttons.has(btn));
+      if (btn !== undefined) this.#press(port, at, btn);
+      try {
+        await this.#input(at, input);
+      } catch (e) {
+        if (added) this.#lift(port, btn);
+        throw e;
+      }
+      if (i.type === "up") this.#lift(port, i.button ?? 1);
+      else if (i.type === "release") this.#lift(port);
     }).catch((e) => port.send({ t: "error", message: `The desktop did not take that: ${words(e)}` })).finally(() => --q.waiting || this.#inputs.delete(port));
+  }
+
+  /** One step given to the desktop's service. (Whose it is, is said by the token: the person's own, which the door gives out with the address.) */
+  async #input(at: Attachment, body: string): Promise<void> {
+    const r = await at.call("/input", { method: "POST", headers: { authorization: `Bearer ${at.token}`, "content-type": "application/json" }, body, ms: 10_000, max: 1 << 16 });
+    if (r.status !== 200) throw new Error(`it answered ${r.status}`);
+  }
+
+  /**
+   * A connection puts a button down. If it leaves before the button is up again, the desktop would go on dragging: its
+   * service is told to let go, where the pointer is by its own count. The desktop stays the person's for the rest of
+   * their minute all the same: a connection lost for a moment does not hand it back.
+   */
+  #press(port: Port, at: Attachment, button: number): void {
+    const has = this.#pressed.get(port);
+    if (has?.at === at) return void has.buttons.add(button);
+    this.#lift(port); // (a button on the desktop before this one is no button on this)
+    const ended = () => this.#lift(port);
+    const left = () => {
+      at.ended.removeEventListener("abort", ended);
+      this.#pressed.delete(port);
+      if (at.ended.aborted) return;
+      // (after the step that is on its way, which may be the press itself)
+      const last = this.#inputs.get(port)?.last ?? Promise.resolve();
+      void last.then(() => at.ended.aborted ? undefined : this.#input(at, '{"type":"letgo"}')).catch(() => {});
+    };
+    port.gone.addEventListener("abort", left, { once: true });
+    at.ended.addEventListener("abort", ended, { once: true });
+    this.#pressed.set(port, { at, buttons: new Set([button]), left, ended });
+  }
+
+  /** ...and lets that button go (none said: all of them). */
+  #lift(port: Port, button?: number): void {
+    const has = this.#pressed.get(port);
+    if (!has) return;
+    if (button !== undefined) has.buttons.delete(button);
+    if (button !== undefined && has.buttons.size) return;
+    port.gone.removeEventListener("abort", has.left);
+    has.at.ended.removeEventListener("abort", has.ended);
+    this.#pressed.delete(port);
   }
 
   /** A connection watches no more (it said so, or it left): its listener goes with it. */

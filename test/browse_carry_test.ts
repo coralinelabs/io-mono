@@ -337,6 +337,29 @@ Deno.test("rv3 carry-16: a call's number is not one a daemon before this one gav
   }
 });
 
+Deno.test("browse: a Stop between the grant a call waited for and the next one is that call's answer: it is not carried to the browser lent since", async () => {
+  const sent: FromBox[] = [], port: Port = { send: (m) => void sent.push(m), spare: () => {}, slow: () => Promise.resolve(), gone: new AbortController().signal };
+  const b = new Browse({ tell: () => {}, name: () => "laptop" });
+  const lend = () => b.heard("dev", port, { t: "browser", can: true, grant: { left: 3600, task: false, given: Date.now() } });
+  b.heard("dev", port, { t: "browser", can: true });
+  const call = b.call("lead", { action: "look" }).then(() => "carried", (e: Error) => e.message);
+  await sleep(10);
+  assert(sent.some((m) => m.t === "browser" && "want" in m && m.want), "the card is up");
+  // (all of it before the call that waits has gone on)
+  lend();
+  b.heard("dev", port, { t: "browser", stop: true });
+  lend();
+  assert((await call).includes("The person stopped browser use"), await call);
+  assert(!sent.some((m) => m.t === "browse"), "nothing of the stopped call reached the browser");
+  // the grant given since stands: a call made after it goes there
+  const next = b.call("lead", { action: "look" });
+  await sleep(10);
+  const m = sent.at(-1) as Extract<FromBox, { t: "browse" }>;
+  assertEquals(m.t, "browse");
+  b.heard("dev", port, { t: "browsed", id: m.id, text: "a page" });
+  assertEquals((await next).text, "a page");
+});
+
 Deno.test({
   name: "rv3 carry-12b: when the last device that could lend goes away, a call that waits for a browser is answered that none is open",
   ...opts,

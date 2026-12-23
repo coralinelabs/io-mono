@@ -378,6 +378,12 @@ export type Answered = { answers: Answer[] } | { bound: BoxPublic } | "expired" 
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * How long the names service is given (ms): for one answer read or one entry sent, and for all the events of a name's
+ * history together. One that takes the call and then says nothing counts as away, and is asked again. (Tests lower them.)
+ */
+export const setupTimes = { read: 10_000, history: 12_000 };
+
 /** A claim is not started on with less than this left of it: a workspace and a first entry take a moment. */
 const LEAST_MS = 2 * 60_000;
 const over = (p: Pending, least = 0) => Date.now() + p.ahead > p.until - least;
@@ -389,7 +395,7 @@ export async function numbersOf(me: Identity, box: BoxPublic): Promise<string> {
 
 /** The name's first entry, when it is this browser's own (its key, this claim, the recovery key it made): the workspace it names. */
 async function ownBind(me: Identity, p: Pending, head: BoundHead): Promise<BoxPublic | undefined> {
-  const load = nameEvents(p.relay, p.name);
+  const load = nameEvents(p.relay, p.name, AbortSignal.timeout(setupTimes.history));
   const first = await load(head.firstDigest);
   if (!first) throw new Error("waiting for the signed bind event");
   if (first.kind !== "bind" || first.claimDigest !== p.claim.claimDigest || head.sinceDigest !== head.firstDigest) return;
@@ -434,7 +440,7 @@ export async function waitForBox(me: Identity, p: Pending, stop: { stopped: bool
           let settled = true;
           for (const digest of head.offers ?? []) {
             if (opened.has(digest) || !HASH.test(digest)) continue;
-            const res = await fetch(`${p.relay}/names/${p.name}/offer/${digest}`, { cache: "no-store" });
+            const res = await fetch(`${p.relay}/names/${p.name}/offer/${digest}`, { cache: "no-store", signal: AbortSignal.timeout(setupTimes.read) });
             const sealed = res.ok ? (await res.json() as { sealed?: unknown }).sealed : undefined;
             let bytes: Uint8Array | undefined;
             try {
@@ -481,7 +487,7 @@ export async function bindName(me: Identity, p: Pending, at: Address, stop: { st
       if (head.state === "claimed") {
         const entry = await signBind(me.party, { origin: p.relay, name: p.name, n: (head.was ?? 0) + 1, claimDigest, box: at.box, relay: at.relay, recovery: p.recovery.pub });
         if (stop.stopped) return;
-        const res = await fetch(`${p.relay}/names/${p.name}/bind`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(entry) });
+        const res = await fetch(`${p.relay}/names/${p.name}/bind`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(entry), signal: AbortSignal.timeout(setupTimes.read) });
         if (res.ok && (await res.json() as { ok?: boolean }).ok) return "bound";
       } else if (over(p)) return "expired"; // (no claim is the name's, and this one's time is over by the clock too)
       // (a no: the name, read again in a moment, says what came of it)

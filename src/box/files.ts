@@ -6,13 +6,19 @@ const MAX_ANSWER = 8 << 20; // an answer the box will carry to a device (one mes
 /** A folder's entries in one listing (the service gives no more), the length of a file's name, and of a version (what a device may send back). */
 const ENTRIES = 5000, NAME = 255, REV = 64, CHUNK_B64 = 3 << 20;
 const ZIP_REF = /^\/zip\/[0-9a-f]{32}$/;
+const B64 = /^[A-Za-z0-9+/]*={0,2}$/;
+const CUT = "the file was cut short or changed while downloading: download it again";
+
+/** How many bytes a piece in base64 is. */
+const bytesIn = (data: string) => data.length / 4 * 3 - (data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0);
 
 /**
  * What the service answered, as what was asked for and nothing beside it, made anew from the fields that has: a
  * folder's entries, a file's text and its version, a written file's version, a binary chunk, or a prepared zip archive.
- * Nothing for an answer of another shape.
+ * Nothing for an answer of another shape. A chunk is also held to what was asked (`from`, `rev`) and to its own word:
+ * it is the last one when, and only when, it ends where the file does, so a file cut short is never passed on as whole.
  */
-function answered(op: FilesOp, body: string): unknown {
+function answered(op: FilesOp, body: string, from = 0, rev?: string): unknown {
   let a;
   try {
     a = JSON.parse(body);
@@ -24,12 +30,14 @@ function answered(op: FilesOp, body: string): unknown {
   if (op === "read") return typeof a?.text === "string" && version(a.rev) ? { text: a.text, rev: a.rev } : undefined;
   if (op === "write" || op === "put") return version(a?.rev) ? { rev: a.rev } : undefined;
   if (op === "chunk") {
-    return typeof a?.data === "string" && a.data.length <= CHUNK_B64 &&
+    const ok = typeof a?.data === "string" && a.data.length <= CHUNK_B64 && a.data.length % 4 === 0 && B64.test(a.data) &&
       Number.isSafeInteger(a.size) && a.size >= 0 &&
       Number.isSafeInteger(a.offset) && a.offset >= 0 &&
-      version(a.rev) && typeof a.done === "boolean" && nameOk(a.name)
-      ? { data: a.data, size: a.size, offset: a.offset, rev: a.rev, done: a.done, name: a.name }
-      : undefined;
+      version(a.rev) && typeof a.done === "boolean" && nameOk(a.name);
+    if (!ok) return undefined;
+    const got = bytesIn(a.data), end = a.offset + got;
+    if (a.offset !== from || (rev && a.rev !== rev) || end > a.size || a.done !== (end === a.size) || (!a.done && !got)) throw new Error(CUT);
+    return { data: a.data, size: a.size, offset: a.offset, rev: a.rev, done: a.done, name: a.name };
   }
   if (op === "zip") {
     return typeof a?.zip === "string" && ZIP_REF.test(a.zip) && nameOk(a.name) &&
@@ -77,7 +85,7 @@ export async function filesOverHttp(
   });
   const body = new TextDecoder().decode(r.body);
   if (r.status !== 200) throw new Error(body.slice(0, whole(body, 300)) || `the files service answered ${r.status}`);
-  const answer = answered(op, body);
+  const answer = answered(op, body, offset, rev);
   if (answer === undefined) throw new Error("the files service answered something else");
   return answer;
 }

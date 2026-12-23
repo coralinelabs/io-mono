@@ -400,7 +400,8 @@ async function readChunk(
     size = info.size;
     fileRev = `${info.size}:${info.mtime?.getTime() ?? 0}`;
   }
-  if (wantRev && wantRev !== fileRev) throw new Refused("file changed while downloading", 409);
+  const changed = () => new Refused("file changed while downloading: download it again", 409);
+  if (wantRev && wantRev !== fileRev) throw changed();
   if (offset > size) throw new Refused("offset past end of file", 400);
   const toRead = Math.min(clampedLen, size - offset);
   const buf = new Uint8Array(toRead);
@@ -414,9 +415,10 @@ async function readChunk(
         if (n === null) break;
         got += n;
       }
-      if (got < toRead) {
-        return { data: toBase64(buf.subarray(0, got)), size, offset, rev: fileRev, done: true, name: fileName };
-      }
+      // (cut short as it was read, or another size or version by now: a part of a file is never said to be all of it)
+      if (got < toRead) throw changed();
+      const now = await f.stat();
+      if (now.size !== size || (!zipMatch && `${now.size}:${now.mtime?.getTime() ?? 0}` !== fileRev)) throw changed();
     } finally {
       f.close();
     }

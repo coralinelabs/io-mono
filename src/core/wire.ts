@@ -181,6 +181,14 @@ export type ScreenInput =
   | { type: "take" } // the desktop is the person's from here, before they do anything on it
   | { type: "release" }; // the person hands the desktop back to the agent
 
+/** The most text one step on the desktop types, in UTF-16 code units: what every check of it counts. */
+export const SCREEN_TEXT = 4096;
+/** What one step types of a text: all of it, or as much as fits, cut between two characters (half of one has no key). */
+export function screenText(text: string): string {
+  if (text.length <= SCREEN_TEXT) return text;
+  return text.slice(0, text.codePointAt(SCREEN_TEXT - 1)! > 0xffff ? SCREEN_TEXT - 1 : SCREEN_TEXT);
+}
+
 /**
  * One picture of the workspace's desktop: a JPEG (base64) and its size (`url` and `title` are empty: a desktop names no
  * page). Or, with `down`, no picture: the desktop is not running, and why, in one of the desktop service's two words
@@ -639,7 +647,7 @@ function screenInput(v: unknown): boolean {
   if (i.type === "click" || i.type === "move" || i.type === "down" || i.type === "up") return fields(i, "type x y button") && at && opt(i.button, (b) => int(b, 1, 3));
   if (i.type === "scroll") return fields(i, "type x y dy") && at && int(i.dy, -100_000, 100_000);
   if (i.type === "key") return fields(i, "type key") && str(i.key, 40);
-  if (i.type === "text") return fields(i, "type text") && str(i.text, 4096);
+  if (i.type === "text") return fields(i, "type text") && str(i.text, SCREEN_TEXT);
   return fields(i, "type") && (i.type === "release" || i.type === "take");
 }
 

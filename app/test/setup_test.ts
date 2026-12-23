@@ -14,7 +14,7 @@ const RELAY = "https://relay.example";
 // Supply the same relay constant the extension build injects.
 Object.defineProperty(globalThis, "__IO_EXTENSION__", { value: { relay: RELAY }, configurable: true });
 const setup = await import("../src/setup.ts").finally(() => Reflect.deleteProperty(globalThis, "__IO_EXTENSION__"));
-const { bindName, giveUp, handoff, INSTALLER_SHA256, newClaim, recoverCommand, recoveryNote, sendClaim, setupView, waitForBox } = setup;
+const { bindName, giveUp, handoff, INSTALLER_SHA256, newClaim, recoverCommand, recoveryNote, sendClaim, setupTimes, setupView, waitForBox } = setup;
 type Pending = Awaited<ReturnType<typeof newClaim>>;
 
 /** A names service of the test's own, reached by `fetch` as the app reaches the real one (src/relay/names.ts's routes). */
@@ -133,6 +133,46 @@ Deno.test("setup: a note with the browser's public key and nothing secret; one a
     assertEquals(await waitForBox(other, { ...pending }, { stopped: false }), "taken");
   } finally {
     globalThis.fetch = realFetch;
+  }
+});
+
+Deno.test("setup: a names service that takes a call and then says nothing is asked again: for an answer, for the first entry sent, and for the entries of a name that is bound", { sanitizeOps: false, sanitizeResources: false }, async () => {
+  store.useMemory();
+  const svc = service(), realFetch = globalThis.fetch, times = { ...setupTimes };
+  Object.assign(setupTimes, { read: 200, history: 200 });
+  // the first call of each kind is taken and never answered; the last one is answered, and its text never comes. Each
+  // ends only as the caller gives it up, as the browser's own does
+  const stalled: string[] = [];
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    const op = String(url).slice(RELAY.length).split("/")[3];
+    if (!["offer", "bind", "event"].includes(op) || stalled.includes(op)) return svc.fetch(url, init);
+    stalled.push(op);
+    const over = (f: (e: unknown) => void) => init?.signal?.addEventListener("abort", () => f(init!.signal!.reason));
+    if (op !== "event") return new Promise<Response>((_, no) => over(no));
+    return Promise.resolve(new Response(new ReadableStream({ start: (c) => over((e) => c.error(e)) })));
+  }) as typeof globalThis.fetch;
+  /** What it comes to, or that it hangs. */
+  const soon = async <T>(what: string, p: Promise<T>): Promise<T> => {
+    let timer = 0;
+    const hangs = new Promise<never>((_, no) => timer = setTimeout(() => no(new Error(`${what} hangs`)), 15_000));
+    return await Promise.race([p, hangs]).finally(() => clearTimeout(timer));
+  };
+  try {
+    const me = await generate({ wrapping: await store.wrapping() }), box = await newBox();
+    const pending = await newClaim(me, "mona", "Firefox on Linux");
+    await sendClaim(pending);
+    delete pending.recovery.code;
+    const real = await answer(svc, pending, (await setupView(me, pending)).link!, box);
+    const got = await soon("the answer", waitForBox(me, pending, { stopped: false }));
+    assert(got && typeof got === "object" && "answers" in got);
+    assertEquals(got.answers.map((a) => a.digest), [real.digest]);
+    assertEquals(await soon("the first entry", bindName(me, pending, { relay: RELAY, box: box.pub, boxId: box.id }, { stopped: false })), "bound");
+    const own = await soon("the name's history", waitForBox(me, pending, { stopped: false }));
+    assert(own && typeof own === "object" && "bound" in own && own.bound.root.sign === box.pub.root.sign);
+    assertEquals(stalled, ["offer", "bind", "event"]);
+  } finally {
+    globalThis.fetch = realFetch;
+    Object.assign(setupTimes, times);
   }
 });
 

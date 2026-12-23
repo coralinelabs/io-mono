@@ -260,6 +260,8 @@ export class Browse {
     // (a no that came while this call waited behind another is its answer too)
     if (epoch !== this.#epoch) throw new Error(this.#said);
     if (!this.#holder) await this.#want(agent, c, gone);
+    // (lent, and stopped again before this call went on: the Stop is its answer, also where another grant stands by now)
+    if (epoch !== this.#epoch) throw new Error(this.#said);
     const h = this.#holder;
     if (!h) throw new Error(NONE);
     const id = this.#id = this.#id >= 0x7fffffff ? 1 : this.#id + 1, most = this.o.most?.();

@@ -10,7 +10,7 @@ import { teamRows } from "./studio_team.ts";
 import { UNSEEN } from "../../src/core/bytes.ts";
 import { normalizeModelUrl } from "../../src/core/log.ts";
 import type { KeptSecret, ModelSaid, VaultState } from "../../src/core/seal.ts";
-import type { ModelAnswer, ScreenFrame, ScreenInput } from "../../src/core/wire.ts";
+import { type ModelAnswer, type ScreenFrame, type ScreenInput, screenText } from "../../src/core/wire.ts";
 import { scope, vaultLocked } from "./asks.ts";
 import { hhmm, runs } from "./chat.ts";
 import { colorsOf, fileIcon, folderIcon, ICON, projectColors } from "./icons.ts";
@@ -1089,7 +1089,7 @@ export class Island {
     img.addEventListener("paste", (e) => {
       const text = e.clipboardData?.getData("text/plain") ?? "";
       e.preventDefault();
-      if (e.isTrusted && text) this.#step({ type: "text", text: text.slice(0, 4096) });
+      if (e.isTrusted && text) this.#step({ type: "text", text: screenText(text) });
     });
     const mac = /Mac|iPhone|iPad/.test(navigator.platform);
     img.addEventListener("keydown", (e) => {
@@ -1337,6 +1337,8 @@ export class Island {
       opts.onProgress?.(offset, total);
       if (res.done || piece.length === 0) break;
     }
+    // (a workspace of an older Io may still call a part of a file all of it)
+    if (offset !== total) throw new Error("only part of the file arrived. Download it again.");
     return { chunks, name, size: total };
   }
 
