@@ -647,7 +647,7 @@ Deno.test("agents: two names of a harness never share one name in the records: w
   await ev.say("lead/tests", "tests again");
   ev.agents([{ name: "lead/", state: "working" }, { name: "lead", state: "idle" }, { name: "lead/tests", state: "idle" }, { name: "lead//tests", state: "working" }]);
   await until(() => c.agents.length || undefined);
-  assertEquals(c.agents, [{ name: "lead", state: "idle" }, { name: "lead/tests", state: "idle" }]);
+  assertEquals(c.agents, [{ name: "lead", state: "idle", tier: 0 }, { name: "lead/tests", state: "idle" }]);
   const stored: unknown[] = [];
   for await (const e of w.logs.read(0)) if (e.by.kind === "agent") stored.push([e.by.name, e.body.type, (e.body as { text: string }).text]);
   assertEquals(stored, [["lead", "say", "the lead"], ["lead/tests", "say", "tests"], ["lead/tests", "say", "tests again"]]);
