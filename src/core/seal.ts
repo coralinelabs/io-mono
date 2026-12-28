@@ -317,6 +317,7 @@ export const possessive = (name: string): string => /s$/i.test(name) ? `${name}'
 export function modelPlace(as: string | undefined): string {
   if (as === undefined) return "";
   if (as === "public") return "a provider on the internet";
+  if (as === "unix") return "on this computer (local socket)";
   return /^127\./.test(as) || as === "::1" ? "on this computer" : `on your network, ${as}`;
 }
 
@@ -325,7 +326,7 @@ export function modelWords(to: string, name?: string, as?: string): string {
   if (to === "trial") return "the trial model again";
   let host = to;
   try {
-    host = new URL(to).host;
+    host = new URL(to).host || to;
   } catch { /* as it is */ }
   const place = modelPlace(as);
   return `${name ?? "the model"} at ${host}${place ? ` (${place})` : ""}`;

@@ -2,7 +2,7 @@
 // reads and changes it. A model changes only by a statement one of the person's devices signed (the person's press);
 // the door judges the statement, asks the address what it serves (the gateway asks, §12, at the statement's pin), and
 // keeps the choice and its key as one replacement of the vault's file.
-import { MODEL_AS, MODEL_URL, type ModelAsked, type ModelStated, normalizeModelUrl, SECRET_NAME } from "../core/log.ts";
+import { MODEL_AS, MODEL_URL, type ModelAsked, type ModelStated, normalizeModelUrl, parseUnixModelUrl, SECRET_NAME } from "../core/log.ts";
 import { HASH, ID } from "../core/keys.ts";
 import { isSealed, type ModelSaid, sealHash } from "../core/seal.ts";
 import { Locked } from "./secrets.ts";
@@ -291,9 +291,11 @@ export class Model {
   env(gateway: string, word: string): Record<string, string> {
     const own = this.#own(), url = this.address(), offer = this.#d.trial?.offer;
     if (!url || !(own || offer)) return {};
-    const parsed = new URL(url), clean = `${parsed.origin}${parsed.pathname.replace(/\/$/, "")}`;
+    const unix = parseUnixModelUrl(url);
+    const path = unix ? unix.path : new URL(url).pathname.replace(/\/$/, "");
+    const clean = unix ? url.replace(/\/+$/, "") : `${new URL(url).origin}${path}`;
     return {
-      IO_MODEL_URL: `http://${gateway}${parsed.pathname.replace(/\/$/, "")}`,
+      IO_MODEL_URL: `http://${gateway}${path}`,
       IO_MODEL_KEY: word,
       ...(!own && offer ? { IO_MODEL_TRIAL: String(offer.tokens), ...this.#lender() } : {}),
       ...(own ? { IO_MODEL_ADDRESS: clean } : {}),
@@ -560,8 +562,10 @@ export class Model {
 }
 
 function hostOf(url: string): string {
+  const unix = parseUnixModelUrl(url);
+  if (unix) return unix.socket;
   try {
-    return new URL(url).host;
+    return new URL(url).host || url;
   } catch {
     return url;
   }
@@ -604,18 +608,14 @@ export class Reach {
       return { kind: "trial", words: `The agent waits for its trial model: the service that lends it has not given this computer its key${said}. Io keeps asking; you can also connect a model of your own ${where}.` };
     }
     if (s.missing) {
-      return { kind: "missing", words: `The model at ${new URL(s.url).host} needs a key that this computer's vault no longer holds. Give its key again ${where}.` };
+      return { kind: "missing", words: `The model at ${hostOf(s.url)} needs a key that this computer's vault no longer holds. Give its key again ${where}.` };
     }
     if (s.keyed && s.key === undefined) {
       return { kind: "locked", words: "The agent starts once this computer's vault is open: it holds the model's key. One of your devices that was in before opens it as it connects." };
     }
     const p = await this.#o.probe(s.url, s.key);
     if (!("error" in p) && p.status < 500) return undefined;
-    let host = s.url;
-    try {
-      host = new URL(s.url).host;
-    } catch { /* as it is */ }
-    return { kind: "silent", words: `The model at ${host} does not answer: start it, or choose another ${where}. The agent starts when it answers.` };
+    return { kind: "silent", words: `The model at ${hostOf(s.url)} does not answer: start it, or choose another ${where}. The agent starts when it answers.` };
   }
 
   /** The sentence alone. */

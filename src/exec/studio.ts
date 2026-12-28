@@ -2,6 +2,7 @@
 // Owns persisted provider registry, named graphs, credential-less Gateway profile tokens,
 // optimistic concurrency (`n`), and runtime seat resolution for Tier 0 / Tier 1 / Tier 2.
 import { b64, random } from "../core/bytes.ts";
+import { parseUnixModelUrl } from "../core/log.ts";
 import {
   type AgentGraph,
   type InstalledAgent,
@@ -77,6 +78,8 @@ export interface ResolvedSeatRuntime {
 export type StudioAnswered = { state: ModelStudioState; held?: true } | { error: string; code: "conflict" | "locked" | "invalid" };
 
 export function hostLabel(url: string): string {
+  const unix = parseUnixModelUrl(url);
+  if (unix) return `Local socket (${unix.socket.slice(unix.socket.lastIndexOf("/") + 1) || "unix"})`.slice(0, 64);
   try {
     const u = new URL(url);
     const h = u.hostname.toLowerCase();
@@ -94,6 +97,7 @@ export function hostLabel(url: string): string {
 
 /** Whether a provider is on this computer or its own network: by its pin where it has one, else by its address (a number, not a name that begins like one). */
 export function isLocalEndpoint(url: string, as?: string): boolean {
+  if (as === "unix" || url.startsWith("unix:///")) return true;
   if (as) return isPrivateAddress(as);
   try {
     const h = new URL(url).hostname.toLowerCase().replace(/^\[(.*)\]$/, "$1");
@@ -351,10 +355,11 @@ export class Studio {
     const stored = this.#stored();
     const p = stored.providers.find((x) => x.id === providerId);
     if (!p) return undefined;
-    const parsed = new URL(p.url);
-    const clean = `${parsed.origin}${parsed.pathname.replace(/\/$/, "")}`;
+    const unix = parseUnixModelUrl(p.url);
+    const path = unix ? unix.path : new URL(p.url).pathname.replace(/\/$/, "");
+    const clean = unix ? p.url.replace(/\/+$/, "") : `${new URL(p.url).origin}${path}`;
     return {
-      IO_MODEL_URL: `http://${this.#d.gatewayHost()}${parsed.pathname.replace(/\/$/, "")}`,
+      IO_MODEL_URL: `http://${this.#d.gatewayHost()}${path}`,
       IO_MODEL_KEY: this.#tokenFor(p.id),
       IO_MODEL_ADDRESS: clean,
       IO_MODEL_NAME: model,

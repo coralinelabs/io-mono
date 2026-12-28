@@ -570,6 +570,7 @@ import { type ModelSaid, possessive } from "../../src/core/seal.ts";
 export function modelLocation(as?: string, short = false): string {
   if (!as) return "";
   if (as === "public") return "a provider on the internet";
+  if (as === "unix") return short ? "the computer running Io (local socket)" : "on the computer running Io (local socket)";
   if (/^127\./.test(as) || as === "::1") return short ? "the computer running Io" : "on the computer running Io";
   return short ? "Io's local network" : `on Io's local network at ${as}`;
 }

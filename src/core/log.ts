@@ -25,9 +25,34 @@ export type GrantLevel = "you" | "sudo";
 export type ModelKey = { secret: string; request: string } | { seal: string; hash: string } | { kept: true };
 /**
  * A model's address as Io takes one (SPEC §14): `http://` or `https://`, a host (a name, or an address, an IPv6 one in
- * brackets), a port if it has one, and a path; no user, no query, no fragment. In a statement it has no slash at its end.
+ * brackets), a port if it has one, and a path; or a local Unix domain socket `unix:///abs/path.sock[:/prefix]`;
+ * no user, no query, no fragment. In a statement it has no slash at its end.
  */
-export const MODEL_URL = /^https?:\/\/(?:[A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$/;
+export const MODEL_URL =
+  /^(?:https?:\/\/(?:[A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?|unix:\/\/\/[A-Za-z0-9._/-]{1,106}(?::\/[A-Za-z0-9._~!$&'()*+,;=@/-]*)?)$/;
+
+/**
+ * Parses a local Unix-domain-socket model URL (`unix:///path/to/sock` or `unix:///path/to/sock:/v1`).
+ * Rejects path traversal (`..`), repeated slashes (`//`), percent-encoding, and paths exceeding `sun_path` (107 bytes).
+ */
+export function parseUnixModelUrl(url: string): { socket: string; path: string } | undefined {
+  if (!url.startsWith("unix:///")) return undefined;
+  const rest = url.slice("unix://".length);
+  const sep = rest.indexOf(":");
+  const socket = sep < 0 ? rest : rest.slice(0, sep);
+  const path = sep < 0 ? "" : rest.slice(sep + 1).replace(/\/+$/, "");
+  if (
+    !socket.startsWith("/") || socket.length > 107 || socket.includes("//") ||
+    !/^\/[A-Za-z0-9._/-]+$/.test(socket) || socket.split("/").some((p) => p === "." || p === "..")
+  ) return undefined;
+  if (
+    path !== "" && (
+      !path.startsWith("/") || path.includes("//") ||
+      !/^\/[A-Za-z0-9._~!$&'()*+,;=@/-]*$/.test(path) || path.split("/").some((p) => p === "." || p === "..")
+    )
+  ) return undefined;
+  return { socket, path };
+}
 /**
  * A model's address as a person wrote it (`192.168.2.5:18000`, `localhost:11434`, `api.example.com/v1`, or a whole
  * `http(s)://` one) as Io asks it (SPEC §18): without the slashes at its end, and, written with no scheme, given
@@ -47,8 +72,8 @@ export function normalizeModelUrl(raw: string): string {
     a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 169 && b === 254 || a === 100 && b >= 64 && b <= 127;
   return `${own ? "http" : "https"}://${s}`;
 }
-/** What an address was when it was looked at: `public`, or the one address it had (IPv4 in its one spelling, IPv6 in lowercase). */
-export const MODEL_AS = /^(?:public|(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}|[0-9a-f:]{2,39})$/;
+/** What an address was when it was looked at: `public`, `unix`, or the one address it had (IPv4 in its one spelling, IPv6 in lowercase). */
+export const MODEL_AS = /^(?:public|unix|(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}|[0-9a-f:]{2,39})$/;
 /** How long a window may stay open: an hour for scripts as you, a quarter of an hour for sudo. */
 export const GRANT_MINUTES: Record<GrantLevel, number> = { you: 60, sudo: 15 };
 

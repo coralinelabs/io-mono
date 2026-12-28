@@ -367,8 +367,11 @@ export class Client {
               time: { boot: msg.time.boot, up: msg.time.up, sig: msg.time.sig },
               sig: msg.sig,
             });
-            // Once level, register this device's vault secret or unlock the Door's vault after a restart.
-            if (this.#phase === "live" && (msg.locked === true || (msg.nonce && !this.#vaultReady))) void this.#openVault(msg.locked === true);
+            // Once level (or while chat.log awaits vault unlock after restart), register this device's vault secret or unlock the Door's vault.
+            if ((this.#phase === "live" || this.#phase === "chat") && (msg.locked === true || (this.#phase === "live" && msg.nonce && !this.#vaultReady))) void this.#openVault(msg.locked === true);
+          }
+          else if (msg.t === "vaultkey") {
+            this.#answers.get(msg.id)?.("open" in msg ? { open: true } : { epoch: msg.epoch, wrap: msg.wrap, offer: msg.offer });
           }
           else if (msg.t === "pong") this.#pongs.splice(0).forEach((f) => f());
           else if (this.#phase !== "live") continue; // nothing else means anything before the logs are in
@@ -396,8 +399,6 @@ export class Client {
             this.#answers.get(msg.id)?.({ request: msg.request, offer: msg.offer });
           } else if (msg.t === "door.challenge") {
             this.#answers.get(msg.id)?.({ action: msg.action, challenge: msg.challenge, bootId: msg.bootId, expiresMs: msg.expiresMs });
-          } else if (msg.t === "vaultkey") {
-            this.#answers.get(msg.id)?.("open" in msg ? { open: true } : { epoch: msg.epoch, wrap: msg.wrap, offer: msg.offer });
           } else if (msg.t === "model") this.#answers.get(msg.id)?.({ ok: msg.ok, models: msg.models, count: msg.count, wants: msg.wants, as: msg.as, n: msg.n, refused: msg.refused });
           else if (msg.t === "studio") {
             if (msg.id === undefined && typeof msg.n === "number") this.#tell("studio", msg.n);

@@ -134,6 +134,7 @@ class Session implements Port {
   role: Role;
   guest?: { box: string; agents: string[]; since: number };
   live: Partial<Record<LogName, boolean>> = {}; // the logs whose new entries it is sent as they come (it has read up to them)
+  pendingChatSync?: number; // chat sync offset held while an encrypted chat.log awaits vault unlock
   late?: ReturnType<typeof setTimeout>; // a removed device's time to read its removal
   stale = false; // it missed an agents list while it was behind
   told = false; // it has read to the end once, and was told what is no entry: who the agents are, and who waits to be let in
@@ -585,6 +586,14 @@ export class Gate {
    * and so "nothing new" is this box's word about the device's own last entry. (Not to a guest: it reads its part.)
    */
   #page(s: Session, log: LogName, from: number, end = this.#logs.length(log), prev?: string): boolean {
+    if (log === "chat" && this.#logs.chatLocked) {
+      s.pendingChatSync = s.role === "guest" && s.guest ? Math.max(from, s.guest.since) : from;
+      if (s.role === "device" && s.attests < ATTESTS) {
+        s.attests++;
+        void this.#asks.attest("").then((c) => s.send({ t: "checkpoint", ...c }), () => {}).finally(() => s.attests--);
+      }
+      return false;
+    }
     const row = (i: number) => i >= end ? undefined : s.role === "guest" ? this.#logs.guestRecord(i) : this.#logs.record(log, i);
     const page: string[] = [];
     let size = 0;
@@ -617,6 +626,24 @@ export class Gate {
       }
     }
     return !more;
+  }
+
+  /** Resumes any device or guest chat sync requests that waited while an encrypted chat.log was locked. */
+  chatUnlocked(): void {
+    for (const s of this.#sessions) {
+      if (s.left) continue;
+      if (s.pendingChatSync !== undefined) {
+        const from = s.pendingChatSync;
+        s.pendingChatSync = undefined;
+        const before = s.role !== "guest" ? this.#logs.record("chat", from - 1) : undefined;
+        void (before === undefined ? Promise.resolve(undefined) : hashOf(before)).then((prev) => {
+          if (!s.left) this.#page(s, "chat", from, undefined, prev);
+        });
+      } else if (s.live.chat && this.#logs.length("chat") > 0) {
+        s.live.chat = false;
+        s.send({ t: "entries", log: "chat", from: 0, records: [], more: true });
+      }
+    }
   }
 
   /** An entry counts: it goes to every session that reads that log; then, if it changed who is in, everyone is looked at again. */

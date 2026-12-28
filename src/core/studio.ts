@@ -1,6 +1,6 @@
 // Multi-provider & 3-tier Agent Graph Studio shared wire types, error codes, and validators.
 // Mirrors app/src/studio_types.ts structurally so frontend & backend share one exact contract.
-import { MODEL_AS, MODEL_URL, normalizeModelUrl, SECRET_NAME } from "./log.ts";
+import { MODEL_AS, MODEL_URL, normalizeModelUrl, parseUnixModelUrl, SECRET_NAME } from "./log.ts";
 
 export const STUDIO_LIMITS = {
   maxSubagents: 8 as const,
@@ -207,8 +207,8 @@ export function normalizeProviderInput(raw: unknown): ProviderInput {
   const label = cleanText(raw.label, 64, "Provider label")!;
   if (typeof raw.url !== "string" || !raw.url.trim()) throw new StudioError("invalid", "Provider URL is required.");
   const url = normalizeModelUrl(raw.url);
-  if (!MODEL_URL.test(url) || url.length > 2000 || !URL.canParse(url)) {
-    throw new StudioError("invalid", "Invalid provider URL (expected http:// or https:// without query or credentials).");
+  if (!MODEL_URL.test(url) || url.length > 2000 || !URL.canParse(url) || (url.startsWith("unix:///") && !parseUnixModelUrl(url))) {
+    throw new StudioError("invalid", "Invalid provider URL (expected http://, https://, or unix:/// without query or credentials).");
   }
   let asPin: string | undefined;
   if (raw.as !== undefined && raw.as !== "") {
@@ -452,6 +452,7 @@ export function isStoredProvider(v: unknown): v is StoredProvider {
   return typeof v.id === "string" && SLUG_ID.test(v.id) && v.id !== TRIAL_PROVIDER_ID &&
     typeof v.label === "string" && v.label.length >= 1 && v.label.length <= 64 && !CTRL.test(v.label) &&
     typeof v.url === "string" && v.url.length <= 2000 && MODEL_URL.test(v.url) && URL.canParse(v.url) &&
+    (!v.url.startsWith("unix:///") || !!parseUnixModelUrl(v.url)) &&
     (v.as === undefined || (typeof v.as === "string" && MODEL_AS.test(v.as))) &&
     (v.key === undefined || v.key === true) &&
     (v.secret === undefined || (typeof v.secret === "string" && SECRET_NAME.test(v.secret))) &&

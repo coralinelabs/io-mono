@@ -48,14 +48,17 @@ export interface DoorLink {
   unlock(device: string, grant: Grant): Promise<void>;
   /** Gives the vault up, on the computer's own word (asked at the computer, never through the daemon). */
   vaultForget(vault: string, sig: string): Promise<void>;
+  /** Fetches the 32-byte encrypted-journal key (base64url) while the vault is unlocked, or null if locked/not ready. */
+  journalKey?(): Promise<string | null>;
   /**
    * Stays with the door until `stop` is called (the returned function), through restarts of either side.
    * `signed`: everything the door has signed that the chat may lack (at once, and again every half minute while
    * there is any: the start of what runs, results, refusals), and everything it signs from then on. The same one
    * may come more than once. `service`: where a sandbox program listens now (nothing: not at the moment).
+   * `vaultOpen`: the door's vault just unlocked (or gained its first device wrap).
    * `away`: the door cannot be reached, or went away.
    */
-  follow(on: { signed(s: Signed): void; service?(name: string, url: string | undefined): void; away?(why: string): void }): () => void;
+  follow(on: { signed(s: Signed): void; service?(name: string, url: string | undefined): void; vaultOpen?(): void; away?(why: string): void }): () => void;
   /**
    * The key a secret for `request` is sealed for: made by the door for that one request, held in its memory only,
    * and signed with the computer's own key (a device takes no other). Throws the door's reason when it gives none,

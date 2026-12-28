@@ -131,8 +131,78 @@ export function isPublic6(a: number[]): boolean {
   return !(x === 0x2001 && y < 0x0200) && !(x === 0x2001 && y === 0x0db8) && x !== 0x2002 && !(x === 0x3fff && y < 0x1000);
 }
 
-/** A model's pin as the door says it (SPEC §18; src/core/log.ts has the same): `public`, or one address. */
-const MODEL_AS = /^(?:public|(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}|[0-9a-f:]{2,39})$/;
+/** A model's pin as the door says it (SPEC §18; src/core/log.ts has the same): `public`, `unix`, or one address. */
+const MODEL_AS = /^(?:public|unix|(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}|[0-9a-f:]{2,39})$/;
+
+/** Parses a local Unix-domain-socket model URL (`unix:///abs/path.sock` or `unix:///abs/path.sock:/v1`). */
+function parseUnixModelUrl(url: string): { socket: string; path: string } | undefined {
+  if (!url.startsWith("unix:///")) return undefined;
+  const rest = url.slice("unix://".length);
+  const sep = rest.indexOf(":");
+  const socket = sep < 0 ? rest : rest.slice(0, sep);
+  const path = sep < 0 ? "" : rest.slice(sep + 1).replace(/\/+$/, "");
+  if (
+    !socket.startsWith("/") || socket.length > 107 || socket.includes("//") ||
+    !/^\/[A-Za-z0-9._/-]+$/.test(socket) || socket.split("/").some((p) => p === "." || p === "..")
+  ) return undefined;
+  if (
+    path !== "" && (
+      !path.startsWith("/") || path.includes("//") ||
+      !/^\/[A-Za-z0-9._~!$&'()*+,;=@/-]*$/.test(path) || path.split("/").some((p) => p === "." || p === "..")
+    )
+  ) return undefined;
+  return { socket, path };
+}
+
+function parseModelTarget(url: string): { base: URL; unix?: { socket: string; path: string } } | undefined {
+  if (url.startsWith("unix:///")) {
+    const unix = parseUnixModelUrl(url);
+    return unix ? { base: new URL(`http://localhost${unix.path || "/"}`), unix } : undefined;
+  }
+  if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) return undefined;
+  return { base: new URL(url) };
+}
+
+/** Zero-root cross-platform process hardening for standalone gateway.ts (no relative imports). */
+function hardenGateway(): void {
+  try {
+    if (Deno.permissions.querySync({ name: "ffi" }).state !== "granted") return;
+  } catch {
+    return;
+  }
+  const os = Deno.build.os;
+  if (os === "linux") {
+    for (const lib of ["libc.so.6", "libc.musl-x86_64.so.1", "libc.musl-aarch64.so.1"]) {
+      try {
+        const libc = Deno.dlopen(lib, { prctl: { parameters: ["i32", "u64", "u64", "u64", "u64"], result: "i32" } });
+        try {
+          libc.symbols.prctl(4, 0n, 0n, 0n, 0n);
+          return;
+        } finally {
+          libc.close();
+        }
+      } catch { /* try next libc */ }
+    }
+  } else if (os === "darwin") {
+    try {
+      const libc = Deno.dlopen("libSystem.B.dylib", { ptrace: { parameters: ["i32", "i32", "usize", "i32"], result: "i32" } });
+      try {
+        libc.symbols.ptrace(31, 0, 0n, 0);
+      } finally {
+        libc.close();
+      }
+    } catch { /* degrade cleanly */ }
+  } else if (os === "windows") {
+    try {
+      const k32 = Deno.dlopen("kernel32.dll", { SetErrorMode: { parameters: ["u32"], result: "u32" } });
+      try {
+        k32.symbols.SetErrorMode(0x0001 | 0x0002);
+      } finally {
+        k32.close();
+      }
+    } catch { /* degrade cleanly */ }
+  }
+}
 /** Auth-required clues in non-401/403 probe bodies (e.g. 400 missing api key, FastAPI 422 header required, 200 JSON error). */
 const AUTH_BODY =
   /\b(api[_ -]?key|unauthori[sz]ed|auth(?:entication|orization)?\s*(?:required|failed|missing|invalid|header|error)|bearer\s+token|(?:missing|invalid|provide|required)\s+(?:an?\s+|valid\s+)?(?:api\s*|bearer\s*)?(?:key|token|credentials?)|forbidden|x-api-key|not\s+authenticated|access\s+denied)\b|"header"\s*,\s*"(?:authorization|x-api-key|api-key)"/i;
@@ -683,6 +753,7 @@ interface ProfileState {
   id: string;
   token: string;
   base: URL;
+  unix?: { socket: string; path: string };
   later: boolean;
   trial: boolean;
   missing?: true;
@@ -710,7 +781,7 @@ export class Gateway {
    * and none is kept any more; `as`: its pin (SPEC §18): `public`, or the one address it is asked at; none: the
    * computer was told this address, and what is first found for it is its pin until this gateway ends.
    */
-  #target?: { base: URL; later: boolean; trial: boolean; missing?: boolean; as?: string };
+  #target?: { base: URL; unix?: { socket: string; path: string }; later: boolean; trial: boolean; missing?: boolean; as?: string };
   /** Where a request with a bound secret is answered: a socket of the gateway's own, like the model's. */
   #secret?: { path: string; server: Deno.HttpServer };
   /** The secrets that are bound to a host, by name, as the door said them last. In this memory, and nowhere else of the gateway's. */
@@ -748,7 +819,17 @@ export class Gateway {
   constructor(o: GatewayOptions = {}) {
     this.#key = o.model?.trial ? undefined : o.model?.key;
     this.#o = o;
-    if (o.model) this.#target = { base: new URL(o.model.base), later: !!o.model.later, trial: !!o.model.trial, ...(o.model.as ? { as: o.model.as } : {}) };
+    if (o.model) {
+      const parsed = parseModelTarget(o.model.base);
+      const base = parsed ? parsed.base : new URL(o.model.base);
+      this.#target = {
+        base,
+        ...(parsed?.unix ? { unix: parsed.unix } : {}),
+        later: !!o.model.later,
+        trial: !!o.model.trial,
+        ...(o.model.as ? { as: o.model.as } : {}),
+      };
+    }
     this.#own = o.own ?? new Set();
     this.#now = o.now ?? (() => performance.now());
     this.words(o.words ?? []);
@@ -779,7 +860,7 @@ export class Gateway {
     this.#secret = await serve("secret", (req, answered) => this.#carry(req, answered));
     this.#serving = serve;
     if (!m) return;
-    if (this.#target!.base.protocol !== "http:" && this.#target!.base.protocol !== "https:") throw new Error("the model's address is an http or https one");
+    if (!this.#target!.unix && this.#target!.base.protocol !== "http:" && this.#target!.base.protocol !== "https:") throw new Error("the model's address is an http or https one");
     await this.#serveModel();
   }
   #serving?: (name: string, handle: (req: Request, answered: Promise<void>) => Promise<Response>) => Promise<{ path: string; server: Deno.HttpServer }>;
@@ -813,26 +894,29 @@ export class Gateway {
    */
   async point(p: { url: string; keyed?: "door" | "trial" | "missing"; key?: string; as?: string }): Promise<void> {
     const { url, keyed, key, as } = p ?? {};
-    if (typeof url !== "string" || !URL.canParse(url) || !/^https?:\/\//i.test(url) ||
+    const parsed = typeof url === "string" ? parseModelTarget(url) : undefined;
+    if (!parsed ||
         (keyed !== undefined && keyed !== "door" && keyed !== "trial" && keyed !== "missing") ||
         (key !== undefined && (keyed !== "door" || typeof key !== "string" || !/^[\x21-\x7e]{1,4096}$/.test(key))) ||
-        (as !== undefined && (typeof as !== "string" || !MODEL_AS.test(as) || keyed === "trial"))) {
+        (as !== undefined && (typeof as !== "string" || !MODEL_AS.test(as) || keyed === "trial")) ||
+        (parsed.unix && keyed === "trial")) {
       throw new Error("invalid model choice");
     }
-    const base = new URL(url), later = keyed !== undefined, trial = keyed === "trial", missing = keyed === "missing";
+    const { base, unix } = parsed, later = keyed !== undefined, trial = keyed === "trial", missing = keyed === "missing";
     await this.#serveModel();
     const t = this.#target;
+    const sameTarget = t?.base.href === base.href && t?.unix?.socket === unix?.socket;
     // (the same choice said again; an address the computer was told keeps the pin that was found for it)
-    if (t?.base.href === base.href && t.later === later && t.trial === trial && !!t.missing === missing && (as === undefined || t.as === as)) {
+    if (sameTarget && t.later === later && t.trial === trial && !!t.missing === missing && (as === undefined || t.as === as)) {
       // An unlock wakes the requests waiting for this very address. A repeated trial keeps the key it was lent.
       if (!trial && this.#key !== key) this.#setKey(key);
       return;
     }
     this.#letGo();
     // (the same address the computer was told, said again: what was found for it stays its pin)
-    const found = as === undefined && t && t.base.href === base.href && !t.trial && !trial ? t.as : as;
+    const found = as === undefined && sameTarget && !t!.trial && !trial ? t!.as : as;
     const lent = this.#lent()?.href;
-    this.#target = { base, later, trial, ...(missing ? { missing } : {}), ...(found ? { as: found } : {}) };
+    this.#target = { base, ...(unix ? { unix } : {}), later, trial, ...(missing ? { missing } : {}), ...(found ? { as: found } : {}) };
     this.#setKey(key);
     this.#onTrial(lent);
   }
@@ -846,19 +930,21 @@ export class Gateway {
     if (!Array.isArray(list) || list.length > 64) throw new Error("invalid model profiles");
     const next = new Map<string, ProfileState>();
     for (const p of list) {
+      const parsed = p && typeof p.url === "string" ? parseModelTarget(p.url) : undefined;
       if (
         !p || typeof p.id !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(p.id) ||
         typeof p.token !== "string" || !WORD.test(p.token) ||
-        typeof p.url !== "string" || !URL.canParse(p.url) || !/^https?:\/\//i.test(p.url) ||
+        !parsed ||
         (p.keyed !== undefined && p.keyed !== "door" && p.keyed !== "trial" && p.keyed !== "missing") ||
         (p.key !== undefined && (p.keyed !== "door" || typeof p.key !== "string" || !/^[\x21-\x7e]{1,4096}$/.test(p.key))) ||
-        (p.as !== undefined && (typeof p.as !== "string" || !MODEL_AS.test(p.as) || p.keyed === "trial"))
+        (p.as !== undefined && (typeof p.as !== "string" || !MODEL_AS.test(p.as) || p.keyed === "trial")) ||
+        (parsed.unix && p.keyed === "trial")
       ) {
         throw new Error("invalid model profile entry");
       }
-      const base = new URL(p.url);
+      const { base, unix } = parsed;
       const later = p.keyed !== undefined, trial = p.keyed === "trial", missing = p.keyed === "missing";
-      const local = p.local === true || (p.as !== undefined && isPrivateAddress(p.as));
+      const local = p.local === true || !!unix || p.as === "unix" || (p.as !== undefined && isPrivateAddress(p.as));
       const maxConcurrent = Number.isSafeInteger(p.maxConcurrent) && (p.maxConcurrent as number) >= 1 && (p.maxConcurrent as number) <= 256
         ? (p.maxConcurrent as number)
         : (local ? 128 : LIMITS.model);
@@ -868,7 +954,7 @@ export class Gateway {
         : (local && LIMITS.hourly ? 60_000 : LIMITS.hourly);
       const prev = this.#profiles.get(p.id);
       if (
-        prev && prev.token === p.token && prev.base.href === base.href &&
+        prev && prev.token === p.token && prev.base.href === base.href && prev.unix?.socket === unix?.socket &&
         prev.later === later && prev.trial === trial && !!prev.missing === missing &&
         prev.as === p.as && prev.key === p.key && prev.maxConcurrent === maxConcurrent && prev.hourly === hourly
       ) {
@@ -879,6 +965,7 @@ export class Gateway {
           id: p.id,
           token: p.token,
           base,
+          ...(unix ? { unix } : {}),
           later,
           trial,
           ...(missing ? { missing: true as const } : {}),
@@ -1017,7 +1104,18 @@ export class Gateway {
    * now. An `https` address is asked under TLS for its name. Gives the connection and what the address was found to
    * be; nothing: it could not be reached there.
    */
-  async #toModel(base: URL, as: string | undefined, gone: AbortSignal): Promise<{ up: Deno.Conn; as: string } | undefined> {
+  async #toModel(
+    base: URL,
+    as: string | undefined,
+    gone: AbortSignal,
+    unix?: { socket: string; path: string },
+  ): Promise<{ up: Deno.Conn; as: string } | undefined> {
+    if (unix) {
+      if ((as !== undefined && as !== "unix") || gone.aborted) return undefined;
+      const up = await this.#dial({ transport: "unix", path: unix.socket }, LIMITS.connect, gone);
+      return up ? { up, as: "unix" } : undefined;
+    }
+    if (as === "unix") return undefined;
     const host = base.hostname.replace(/^\[|\]$/g, "").toLowerCase(), secure = base.protocol === "https:", port = base.port ? +base.port : secure ? 443 : 80;
     const kind = (ip: string) => {
       const n = address(ip), six = n === undefined ? address6(ip) : undefined;
@@ -1416,11 +1514,11 @@ export class Gateway {
    * ended by the model's server meanwhile: so a question goes out on one only when all of it is at hand (it says its
    * size, and that is not much), and is asked again on a new connection where the kept one answers nothing at all.
    */
-  async #askOwn(t: { base: URL; as?: string }, req: Request, target: string, key: string | undefined, ways: string[], gone: AbortSignal): Promise<Response> {
+  async #askOwn(t: { base: URL; unix?: { socket: string; path: string }; as?: string }, req: Request, target: string, key: string | undefined, ways: string[], gone: AbortSignal): Promise<Response> {
     const base = t.base;
     const add = !key ? [] : (ways.length ? ways : ["authorization"]).flatMap((h) => [latin1(`${h}: ${h === "authorization" ? "Bearer " : ""}`), bytes.encode(key), CRLF]);
     add.push(latin1("accept-encoding: identity\r\n"));
-    const to: Upstream = { host: base.host, drop: new Set(["authorization", "x-api-key", "api-key", "cookie", "accept-encoding"]), add, keep: (up) => this.#keep(up, t) };
+    const to: Upstream = { host: t.unix ? "localhost" : base.host, drop: new Set(["authorization", "x-api-key", "api-key", "cookie", "accept-encoding"]), add, keep: (up) => this.#keep(up, t) };
     const answered = (r: Response) => {
       const out = new Headers(r.headers);
       for (const h of ["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"]) out.delete(h);
@@ -1431,7 +1529,7 @@ export class Gateway {
     const failed = (e: unknown) =>
       e instanceof Changed
         ? new Response("the box's model was changed just now: ask again", { status: 503, headers: { "retry-after": "1" } })
-        : new Response(`the model at ${base.host} could not be reached (${(e as Error).message.slice(0, 80)}): start it again, or choose another model in the app's settings`, { status: 502 });
+        : new Response(`the model at ${t.unix ? t.unix.socket : base.host} could not be reached (${(e as Error).message.slice(0, 80)}): start it again, or choose another model in the app's settings`, { status: 502 });
     let again = req;
     // a connection kept from a question before, if this one can be asked again should it have been ended meanwhile
     const size = req.headers.get("content-length"), whole = !req.body || (size !== null && /^[0-9]{1,9}$/.test(size) && +size <= LIMITS.again);
@@ -1447,10 +1545,10 @@ export class Gateway {
         if (!(e instanceof Ended) || gone.aborted) return failed(e);
       }
     }
-    const way = await this.#toModel(base, t.as, gone);
+    const way = await this.#toModel(base, t.as, gone, t.unix);
     if (!way) {
       const moved = t.as === "public" ? ` at a public address (it was one when it was set; a name that now leads to this computer or its network is not asked)` : t.as ? ` at ${t.as}` : "";
-      return new Response(`the model at ${base.host} could not be reached${moved}: start it again, or choose another model in the app's settings`, { status: 502 });
+      return new Response(`the model at ${t.unix ? t.unix.socket : base.host} could not be reached${moved}: start it again, or choose another model in the app's settings`, { status: 502 });
     }
     // (an address the computer was told: what was found for it now is its pin from here on)
     if (t.as === undefined && this.#isLiveTarget(t)) t.as = way.as;
@@ -1474,15 +1572,17 @@ export class Gateway {
     const gone = AbortSignal.timeout(8_000);
     let up: Deno.Conn | undefined;
     try {
-      const { url, key, name } = q, base = new URL(url.replace(/\/$/, ""));
+      const { url, key, name } = q, parsed = parseModelTarget(url.replace(/\/$/, ""));
+      if (!parsed) return { error: "not an address" };
+      const { base, unix } = parsed;
       if (key !== undefined && q.as === undefined) return { error: "a key is asked with only at the pin of its statement" };
-      const way = await this.#toModel(base, q.as, gone);
+      const way = await this.#toModel(base, q.as, gone, unix);
       if (!way) return { error: "it could not be reached" };
       up = way.up;
       const path = base.pathname.replace(/\/$/, ""), at = /\/v[0-9]/.test(path) ? `${path}/models` : `${path}/v1/models`;
       const add = key ? [latin1("authorization: Bearer "), bytes.encode(key), CRLF, latin1("x-api-key: "), bytes.encode(key), CRLF, latin1("anthropic-version: 2023-06-01\r\n")] : [];
       add.push(latin1("accept-encoding: identity\r\n"));
-      const r = await exchange(up, new Request("http://model/", { headers: { accept: "application/json" } }), at, { host: base.host, drop: new Set(["accept-encoding"]), add, head: 8_000 }, gone, () => true);
+      const r = await exchange(up, new Request("http://model/", { headers: { accept: "application/json" } }), at, { host: unix ? "localhost" : base.host, drop: new Set(["accept-encoding"]), add, head: 8_000 }, gone, () => true);
       // (a provider's list may be long: 4 MiB of it at most is read)
       const reader = r.body?.getReader(), parts: Uint8Array[] = [];
       let size = 0;
@@ -1819,6 +1919,7 @@ export function resolver(conf: string): { hostname: string; port: number } | und
 }
 
 if (import.meta.main) {
+  hardenGateway();
   const args = [...Deno.args], named = (flag: string) => {
     const i = args.indexOf(flag);
     return i < 0 ? undefined : args.splice(i, 2)[1];
@@ -1941,7 +2042,7 @@ if (import.meta.main) {
           try {
             q = JSON.parse(probing[2]);
           } catch { /* below */ }
-          if (typeof q.url === "string" && /^https?:\/\//.test(q.url) && URL.canParse(q.url) && (q.as === undefined || typeof q.as === "string" && MODEL_AS.test(q.as))) {
+          if (typeof q.url === "string" && parseModelTarget(q.url) && (q.as === undefined || typeof q.as === "string" && MODEL_AS.test(q.as))) {
             const asked = { url: q.url, ...(typeof q.key === "string" ? { key: q.key } : {}), ...(typeof q.name === "string" ? { name: q.name } : {}), ...(typeof q.as === "string" ? { as: q.as } : {}) };
             void gateway.probe(asked).then((a) => console.log(`probed ${probing[1]} ${JSON.stringify(a)}`));
           } else console.log(`probed ${probing[1]} ${JSON.stringify({ error: "not an address" })}`);

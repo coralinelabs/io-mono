@@ -11,13 +11,14 @@
 //   {"agent": task}                -> {"line": text} for each line an agent's runner prints, then {"exit", "said"?, "timeout"?} | {"refused": why}
 // Asking never waits for a script to end and never for a sandbox program to come up, so nothing that runs or stalls
 // can keep the person from stopping it: every request is answered at once, and only so many may stay.
+import { b64 } from "../core/bytes.ts";
 import { isSealed, sealHash } from "../core/seal.ts";
 import type { OwnerConsole } from "../core/owner_enrollment.ts";
 import { studioGrantBytes } from "../core/studio.ts";
 import type { UnlockRequest } from "../core/vault.ts";
 import type { Door } from "../exec/door.ts";
 import { type Begun, DoorAway, type DoorLink, Kept, type Signed } from "../exec/link.ts";
-import { commandOf, type Keeper, type Ran, runWith, SECRETS, type WithSecrets } from "../exec/secrets.ts";
+import { commandOf, type Keeper, Locked, type Ran, runWith, SECRETS, type WithSecrets } from "../exec/secrets.ts";
 import { type Task, taskOf, TaskRefused, type Tasks, TASKS } from "../exec/tasks.ts";
 import { type Checkpoint, NONCE } from "../core/log.ts";
 import { HASH, ID } from "../core/keys.ts";
@@ -188,12 +189,60 @@ export interface DoorInside {
   studio?: (device: string, q: Record<string, unknown>) => Promise<Record<string, unknown>>;
 }
 
-export function serveDoor(door: Door, path: string, services: DoorServices = {}, listening?: () => void, signal?: AbortSignal, secrets?: DoorInside): Promise<void> {
+/** Per-boot authentication options for `serveDoor`: protects door.sock against same-UID host peers. */
+export interface DoorSocketOptions {
+  /** Per-boot shared secret token required on every daemon IPC request over door.sock. */
+  authToken?: string;
+  /** Allow strictly single-purpose root.key-signed host CLI operations (`bootstrap`, `ownerEnrollment`, `vaultforget`) without `authToken`. Default true. */
+  allowRootSignedWithoutToken?: boolean;
+}
+
+function sameToken(a: string, b: string): boolean {
+  let d = a.length ^ b.length;
+  for (let i = 0; i < b.length; i++) d |= (a.charCodeAt(i) | 0) ^ b.charCodeAt(i);
+  return d === 0 && b.length > 0;
+}
+
+function isRootSignedOnly(m: Record<string, unknown>): boolean {
+  const keys = Object.keys(m).filter((k) => k !== "auth");
+  if (keys.length !== 1) return false;
+  const k = keys[0];
+  return k === "bootstrap" || k === "ownerEnrollment" || k === "vaultforget";
+}
+
+export function serveDoor(
+  door: Door,
+  path: string,
+  services: DoorServices = {},
+  listening?: () => void,
+  signal?: AbortSignal,
+  secrets?: DoorInside,
+  opts?: DoorSocketOptions,
+): Promise<void> {
   const refused = (e: unknown) => ({ refused: String((e as Error)?.message ?? e) });
   const names = new Map(Object.entries(services)); // (a map: no name reaches anything but a service)
   let followers = 0, commands = 0;
+  const syncDoorChatKey = async () => {
+    if (!secrets) return;
+    const key = await secrets.keeper.journalKey().catch(() => undefined);
+    if (!key) return;
+    try {
+      door.setChatKey(key);
+    } finally {
+      key.fill(0);
+    }
+  };
+  void syncDoorChatKey();
+  const unopenDoor = secrets?.keeper.opened(() => void syncDoorChatKey());
   return serveLines(path, 0o600, async (m, stay) => {
     if (!m || typeof m !== "object") return { refused: "not a request" };
+    if (opts?.authToken) {
+      const tok = typeof m.auth === "string" ? m.auth : "";
+      const rootBypass = opts.allowRootSignedWithoutToken !== false && isRootSignedOnly(m as Record<string, unknown>);
+      if (!rootBypass && !sameToken(tok, opts.authToken)) {
+        return { refused: "unauthorized door socket caller" };
+      }
+    }
     const authority = door.authority;
     if (m.challenge || m.letkey || m.let || m.bootstrap || m.ownerEnrollment || m.authorize || m.admission) {
       if (!authority) return { refused: "this Door has no authority" };
@@ -252,6 +301,23 @@ export function serveDoor(door: Door, path: string, services: DoorServices = {},
       const u = m.unlock;
       if (u !== undefined) return await secrets.keeper.unlock(u?.device, { envelope: u?.envelope }).then(() => ({ opened: true }), refused);
       return await secrets.keeper.forgetVault(m.vaultforget?.vault, m.vaultforget?.sig).then(() => ({ forgot: true }), refused);
+    }
+    if (m.journalkey === true) {
+      if (!secrets) return { refused: "this door keeps no secrets" };
+      try {
+        const key = await secrets.keeper.journalKey();
+        if (!key) return { locked: true };
+        try {
+          // Ensure Door holds the journal key BEFORE returning it to BoxServer so Door can follow
+          // a newly upgraded or unlocked encrypted chat.log with zero race window.
+          door.setChatKey(key);
+          return { key: b64(key) };
+        } finally {
+          key.fill(0);
+        }
+      } catch (e) {
+        return e instanceof Locked ? { locked: true } : refused(e);
+      }
     }
     // The box's model (SPEC §18): set, the trial again, or what an address lists; and the key a device seals the
     // model's key for, made for that one seal.
@@ -369,6 +435,7 @@ export function serveDoor(door: Door, path: string, services: DoorServices = {},
     // everything it signs from now on, and what the chat may lack of what it signed before: at once, and again on
     // a slow beat for as long as there is any (a result nobody was there to take, a script that ended meanwhile)
     const unfollow = door.follow((signed) => say({ signed }));
+    const unopen = secrets?.keeper.opened(() => say({ vault: "open" }));
     let busy = false;
     const backlog = async () => {
       if (busy) return; // (one at a time: a slow beat never piles up behind itself)
@@ -393,16 +460,21 @@ export function serveDoor(door: Door, path: string, services: DoorServices = {},
       live = false;
       clearInterval(beat);
       unfollow();
+      unopen?.();
       unwatch.forEach((stop) => stop());
       followers--;
     }
-  }, { listening, signal });
+  }, { listening, signal }).finally(() => unopenDoor?.());
 }
 
 /** How long the daemon waits for the door's one line (a script as root is on root's record first: that reads the logs). */
 export const tuning = { askMs: 60_000 };
 
-export function doorClient(path: string): DoorLink & OwnerConsole {
+export function doorClient(path: string, opts?: { authToken?: string }): DoorLink & OwnerConsole {
+  const withAuth = (m: unknown): unknown =>
+    opts?.authToken && m && typeof m === "object" && !Array.isArray(m)
+      ? { ...(m as Record<string, unknown>), auth: opts.authToken }
+      : m;
   const dial = async (): Promise<Deno.Conn> => {
     try {
       return await Deno.connect({ transport: "unix", path });
@@ -426,7 +498,7 @@ export function doorClient(path: string): DoorLink & OwnerConsole {
       } catch { /* closed already */ }
     }, tuning.askMs);
     try {
-      await writeLine(conn, m);
+      await writeLine(conn, withAuth(m));
       const line = await readLine(conn);
       if (!line) throw new DoorAway(late ? "the door did not answer" : "the door went away");
       return JSON.parse(line);
@@ -488,6 +560,12 @@ export function doorClient(path: string): DoorLink & OwnerConsole {
       const r = await ask({ vaultforget: { vault, sig } });
       if (r?.forgot !== true) throw new Error(typeof r?.refused === "string" ? r.refused : "the door answered something else");
     },
+    journalKey: async () => {
+      const r = await ask({ journalkey: true });
+      if (typeof r?.key === "string" && ID.test(r.key)) return r.key;
+      if (r?.locked === true) return null;
+      throw new Error(typeof r?.refused === "string" ? r.refused : "the door gave no journal key");
+    },
     sealKey: async (device, request) => {
       const r = await ask({ sealkey: request, device });
       if (r?.ok && typeof r.ok.request === "string" && r.ok.offer) return { request: r.ok.request, offer: r.ok.offer };
@@ -538,7 +616,7 @@ export function doorClient(path: string): DoorLink & OwnerConsole {
       gone?.addEventListener("abort", left, { once: true });
       try {
         if (gone?.aborted) throw new DoorAway("nobody waits for it any more");
-        await writeLine(conn, { with: { ...o, secrets } });
+        await writeLine(conn, withAuth({ with: { ...o, secrets } }));
         const line = await readLine(conn).catch(() => "");
         if (!line) throw new DoorAway(gone?.aborted ? "nobody waits for it any more" : "the door went away");
         const r = JSON.parse(line);
@@ -561,7 +639,7 @@ export function doorClient(path: string): DoorLink & OwnerConsole {
       gone?.addEventListener("abort", left, { once: true });
       try {
         if (gone?.aborted) throw new DoorAway("nobody waits for it any more");
-        await writeLine(conn, { agent: task }).catch(() => {
+        await writeLine(conn, withAuth({ agent: task })).catch(() => {
           throw new DoorAway("the door went away");
         });
         // (a line of the runner's is at most 64 KiB as it wrote it, and the door's JSON may write a byte of it as six)
@@ -595,12 +673,13 @@ export function doorClient(path: string): DoorLink & OwnerConsole {
           const known = new Set<string>();
           try {
             conn = await dial();
-            await writeLine(conn, { follow: true });
+            await writeLine(conn, withAuth({ follow: true }));
             const next = lineReader(conn);
             for (let line = await next(); line && !stopped; line = await next()) {
               const m = JSON.parse(line);
               wait = 500;
               if (m?.signed) on.signed(signed(m.signed));
+              else if (m?.vault === "open") on.vaultOpen?.();
               else if (typeof m?.service === "string") {
                 typeof m.url === "string" ? known.add(m.service) : known.delete(m.service);
                 on.service?.(m.service, typeof m.url === "string" ? m.url : undefined);

@@ -1,6 +1,6 @@
 // Provider settings are separate from graph edits. A probe can discover models, never move a key.
 import { CONTROL, UNSEEN } from "../../src/core/bytes.ts";
-import { MODEL_AS, MODEL_URL, normalizeModelUrl } from "../../src/core/log.ts";
+import { MODEL_AS, MODEL_URL, normalizeModelUrl, parseUnixModelUrl } from "../../src/core/log.ts";
 import type { ModelAnswer } from "../../src/core/wire.ts";
 import { ICON } from "./icons.ts";
 import { html } from "./page.ts";
@@ -19,6 +19,7 @@ export function usesProvider(graph: AgentGraph, id: string): boolean {
 export function providerUrl(raw: string): string | undefined {
   const url = normalizeModelUrl(raw);
   if (url.length > 2000 || !MODEL_URL.test(url)) return;
+  if (url.startsWith("unix:///")) return parseUnixModelUrl(url) ? url : undefined;
   try {
     const parsed = new URL(url);
     if (parsed.hostname && !parsed.username && !parsed.password) return url;

@@ -263,18 +263,38 @@ contained() {
   mkdir -p "$M/run" "$M/net/daemon" "$M/abroad" "$M/box/.deno/npm/registry.npmjs.org/@noble"
   chmod 700 "$M/abroad"
   ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
+  ulimit -c 0
   if bare_metal || [ "$(uname -s)" != Linux ]; then
     # Explicit --dangerously-bare-metal (or non-Linux host without bwrap/nft): runs directly under Deno's own narrow
     # read/write/env flags, with no bubblewrap or network namespace wall.
-    exec $BEFORE env -i HOME="$M/box" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 "$@"
+    exec $BEFORE env -i HOME="$M/box" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 ${IO_DOOR_TOKEN:+IO_DOOR_TOKEN="$IO_DOOR_TOKEN"} "$@"
   fi
   # (of the runtime's cache it is shown that library's own folder, which holds it and the two it stands on, and
   # nothing else the person has ever fetched)
   # (the container ends with the supervisor, and the supervisor with its own process group, which is how `stop`
   # ends them, or with the service that started it)
   BWRAP=$(command -v bwrap || echo /usr/bin/bwrap)
+  if [ -n "${IO_DOOR_TOKEN:-}" ]; then
+    # Inherit only IO_DOOR_TOKEN via hardened io net's clean env (never on bwrap's argv / /proc/cmdline);
+    # every other variable from env -i is explicitly overwritten by --setenv below.
+    exec $BEFORE env -i HOME="$HOME" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 IO_DOOR_TOKEN="$IO_DOOR_TOKEN" \
+      "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-run --allow-ffi \
+      --allow-read="/usr,/bin,/sbin,$M/net/daemon,$APP/tools" --allow-write="$M/net/daemon" \
+      "$APP/src/main.ts" net --dir "$M" --name daemon -- \
+      "$BWRAP" --die-with-parent --unshare-user --disable-userns --uid "$(id -u)" --gid "$(id -g)" --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup \
+      --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/sbin /sbin \
+      --ro-bind "$M/net/daemon/resolv.conf" /etc/resolv.conf --ro-bind "$M/net/daemon/hosts" /etc/hosts --ro-bind-try /etc/ssl/certs /etc/ssl/certs \
+      --proc /proc --dev /dev --tmpfs /tmp \
+      --ro-bind "$DENO" "$DENO" --ro-bind "$APP/src" "$APP/src" --ro-bind "$APP/deno.json" "$APP/deno.json" \
+      --ro-bind "$APP/deno.lock" "$APP/deno.lock" --ro-bind "$APP/tools/io-scope" "$APP/tools/io-scope" \
+      --bind "$M/box" "$M/box" --bind "$M/agents" "$M/agents" --bind "$M/abroad" "$M/abroad" --ro-bind "$M/run" "$M/run" \
+      --ro-bind "$cache/npm/registry.npmjs.org/@noble" "$M/box/.deno/npm/registry.npmjs.org/@noble" \
+      --setenv HOME "$M/box" --setenv DENO_DIR "$M/box/.deno" --setenv DENO_NO_UPDATE_CHECK 1 --setenv PATH /usr/bin:/bin \
+      --chdir "$APP" \
+      "$APP/tools/io-scope" "$@"
+  fi
   exec $BEFORE env -i HOME="$HOME" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 \
-    "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-run \
+    "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-run --allow-ffi \
     --allow-read="/usr,/bin,/sbin,$M/net/daemon,$APP/tools" --allow-write="$M/net/daemon" \
     "$APP/src/main.ts" net --dir "$M" --name daemon -- \
     "$BWRAP" --die-with-parent --unshare-user --disable-userns --uid "$(id -u)" --gid "$(id -g)" --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup \
@@ -302,8 +322,8 @@ box() {
   # address that adds a bound secret to a request)
   bare_flag=
   if bare_metal; then bare_flag="--dangerously-bare-metal"; fi
-  contained "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-net \
-    --allow-read="$M/box,$M/run,$M/agents,$M/abroad" --allow-write="$M/box,$M/agents,$M/abroad,$M/run/door.sock,$M/run/reach" --allow-env=HOME,HTTP_PROXY,HTTPS_PROXY,ALL_PROXY,http_proxy,https_proxy,all_proxy \
+  contained "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-net --allow-ffi \
+    --allow-read="$M/box,$M/run,$M/agents,$M/abroad" --allow-write="$M/box,$M/agents,$M/abroad,$M/run/door.sock,$M/run/reach" --allow-env=HOME,HTTP_PROXY,HTTPS_PROXY,ALL_PROXY,http_proxy,https_proxy,all_proxy,IO_DOOR_TOKEN \
     src/main.ts box --dir "$M" --harness "$protocol" ${vprotocol:+--visit-harness "$vprotocol"} ${bare_flag:+"$bare_flag"}
 }
 start() {
@@ -315,6 +335,15 @@ start() {
     # (a box is made for one relay, and Io has none of its own: whoever makes the box names it)
     [ -n "$relay" ] || { echo "a new box is made for one relay: name it (demo/box.sh start D [harness] <relay>)"; exit 2; }
     run --allow-read="$D" --allow-write="$D" --allow-env=HOME src/main.ts init --dir "$M" --relay "$relay"
+  fi
+  # If door is running without box (e.g. daemon crashed), restart door too so both share a fresh per-boot door token.
+  if alive door && ! alive box && [ -z "${IO_DOOR_TOKEN:-}" ]; then
+    stop >/dev/null
+  fi
+  if ! alive door && [ -z "${IO_DOOR_TOKEN:-}" ]; then
+    # Ephemeral 256-bit per-boot door.sock authentication token (never written to disk, never placed on argv).
+    IO_DOOR_TOKEN=$(od -An -tx1 -N32 /dev/urandom 2>/dev/null | tr -d ' \n' || "$DENO" eval 'console.log(Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join(""))')
+    export IO_DOOR_TOKEN
   fi
   alive door || {
     # (what the door of the run before said is kept, one run back: it is where a box that would not start says why)

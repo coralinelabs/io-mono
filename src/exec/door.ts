@@ -4,7 +4,7 @@
 // computer's own key, which it was given at install; runs a script at most once (it records the start before
 // running), and only the exact script that was requested and signed; and signs what it did with the computer's own
 // key, so a device can tell the door's account from anything the daemon might write.
-import { Follower, Journal, syncDir } from "../box/journal.ts";
+import { Follower, Journal, JournalLocked, syncDir } from "../box/journal.ts";
 import { b64, hash2, unb64, utf8 } from "../core/bytes.ts";
 import { HASH, type Identity, type Public, sameKey, sign, verify } from "../core/keys.ts";
 import {
@@ -66,6 +66,8 @@ export interface DoorConfig {
   pinned?: Mark;
   owner?: number;
   permit?: RootPermit;
+  /** Optional 32-byte encryption key for following an encrypted (`io journal 6`) chat.log. */
+  chatKey?: Uint8Array;
   /** Called when the door can no longer go on (an entry of the logs was refused): its owner stops what runs and ends it. */
   broken?: (why: Error) => void;
 }
@@ -228,6 +230,7 @@ export class Door {
   #chat?: Chat;
   #boxLog: Follower;
   #chatLog: Follower;
+  #chatKey?: Uint8Array;
   #queue: Promise<unknown> = Promise.resolve();
   #broken?: Error;
   #closing = false;
@@ -242,7 +245,8 @@ export class Door {
     this.#journal = journal;
     // (what it reads is made durable before it counts: a power cut does not take back what the door acted on)
     this.#boxLog = new Follower(`${cfg.logs}/box.log`, { durable: true, owner: cfg.owner });
-    this.#chatLog = new Follower(`${cfg.logs}/chat.log`, { durable: true, owner: cfg.owner });
+    this.#chatLog = new Follower(`${cfg.logs}/chat.log`, { durable: true, owner: cfg.owner, key: cfg.chatKey });
+    if (cfg.chatKey) this.#chatKey = cfg.chatKey.slice();
     for (const r of journal.records) {
       const x = JSON.parse(r) as Record_;
       if (x.k === "start") this.#started.set(x.request, { at: x.at, head: x.head, grant: x.grant });
@@ -308,6 +312,13 @@ export class Door {
     const p = this.#queue.then(job);
     this.#queue = p.catch(() => {});
     return p;
+  }
+
+  /** Supplies or clears the 32-byte encryption key for following an encrypted (`io journal 6`) chat.log. */
+  setChatKey(key: Uint8Array | undefined): void {
+    this.#chatKey?.fill(0);
+    this.#chatKey = key ? key.slice() : undefined;
+    this.#chatLog.setKey(key);
   }
 
   /**
@@ -445,7 +456,22 @@ export class Door {
       });
     };
     await readBox();
-    const pin = this.#pin, said = await rows(this.#chatLog);
+    const pin = this.#pin;
+    let said: string[];
+    try {
+      said = await rows(this.#chatLog);
+    } catch (e) {
+      if (e instanceof JournalLocked) {
+        // Encrypted chat.log awaits vault unlock; box.log (roster) is already verified so devices can connect & unlock.
+        if (this.#vaultReviewDue && this.onDeviceRemoval) {
+          await this.onDeviceRemoval(roster);
+          this.#vaultReviewDue = false;
+        }
+        if (this.#untold) this.tellHelper();
+        return;
+      }
+      throw e;
+    }
     await this.#judged(async () => {
       if (said.length && roster.seq < 0) throw new Error("the conversation has entries, and the box's own log has none");
       const kept: string[] = [];
@@ -1010,12 +1036,28 @@ export class Door {
       return { refused: STOPPED, over: true };
     }
     let child: Deno.ChildProcess;
+    const passChatKey = !!this.#chatKey;
     try {
-      child = new Deno.Command(helper[0], { args: [...helper.slice(1), "--request", hash, "--permit", b64(utf8.encode(JSON.stringify(permit)))], stdin: "piped", stdout: "piped", stderr: "null" }).spawn();
+      child = new Deno.Command(helper[0], {
+        args: [
+          ...helper.slice(1),
+          "--request",
+          hash,
+          "--permit",
+          b64(utf8.encode(JSON.stringify(permit))),
+          ...(passChatKey ? ["--chat-key-stdin"] : []),
+        ],
+        stdin: "piped",
+        stdout: "piped",
+        stderr: "null",
+      }).spawn();
     } catch (e) {
       throw new Error(`the sudo helper could not be started: ${(e as Error).message}`); // (trouble, not a refusal: asked again)
     }
     const input = child.stdin.getWriter();
+    if (passChatKey && this.#chatKey) {
+      await input.write(utf8.encode(`${b64(this.#chatKey)}\n`)).catch(() => {});
+    }
     const hangUp = () => void input.close().catch(() => {});
     this.#running.set(hash, hangUp);
     // Its answers are lines of JSON, the last one around at most 64 KiB of output: read up to a size that always
@@ -1124,6 +1166,9 @@ export class Door {
   }
 
   close(): void {
+    this.#chatKey?.fill(0);
+    this.#chatKey = undefined;
+    this.#chatLog.close();
     this.#journal.close();
   }
 }

@@ -12,7 +12,9 @@
 //   inside.ts   files, terminal and screen in the sandbox, over sandbox.ts (the one client for everything in there)
 //   browse.ts   the person's own browser, where one of their devices lends it to the agent
 // What a device asks for beyond reading arrives here (`Asks`), where those parts meet.
+import { unb64 } from "../core/bytes.ts";
 import type { Pipe } from "../core/channel.ts";
+import { zeroBytes } from "../core/harden.ts";
 import type { Identity } from "../core/keys.ts";
 import { APPROVAL_MINUTES, type Author, type Body, type Entry, isRunning, RULES, STATEMENTS, verifyRunning } from "../core/log.ts";
 import { type KeptSecret, modelWords } from "../core/seal.ts";
@@ -50,6 +52,7 @@ export class BoxServer {
   #forgetSession?: () => void; // (the session its own agent had is not to be given back: a model of another name answers now)
   #settle: number; // (how long a change of the model waits for the harness's agents to be done)
   #recalled: Promise<void> = Promise.resolve(); // settles when what `start` reads back from the chat is in
+  #chatKeySync?: Promise<void>;
   #attesting = false;
   #attestAgain = false;
 
@@ -157,10 +160,12 @@ export class BoxServer {
         this.#runs.vaultKey(device).catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
         }),
-      unlock: (device, m) =>
-        this.#runs.unlock(device, { envelope: m.envelope }).catch((e) => {
+      unlock: async (device, m) => {
+        await this.#runs.unlock(device, { envelope: m.envelope }).catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
-        }),
+        });
+        await this.#syncChatKey().catch(() => {});
+      },
       // The box's model, as the person sets it in the settings (§18): asked of the door as that device asks it (a key
       // typed there comes sealed for the door, and is handed over as it came), and said in the chat under its name
       model: (device, m) =>
@@ -229,7 +234,7 @@ export class BoxServer {
       screen: (port, m) => this.inside.screen(port, m),
       browser: (device, port, m) => this.#browse.heard(device, port, m),
     });
-    this.#runs = new Runs(logs, door, (name, url) => this.inside.at(name, url));
+    this.#runs = new Runs(logs, door, (name, url) => this.inside.at(name, url), () => void this.#syncChatKey().catch(() => {}));
     // (who lends a browser goes to every device; a device's name is the list's)
     this.#browse = new Browse({ tell: (list) => this.#gate.browsers(list), name: (d) => logs.roster.devices.get(d)?.name ?? "a browser", most: () => this.#agents.callTime() });
     // the agents' list goes to the devices; and where the person's own agent's task has ended (none of it is at work
@@ -291,9 +296,10 @@ export class BoxServer {
     // put to the door before its stop is in the records)
     this.#recalled = (async () => {
       await this.#gate.load(this.#consoleKey);
-      await this.#unfinished();
+      await this.#syncChatKey().catch(() => {});
+      if (!this.logs.chatLocked) await this.#unfinished();
       this.#runs.start();
-      await this.#agents.recall();
+      if (!this.logs.chatLocked) await this.#agents.recall();
       const loadStudio = async () => {
         for (let delay = 250; !this.#studioCache; delay = Math.min(delay * 2, 10_000)) {
           const r = await this.#runs.studio({ op: "get" }).catch(() => undefined);
@@ -310,6 +316,28 @@ export class BoxServer {
     })();
     this.#visits.ready();
     return this.#recalled;
+  }
+
+  /** Fetches the vault-held chat journal key from the Door when open, unlocking or upgrading chat.log on disk. */
+  #syncChatKey(): Promise<void> {
+    return this.#chatKeySync ??= (async () => {
+      if (!this.logs.chatLocked && this.logs.chatEncrypted) return;
+      const encoded = await this.#runs.journalKey().catch(() => null);
+      if (!encoded) return;
+      const key = unb64(encoded, 32);
+      try {
+        const wasLocked = this.logs.chatLocked;
+        await this.logs.unlockChat(key, { migrateV5: true });
+        if (wasLocked && !this.logs.chatLocked) {
+          await this.#unfinished();
+          await this.#agents.recall();
+          this.#runs.resync();
+          this.#gate.chatUnlocked();
+        }
+      } finally {
+        zeroBytes(key);
+      }
+    })().finally(() => this.#chatKeySync = undefined);
   }
 
   /**

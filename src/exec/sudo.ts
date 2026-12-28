@@ -166,6 +166,19 @@ if (import.meta.main) {
       ? JSON.parse(unutf8.decode(unb64(permitText))) as RootPermit
       : undefined;
     const pin = JSON.parse(await Deno.readTextFile(new URL("../../pin.json", import.meta.url))) as HelperPin;
+    let chatKey: Uint8Array | undefined;
+    if (!review && Deno.args.includes("--chat-key-stdin")) {
+      const line: number[] = [];
+      const b = new Uint8Array(1);
+      while (line.length < 128) {
+        const n = await Deno.stdin.read(b);
+        if (n === null || b[0] === 10) break;
+        line.push(b[0]);
+      }
+      const encoded = unutf8.decode(Uint8Array.from(line)).trim();
+      if (!ID.test(encoded)) refuse("invalid chat encryption key");
+      chatKey = unb64(encoded, 32);
+    }
     const door = await Door.open({
       logs: pin.logs,
       own: sudoState(pin.box),
@@ -177,7 +190,9 @@ if (import.meta.main) {
       owner: pin.uid,
       home: pin.home,
       permit,
+      chatKey,
     });
+    chatKey?.fill(0);
     // told to stop (a signal sudo passes on, a shutdown): what it runs ends with it, and its record says so
     for (const sig of ["SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT"] as const) Deno.addSignalListener(sig, () => void door.shutdown().then(() => Deno.exit(1)));
     if (review) {

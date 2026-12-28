@@ -1,6 +1,6 @@
 // The Door's symmetric vault. V and the DEK only live in memory while the vault is unlocked.
 import { b64, hash2, random, unb64, unutf8, utf8 } from "../core/bytes.ts";
-import { fpOf, type Identity, type Public, verify } from "../core/keys.ts";
+import { fpOf, ID, type Identity, type Public, verify } from "../core/keys.ts";
 import { type DoorRecipientPrivate, encodeDoorOffer, makeDoorRecipient, type VaultState } from "../core/seal.ts";
 import { forgetText, type Grant, openGrant, UNREGISTERED_WRAP, type UnlockRequest } from "../core/vault.ts";
 import { SIZE } from "../core/suite.ts";
@@ -22,7 +22,7 @@ type Metadata = { choice?: Choice; model?: true; rotate?: true; studio?: StoredS
 type Kept = VaultRecord & Metadata;
 type MetadataRow = { record: string; fields: Metadata };
 const recordId = async (record: VaultRecord): Promise<string> => b64(await hash2(utf8.encode(JSON.stringify(record))));
-type Held = Holding & { model?: { key: string; url?: string }; providerKeys?: Record<string, KeptProviderKey> };
+type Held = Holding & { model?: { key: string; url?: string }; providerKeys?: Record<string, KeptProviderKey>; journalKey?: string };
 type Offer = {
   request: UnlockRequest;
   recipient: DoorRecipientPrivate;
@@ -474,6 +474,7 @@ export class Vault implements SecretStore {
         ...all,
         ...(this.#held!.model !== undefined && !gone ? { model: this.#held!.model } : {}),
         ...(providerKeys !== undefined ? { providerKeys } : {}),
+        ...(this.#held!.journalKey !== undefined ? { journalKey: this.#held!.journalKey } : {}),
       };
       this.#kept = await this.#sealed(this.#key!, nextMeta, held);
       this.#held = held;
@@ -555,6 +556,7 @@ export class Vault implements SecretStore {
                 ...holding(value),
                 model: value.model,
                 ...(value.providerKeys && typeof value.providerKeys === "object" ? { providerKeys: value.providerKeys } : {}),
+                ...(typeof value.journalKey === "string" && ID.test(value.journalKey) ? { journalKey: value.journalKey } : {}),
               };
             } finally {
               plain.fill(0);
@@ -608,7 +610,12 @@ export class Vault implements SecretStore {
       if (!this.#key || !this.#held || this.#kept.rotate) return;
       let held = this.#held;
       if (this.choice && !takesKey(this.choice) && held.model) {
-        held = { kept: held.kept, taken: held.taken, ...(held.providerKeys ? { providerKeys: held.providerKeys } : {}) };
+        held = {
+          kept: held.kept,
+          taken: held.taken,
+          ...(held.providerKeys ? { providerKeys: held.providerKeys } : {}),
+          ...(held.journalKey ? { journalKey: held.journalKey } : {}),
+        };
       }
       if (!this.choice && this.#given && held.model?.key !== this.#given) {
         held = { ...held, model: { key: this.#given } };
@@ -688,6 +695,61 @@ export class Vault implements SecretStore {
       for (const v of this.#devices.values()) v.fill(0);
       this.#devices.clear();
       for (const device of this.#offers.keys()) this.#dropOffer(device);
+    });
+  }
+
+  /** Whether at least one paired device holds a vault wrap (secrets & journal keys can survive a restart). */
+  get openable(): boolean {
+    return this.#openable();
+  }
+
+  /** Returns a copy of the 32-byte encrypted-journal key while the vault is unlocked; undefined while locked or unset. */
+  journalKey(): Uint8Array | undefined {
+    const raw = this.#held?.journalKey;
+    if (!this.#key || !raw || !ID.test(raw)) return undefined;
+    return unb64(raw, SIZE.secret);
+  }
+
+  /**
+   * Returns the 32-byte encrypted-journal key, creating and sealing one inside the vault on first use.
+   * Rejects with `Locked` while the vault is locked and requires at least one registered device wrap so
+   * the key cannot be lost on restart before a device pairs.
+   */
+  ensureJournalKey(): Promise<Uint8Array> {
+    return this.#locked(async () => {
+      if (!this.#key || !this.#held) throw new Locked();
+      if (this.#held.journalKey && ID.test(this.#held.journalKey)) {
+        return unb64(this.#held.journalKey, SIZE.secret);
+      }
+      await this.#rotateIfNeeded();
+      if (!this.#openable()) throw new Error("register a device vault secret before enabling encrypted journals");
+      const raw = random(SIZE.secret);
+      try {
+        const held: Held = { ...this.#held, journalKey: b64(raw) };
+        this.#kept = await this.#sealed(this.#key, this.#kept, held);
+        this.#held = held;
+        return raw.slice();
+      } finally {
+        raw.fill(0);
+      }
+    });
+  }
+
+  /**
+   * Zeroes the vault DEK, device secrets, pending offers, and decrypted holdings from RAM, returning
+   * the vault to the locked state (zero-on-lock hygiene). Requires a paired device to unlock again.
+   */
+  lock(): Promise<void> {
+    return this.#locked(() => {
+      this.#key?.fill(0);
+      this.#key = undefined;
+      for (const v of this.#devices.values()) v.fill(0);
+      this.#devices.clear();
+      for (const device of this.#offers.keys()) this.#dropOffer(device);
+      this.#held = undefined;
+      this.#opened = undefined;
+      this.#since = Math.max(0, clock.now());
+      return Promise.resolve();
     });
   }
 

@@ -27,6 +27,7 @@ export class Runs {
   #logs: Records;
   #door: DoorLink;
   #service: (name: string, url: string | undefined) => void;
+  #vaultOpen: () => void;
   #unsettled = new Set<string>(); // requests that are not over: no result, no last word of the door's, no refusal by the person
   #stops = new Set<string>(); // requests the person stopped, until their result is in
   #storing = new Set<string>(); // what the door signed that is on its way into the chat (by signature)
@@ -37,10 +38,16 @@ export class Runs {
   #end: (() => void)[] = [];
 
   /** `service`: told where a sandbox program listens now, as the door says it (nothing: not at the moment). */
-  constructor(logs: Records, door: DoorLink, service: (name: string, url: string | undefined) => void = () => {}) {
+  constructor(
+    logs: Records,
+    door: DoorLink,
+    service: (name: string, url: string | undefined) => void = () => {},
+    vaultOpen: () => void = () => {},
+  ) {
     this.#logs = logs;
     this.#door = door;
     this.#service = service;
+    this.#vaultOpen = vaultOpen;
   }
 
   /**
@@ -64,10 +71,20 @@ export class Runs {
     this.#end.push(this.#door.follow({
       signed: (s) => (back(), void this.#record(s)),
       service: (name, url) => (url && back(), this.#service(name, url)),
+      vaultOpen: () => (back(), this.#vaultOpen()),
       away: () => this.#away = true,
     }));
     const timer = setInterval(() => this.pass(), AGAIN_MS);
     this.#end.push(() => clearInterval(timer));
+    this.pass();
+  }
+
+  /** Re-indexes unsettled chat requests after an encrypted chat.log unlocks and triggers a reconciliation pass. */
+  resync(): void {
+    const { roster, chat } = this.#logs;
+    for (const r of chat.requests.values()) {
+      if (!r.result && !r.over && roster.decisions.get(r.hash)?.run !== false) this.#unsettled.add(r.hash);
+    }
     this.pass();
   }
 
@@ -211,6 +228,9 @@ export class Runs {
   }
   unlock(device: string, grant: Grant): Promise<void> {
     return this.#door.unlock(device, grant);
+  }
+  journalKey(): Promise<string | null> {
+    return this.#door.journalKey ? this.#door.journalKey() : Promise.resolve(null);
   }
   /** A task for an agent beside the person's own: the door's to run, in the workspace, as that agent (SPEC §13). */
   agent(task: Task, line: TaskLine, gone?: AbortSignal): Promise<{ exit: number; said?: string; timeout?: true }> {

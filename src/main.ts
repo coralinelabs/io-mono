@@ -81,8 +81,9 @@ import { enrollmentLabel } from "./core/owner_enrollment.ts";
 import { browserInputOptional, confirmBrowser, extractBrowserRequests, formatInspect, isInteractiveTty } from "./connect_cli.ts";
 import { id as idFromFingerprint, random, SIZE } from "./core/suite.ts";
 import { asKept, readState, replaceFile, turn } from "./exec/state.ts";
-import { Chat, FIRST_RULES, parseEntry, Roster, RulesError } from "./core/log.ts";
-import { Follower, openOwned, readJournal } from "./box/journal.ts";
+import { Chat, FIRST_RULES, parseEntry, parseUnixModelUrl, Roster, RulesError } from "./core/log.ts";
+import { hardenProcess, takeEnvSecret, zeroBytes } from "./core/harden.ts";
+import { Follower, JournalLocked, openOwned, readJournal } from "./box/journal.ts";
 import { BoxServer } from "./box/box.ts";
 import { Pairing } from "./box/pairing.ts";
 import { AcpHarness } from "./box/acp.ts";
@@ -227,33 +228,6 @@ async function dropSetting(file: string, name: string): Promise<void> {
   await Deno.rename(fresh, file);
 }
 
-/**
- * The door makes itself non-dumpable (prctl PR_SET_DUMPABLE, 0): no core of it is written, and the person's other
- * programs cannot read its memory (root can). Through the runtime's call into the C library; where there is none to
- * call, that is said, and the door goes on.
- */
-function nonDumpable(): void {
-  try {
-    if (Deno.build.os === "darwin") {
-      const libc = Deno.dlopen("libSystem.B.dylib", { ptrace: { parameters: ["i32", "i32", "usize", "i32"], result: "i32" } });
-      try {
-        if (libc.symbols.ptrace(31, 0, 0n, 0) !== 0) throw new Error("ptrace(PT_DENY_ATTACH) said no");
-      } finally {
-        libc.close();
-      }
-      return;
-    }
-    const libc = Deno.dlopen("libc.so.6", { prctl: { parameters: ["i32", "u64", "u64", "u64", "u64"], result: "i32" } });
-    try {
-      if (libc.symbols.prctl(4, 0n, 0n, 0n, 0n) !== 0) throw new Error("prctl said no");
-    } finally {
-      libc.close();
-    }
-  } catch (e) {
-    console.error(`door: it could not make itself non-dumpable (${visible((e as Error).message)}): the person's other programs may read its memory`);
-  }
-}
-
 /** Explicit opt-in only: never enabled implicitly when KVM or Landlock is absent. */
 async function isBareMetal(boxDir?: string): Promise<boolean> {
   if (args["dangerously-bare-metal"] === "yes" || Deno.env.get("IO_BARE_METAL") === "1") return true;
@@ -371,7 +345,7 @@ async function door() {
   hourly(Deno.env.get("IO_MODEL_HOURLY"));
   // (and so is a model's address that is none, or more than one: a person typed it, and is told what one looks like)
   const named = Deno.env.get("IO_MODEL_URL");
-  if (named && !MODEL_URL.test(named)) {
+  if (named && (!MODEL_URL.test(named) || (named.startsWith("unix:///") && !parseUnixModelUrl(named)))) {
     throw new Error(
       `IO_MODEL_URL is "${visible(named.slice(0, 200))}": a model's address is http:// or https://, a host, a port if it has one, and a path, ` +
         "as in https://api.example/v1 or http://127.0.0.1:8000/v1, and nothing more (no user or password, no ? and no #)",
@@ -379,7 +353,11 @@ async function door() {
   }
   // (once what it was given is known to be sound: no core of it is written from here on, and the person's other
   // programs read nothing of its memory, SPEC §6.9)
-  nonDumpable();
+  const hardened = hardenProcess();
+  if (!hardened.ok) {
+    console.error(`door: it could not make itself non-dumpable (${visible(hardened.reason ?? hardened.mechanism)}): the person's other programs may read its memory`);
+  }
+  const doorAuthToken = takeEnvSecret("IO_DOOR_TOKEN");
   // The recipes, each read once (src/door/recipe.ts) and kept as exactly those bytes in a file of the door's own for
   // this start: the sandbox is shown that file read-only and runs it by its path there, at its first start and at
   // every restart. (A recipe that is none is said here, before anything is started.)
@@ -428,7 +406,10 @@ async function door() {
     const let_go = (async () => {
       for (const n of up) await Promise.resolve(n.stop()).catch(() => {});
     })();
-    void Promise.allSettled([d.shutdown(), let_go]).finally(() => Deno.exit(code));
+    void Promise.allSettled([d.shutdown(), let_go]).finally(() => {
+      d.close();
+      Deno.exit(code);
+    });
     setTimeout(() => Deno.exit(code), 30_000); // (a record that will not be written, or a machine that will not stop, does not keep it)
   };
   const d: Door = await Door.open({
@@ -482,12 +463,27 @@ async function door() {
   let setModel: ((q: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
   let handleStudio: ((device: string, q: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
   const keeper = await Keeper.open({ key, boxId: pin.box, store: vault, reading: () => d.reading(), authority: d.authority, model: () => modelSaid() });
+  up.push({ stop: () => keeper.lock() });
+  const syncDoorChatKey = async () => {
+    const k = await keeper.journalKey().catch(() => undefined);
+    if (!k) return;
+    try {
+      d.setChatKey(k);
+      await d.review().catch((e) => console.error(`door: ${visible(e.message)}`));
+    } finally {
+      zeroBytes(k);
+    }
+  };
+  await syncDoorChatKey();
   // (its copies are brought up to date with the device list and the recovery code: now, and every half minute)
   const review = () => void keeper.review().catch((e) => console.error(`door: the vault: ${visible(e.message)}`));
   review();
   setInterval(review, 30_000);
   console.log(keeper.locked ? "door: the vault is locked: one of the person's devices opens it when it connects" : "door: the vault is open");
-  keeper.opened(() => console.log("door: the vault is open"));
+  keeper.opened(() => {
+    console.log("door: the vault is open");
+    void syncDoorChatKey();
+  });
   let inSandbox: ((argv: string[], env: Record<string, string>) => Started) | undefined;
   let asAgent: Tasks | undefined, stopAgent: (() => Promise<number>) | undefined;
   const services: DoorServices = {};
@@ -565,18 +561,38 @@ async function door() {
     const trial = lent ? new TrialAsker(lent, key, `${dir()}/door/trial.json`) : undefined;
     const gatewayScript = new URL("./net/gateway.ts", import.meta.url).pathname;
     const gwPrivate = `${dir()}/gateway`;
+    // Local Unix-domain-socket model endpoints (e.g. unix:///run/ganymede-pipeline/ganymede.sock):
+    // bind-mounted and permitted explicitly, never allowing access to Io's own door or box folders.
+    const unixSockets = new Set<string>();
+    const addUnixUrl = (u: string | undefined) => {
+      const parsed = u ? parseUnixModelUrl(u) : undefined;
+      if (!parsed) return;
+      if ((parsed.socket + "/").startsWith(own + "/") || (own + "/").startsWith(parsed.socket + "/")) return;
+      unixSockets.add(parsed.socket);
+    };
+    addUnixUrl(Deno.env.get("IO_MODEL_URL"));
+    if (vault.choice && "url" in vault.choice) addUnixUrl(vault.choice.url);
+    for (const p of vault.studio?.providers ?? []) addUnixUrl(p.url);
+    for (const extra of (Deno.env.get("IO_MODEL_UNIX_ALLOW") ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
+      const parsed = parseUnixModelUrl(extra.startsWith("unix://") ? extra : `unix://${extra}`);
+      if (parsed && !(parsed.socket + "/").startsWith(own + "/") && !(own + "/").startsWith(parsed.socket + "/")) {
+        unixSockets.add(parsed.socket);
+      }
+    }
+    const unixAllow = [...unixSockets];
     let way: GatewayRunner;
     if (bare) {
       await Deno.mkdir(gwPrivate, { recursive: true, mode: 0o700 });
       const realRun = await Deno.realPath(run);
       const realPriv = await Deno.realPath(gwPrivate);
+      const unixSuffix = unixAllow.length ? `,${unixAllow.join(",")}` : "";
       way = {
         spawn: (_argv, opts) =>
           new Deno.Command(Deno.execPath(), {
             args: [
-              "run", "--quiet", "--allow-net",
-              `--allow-read=${realRun},${realPriv},/etc/resolv.conf,${gatewayScript}`,
-              `--allow-write=${realRun},${realPriv}`,
+              "run", "--quiet", "--allow-net", "--allow-ffi",
+              `--allow-read=${realRun},${realPriv},/etc/resolv.conf,${gatewayScript}${unixSuffix}`,
+              `--allow-write=${realRun},${realPriv}${unixSuffix}`,
               "--allow-env=IO_MODEL_HOURLY", "--allow-sys=networkInterfaces",
               gatewayScript, "--loopback-model", "--dir", realRun, "--private", realPriv, ...networks,
             ],
@@ -588,10 +604,15 @@ async function door() {
           }).spawn(),
       };
     } else {
+      const mountedUnix: { host: string; inside: string; write: true }[] = [];
+      for (const s of unixAllow) {
+        if (await exists(s)) mountedUnix.push({ host: s, inside: s, write: true });
+      }
       way = await apart(new Bwrap(gwPrivate, [
         { host: Deno.execPath(), inside: "/opt/io/deno" },
         { host: gatewayScript, inside: "/opt/io/gateway.ts" },
         { host: await Deno.realPath(run), inside: "/run/net", write: true },
+        ...mountedUnix,
       ], scope, HOST_NETWORK, { "/root": "home" }));
     }
     // (what the gateway answers of an address the door asks about, by the question's id)
@@ -628,7 +649,7 @@ async function door() {
     };
     // A gateway begins with no destination. One replayable line gives it the current address, pin and key together.
     const passed = (names: string[]) => Object.fromEntries(names.flatMap((k) => Deno.env.get(k) ? [[k, Deno.env.get(k)!]] : []));
-    const out = gateway(way, networks, passed(["IO_MODEL_HOURLY"]), heard);
+    const out = gateway(way, networks, passed(["IO_MODEL_HOURLY"]), heard, unixAllow);
     up.push({ stop: () => out.stop() });
     trial?.through((line) => out.once(line));
     await out.up;
@@ -917,14 +938,22 @@ async function door() {
   // (said once it does listen: whoever waits for this line can then reach it)
   // (its socket is in a folder that holds nothing else: the daemon's container is shown that folder, and nothing of the door's own)
   await Deno.mkdir(`${dir()}/run`, { recursive: true, mode: 0o700 });
-  await serveDoor(d, `${dir()}/run/door.sock`, services, () => console.log(`door: listening on ${dir()}/run/door.sock`), undefined, {
-    keeper,
-    spawn: inSandbox,
-    agent: asAgent,
-    end: stopAgent,
-    model: (q) => setModel ? setModel(q) : Promise.resolve({ refused: "this box has no gateway to ask a model with" }),
-    studio: (device, q) => handleStudio ? handleStudio(device, q) : Promise.resolve({ error: "this box has no gateway for Agent Graph Studio", code: "unsupported" }),
-  });
+  await serveDoor(
+    d,
+    `${dir()}/run/door.sock`,
+    services,
+    () => console.log(`door: listening on ${dir()}/run/door.sock`),
+    undefined,
+    {
+      keeper,
+      spawn: inSandbox,
+      agent: asAgent,
+      end: stopAgent,
+      model: (q) => setModel ? setModel(q) : Promise.resolve({ refused: "this box has no gateway to ask a model with" }),
+      studio: (device, q) => handleStudio ? handleStudio(device, q) : Promise.resolve({ error: "this box has no gateway for Agent Graph Studio", code: "unsupported" }),
+    },
+    doorAuthToken ? { authToken: doorAuthToken } : undefined,
+  );
 }
 
 /**
@@ -1117,7 +1146,13 @@ type GatewayRunner = { spawn(argv: string[], opts?: { env?: Record<string, strin
  * will not start keeps the sandboxes and the daemon from everything, not the door from its work. `say`: a line for
  * it (the places of the daemon's network), said again to every gateway that is started after.
  */
-function gateway(sb: GatewayRunner, networks: string[], env: Record<string, string>, heard?: (line: string) => boolean): { up: Promise<void>; say(line: string): void; once(line: string): void; snapshot(kind: GatewaySnapshot, body: unknown): Promise<void>; stop(): void } {
+function gateway(
+  sb: GatewayRunner,
+  networks: string[],
+  env: Record<string, string>,
+  heard?: (line: string) => boolean,
+  unixAllow: string[] = [],
+): { up: Promise<void>; say(line: string): void; once(line: string): void; snapshot(kind: GatewaySnapshot, body: unknown): Promise<void>; stop(): void } {
   let first: (() => void) | undefined, pause = 2000, input: WritableStreamDefaultWriter<Uint8Array> | undefined, stopped = false;
   // A model choice and a list of bound secrets each wait for their own acknowledgement, or the end of the gateway
   // that could still use the old value. A replacement receives the latest of each.
@@ -1154,9 +1189,12 @@ function gateway(sb: GatewayRunner, networks: string[], env: Record<string, stri
   const start = () => {
     const t0 = Date.now();
     let child: Deno.ChildProcess;
+    const unixSuffix = unixAllow.length ? `,${unixAllow.join(",")}` : "";
     try {
       child = sb.spawn([
-        "/opt/io/deno", "run", "--quiet", "--allow-net", "--allow-read=/run/net,/root,/etc/resolv.conf", "--allow-write=/run/net,/root",
+        "/opt/io/deno", "run", "--quiet", "--allow-net", "--allow-ffi",
+        `--allow-read=/run/net,/root,/etc/resolv.conf${unixSuffix}`,
+        `--allow-write=/run/net,/root${unixSuffix}`,
         "--allow-env=IO_MODEL_HOURLY", "--allow-sys=networkInterfaces", "/opt/io/gateway.ts", "--dir", "/run/net", "--private", "/root", ...networks,
       ], { env, stdin: "piped" });
     } catch (e) {
@@ -1295,13 +1333,15 @@ const STARTUP_MS = 15 * 60_000;
 
 async function box() {
   survive("io-box");
+  hardenProcess();
+  const doorAuthToken = takeEnvSecret("IO_DOOR_TOKEN");
   const cfg = await readJson<BoxConfig>(`${dir()}/box/config.json`);
   const me = await importSecret(await readJson<Secret>(`${dir()}/box/box.key`));
   // (the whole key: what signs, what is dialed, and the mark that joins them)
   if (!await checkBox(cfg.pub) || await idOf(cfg.pub.root) !== cfg.box || !sameKey(cfg.pub.key, me.pub)) {
     throw new Error("box/config.json and box/box.key do not belong together");
   }
-  const logs = await Logs.open(`${dir()}/box`, cfg.box);
+  const logs = await Logs.open(`${dir()}/box`, cfg.box, undefined, { allowLockedChat: true });
   // other boxes are reached through the relay their owner named (for visits)
   const reach = async (boxId: string, relay: string) => socketPipe(await openSocket(`${wsUrl(relay)}/c/${boxId}`), { keepalive: true });
   // The daemon knows a harness by the protocol it speaks and by nothing else: which one, its recipe says, and the
@@ -1311,7 +1351,7 @@ async function box() {
   // (bare metal, SPEC §12, as whoever starts the daemon says it, as it says it to the door: that workspace has no
   // desktop, and no address that adds a bound secret to a request)
   const bare = args["dangerously-bare-metal"] === "yes";
-  const server = new BoxServer(me, logs, doorClient(`${dir()}/run/door.sock`), {
+  const server = new BoxServer(me, logs, doorClient(`${dir()}/run/door.sock`, doorAuthToken ? { authToken: doorAuthToken } : undefined), {
     reach,
     consoleKey: cfg.consoleKey,
     visits: !!visits,
@@ -1471,6 +1511,7 @@ async function stayAttached(server: BoxServer, service: string, make: (url: stri
 
 async function relay() {
   survive("io-relay");
+  hardenProcess();
   // --names <folder>: also the names service, one file per name. --package <folder>: also Io's installer and package
   // (install.sh and io.tgz, as deploy/relay-cf/build-package.sh makes them), for setting a computer up from this relay:
   // the latest, and each by its SHA-256 as well (SPEC §8).
@@ -1638,7 +1679,15 @@ async function connectFromChat(
     throw new Error("Copy the command from the new browser and run it here.");
   }
   const chat = await Chat.create(me.id);
-  const rows = await new Follower(path).more();
+  let rows: string[];
+  try {
+    rows = await new Follower(path).more();
+  } catch (e) {
+    if (e instanceof JournalLocked) {
+      throw new Error("This workspace's conversation log is encrypted on disk. Copy the command from the new browser and run or pipe it directly to io connect.");
+    }
+    throw e;
+  }
   const userTexts: string[] = [];
   for (const raw of rows) {
     const e = await parseEntry(raw);
@@ -2889,6 +2938,7 @@ async function wall() {
  * computer to notice. When the program itself ends, this ends, as it did.
  */
 async function net() {
+  hardenProcess();
   const name = args.name ?? "";
   if (!/^[a-z]{1,16}$/.test(name) || !program.length) throw new Error("io net [--dir D] --name NAME -- program [args…]");
   const tool = (n: string) => new URL(`../tools/${n}`, import.meta.url).pathname;
