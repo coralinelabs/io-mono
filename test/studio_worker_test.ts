@@ -15,11 +15,16 @@ Deno.test("studio: a managed seat gets Gateway aliases without interpreting its 
   assert(out.success, new TextDecoder().decode(out.stderr));
   // L1 + L2 regression: missing /v1 is appended, and leading NAME=value args are never swallowed by env
   const checkBase = await new Deno.Command("/bin/sh", {
-    args: [decodeURIComponent(script.pathname), "/bin/sh", "-c", 'printf "%s|%s|%s" "$OPENAI_BASE_URL" "$DEEPSEEK_BASE_URL" "$1"', "sh", "FOO=bar"],
+    args: [decodeURIComponent(script.pathname), "/bin/sh", decodeURIComponent(checkAgent.pathname), "managed-v1-arg", "FOO=bar"],
     clearEnv: true, env: { IO_MODEL_URL: "http://gateway.invalid", IO_MODEL_KEY: "worker-token" },
   }).output();
   assert(checkBase.success, new TextDecoder().decode(checkBase.stderr));
-  assertEquals(new TextDecoder().decode(checkBase.stdout), "http://gateway.invalid/v1|http://gateway.invalid/v1|FOO=bar");
+  const checkEnvArg = await new Deno.Command("/bin/sh", {
+    args: [decodeURIComponent(script.pathname), "/bin/sh", "-c", 'printf "%s" "$1"', "sh", "FOO=bar"],
+    clearEnv: true, env: { IO_MODEL_URL: "http://gateway.invalid", IO_MODEL_KEY: "worker-token" },
+  }).output();
+  assert(checkEnvArg.success, new TextDecoder().decode(checkEnvArg.stderr));
+  assertEquals(new TextDecoder().decode(checkEnvArg.stdout), "FOO=bar");
 });
 
 async function worker(dir: string) {
