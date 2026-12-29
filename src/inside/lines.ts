@@ -9,7 +9,7 @@
  * stream is let go of.
  */
 export async function* lines(from: ReadableStream<Uint8Array>, max: number, o: { last?: boolean; signal?: AbortSignal } = {}): AsyncGenerator<string> {
-  const reader = from.getReader(), dec = new TextDecoder();
+  const reader = from.getReader(), dec = new TextDecoder("utf-8", { ignoreBOM: true });
   const onAbort = () => void reader.cancel(o.signal?.reason).catch(() => {});
   if (o.signal?.aborted) {
     await reader.cancel(o.signal.reason).catch(() => {});
@@ -24,11 +24,15 @@ export async function* lines(from: ReadableStream<Uint8Array>, max: number, o: {
     for (const p of parts) (out.set(p, at), at += p.length);
     return out;
   };
-  let parts: Uint8Array[] = [], size = 0, passing = false; // passing: in the middle of a line that was too long
+  let parts: Uint8Array[] = [], size = 0, passing = false, eof = false; // passing: in the middle of a line that was too long
   try {
     for (;;) {
       const { value, done } = await reader.read();
-      if (done || o.signal?.aborted) break;
+      if (done) {
+        eof = true;
+        break;
+      }
+      if (o.signal?.aborted) break;
       let start = 0;
       for (;;) {
         const nl = value.indexOf(10, start);
@@ -52,6 +56,7 @@ export async function* lines(from: ReadableStream<Uint8Array>, max: number, o: {
     if (o.last && !passing && size > 0 && !o.signal?.aborted) yield dec.decode(join(parts, size));
   } finally {
     o.signal?.removeEventListener("abort", onAbort);
+    if (!eof) await reader.cancel(o.signal?.reason).catch(() => {});
     reader.releaseLock();
   }
 }

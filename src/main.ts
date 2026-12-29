@@ -636,7 +636,16 @@ async function door() {
     if (pin.relay === undefined) {
       console.error('door: this box was made before its daemon had a network of its own, and the door\'s pin names no relay: the daemon reaches nothing. Put it there ("relay": "https://…" in door/pin.json), or make the box anew.');
     } else if (pin.relay && !relay) console.error("door: the relay in the door's pin is not an address the gateway takes: the daemon reaches nothing");
-    const places = () => [...new Set([relay, ...d.visited().map((r) => placeOf(r))].flatMap((p) => p ? [p.at] : []))];
+    const places = () => {
+      const out: string[] = [];
+      const seen = new Set<string>();
+      if (relay) (seen.add(relay.at), out.push(`pinned:${relay.at}`));
+      for (const r of d.visited()) {
+        const p = placeOf(r);
+        if (p && !seen.has(p.at)) (seen.add(p.at), out.push(p.at));
+      }
+      return out;
+    };
     const networks = [[`daemon=${relay?.at ?? ""}`], args.harness ? ["sandbox"] : []].flat();
     await Deno.mkdir(`${run}/daemon`, { recursive: true, mode: 0o700 });
     // (for the daemon's supervisor, which sets that network up: the one port of this computer's own loopback that is
@@ -1526,7 +1535,9 @@ async function box() {
       Deno.exit(0);
     })().catch(() => {});
   } else {
-    doorAuthToken = takeEnvSecret("IO_DOOR_TOKEN");
+    const rawTok = takeEnvSecret("IO_DOOR_TOKEN");
+    if (rawTok !== undefined && !rawTok.trim()) throw new Error("IO_DOOR_TOKEN must not be blank");
+    doorAuthToken = rawTok?.trim();
   }
   const cfg = await readJson<BoxConfig>(`${dir()}/box/config.json`);
   const me = await importSecret(await readJson<Secret>(`${dir()}/box/box.key`));

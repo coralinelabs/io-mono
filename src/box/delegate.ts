@@ -4,7 +4,7 @@
 // sees on the one page what it does. What the person's own agent is told back is short on purpose: how it ended, its
 // answer within a measure (and how long it was), the files it changed, where all of it is. That is the tool's point:
 // a task costs the person's own agent a few hundred words, not everything the other program printed.
-import { b64, CONTROL, random, UNSEEN } from "../core/bytes.ts";
+import { b64, CONTROL, random } from "../core/bytes.ts";
 import type { Ended } from "../core/log.ts";
 import type { SubSubPool } from "../core/studio.ts";
 import type { AgentInfo } from "../core/wire.ts";
@@ -44,11 +44,10 @@ function sameToken(a: string, b: string): boolean {
 }
 /** A name an agent beside the person's own has (src/inside/agent.ts makes them so). */
 const NAME = /^[a-z][a-z0-9-]{0,30}$/;
-// Match chat.log's exact CONTROL + UNSEEN sets (including all 12 Unicode bidi controls) so sanitized steps never get dropped.
+// Match chat.log's exact CONTROL set (including all 12 Unicode bidi controls) without stripping emoji VS16/ZWJ or NBSP.
 const CONTROL_G = new RegExp(CONTROL.source, "g");
-const UNSEEN_G = new RegExp(UNSEEN.source, "gu");
 const words = (v: unknown, most: number) =>
-  String(v ?? "").replace(CONTROL_G, " ").replace(UNSEEN_G, " ").replace(/\s+/g, " ").trim().slice(0, most).toWellFormed();
+  String(v ?? "").replace(CONTROL_G, " ").replace(/\s+/g, " ").trim().slice(0, most).toWellFormed();
 
 /** The door, as a task needs it: a run, its runner's lines as they come, each taken before the next, and its end (SPEC §6.6). */
 type Door = DoorLink["agent"];
@@ -65,7 +64,7 @@ const POOL_RESERVED = /^(pool|sub[0-9]{2})$/;
  * so `CLOSED` checks and `/shared` confinement can never be bypassed with `/./work` or `/shared/../work`.
  */
 function normalizeAbsPath(raw: string): string | undefined {
-  if (typeof raw !== "string" || !raw.startsWith("/") || raw.length > 4096 || CONTROL.test(raw) || UNSEEN.test(raw)) {
+  if (typeof raw !== "string" || !raw.startsWith("/") || raw.length > 4096 || CONTROL.test(raw)) {
     return undefined;
   }
   const trimmed = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
@@ -626,7 +625,7 @@ export class Delegations {
 
 /** One absolute path, as a step's `path` takes it, or nothing. */
 function pathOf(p: unknown): string | undefined {
-  return typeof p === "string" && /^\/[^\n\t]{0,1023}$/.test(p) && !CONTROL.test(p) && !UNSEEN.test(p) ? p : undefined;
+  return typeof p === "string" && /^\/[^\n\t]{0,1023}$/.test(p) && !CONTROL.test(p) ? p : undefined;
 }
 
 function minutes(ms: number): string {

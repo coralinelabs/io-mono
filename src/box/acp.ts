@@ -34,26 +34,39 @@ export const patience = { call: 60_000, silent: 600_000, stop: 5_000 };
 /** A turn that Io ended itself: the sentence is Io's own, and is said in the conversation as it is. */
 class Over extends Error {}
 
-/** JSON-RPC error returned by an ACP agent, preserving its numeric error code for restore classification. */
+/** JSON-RPC error returned by an ACP agent, preserving its numeric error code and data for restore classification. */
 class AcpRpcError extends Error {
   readonly code?: number;
-  constructor(message: string, code?: number) {
+  readonly data?: string;
+  constructor(message: string, code?: number, data?: unknown) {
     super(message);
     this.code = code;
+    if (data !== undefined) {
+      try {
+        this.data = typeof data === "string" ? data : JSON.stringify(data);
+      } catch {
+        this.data = String(data);
+      }
+    }
   }
+}
+
+function errorDetail(e: unknown): string {
+  const msg = String((e as Error)?.message ?? e);
+  return e instanceof AcpRpcError && e.data ? `${msg} ${e.data}` : msg;
 }
 
 function isUnsupportedRestore(e: unknown): boolean {
   if (e instanceof AcpRpcError && e.code === -32601) return true;
-  return /\bmethod not found\b|\bnot offered\b|\bnot supported\b|\bunsupported\b/i.test(String((e as Error)?.message ?? e));
+  return /\bmethod not found\b|\bnot offered\b|\bnot supported\b|\bunsupported\b/i.test(errorDetail(e));
 }
 
 function isMissingSession(e: unknown): boolean {
-  const msg = String((e as Error)?.message ?? e);
+  const detail = errorDetail(e);
   if (e instanceof AcpRpcError && e.code === -32002) return true;
-  if (e instanceof AcpRpcError && e.code === -32602 && /\bsession\b/i.test(msg)) return true;
+  if (e instanceof AcpRpcError && e.code === -32602 && /\bsession\b/i.test(detail)) return true;
   return /\bsession[\s/_-]*not[\s/_-]*found\b|\bno such session\b|\bunknown session\b|\bnot resumable\b|\bsession\b.*\b(missing|expired|invalid|deleted|not found)\b/i
-    .test(msg);
+    .test(detail);
 }
 
 /** Why a turn ended short of its end, by the protocol's own words for it, in Io's. */
@@ -82,9 +95,12 @@ interface Talk {
   steps: Set<string>; // the tool calls of the turn under way whose end has not been said
   end?: (why: Error) => void; // ends the turn under way, on Io's side
   ending?: ReturnType<typeof setTimeout>;
+  reset?: boolean; // true if this in-flight turn was invalidated by history.reset (suppresses post-reset output)
 }
 
 export class AcpHarness implements Harness {
+  /** Bounded consecutive unclassified restore failure counts per saved session ID so transient errors preserve once without looping forever. */
+  static #restoreFailures = new Map<string, number>();
   readonly name = "acp";
   #at: Attachment;
   #tool?: ToolSpec;
@@ -186,24 +202,29 @@ export class AcpHarness implements Harness {
     t.text = "";
     t.updates = 0;
     t.steps.clear();
+    t.reset = false;
     t.heard = Date.now();
     // a turn has no fixed length (work takes what it takes), but an agent that gives no sign of life is not waited on
     const watch = setInterval(() => Date.now() - t.heard > patience.silent && this.#end(to, "gave no sign of life"), Math.min(patience.silent / 4, 15_000));
     try {
       const ended = new Promise<never>((_, no) => t.end = no);
       const r = await Promise.race([this.#call("session/prompt", { sessionId: sid, prompt: [{ type: "text", text }] }, 0), ended]);
+      if (t.reset) return;
       this.#heard(to);
       const reason = String(r?.stopReason ?? "end_turn"), stopped = reason === "cancelled";
       if (reason === "end_turn") this.#answers(to);
       // what was said becomes one message: whole, or cut off where the turn was stopped
-      if (t.text.trim()) await this.#ev?.say(to, t.text, stopped ? "stopped" : undefined);
+      const finalText = t.text.toWellFormed();
+      if (finalText.trim()) await this.#ev?.say(to, finalText, stopped ? "stopped" : undefined);
       // (a call whose end the agent never said is not known to have done its work: lost, unless the turn was stopped)
       await this.#steps(to, t, stopped ? "stopped" : "lost");
       // (a turn that ended short of its end, and not by a stop, is said in Io's words; the agent's own word for it beside them)
       if (!stopped && reason !== "end_turn") await this.#ev?.failed(to, SHORT[reason] ?? "The turn ended before the agent had finished.", SHORT[reason] ? undefined : reason);
     } catch (e) {
+      if (t.reset) return;
       if (this.#gone) throw e; // (it never answered this message: whoever gave it is told so)
-      if (t.text.trim()) await this.#ev?.say(to, t.text, "failed");
+      const finalText = t.text.toWellFormed();
+      if (finalText.trim()) await this.#ev?.say(to, finalText, "failed");
       await this.#steps(to, t, "failed");
       // Io's own sentence where the failure is Io's to name (the turn was ended here); the agent's words only as a quote
       // (a request the model refused for its length: said with the window and what was asked; where nothing was
@@ -276,7 +297,14 @@ export class AcpHarness implements Harness {
     const prev = this.#sessions.get("lead");
     this.#sessions.delete("lead");
     for (const [sid, conv] of [...this.#names]) {
-      if (conv === "lead") this.#names.delete(sid);
+      if (conv === "lead") (this.#names.delete(sid), AcpHarness.#restoreFailures.delete(sid));
+    }
+    const talk = this.#talks.get("lead");
+    if (talk) {
+      talk.reset = true;
+      talk.text = "";
+      talk.steps.clear();
+      talk.end?.(new Over("Conversation history was reset."));
     }
     this.#answered.delete("lead");
     this.#told = false;
@@ -347,7 +375,11 @@ export class AcpHarness implements Harness {
       const epoch = this.#kept?.currentEpoch?.() ?? "";
       const had = name === "lead" && restoreMethods.length ? this.#kept?.read() : undefined;
       const made = (r: any, loaded: boolean) => {
+        if (name === "lead" && (this.#kept?.currentEpoch?.() ?? "") !== epoch) {
+          throw new Error("chat history was reset while opening session");
+        }
         const sid = loaded ? had!.session : String(r?.sessionId);
+        if (loaded) AcpHarness.#restoreFailures.delete(sid);
         this.#names.set(sid, name);
         // (a session it had before, which had answered something then: not one that only took a message, and was refused)
         if (loaded && had!.answered) this.#answered.add(name);
@@ -368,10 +400,24 @@ export class AcpHarness implements Harness {
           } catch (e) {
             if (isUnsupportedRestore(e)) {
               if (i + 1 < restoreMethods.length) continue;
+              AcpHarness.#restoreFailures.delete(had!.session);
               return await fresh();
             }
-            if (isMissingSession(e)) return await fresh();
-            // Transient error (timeout, internal error, transport failure): keep the saved session ID intact.
+            if (isMissingSession(e)) {
+              AcpHarness.#restoreFailures.delete(had!.session);
+              return await fresh();
+            }
+            // Preserve the saved session across one transient unclassified failure, then fall back to session/new
+            // on the second consecutive failure so a stuck or incompatible agent never locks out the user forever.
+            const prev = AcpHarness.#restoreFailures.get(had!.session) ?? 0;
+            if (prev >= 1) {
+              AcpHarness.#restoreFailures.delete(had!.session);
+              return await fresh();
+            }
+            if (AcpHarness.#restoreFailures.size >= 64) {
+              AcpHarness.#restoreFailures.delete(AcpHarness.#restoreFailures.keys().next().value!);
+            }
+            AcpHarness.#restoreFailures.set(had!.session, prev + 1);
             throw e;
           }
         }
@@ -389,8 +435,15 @@ export class AcpHarness implements Harness {
       const c = this.#calls.get(m.id);
       this.#calls.delete(m.id);
       clearTimeout(c?.timer);
-      if (m.error) c?.reject(new AcpRpcError(String(m.error.message ?? "error"), typeof m.error.code === "number" ? m.error.code : undefined));
-      else c?.resolve(m.result);
+      if (m.error) {
+        c?.reject(
+          new AcpRpcError(
+            String(m.error.message ?? "error"),
+            typeof m.error.code === "number" ? m.error.code : undefined,
+            m.error.data,
+          ),
+        );
+      } else c?.resolve(m.result);
       return;
     }
     if (m.method === "session/update") {
@@ -404,7 +457,7 @@ export class AcpHarness implements Harness {
       this.#heard(name);
       if (u.sessionUpdate === "agent_message_chunk" || u.sessionUpdate === "agent_thought_chunk" || u.sessionUpdate === "tool_call") this.#answers(name);
       if (u.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") {
-        const said = String(u.content.text).slice(0, MAX_TURN).toWellFormed();
+        const said = String(u.content.text).slice(0, MAX_TURN);
         if (t.text.length < MAX_TURN) t.text += said; // the log keeps 60,000 characters of a message anyway
         this.#ev?.delta(name, said);
       } else if (u.sessionUpdate === "tool_call") {

@@ -113,4 +113,18 @@ Deno.test("Conversation keeps /goal status, /goal pause, /goal clear, and /plan 
   assertEquals(reloaded.turns[1].items[0]?.kind === "say" ? reloaded.turns[1].items[0].line.text : "", "Goal: Ship v1\nStatus: active");
   assertEquals(reloaded.turns[2].steps[0]?.text, "Cleared the goal");
   assertEquals(reloaded.turns[2].items.length, 0);
+
+  // 7. Legacy v0.3.7 box: /goal clear ends `done` with no note and no status say; an intervening lead step or new user prompt
+  // must clear #nextCmdReply so the next real answer lands on its own turn instead of the old /goal clear turn.
+  const eLegacyClear = await push(you(dev), { type: "say", text: "/goal clear" });
+  feed(eLegacyClear);
+  const eLegacyStep = await push(lead, { type: "step", text: "Cleared the goal" });
+  feed(eLegacyStep);
+  const eLegacyEnd = await push(lead, { type: "ended", of: eLegacyStep.hash, how: "done" });
+  feed(eLegacyEnd);
+  const eNextPrompt = await push(you(dev), { type: "say", text: "Next real question" });
+  feed(eNextPrompt);
+  const eNextAns = await push(lead, { type: "say", text: "Next real answer" });
+  const landedNext = feed(eNextAns);
+  assertEquals(landedNext.you?.text, "Next real question");
 });

@@ -196,11 +196,12 @@ export class Conversation {
       // (more than one may wait so: the lead answers them one after another, each in its turn)
       // (after /clear nothing is owed: Cora starts fresh, and what she was answering before is let go with it)
       const prev = this.turns.at(-1);
+      // Any later user message invalidates an unconsumed adjacent command status reply slot (e.g. legacy v0.3.7 boxes).
+      this.#nextCmdReply = undefined;
       if (/^\/clear$/.test(b.text.trim())) {
         this.#owed = [];
         this.#cmdTurns = [];
         this.#cmdSteps.clear();
-        this.#nextCmdReply = undefined;
       } else if (prev && !this.#owed.includes(prev) && owes(prev, e)) this.#owed.push(prev);
       const t = this.#start(at, { ...at, by: e.by, text: b.text });
       const cmd = commandMeta(b.text);
@@ -239,8 +240,8 @@ export class Conversation {
       }
       return this.#current(at);
     }
-    // Control command status replies (/goal, /goal pause, /goal clear) belong to their command turn
-    // and never resolve an earlier queued task in `#owed`.
+    // Control command status replies (/goal, /goal pause, /goal clear) arrive immediately after `ended`.
+    // Any other lead entry (step, activity, failed) means no direct status reply followed (e.g. legacy v0.3.7 box).
     if (b.type === "say" && isLead(e.by) && this.#nextCmdReply) {
       const t = this.#nextCmdReply;
       this.#nextCmdReply = undefined;
@@ -250,6 +251,9 @@ export class Conversation {
       this.#said.set(e.hash, { line, turn: t });
       if (this.#said.size > STEPS) this.#said.delete(this.#said.keys().next().value!);
       return t;
+    }
+    if (isLead(e.by) && (b.type === "step" || b.type === "activity" || b.type === "failed")) {
+      this.#nextCmdReply = undefined;
     }
     // Control command steps attach to their own command turn instead of the earlier answering turn.
     if (b.type === "step" && isLead(e.by) && this.#cmdTurns.length) {

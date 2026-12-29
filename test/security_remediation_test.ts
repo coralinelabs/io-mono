@@ -297,9 +297,12 @@ Deno.test("Agents + DshHarness: /goal, /compact, and /plan do not consume one-sh
   });
 });
 
-Deno.test("ACP restore: falls back from unsupported session/resume (-32601) to session/load, and preserves saved session on transient -32603", async () => {
+Deno.test("ACP restore: falls back from unsupported session/resume (-32601) to session/load, classifies error.data, preserves once on transient -32603, and recovers on 2nd consecutive failure", async () => {
   const open = Socket.open;
-  const runCase = async (mode: "fallback-load" | "transient-error") => {
+  const runCase = async (
+    mode: "fallback-load" | "transient-once" | "transient-twice" | "missing-in-data",
+    sessionId: string,
+  ) => {
     const calls: string[] = [];
     const stream = new TransformStream<string, string>();
     const reader = stream.readable.getReader(), writer = stream.writable.getWriter();
@@ -315,15 +318,17 @@ Deno.test("ACP restore: falls back from unsupported session/resume (-32601) to s
         else if (m.method === "session/resume") {
           answer = mode === "fallback-load"
             ? { error: { code: -32601, message: "method not found" } }
+            : mode === "missing-in-data"
+            ? { error: { code: -32603, message: "Internal error", data: { details: "session not found" } } }
             : { error: { code: -32603, message: "storage temporarily busy" } };
         } else if (m.method === "session/load") answer = { result: {} };
-        else if (m.method === "session/new") answer = { result: { sessionId: "unexpected-fresh" } };
+        else if (m.method === "session/new") answer = { result: { sessionId: "recovered-fresh" } };
         else answer = { result: { stopReason: "end_turn" } };
         return writer.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, ...answer }));
       },
     };
     Socket.open = () => Promise.resolve(socket as Socket);
-    const saved = { session: "saved-id", told: true, answered: true };
+    const saved = { session: sessionId, told: true, answered: true };
     const kept = { read: () => saved, write: (session: string) => { saved.session = session; }, forget: () => {} };
     const harness = new AcpHarness("http://localhost/?token=t", { box: "/host.sock", token: "t" }, { kept, cwd: "/work" });
     const idle = () => Promise.resolve();
@@ -332,15 +337,23 @@ Deno.test("ACP restore: falls back from unsupported session/resume (-32601) to s
       if (mode === "fallback-load") {
         await harness.start(events);
         assertEquals(calls, ["initialize", "session/resume", "session/load"]);
-        assertEquals(saved.session, "saved-id");
+        assertEquals(saved.session, sessionId);
         assertEquals(harness.knows, "all");
-        // resetHistory forces a fresh session on next prompt instead of reusing saved-id.
         await harness.resetHistory();
         assertEquals(harness.knows, "nothing");
-      } else {
+      } else if (mode === "missing-in-data") {
+        await harness.start(events);
+        assertEquals(calls, ["initialize", "session/resume", "session/new"]);
+        assertEquals(saved.session, "recovered-fresh");
+      } else if (mode === "transient-once") {
         await assertRejects(() => harness.start(events), "storage temporarily busy");
-        assertEquals(calls, ["initialize", "session/resume"], "must not call session/new on transient error");
-        assertEquals(saved.session, "saved-id", "must preserve saved session ID on transient error");
+        assertEquals(calls, ["initialize", "session/resume"], "first transient error must preserve saved session");
+        assertEquals(saved.session, sessionId);
+      } else {
+        // Second consecutive unclassified -32603 on the same saved session falls back cleanly so the agent never stalls forever.
+        await harness.start(events);
+        assertEquals(calls, ["initialize", "session/resume", "session/new"]);
+        assertEquals(saved.session, "recovered-fresh");
       }
     } finally {
       Socket.open = open;
@@ -348,8 +361,10 @@ Deno.test("ACP restore: falls back from unsupported session/resume (-32601) to s
       await reader.closed;
     }
   };
-  await runCase("fallback-load");
-  await runCase("transient-error");
+  await runCase("fallback-load", "saved-fallback");
+  await runCase("missing-in-data", "saved-missing-data");
+  await runCase("transient-once", "saved-transient");
+  await runCase("transient-twice", "saved-transient");
 });
 
 Deno.test("inside/agent ACP runTask preserves saved session on transient -32603 and falls back to session/load on -32601", async () => {
@@ -441,9 +456,18 @@ Deno.test("Agents.close() still flushes newly queued encrypted owed.json", async
   });
 });
 
-Deno.test("Gateway blocks DNS rebinding to private/host IPs on named places, blocks private DNS on non-loopback trial, and caps trialKey response body", async () => {
+Deno.test("Gateway blocks DNS rebinding on visited relays, allows LAN/host DNS on door-pinned relay, blocks private DNS on non-loopback trial, and caps trialKey response body", async () => {
   await inTempDir(async (dir) => {
-    // 1. Named places (visited relay) DNS returning 127.0.0.1 and 169.254.169.254 must never be cached or dialed.
+    // 1. Named places DNS returning private IP (192.168.1.50 for pinned relay, 127.0.0.1 for visited relay).
+    const relayEcho = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+    const relayPort = (relayEcho.addr as Deno.NetAddr).port;
+    const echoLoop = (async () => {
+      for await (const c of relayEcho) {
+        await c.write(utf8.encode("pinned-ok"));
+        c.close();
+      }
+    })().catch(() => {});
+
     const dnsServer = Deno.listen({ hostname: "127.0.0.1", port: 0 });
     const dnsPort = (dnsServer.addr as Deno.NetAddr).port;
     const dnsLoop = (async () => {
@@ -452,8 +476,9 @@ Deno.test("Gateway blocks DNS rebinding to private/host IPs on named places, blo
         const n = await c.read(buf);
         if (!n || n < 14) { c.close(); continue; }
         const q = buf.subarray(2, 2 + ((buf[0] << 8) | buf[1]));
-        // Craft a DNS A answer pointing to 127.0.0.1 (private/loopback).
-        const ans = new Uint8Array([...q, 0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 127, 0, 0, 1]);
+        const qStr = new TextDecoder("latin1").decode(q);
+        const octets = qStr.includes("home") ? [192, 168, 1, 50] : [127, 0, 0, 1];
+        const ans = new Uint8Array([...q, 0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, ...octets]);
         ans[2] = 0x81;
         ans[3] = 0x80;
         ans[7] = 1;
@@ -462,40 +487,59 @@ Deno.test("Gateway blocks DNS rebinding to private/host IPs on named places, blo
       }
     })().catch(() => {});
 
-    let dialed = false;
+    const dialedIps: string[] = [];
     const gw = new Gateway({
       names: { hostname: "127.0.0.1", port: dnsPort },
       own: new Set(["198.51.100.7"]),
       lookup: () => Promise.resolve(["127.0.0.1", "10.0.0.5"]),
-      dial: () => (dialed = true, undefined),
+      dial: (ip) => (dialedIps.push(ip), { hostname: "127.0.0.1", port: relayPort }),
     });
     const sock = `${dir}/daemon.sock`;
-    const srv = gw.serve(sock, "daemon", [{ hostname: "evil.relay.example", port: 443 }]);
+    const srv = gw.serve(sock, "daemon", [
+      { hostname: "relay.home.lan", port: 443, pinned: true },
+      { hostname: "evil.relay.example", port: 443 },
+    ]);
     try {
-      const q = nameQuestion("evil.relay.example")!;
+      // Visited relay resolving to 127.0.0.1 must be refused.
+      const qEvil = nameQuestion("evil.relay.example")!;
       const c1 = await Deno.connect({ transport: "unix", path: sock });
-      await c1.write(new Uint8Array([...utf8.encode(`dns ${q.length}\n`), ...q]));
+      await c1.write(new Uint8Array([...utf8.encode(`dns ${qEvil.length}\n`), ...qEvil]));
       await c1.read(new Uint8Array(512));
       c1.close();
 
       const c2 = await Deno.connect({ transport: "unix", path: sock });
       await c2.write(utf8.encode("tcp 127.0.0.1 443\n"));
-      const ok = new Uint8Array(3);
-      const got = await c2.read(ok);
+      const got = await c2.read(new Uint8Array(3));
       c2.close();
       assertEquals(got, null, "loopback IP resolved via visited-relay DNS must be refused");
-      assertEquals(dialed, false);
+      assertEquals(dialedIps, []);
+
+      // Door-pinned relay hostname resolving to RFC1918 LAN IP (192.168.1.50) must STILL work!
+      const qPinned = nameQuestion("relay.home.lan")!;
+      const c3 = await Deno.connect({ transport: "unix", path: sock });
+      await c3.write(new Uint8Array([...utf8.encode(`dns ${qPinned.length}\n`), ...qPinned]));
+      await c3.read(new Uint8Array(512));
+      c3.close();
+
+      const c4 = await Deno.connect({ transport: "unix", path: sock });
+      await c4.write(utf8.encode("tcp 192.168.1.50 443\n"));
+      const okBuf = new Uint8Array(32);
+      const okLen = await c4.read(okBuf);
+      c4.close();
+      assert(okLen !== null && new TextDecoder().decode(okBuf.subarray(0, okLen)).startsWith("ok\n"), "pinned relay resolving to LAN IP must succeed");
+      assertEquals(dialedIps, ["192.168.1.50"]);
 
       // 2. Non-loopback trial URL resolving to private IP must be refused by #toModel(..., "public").
+      let trialDialed = false;
       const said: string[] = [];
       const gwTrial = new Gateway({
         model: { base: "https://trial.evil.example/relay/model", later: true, trial: true },
         lookup: () => Promise.resolve(["127.0.0.1", "169.254.169.254"]),
-        dial: () => (dialed = true, undefined),
+        dial: () => (trialDialed = true, undefined),
         said: (l) => said.push(l),
       });
       await gwTrial.trialKey('{"name":"test","at":1,"sig":"s"}');
-      assertEquals(dialed, false, "non-loopback trial URL must never dial private/loopback IPs");
+      assertEquals(trialDialed, false, "non-loopback trial URL must never dial private/loopback IPs");
       assert(said.some((l) => l.startsWith("trial no 0 ")), said.join("\n"));
       await gwTrial.close();
 
@@ -520,7 +564,8 @@ Deno.test("Gateway blocks DNS rebinding to private/host IPs on named places, blo
       srv.close();
       await gw.close();
       dnsServer.close();
-      await dnsLoop;
+      relayEcho.close();
+      await Promise.all([dnsLoop, echoLoop]);
     }
   });
 });

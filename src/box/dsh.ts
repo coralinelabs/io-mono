@@ -128,6 +128,10 @@ export class DshHarness implements Harness {
       }
     }
     const sessionId = still?.session ?? String((await this.#call("session/create", { request: this.#cwd ? { cwd: this.#cwd } : {} })).sessionId);
+    if ((this.#kept?.currentEpoch?.() ?? "") !== epoch) {
+      this.#at.end();
+      throw new Error("chat history was reset while attaching");
+    }
     this.#sessionEpoch = epoch;
     if (still === undefined) this.#kept?.write(sessionId, false, false, this.#sessionEpoch);
     this.#told = still?.told === true;
@@ -277,6 +281,8 @@ export class DshHarness implements Harness {
       made = String((await this.#call("session/create", { request: this.#cwd ? { cwd: this.#cwd } : {} })).sessionId);
     } catch (e) {
       if (step) await this.#ev?.ended("lead", step, "failed", "a new session could not be made");
+      // On silent history.reset, never leave the pre-reset lead session live: drop the attachment to reattach fresh.
+      if (silent) this.#at.end();
       throw new Said(String((e as Error).message));
     }
     await this.#call("commands/execute", { agentId: this.#lead, line: "/goal clear", submittedAttachments: [] }).catch(() => {/* it had none */});

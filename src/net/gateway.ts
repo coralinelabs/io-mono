@@ -615,8 +615,8 @@ const equal2 = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.ever
 
 type Way = { hostname: string; port: number } | { transport: "unix"; path: string };
 
-/** A place a network reaches, if it reaches named places only: a name or an address, and a port. */
-export type Only = { hostname: string; port: number };
+/** A place a network reaches, if it reaches named places only: a name or an address, a port, and whether it is door-pinned. */
+export type Only = { hostname: string; port: number; pinned?: boolean };
 
 /** A place as it is written (`relay.example.org:443`, `127.0.0.1:17780`); nothing for what is not one. */
 export function place(text: string): Only | undefined {
@@ -1516,11 +1516,7 @@ export class Gateway {
     }
     if (!this.#isLiveTarget(p)) return new Response("the provider configuration changed just now: ask again", { status: 503, headers: { "retry-after": "1" } });
     if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
-    const headers = new Headers(req.headers);
-    const ways = ["authorization", "x-api-key", "api-key"].filter((h) => headers.has(h));
-    for (const h of ["host", "authorization", "x-api-key", "api-key", "cookie", "connection", "content-length", "accept-encoding"]) headers.delete(h);
-    headers.set("accept-encoding", "identity");
-    if (key) for (const h of ways.length ? ways : ["authorization"]) headers.set(h, h === "authorization" ? `Bearer ${key}` : key);
+    const ways = ["authorization", "x-api-key", "api-key"].filter((h) => req.headers.has(h));
     const gone = new AbortController();
     const { asking } = p; // (the count itself: a provider changed meanwhile goes on with the same one)
     asking.now++;
@@ -1593,16 +1589,9 @@ export class Gateway {
     }
     // Re-check concurrency after awaiting key arrival so queued requests cannot burst past LIMITS.model on unlock.
     if (this.#asking >= LIMITS.model) return new Response("the model is asked a lot at once: ask again", { status: 503 });
-    const to = new URL(base);
-    to.pathname = path;
-    to.search = from.search;
-    const headers = new Headers(req.headers);
     // The key goes the way the harness sent the word it was given in the key's place (models take their key in one
     // of three headers); if it sent none, the usual way.
-    const ways = ["authorization", "x-api-key", "api-key"].filter((h) => headers.has(h));
-    for (const h of ["host", "authorization", "x-api-key", "api-key", "cookie", "connection", "content-length", "accept-encoding"]) headers.delete(h);
-    headers.set("accept-encoding", "identity");
-    if (key) for (const h of ways.length ? ways : ["authorization"]) headers.set(h, h === "authorization" ? `Bearer ${key}` : key);
+    const ways = ["authorization", "x-api-key", "api-key"].filter((h) => req.headers.has(h));
     // (whoever asked and went away is not answered at the model's expense: the question ends with them)
     const gone = new AbortController();
     this.#asking++;
@@ -1984,14 +1973,14 @@ export class Gateway {
         if (!answer || answer.length < 12 || answer[0] !== asks.plain[0] || answer[1] !== asks.plain[1] || !(answer[2] & 0x80)) return;
         if (only) {
           const key = `${network} ${asks.name}`;
-          // Only cache public, non-host IPv4 addresses for DNS-resolved named places so a hostile
-          // visited relay hostname cannot rebind to loopback, RFC1918, link-local, or host IPs.
-          // (Literal IPs explicitly placed on the allowlist — e.g. 127.0.0.1 for a local relay — still match directly in #place.)
-          const pub = addresses(answer).filter((ip) => {
+          // The box's own door-pinned relay (pin.json) is trusted and may live on a LAN, CGNAT/Tailscale,
+          // or this computer's own host IP. Visited relays are untrusted and restricted to public, non-own IPv4.
+          const isPinned = only.some((p) => p.hostname.toLowerCase() === asks.name && p.pinned === true);
+          const found = isPinned ? addresses(answer) : addresses(answer).filter((ip) => {
             const n = address(ip);
             return n !== undefined && isPublic(n) && !this.#own.has(ip);
           });
-          if (pub.length) this.#known.set(key, new Set([...pub, ...(this.#known.get(key) ?? [])].slice(0, 64)));
+          if (found.length) this.#known.set(key, new Set([...found, ...(this.#known.get(key) ?? [])].slice(0, 64)));
         }
       }
       const out = answer.length > ANSWER ? cut(asks.plain, answer) : answer;
@@ -2110,8 +2099,21 @@ if (import.meta.main) {
   const loopIdx = args.indexOf("--loopback-model"), loopModel = loopIdx >= 0;
   if (loopModel) args.splice(loopIdx, 1);
   const dir = named("--dir"), own = named("--private"), modelsDir = named("--models-dir"), keyed = named("--model-key"), trial = keyed === "trial", later = keyed === "door" || trial;
-  // (`daemon=` with nothing after it: a network of named places that has none yet)
-  const networks = args.map((a) => /^([a-z]{1,16})(?:=(.*))?$/.exec(a)).map((m) => m && { network: m[1], only: m[2] === undefined ? undefined : m[2] ? [place(m[2])] : [] });
+  const parseCliPlace = (raw: string): Only | undefined => {
+    const pinned = raw.startsWith("pinned:");
+    const parsed = place(pinned ? raw.slice("pinned:".length) : raw);
+    return parsed ? (pinned ? { ...parsed, pinned: true } : parsed) : undefined;
+  };
+  // (`daemon=` with nothing after it: a network of named places that has none yet; the initial CLI relay is door-pinned)
+  const networks = args.map((a) => /^([a-z]{1,16})(?:=(.*))?$/.exec(a)).map((m) =>
+    m && {
+      network: m[1],
+      only: m[2] === undefined ? undefined : m[2] ? (() => {
+        const p = parseCliPlace(m[2]);
+        return [p ? { ...p, pinned: true } : undefined];
+      })() : [],
+    }
+  );
   if (!dir || !own || !networks.length || networks.some((n) => !n || n.only?.some((p) => !p))) {
     console.error("usage: gateway.ts --dir <folder of the sockets> --private <a folder of its own> [--models-dir <private directory>] <network>[=<host>:<port>] [<network>…]");
     Deno.exit(2);
@@ -2237,7 +2239,7 @@ if (import.meta.main) {
           } catch { /* not a list: what was said before stands */ }
           continue;
         }
-        const [word, network, ...list] = line.trim().split(/\s+/), places = list.map(place);
+        const [word, network, ...list] = line.trim().split(/\s+/), places = list.map(parseCliPlace);
         if (word === "words") {
           gateway.words([network, ...list].filter(Boolean));
           continue;
