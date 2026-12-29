@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any -- parses JSON from another program, shapes as documented
-// The dsh adapter against a stand-in that speaks dsh 0.2.2's documented API: /connect and its cookie, unary calls,
+// The dsh adapter against a stand-in that speaks dsh 0.4.0-rc.1's API: /connect and its cookie, unary calls,
 // streams on /api/remote.mux, the lead's session and a worker in its catalog. This checks the adapter's half of the
 // contract; it is not a substitute for running it against a real dsh (see DESIGN.md).
 import { assert, assertEquals } from "./assert.ts";
@@ -10,7 +10,7 @@ import { DshHarness } from "../src/box/dsh.ts";
  * it). `gone`: it has no session of the name it is asked about (it was installed anew). `quiet`: a prompt is taken and
  * nothing is answered by itself (the test says what dsh reports, event by event).
  */
-function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: { id: string; rpcId?: string }[]; reminders?: { id: string; title: string; status: string }[] } = {}) {
+function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: { id: string; rpcId?: string }[]; reminders?: { id: string; title: string; status: string }[]; goneReminder?: string } = {}) {
   const calls: { method: string; args: any }[] = [];
   const streams = new Map<string, { endpoint: string; args: any }>();
   const opened: string[] = [], openedAt: number[] = []; // (what was opened over the mux, and how many calls had been made then)
@@ -32,24 +32,20 @@ function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: {
   let seq = 0;
   /** One event of a session's, as dsh reports it to whoever follows; and text as it streams. */
   const event = (session: string, type: string, data: unknown) => toFollowers(session, { type: "event", event: { type, seq: ++seq, data } });
-  const delta = (session: string, text: string) => toFollowers(session, { type: "assistant-stream", frame: { chunk: { type: "text-delta", index: 0, text } } });
+  const frame = (session: string, frame: unknown) => toFollowers(session, { type: "assistant-stream", frame });
+  const delta = (session: string, text: string, attemptId?: string) => frame(session, { type: "chunk", attemptId, chunk: { type: "text-delta", index: 0, text } });
   /** The jobs a session has, as dsh lists them whole. */
   const rows = (session: string, jobs: unknown[]) => {
     for (const [id, s] of streams) if (s.endpoint === "job/list" && s.args.request?.sessionId === session) send(id, { type: "rows", jobs });
   };
   const reply = (session: string, text: string) => {
-    for (const piece of [text.slice(0, 3), text.slice(3)]) {
-      toFollowers(session, {
-        type: "assistant-stream",
-        frame: { chunk: { type: "text-delta", index: 0, text: piece } },
-      });
-    }
+    for (const piece of [text.slice(0, 3), text.slice(3)]) delta(session, piece);
     toFollowers(session, { type: "event", event: { type: "tool/call", seq: ++seq, data: { name: "bash", arguments: JSON.stringify({ command: "npm test", description: "Run the tests" }) } } });
     toFollowers(session, {
       type: "event",
       event: { type: "assistant/message", seq: ++seq, data: { message: { content: [{ type: "text", text }] } } },
     });
-    toFollowers(session, { type: "event", event: { type: "turn/end", seq: ++seq, data: { reason: { kind: "done" } } } });
+    toFollowers(session, { type: "event", event: { type: "turn/end", seq: ++seq, data: { reason: { kind: "completed" } } } });
   };
   const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (req) => {
     const url = new URL(req.url);
@@ -94,6 +90,10 @@ function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: {
     if (method === "session/state" && o.gone) return Response.json({ type: "server-response", rpcId: body.rpcId, result: { ok: false, error: { code: "gateway/not-found", message: "no such session" } } });
     if (method === "session/prompt" && o.quiet) return ok({ accepted: true });
     if (method === "schedule/list") return ok({ items: o.reminders ?? [], total: o.reminders?.length ?? 0 });
+    if (method === "schedule/edit") {
+      const id = args.request.id;
+      return ok(id === o.goneReminder ? { id, code: "schedule_not_found" } : { id, deleted: true });
+    }
     if (method === "session/projections") {
       // (held for as long as the caller holds on: it is let go when the caller gives the call up)
       if (o.hold && projections++ > 0) return (held.push(req), await new Promise<Response>((r) => req.signal.addEventListener("abort", () => r(new Response(null)))));
@@ -115,7 +115,7 @@ function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: {
   const flood = (n: number) => {
     for (let i = 0; i < n; i++) changed();
   };
-  return { url: `http://127.0.0.1:${server.addr.port}/?token=T0KEN`, calls, streams, opened, openedAt, held, flood, server, event, delta, rows, catalog };
+  return { url: `http://127.0.0.1:${server.addr.port}/?token=T0KEN`, calls, streams, opened, openedAt, held, flood, server, event, frame, delta, rows, catalog };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -273,6 +273,61 @@ function written() {
   return { all, events };
 }
 
+Deno.test("dsh adapter: a retry resets just the superseded preview before the next delta in the same step", async () => {
+  const dsh = fakeDsh({ quiet: true }), w = written(), h = new DshHarness(dsh.url);
+  try {
+    await h.start({ ...w.events, reset: (name) => void w.all.push(`${name} reset`) });
+    await until(() => dsh.streams.size === 3);
+    const session = "s-lead", step = { turn: 1, step: 1 };
+    dsh.event(session, "turn/start", { turn: 1 });
+    dsh.frame(session, { type: "start", attemptId: "a", ...step });
+    dsh.delta(session, "discard", "a");
+    dsh.event(session, "assistant/attempt", step);
+    dsh.frame(session, { type: "end", attemptId: "a", outcome: { kind: "committed", eventType: "assistant/attempt", seq: 2 } });
+    dsh.frame(session, { type: "start", attemptId: "b", ...step });
+    await until(() => w.all.includes("lead reset"));
+    dsh.delta(session, "stale", "a");
+    dsh.delta(session, "keep", "b");
+    dsh.frame(session, { type: "chunk", attemptId: "b", chunk: { type: "block-start", index: 1, blockType: "text" } });
+    dsh.delta(session, " me", "b");
+    dsh.event(session, "assistant/message", { ...step, message: { content: [{ type: "text", text: "keep me" }] } });
+    await until(() => w.all.includes("lead says: keep me"));
+    assertEquals(w.all, ["lead writes: discard", "lead reset", "lead writes: keep", "lead writes:  me", "lead says: keep me"]);
+  } finally {
+    await h.close();
+    await dsh.server.shutdown();
+  }
+});
+
+Deno.test("dsh adapter: duplicate worker names only open one pair of streams and replacements keep their job list", async () => {
+  const dsh = fakeDsh({ quiet: true }), w = written(), h = new DshHarness(dsh.url);
+  const worker = (id: string) => ({ id, name: "tests", mode: "continuable" });
+  const jobs = () => [...dsh.streams.values()].filter((s) => s.endpoint === "job/list").map((s) => s.args.request.sessionId);
+  try {
+    dsh.catalog.push(worker("old"), worker("new"));
+    await h.start(w.events);
+    await until(() => jobs().includes("new"));
+    assertEquals(jobs(), ["s-lead", "new"]);
+    assertEquals(dsh.streams.size, 5); // lead, projections and one worker
+    dsh.catalog.push(worker("latest"));
+    dsh.flood(2);
+    await until(() => jobs().includes("latest"));
+    assertEquals(jobs(), ["s-lead", "latest"]);
+    assertEquals(dsh.streams.size, 5);
+    dsh.rows("latest", [{ owner: "latest", status: "running", label: "deno test" }]);
+    dsh.delta("latest", "running");
+    await until(() => w.all.includes("lead/tests writes: running"));
+    assertEquals((await h.stop()).jobs, ["deno test"]);
+    dsh.catalog.length = 0;
+    dsh.flood(1);
+    await until(() => dsh.streams.size === 3);
+    assertEquals(dsh.opened.filter((s) => s === "session/follow").length, 3); // lead, new, latest
+  } finally {
+    await h.close();
+    await dsh.server.shutdown();
+  }
+});
+
 Deno.test({
   name: "dsh adapter: what became of each step is said from what dsh reports (a result, a command's exit code, a job that goes on in the background), a turn that ended in an error is said in Io's words, and a presented file is a path",
   sanitizeOps: false,
@@ -366,8 +421,11 @@ Deno.test({
   sanitizeResources: false,
   fn: async () => {
     const queue = [{ id: "q-1", rpcId: "io-prompt" }, { id: "q-2" }] as { id: string; rpcId: string }[];
-    const reminders = [{ id: "t-1", title: "Deploy check", status: "active" }, { id: "t-2", title: "Weekly report", status: "paused" }, { id: "t-3", title: "Done once", status: "ended" }];
-    const dsh = fakeDsh({ quiet: true, queue, reminders }), w = written(), h = new DshHarness(dsh.url, { cwd: "/work" });
+    const reminders = [
+      { id: "t-1", title: "Deploy check", status: "active" }, { id: "t-2", title: "Weekly report", status: "paused" },
+      { id: "t-3", title: "Done once", status: "ended" }, { id: "t-4", title: "Already deleted", status: "active" },
+    ];
+    const dsh = fakeDsh({ quiet: true, queue, reminders, goneReminder: "t-4" }), w = written(), h = new DshHarness(dsh.url, { cwd: "/work" });
     await h.start(w.events);
     dsh.catalog.push({ id: "s-tests", name: "tests", mode: "continuable" }, { id: "s-docs", name: "docs", mode: "continuable" });
     await h.send("lead", "hire two");
@@ -379,7 +437,7 @@ Deno.test({
     const ending = await h.stop("lead");
     assertEquals(ending, { workers: ["tests"], jobs: ["sleep 300; echo done"], reminders: ["Deploy check", "Weekly report"], unread: 1 });
     assertEquals(callsOf(dsh, "session/updateQueue").map((c) => c.args.request.itemId), ["q-1", "q-2"]);
-    assertEquals(callsOf(dsh, "schedule/edit").map((c) => c.args.request), [{ id: "t-1", action: "delete" }, { id: "t-2", action: "delete" }]);
+    assertEquals(callsOf(dsh, "schedule/edit").map((c) => c.args.request), [{ id: "t-1", action: "delete" }, { id: "t-2", action: "delete" }, { id: "t-4", action: "delete" }]);
     for (const m of ["session/cancel", "subagents/interruptByUser", "job/kill"]) assertEquals(callsOf(dsh, m), [], m);
     // (what the stopped programs still report until they are ended is recorded as it comes: nothing is held back)
     dsh.event("s-lead", "assistant/message", { message: { content: [{ type: "text", text: "a last word" }] } });

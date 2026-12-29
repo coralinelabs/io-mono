@@ -120,19 +120,44 @@ Deno.test("harness: the pre-download selection keeps both protocols, Io tools an
     assertEquals(entry.version, full[path].version, path);
     assert(!/\/dsh-(client-ui-|experimental-|sdk-|headless$|llm-pi-ai$)|\/@opentelemetry\/|\/pi-ai$/.test(path), path);
   }
-  assertEquals(urls.size, 407);
+  assertEquals(urls.size, 418);
+  for (
+    const part of [
+      "cli-account",
+      "deepseek-account",
+      "llm-deepseek-account",
+      "mcp-account",
+      "cua",
+      "cua-macos",
+      "cua-windows",
+      "client-product-analytics",
+      "host-product-telemetry-otel",
+      "plugin-package-inventory-deepseek",
+      "session-log-deepseek",
+      "session-telemetry-otel",
+      "upstream-skills",
+    ]
+  ) {
+    assert(!Object.hasOwn(selected, cli + "-" + part), part);
+  }
   for (
     const part of [
       "acp-app",
+      "api-gateway",
       "api-session-controller",
       "web-app",
       "host-webserver",
+      "host-authentication-token",
+      "deepseek-auth",
+      "llm-deepseek-api-key",
       "web-frontend",
+      "client-connection",
       "client-file-upload",
       "attachment-local",
       "agent-preset",
       "mcp-client",
-      "tool-office",
+      "office-kit",
+      "tool-document",
       "schedule",
       "subagent",
       "tool-subagent-control",
@@ -142,6 +167,16 @@ Deno.test("harness: the pre-download selection keeps both protocols, Io tools an
   ) {
     assert(Object.hasOwn(selected, cli + "-" + part), part);
   }
+});
+
+Deno.test("harness: account login can only be omitted while it is an optional peer of API-key auth", async () => {
+  const graph = JSON.parse(fullLock());
+  const auth = graph.packages[cli + "-deepseek-auth"];
+  const account = "@deepseek-ai/dsh-deepseek-account";
+  assert(auth.peerDependenciesMeta[account].optional);
+  assert(!reducedLock(JSON.stringify(graph)).packages["node_modules/" + account]);
+  delete auth.peerDependenciesMeta[account];
+  await assertRejects(() => Promise.resolve(reducedLock(JSON.stringify(graph))), "Required elsewhere");
 });
 
 Deno.test("harness: nested dependencies take precedence, absent optional peers are allowed and new required edges fail closed", async () => {

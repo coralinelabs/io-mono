@@ -8,19 +8,19 @@ const node = "v24.24.0";
 export const targets = {
   "linux-x64": [
     "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17",
-    "b2c8c5f8289f499d49b16d048933a6bf1ce2dd404b3e50393b6c3fed76d18f51",
+    "bbf988025a1062da752bca5a12041ebf5613cd53f3e7d08f86bfed51fd01ee09",
   ],
   "linux-arm64": [
     "1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31",
-    "104baea6e7fe0925eec53514cd447e393be8f9f5ef7631b9e38836b8eeccfa79",
+    "26c90683712ec5cb88b1b63cc79a7038f5ab0ee5d4460a787d604c6b33e4bc34",
   ],
   "darwin-arm64": [
     "b44dda7ea8b483f634fc68905757ce3f75f20a52467d748a12dfc364eb605960",
-    "889bbfd9e3bb70eb593af94002ea860ec2cdf9e64d872a59aca5d127819fee1f",
+    "19b5b68d5f575a22b8ef4c10696cba01304a5e0df774738579dc018f2b1023c6",
   ],
   "darwin-x64": [
     "9f749d88dc6e897408052afabe47634f9543b3f79a1e019324cbc8adba4c4862",
-    "adea2dc820d9316e45ef88ab8b087958a7b5c1f7e642391e6e6644662323bc54",
+    "15af53c6de3179e0c459d2f85dbe6c3369240f9fadc93b3dd379bb176a86350f",
   ],
 };
 
@@ -28,25 +28,45 @@ export const targets = {
 // these three bundles. Preserve the original resolution (including nested and platform-specific
 // packages) for every other dependency, with the registry digests from the reviewed upstream lock.
 const cli = "@deepseek-ai/dsh";
-const roots = [cli, cli + "-base", cli + "-web-app"];
+const web = cli + "-web-app";
+const roots = [cli, cli + "-base", web];
 const unused = new Set([
-  "cua-bundle",
-  "deepseek-chat-import",
   "headless",
-  "personalized-recommendations",
+  "timeline",
+  "session-auto-resume",
+  "read-aloud-bundle",
+  "office-frame-forwarding-bundle",
+  // The web bundle now declares desktop computer use in a separate patch, including
+  // optional native providers. Io supplies its own desktop tool over MCP.
+  "cua-mcp",
+  "cua",
+  "cua-macos",
+  "cua-windows",
+  "cua-animations",
+  "computer-use",
+  "app-cast",
+  "frame-forwarding",
+  "shared-texture",
+  "deepseek-chat-import",
+  "action-cards",
+  "creation-recommendations",
+  "plugin-recommendations",
+  "upstream-skills",
   "host-open-in-app",
   "host-directory-picker-auto",
   "host-directory-picker-native",
   "host-directory-picker-browse",
-  "client-hmr",
-  "client-shortcuts",
-  "client-resources",
   "cordis-client-runner",
-  "client-product-analytics",
   "host-product-telemetry-otel",
   // Io supplies the model through its own gateway. Keep the Messages transport, MCP and both
-  // session protocols. Do not remove the webserver's frontend asset or the file upload peer.
+  // session protocols. The API-key provider needs deepseek-auth even without account login.
+  "cli-account",
+  "mcp-account",
+  "deepseek-account",
+  "llm-deepseek-account",
   "llm-pi-ai",
+  "plugin-package-inventory-deepseek",
+  "session-log-deepseek",
   "otel",
   "session-telemetry-otel",
 ]);
@@ -70,14 +90,19 @@ export function reducedLock(source: string): Lock {
   }
   const removed = new Set<string>();
   for (const name of roots) {
-    const deps = packages["node_modules/" + name]?.dependencies;
-    if (!deps) throw new Error("Missing dsh bundle " + name);
-    for (const key of Object.keys(deps)) {
-      if (!key.startsWith(cli + "-")) continue;
-      const part = key.slice(cli.length + 1);
-      if (/^(client-ui-|experimental-|sdk-)/.test(part) || unused.has(part)) {
-        removed.add(key);
-        delete deps[key];
+    const bundle = packages["node_modules/" + name];
+    if (!bundle?.dependencies) throw new Error("Missing dsh bundle " + name);
+    for (const deps of [bundle.dependencies, bundle.optionalDependencies]) {
+      if (!deps) continue;
+      for (const key of Object.keys(deps)) {
+        if (!key.startsWith(cli + "-")) continue;
+        const part = key.slice(cli.length + 1);
+        // These two client plugins also serve the gateway and upload routes on the host.
+        if (part === "client-connection" || part === "client-file-upload") continue;
+        if (/^(client-|experimental-|sdk-)/.test(part) || unused.has(part)) {
+          removed.add(key);
+          delete deps[key];
+        }
       }
     }
   }
@@ -93,6 +118,11 @@ export function reducedLock(source: string): Lock {
         ...entry.peerDependencies,
       })
     ) {
+      // An omitted optional peer (deepseek-account for deepseek-auth) is present in
+      // the full lock. Never let that edge pull it back into the installation.
+      const optionalPeer = entry.peerDependenciesMeta?.[name]?.optional &&
+        !entry.dependencies?.[name] && !entry.optionalDependencies?.[name];
+      if (optionalPeer && removed.has(name)) continue;
       let parent = path;
       for (;;) {
         const child = (parent ? parent + "/" : "") + "node_modules/" + name;
@@ -101,10 +131,7 @@ export function reducedLock(source: string): Lock {
           break;
         }
         if (!parent) {
-          if (
-            entry.peerDependenciesMeta?.[name]?.optional &&
-            !entry.dependencies?.[name]
-          ) break;
+          if (optionalPeer) break;
           throw new Error("Missing locked dependency " + name + " for " + path);
         }
         parent = parent.slice(
@@ -169,9 +196,11 @@ export function configure(root: string, lock: Lock) {
     const dir = root + "/" + key;
     const file = dir + "/package.json";
     const pkg = JSON.parse(Deno.readTextFileSync(file));
-    const deps = lock.packages[key].dependencies!;
+    const { dependencies, optionalDependencies } = lock.packages[key];
     const omitted = new Set(
-      Object.keys(pkg.dependencies).filter((child) => !Object.hasOwn(deps, child)),
+      Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies }).filter(
+        (child) => !dependencies?.[child] && !optionalDependencies?.[child],
+      ),
     );
     if (
       pkg.name !== name || pkg.version !== lock.packages[key].version ||
@@ -179,7 +208,14 @@ export function configure(root: string, lock: Lock) {
     ) {
       throw new Error("Unexpected dsh bundle " + name);
     }
-    pkg.dependencies = deps;
+    pkg.dependencies = dependencies;
+    pkg.optionalDependencies = optionalDependencies;
+    if (name === web) {
+      const patches = pkg.dsh.bundle.patch;
+      const index = patches.indexOf("./cua.patch.yml");
+      if (index < 0) throw new Error("Unexpected dsh web patches");
+      patches.splice(index, 1);
+    }
     Deno.writeTextFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
     if (name === cli) continue;
     const profile = dir + "/cordis.patch.yml";
@@ -252,7 +288,7 @@ function run(cmd: string, args: string[], cwd: string, home: string) {
 
 // This digest binds both npm inputs before any download. The per-platform digests verify
 // the installed bytes after configuration, then again on every launch.
-export const selection = "6155200a4a143288939acb9c90eed63a8b7f976892068c5b81a6a03342f52e08";
+export const selection = "c4df496133364dc7ef13dc6c1a2640e0f192d4482fc6f578db3411bd8bdc4264";
 
 export function plan(manifest: string, source: string) {
   const lock = reducedLock(source);

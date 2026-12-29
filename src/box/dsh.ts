@@ -1,5 +1,5 @@
 // deno-lint-ignore-file no-explicit-any -- parses JSON from another program, shapes as documented
-// The DeepSeek Harness, unchanged, driven through its own API (dsh 0.2.2: `dsh web` inside the sandbox). This file is
+// The DeepSeek Harness, driven through its own API (dsh 0.4.0-rc.1: `dsh web` inside the sandbox). This file is
 // the whole of Io's dsh support. dsh is in the sandbox: its streams are read one item at a time (the next only when
 // the last was dealt with), every call has its time and goes nowhere but to dsh, and closing ends all of it.
 // Written from dsh's documentation and source (see DESIGN.md), and checked against a stand-in that speaks its API.
@@ -286,7 +286,9 @@ export class DshHarness implements Harness {
     const titles: string[] = [];
     for (const t of (Array.isArray(list?.items) ? list.items : []).slice(0, REMINDERS)) {
       if (typeof t?.id !== "string" || t.status === "ended") continue;
-      await this.#call("schedule/edit", { request: { id: t.id, action: "delete" } }).then(() => titles.push(String(t.title ?? "").slice(0, 120)), () => {});
+      // A successful RPC can also report that the task disappeared between list and edit.
+      const result = await this.#call("schedule/edit", { request: { id: t.id, action: "delete" } }).catch(() => undefined);
+      if (result?.deleted === true) titles.push(String(t.title ?? "").slice(0, 120));
     }
     return titles;
   }
@@ -313,20 +315,22 @@ export class DshHarness implements Harness {
     const p = await this.#call("session/projections", { request: { sessionId: this.#lead } });
     const catalog = (Array.isArray(p?.values?.subagentCatalog) ? p.values.subagentCatalog : []) as { id: string; name?: string; label?: string; mode: string }[];
     const now = new Map<string, Child>();
-    // (dsh's catalog only grows, oldest first: the newest are those that may still work)
+    // The catalog grows oldest first. Pick the newest child of each name before opening any streams.
     for (const c of catalog.slice(-WORKERS)) {
       const name = `lead/${String(c?.name ?? c?.label ?? c?.id).slice(0, 200)}`, id = String(c?.id), mode = String(c?.mode), was = this.#children.get(name);
-      if (was?.id === id) now.set(name, was);
-      else {
-        const address = { kind: "subagent", parentSessionId: this.#lead, childSessionId: id, mode };
-        now.set(name, { id, mode, stream: mode === "external" ? undefined : this.#follow(name, address) });
-      }
+      now.set(name, was?.id === id && was.mode === mode ? was : { id, mode });
     }
     for (const [name, c] of this.#children) {
       if (now.get(name) === c) continue;
       this.#working.delete(name);
+      this.#answered.delete(name);
       this.#running.delete(name);
       for (const stream of [c.stream, c.stream && `${c.stream}j`]) if (stream && this.#streams.delete(stream)) this.#say({ type: "cancel", streamId: stream });
+    }
+    // Retire the old job list first, since its replacement is tracked under the same name.
+    for (const [name, c] of now) {
+      if (c.stream || c.mode === "external") continue;
+      c.stream = this.#follow(name, { kind: "subagent", parentSessionId: this.#lead, childSessionId: c.id, mode: c.mode });
     }
     this.#children = now;
     this.#list();
@@ -364,6 +368,7 @@ export class DshHarness implements Harness {
    */
   #follow(name: string, address: Record<string, unknown>): string {
     let last = -1; // the newest event already seen: events come in order, so one number is enough
+    let attempt: string | undefined, writing = false;
     const session = String(address.childSessionId ?? address.sessionId);
     const stream = this.#open("session/follow", { request: { address, assistantStream: true } }, async (item) => {
       if (item?.type === "snapshot") {
@@ -372,12 +377,17 @@ export class DshHarness implements Harness {
         return;
       }
       if (item?.type === "assistant-stream") {
-        const chunk = item.frame?.chunk, ct = chunk?.type;
-        if (ct === "start" || ct === "message-start" || ct === "response-start" || item.frame?.reset === true) {
-          this.#ev?.reset?.(name);
-          return;
+        const frame = item.frame, chunk = frame?.chunk, ct = chunk?.type;
+        // dsh retries a failed attempt within the same step. Keep its partial text for a terminal
+        // failure, but discard it as soon as a replacement starts, before its first delta.
+        if (frame?.type === "start" || frame?.reset === true || ct === "start" || ct === "message-start" || ct === "response-start") {
+          attempt = typeof frame.attemptId === "string" && frame.attemptId.length <= 200 ? frame.attemptId : undefined;
+          if (writing) this.#ev?.reset?.(name);
+          writing = false;
         }
         if (ct === "text-delta") {
+          if (attempt !== undefined && frame.attemptId !== undefined && frame.attemptId !== attempt) return;
+          writing = true;
           this.#busy(name, true);
           this.#answers(name);
           return this.#ev?.delta(name, String(chunk.text ?? ""));
@@ -391,6 +401,7 @@ export class DshHarness implements Harness {
         const parts = Array.isArray(d?.message?.content) ? d.message.content : [];
         const text = parts.filter((b: any) => b?.type === "text").map((b: any) => String(b.text ?? "")).join("");
         if (!text.trim()) return;
+        writing = false;
         this.#answers(name);
         // (dsh ends a cancelled turn with what the model had said so far, marked: a message that was cut off)
         await this.#ev?.say(name, text, d?.interrupted === true ? "stopped" : undefined);
@@ -420,6 +431,7 @@ export class DshHarness implements Harness {
         // a command that goes on in the background is running until its job has ended: said then
         if (!call.jobs.size) await this.#end(id, call);
       } else if (e.type === "turn/end") {
+        writing = false;
         const kind = String(d?.reason?.kind), how: Ended = kind === "completed" ? "done" : kind === "aborted" ? "stopped" : "failed";
         // a failed turn is said before the agent is idle, so that what it was writing is stored cut off, not let go
         const err = d?.reason?.error;

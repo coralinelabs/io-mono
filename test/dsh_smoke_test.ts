@@ -13,19 +13,20 @@ import { assert, assertEquals } from "./assert.ts";
 const root = decodeURIComponent(new URL("../", import.meta.url).pathname);
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-// Captured with the unmodified upstream installation and Io's bare-metal recipe.
+// Captured with the locked 0.4.0-rc.1 installation and Io's bare-metal recipe.
 // Review additions as well as removals, especially installers or new host access.
 const tools = [
-  "bash", "create_goal", "edit", "get_goal", "glob", "grep", "job_kill", "job_list", "job_output", "list_agents",
+  "apply_patch", "bash", "cordis_inspect", "create_goal", "edit", "get_goal", "glob", "grep",
+  "job_kill", "job_list", "job_output", "list_agents",
   "list_mcp_resource_templates", "list_mcp_resources", "list_subagent_models", "mcp__io__ask", "mcp__io__ask_secret",
   "mcp__io__browser", "mcp__io__delegate", "mcp__io__host", "mcp__io__run_with_secret", "mcp__io__secrets",
   "mcp__io__set_model", "present", "read", "read_image", "read_mcp_resource", "schedule_create", "schedule_edit",
   "schedule_list", "schedule_view", "send_message", "skill", "subagent", "subagent_fork", "todo_write", "update_goal",
-  "wait_agent", "web_fetch", "web_search", "workflow", "working_directory", "write",
+  "wait_agent", "web_fetch", "web_search", "write",
 ];
 const model = "io-fixture";
 
-function answer(text: string, stream: boolean, call?: { name: string; input: unknown }): Response {
+function answer(text: string, stream: boolean, call?: { name: string; input: unknown }, overload = false): Response {
   const message = {
     type: "message", id: crypto.randomUUID(), role: "assistant", model, content: [],
     stop_reason: null, stop_sequence: null, usage: { input_tokens: 100, output_tokens: 0 },
@@ -39,9 +40,11 @@ function answer(text: string, stream: boolean, call?: { name: string; input: unk
     { type: "content_block_delta", index: 0, delta: call
       ? { type: "input_json_delta", partial_json: JSON.stringify(call.input) }
       : { type: "text_delta", text } },
-    { type: "content_block_stop", index: 0 },
-    { type: "message_delta", delta: { stop_reason: call ? "tool_use" : "end_turn", stop_sequence: null }, usage: { output_tokens: 4 } },
-    { type: "message_stop" },
+    ...overload ? [{ type: "error", error: { type: "overloaded_error", message: "Retry this request" } }] : [
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: call ? "tool_use" : "end_turn", stop_sequence: null }, usage: { output_tokens: 4 } },
+      { type: "message_stop" },
+    ],
   ];
   return new Response(events.map((e) => "event: " + e.type + "\ndata: " + JSON.stringify(e) + "\n\n").join(""), {
     headers: { "content-type": "text/event-stream" },
@@ -52,6 +55,7 @@ function answer(text: string, stream: boolean, call?: { name: string; input: unk
 function fixture() {
   const failures: string[] = [];
   const replies: string[] = [];
+  const preview: string[] = [];
   const requests: { names: string[]; history: string; model: string }[] = [];
   let workerSeen = false, startedWorker = false;
   const worker = Promise.withResolvers<void>(), lead = Promise.withResolvers<void>();
@@ -63,13 +67,21 @@ function fixture() {
     },
     failed(_, text, quote) { failures.push(text + " " + (quote ?? "")); return Promise.resolve(); },
     agents(list) { if (list.some((v) => v.name === "lead/editor")) workerSeen = true; },
-    delta() {}, gone() {}, activity: () => Promise.resolve(),
+    delta(agent, text) { preview.push(agent + ":" + text); },
+    reset(agent) { preview.push(agent + " reset"); },
+    gone() {}, activity: () => Promise.resolve(),
   };
   const serve = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (req) => {
     if (req.method === "GET") return Response.json({ data: [{ id: model, max_model_len: 131072 }] });
     const data = await req.json();
-    // Title generation is independent of the conversation and may race it.
-    if (!data.tools?.length) return answer("Fixture", data.stream);
+    if ("dsh_session_log" in data || "dsh_plugin_packages" in data) failures.push("Unexpected dsh request metadata");
+    if (!data.tools?.length) {
+      failures.push("Unexpected auxiliary model request");
+      return answer("Fixture", data.stream);
+    }
+    if (data.tools.some((t: { name: string }) => /^(ask_user_question|plugin_)/.test(t.name))) {
+      failures.push("Unexpected dsh question or plugin tool");
+    }
     const history = JSON.stringify(data.messages);
     requests.push({ history, names: data.tools.map((t: { name: string }) => t.name).sort(), model: data.model });
     if (requests.length > 20) {
@@ -108,7 +120,11 @@ function fixture() {
       }
       return answer("", data.stream, { name: "bash", input: { description: "Write test marker", command: "printf '%s-%s' shell proof" } });
     }
-    if (history.includes("tool_result")) return answer("first-ok", data.stream);
+    // Break the first reply mid-stream. dsh retries the same step without ending the turn.
+    if (history.includes("tool_result")) {
+      if (requests.length === 2) return answer("superseded", data.stream, undefined, true);
+      return answer("first-ok", data.stream);
+    }
     return answer("", data.stream, { name: "mcp__io__delegate", input: { agent: "helper", task: "read the brief" } });
   });
   async function waitFor(reply: string | (() => boolean)) {
@@ -118,7 +134,7 @@ function fixture() {
     assert(ready(), "Missing " + reply + " in " + JSON.stringify(replies));
   }
   return {
-    events, requests, waitFor, failures, worker, lead, sawWorker: () => workerSeen,
+    events, requests, waitFor, failures, preview, worker, lead, sawWorker: () => workerSeen,
     url: "http://127.0.0.1:" + serve.addr.port + "/v1",
     close() { worker.resolve(); lead.resolve(); return serve.shutdown(); },
   };
@@ -147,6 +163,7 @@ async function exercise(url: string, cwd: string, modelServer: ReturnType<typeof
     sent.catch((err) => modelServer.failures.push(String(err)));
     await h.send("lead", "fixture-initial");
     await waitFor("lead:first-ok");
+    assertEquals(modelServer.preview, ["lead:superseded", "lead reset", "lead:first-ok"]);
     assertEquals(requests[0].model, model);
     assertEquals(requests[0].names, tools);
     assert(requests[1].history.includes("helper-replied"));

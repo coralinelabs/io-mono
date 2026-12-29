@@ -72,10 +72,21 @@ Here:
 
 ## Verifying the bundled recipes
 
-Both recipes use the [bootstrap](locked/setup.ts) on the programs disk. It selects the dependencies needed
-by the web and ACP protocols from the [full lock](locked/package-lock.json) before downloading packages.
-It adjusts the local bundle manifests and plugin lists to match. Each recipe starts its verified Node and
-CLI by absolute path. The default web presets exclude the plugin installer.
+Both recipes use **dsh 0.4.0-rc.1** with **Node v24.24.0**. The [bootstrap](locked/setup.ts) selects the
+dependencies needed by the web and ACP protocols from the [full lock](locked/package-lock.json) before
+downloading packages. It adjusts the local bundle manifests and plugin lists to match. Each recipe starts
+its verified Node and CLI by absolute path. Web and ACP both request a free port from the OS, so multiple
+workspaces can share a loopback address.
+
+The selection keeps API-key authentication, the web connection and file upload routes. It omits account
+login, Pi AI, telemetry, the session log and plugin inventory sent to the model, and dsh's desktop computer
+control patch. Both recipes disable model-generated session titles and the plugin manager. The web recipe
+also removes the question, plugin manager and plugin market tools from the shipped agent presets. ACP has
+no built-in question tool in this release.
+
+Run `deno task audit` for a clean native install and signature check. Run
+`IO_DSH_SMOKE=1 deno test -A test/dsh_smoke_test.ts` on an isolated host to exercise both protocols
+with a local model, including a retry after a partial response. The test runs a real shell.
 
 See [dependency checks and upgrades](../docs/supply-chain.md) for storage, omitted features of the standalone
 dsh app and the release tests. A custom recipe controls its own dependencies.
