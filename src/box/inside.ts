@@ -42,6 +42,7 @@ export class Inside {
   #waiting = new Map<string, Set<() => void>>(); // whoever waits for a program to have an address
   #terms = new Map<Port, Map<number, Terminal>>();
   #inputs = new Map<Port, { last: Promise<unknown>; waiting: number }>();
+  #takes = new WeakMap<Port, number>();
   /** The connections with a button down on the desktop, each with its one listener for its leaving or the desktop ending. */
   #pressed = new Map<Port, { at: Attachment; buttons: Set<number>; left: () => void; ended: () => void }>();
   #watching = new Map<Port, () => void>(); // the connections that watch the desktop, each with its one listener for its leaving
@@ -187,6 +188,9 @@ export class Inside {
       }
       return void this.#watch();
     }
+    // A take has no request ID on the wire. Count every attempt on this connection, including refusals.
+    const take = m.input.type === "take" ? (this.#takes.get(port) ?? 0) + 1 : undefined;
+    if (take !== undefined) this.#takes.set(port, take);
     const at = this.program("screen"); // (none at the moment: said at once)
     // In the order they were made: a click lands before the typing that follows it. Only so many wait, each of a
     // size, and each for the desktop that was there when it was made.
@@ -203,7 +207,14 @@ export class Inside {
       const added = btn !== undefined && !(this.#pressed.get(port)?.at === at && this.#pressed.get(port)?.buttons.has(btn));
       if (btn !== undefined) this.#press(port, at, btn);
       try {
-        await this.#input(at, input);
+        const reply = await this.#input(at, input);
+        if (take !== undefined && !port.gone.aborted && !at.ended.aborted && this.#watching.has(port)) {
+          const answer = JSON.parse(new TextDecoder().decode(reply));
+          // Older services answer a successful take with just {ok:true}.
+          if (answer?.ok !== true || (answer.granted !== undefined && answer.granted !== true)) throw new Error("control was not granted");
+          // An empty frame without 'down' cannot come from the picture feed. Send it reliably to this viewer alone.
+          port.send({ t: "screen", n: take, jpeg: "", w: 1, h: 1, url: "", title: "granted" });
+        }
       } catch (e) {
         if (added) this.#lift(port, btn);
         throw e;
@@ -214,9 +225,10 @@ export class Inside {
   }
 
   /** One step given to the desktop's service. (Whose it is, is said by the token: the person's own, which the door gives out with the address.) */
-  async #input(at: Attachment, body: string): Promise<void> {
+  async #input(at: Attachment, body: string): Promise<Uint8Array> {
     const r = await at.call("/input", { method: "POST", headers: { authorization: `Bearer ${at.token}`, "content-type": "application/json" }, body, ms: 10_000, max: 1 << 16 });
     if (r.status !== 200) throw new Error(`it answered ${r.status}`);
+    return r.body;
   }
 
   /**

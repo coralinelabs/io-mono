@@ -4,6 +4,8 @@ import { hostOf, modelLocation, csvRows, fileHTML } from "../src/text.ts";
 import { language, catalogs, checkAppCatalogs } from "../src/i18n.ts";
 import { composing } from "../src/ime.ts";
 import { Preview } from "../src/preview.ts";
+import { parse } from "../src/commands.ts";
+import { acceptsAttachments } from "../src/files.ts";
 import { apiOf } from "../src/asks.ts";
 
 Deno.test("recovery examples and accepted spellings stay out of messages and binary uploads", async () => {
@@ -77,16 +79,34 @@ Deno.test("replacement previews ignore stale generations and isolate turns", () 
   assertEquals(p.append(2, "reset", "next", 1), "next");
 });
 
-Deno.test("every literal app translation has a catalog entry", async () => {
-  const dir = new URL("../src/", import.meta.url);
-  for await (const file of Deno.readDir(dir)) {
-    if (!file.name.endsWith(".ts")) continue;
-    const source = await Deno.readTextFile(new URL(file.name, dir));
-    for (const match of source.matchAll(/\b(?:t|translate|label)\(("(?:[^"\\]|\\.)*")/g)) {
-      const key = JSON.parse(match[1]);
-      assert(Object.hasOwn(catalogs.en, key), file.name + " missing translation for " + key);
+Deno.test("attachment paths can extend tasks but never turn a command into a task", () => {
+  const allowed = (text: string) => {
+    const c = parse(text);
+    return !c || acceptsAttachments(c.cmd.name, c.rest);
+  };
+  for (const text of ["/plan", "/plan off", "/goal pause", "/goal resume", "/goal clear", "/compact", "/clear", "/settings"]) {
+    assert(!allowed(text), text);
+  }
+  for (const text of ["/goal pause the music", "/plan offer feedback", "/work/a.txt", "read this"]) assert(allowed(text), text);
+});
+
+Deno.test("every literal app translation has an entry and every catalog key appears in the app", async () => {
+  const sources = [await Deno.readTextFile(new URL("../index.html", import.meta.url))];
+  for (const folder of ["src", "ext"]) {
+    const dir = new URL(`../${folder}/`, import.meta.url);
+    for await (const file of Deno.readDir(dir)) {
+      if (!file.name.endsWith(".ts") && !file.name.endsWith(".html")) continue;
+      const source = await Deno.readTextFile(new URL(file.name, dir));
+      sources.push(source);
+      for (const match of source.matchAll(/\b(?:t|translate|label)\(("(?:[^"\\]|\\.)*")/g)) {
+        const key = JSON.parse(match[1]);
+        assert(Object.hasOwn(catalogs.en, key), file.name + " missing translation for " + key);
+      }
     }
   }
+  // Includes keys passed through variables, extension messages and translated attributes of the shell.
+  const app = sources.join("\n");
+  assertEquals(Object.keys(catalogs.en).filter((key) => !app.includes(key) && !app.includes(JSON.stringify(key))), []);
 });
 
 Deno.test("locale precedence, catalogs and keyboard composition", () => {

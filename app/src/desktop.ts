@@ -5,8 +5,45 @@ import { t } from "./i18n.ts";
 
 export type Ownership = "viewing" | "requesting" | "confirmed" | "refused" | "disconnected";
 
-/** The old transport resolves to void when a message is queued, even on failure.
- * Only a positive answer to this take request can enable a keyboard or pointer. */
+export type DesktopGrant = { granted: boolean };
+type Connection = { screenInput(input: ScreenInput): Promise<void> };
+
+/** Client.screenInput only queues a step. The box acknowledges each successful take privately on the
+ * screen stream. Count attempts on the same connection so a late reply cannot authorize a retry. */
+export class DesktopTakes {
+  #counts = new WeakMap<Connection, number>();
+  #pending?: { client: Connection; n: number; finish: (answer: DesktopGrant) => void };
+
+  get pending(): boolean { return !!this.#pending; }
+
+  take(client: Connection): Promise<DesktopGrant> {
+    this.cancel();
+    const n = (this.#counts.get(client) ?? 0) + 1;
+    this.#counts.set(client, n);
+    return new Promise((finish, reject) => {
+      this.#pending = { client, n, finish };
+      client.screenInput({ type: "take" }).catch(reject);
+    });
+  }
+
+  cancel(): void {
+    this.#pending?.finish({ granted: false });
+    this.#pending = undefined;
+  }
+
+  /** Consume control replies, including stale ones, before any picture is drawn or forwarded to another view. */
+  acknowledge(client: Connection | undefined, f: ScreenFrame): boolean {
+    if (f.jpeg !== "" || f.down !== undefined || f.title !== "granted") return false;
+    const pending = this.#pending;
+    if (pending && client === pending.client && f.n === pending.n) {
+      this.#pending = undefined;
+      pending.finish({ granted: true });
+    }
+    return true;
+  }
+}
+
+/** Only a positive answer to this take request can enable a keyboard or pointer. */
 export class DesktopControl {
   state: Ownership = "viewing";
   #epoch = 0;
@@ -15,9 +52,9 @@ export class DesktopControl {
     this.state = "requesting";
     return ++this.#epoch;
   }
-  finish(epoch: number, answer: unknown): boolean {
+  finish(epoch: number, answer: DesktopGrant | void): boolean {
     if (epoch !== this.#epoch || this.state !== "requesting") return false;
-    this.state = (answer as { granted?: unknown } | null)?.granted === true ? "confirmed" : "refused";
+    this.state = answer?.granted === true ? "confirmed" : "refused";
     return true;
   }
   reset(state: "viewing" | "disconnected" | "refused" = "viewing"): boolean {

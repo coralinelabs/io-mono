@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "../../test/assert.ts";
 import { avatarInitial, foreground, luminance, PAIRS, projectColors } from "../src/icons.ts";
-import { changedDesktop, DesktopControl, desktopText } from "../src/desktop.ts";
+import { changedDesktop, DesktopControl, DesktopTakes, desktopText } from "../src/desktop.ts";
 import { containsPath, directoryPage, filePath, locationOf, parentFolder, Transfers, uploadName } from "../src/files.ts";
 import { opens, team, unlockRisk } from "../src/model.ts";
 
@@ -127,6 +127,29 @@ Deno.test("desktop input needs an explicit current-session acknowledgement", () 
   assert(changedDesktop(frame, { ...frame, jpeg: "", down: "start" }));
   assert(changedDesktop(frame, { ...frame, w: 1000 }));
   assert(!changedDesktop(frame, { ...frame, n: 9 }));
+});
+
+Deno.test("queued takes, ordinary frames and late grants cannot give control to a different request", async () => {
+  const takes = new DesktopTakes(), desktop = new DesktopControl();
+  const client = { screenInput: () => Promise.resolve() };
+  const first = takes.take(client);
+  takes.cancel();
+  assertEquals(await first, { granted: false });
+  const epoch = desktop.begin();
+  const second = takes.take(client).then((answer) => desktop.finish(epoch, answer));
+  const frame = { n: 2, w: 1, h: 1, jpeg: "", title: "granted", url: "" };
+  assert(!takes.acknowledge(client, { ...frame, jpeg: "jpeg" }));
+  assert(!takes.acknowledge(client, { ...frame, down: "start" }));
+  assert(takes.acknowledge(client, { ...frame, n: 1 }));
+  assert(takes.acknowledge({ ...client }, frame));
+  await Promise.resolve();
+  assert(!desktop.active(epoch));
+  assert(takes.acknowledge(client, frame));
+  assert(await second && desktop.active(epoch));
+  const replacement = { ...client };
+  const third = takes.take(replacement);
+  assert(takes.acknowledge(replacement, { ...frame, n: 1 }));
+  assertEquals(await third, { granted: true });
 });
 
 Deno.test("desktop paste accepts complete normalized text or sends nothing", () => {

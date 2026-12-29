@@ -1,3 +1,5 @@
+import { t } from "./i18n.ts";
+
 // A location retains the workspace as well as the root. A Shared file never borrows its parent
 // or upload destination from the project that happened to be open before it.
 export interface FileLocation {
@@ -71,10 +73,70 @@ export function uploadName(filename: string, suffix = ""): string {
   let left = 255 - encoder.encode(suffix + ext).length, stem = "";
   for (const c of name.slice(0, name.length - ext.length)) {
     left -= encoder.encode(c).length;
-    if (left < 0 || stem.length + c.length + ext.length + suffix.length > 120) break;
+    if (left < 0) break;
     stem += c;
   }
   return stem + suffix + ext;
+}
+
+/** Keep control commands intact. Only a goal or plan with a task can take attached paths. */
+export function acceptsAttachments(command: string, rest: string): boolean {
+  if (command === "plan") return !!rest && rest !== "off";
+  return command === "goal" && !!rest && !/^(pause|resume|clear|status)$/.test(rest);
+}
+
+export const CHUNK_SIZE = 1 << 20;
+export const UPLOAD_MAX_BYTES = 100 << 20;
+export const formatSize = (n: number): string =>
+  n < 1024 ? `${Math.round(n)} B` : n < 1 << 20 ? `${Math.round(n / 1024)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;
+
+export function bytesToBase64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** Both callers scan names and contents before starting. The composer keeps the bytes it read,
+ * while a direct drop reads one slice at a time. A race at publication needs a complete restart. */
+export async function uploadFile(
+  dir: string,
+  file: File | { name: string; size: number; bytes: Uint8Array },
+  options: {
+    files(op: "put", path: string, data: string, rev: string, as: undefined, offset: number): Promise<unknown>;
+    active(): boolean;
+    progress(path: string, sent: number, total: number): void;
+  },
+): Promise<string> {
+  const check = () => {
+    if (!options.active()) throw new DOMException(t("Workspace changed."), "AbortError");
+  };
+  for (let attempt = 0;; attempt++) {
+    const path = dir + "/" + uploadName(file.name, attempt ? "-" + crypto.randomUUID().slice(0, 6) : "");
+    let offset = 0, rev = "";
+    for (;;) {
+      check();
+      const end = Math.min(file.size, offset + CHUNK_SIZE), final = end === file.size;
+      const chunk = file instanceof Blob
+        ? new Uint8Array(await file.slice(offset, end).arrayBuffer())
+        : file.bytes.subarray(offset, end);
+      check();
+      options.progress(path, offset, file.size);
+      const version = final ? (rev ? rev + ":final" : "final") : rev;
+      let response: unknown;
+      try {
+        response = await options.files("put", path, bytesToBase64(chunk), version, undefined, offset);
+      } catch (e) {
+        if (attempt >= 3 || !(e instanceof Error) || !/^(upload destination already exists|changed since you read it)$/.test(e.message)) throw e;
+        break;
+      }
+      check();
+      const next = (response as { rev?: unknown } | null)?.rev;
+      if (typeof next !== "string" || !next || (next === "done") !== final) throw new Error(t("Upload was not confirmed."));
+      if (final) return path;
+      rev = next;
+      offset = end;
+    }
+  }
 }
 
 /** A cancelled or replaced operation cannot advance, even after returning to the same workspace. */

@@ -6,6 +6,10 @@
 // one, in a real machine, is test/vm_test.ts's.
 import { request } from "node:http";
 import { assert, assertEquals } from "./assert.ts";
+import { memoryBox } from "./boxworld.ts";
+import { within } from "../src/box/wait.ts";
+import type { ScreenFrame } from "../src/core/wire.ts";
+import { serve } from "../src/inside/screen.ts";
 
 const runs = async (cmd: string, ...args: string[]) => await new Deno.Command(cmd, { args, stdout: "null", stderr: "null" }).output().then((o) => o.success, () => false);
 const noPython = !await runs("python3", "-c", "1");
@@ -150,6 +154,46 @@ async function desktop(more: string[] = [], o: { x?: boolean } = {}) {
 
 const HELD = { error: "the person has taken over the desktop; wait until they hand it back, then look again" };
 
+Deno.test("screen: only an acknowledged take reaches its viewer, with the request number intact through Client", async () => {
+  const world = await memoryBox();
+  const replies = [{ ok: true, granted: false }, {}, { ok: true }];
+  // Pass the box's requests directly to the service, first simulating a refusal, a missing grant and an older service.
+  const url = new URL("http://127.0.0.1/");
+  url.searchParams.set("token", Deno.env.get("IO_PERSON_TOKEN") ?? "test");
+  world.box.inside.at("screen", url.href);
+  world.box.inside.program("screen").call = async (path, options) => {
+    const response = path !== "/input" ? new Response(null, { status: 204 })
+      : options?.body === '{"type":"take"}' && replies.length ? Response.json(replies.shift())
+      : await serve(new Request(new URL(path, url), options), true);
+    return { status: response.status, headers: response.headers, body: await response.bytes() };
+  };
+  try {
+    const first = await world.device(), second = await world.device("observer");
+    const seen: ScreenFrame[] = [];
+    const observer = await world.open(second, {}, { screen: (frame) => seen.push(frame) });
+    let next = Promise.withResolvers<ScreenFrame | string>();
+    const client = await world.open(first, {}, { screen: (frame) => next.resolve(frame), error: (why) => next.resolve(why) });
+    await observer.watchScreen();
+    await client.watchScreen();
+    for (let n = 1; n <= 4; n++) {
+      next = Promise.withResolvers<ScreenFrame | string>();
+      await client.screenInput({ type: "take" });
+      const result = await within(next.promise, 3000);
+      if (n < 3) assert(typeof result === "string" && result.includes("control was not granted"));
+      else {
+        assert(typeof result !== "string");
+        assertEquals([result.n, result.title, result.jpeg, result.down], [n, "granted", "", undefined]);
+      }
+      await client.screenInput({ type: "release" });
+    }
+    assertEquals(seen, []);
+    client.close();
+    observer.close();
+  } finally {
+    await world.done();
+  }
+});
+
 Deno.test({
   name: "screen: whose call it is is which socket it came in at, and the person holds the desktop over the agent's every step and look, whatever the agent says of itself",
   ignore: noPython,
@@ -179,7 +223,7 @@ Deno.test({
       // the agent clicks on thing 1 of its look; then the person takes the desktop: from then on the agent neither
       // acts nor sees, also when it says it is the person
       assertEquals((await d.call("agent", "/input", { type: "click", n: 1 })).status, 200);
-      assertEquals((await d.call("person", "/input", { type: "take" })).status, 200);
+      assertEquals(await d.call("person", "/input", { type: "take" }), { status: 200, said: { ok: true, granted: true } });
       for (const [path, body] of [["/look"], ["/shot"], ["/input", { type: "key", key: "a" }], ["/input", { who: "you", type: "release" }], ["/open", { app: "terminal" }]] as const) {
         assertEquals(await d.call("agent", path, body), { status: 409, said: HELD }, path);
       }

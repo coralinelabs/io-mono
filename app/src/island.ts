@@ -17,8 +17,11 @@ import { guidePath, lang, locale, t } from "./i18n.ts";
 import { transportWarning } from "./destination.ts";
 import { composing } from "./ime.ts";
 import { scanFile, sensitive } from "./sensitive.ts";
-import { bindDesktop, changedDesktop, DesktopControl, desktopText } from "./desktop.ts";
-import { containsPath, directoryPage, filePath, locationOf, PAGE_SIZE, parentFolder, Transfers, uploadName, type FileEntry as Entry, type FileLocation, type Directory } from "./files.ts";
+import { bindDesktop, changedDesktop, DesktopControl, type DesktopGrant, desktopText } from "./desktop.ts";
+import {
+  bytesToBase64, CHUNK_SIZE, containsPath, directoryPage, filePath, formatSize, locationOf, PAGE_SIZE, parentFolder,
+  Transfers, UPLOAD_MAX_BYTES, uploadFile, uploadName, type FileEntry as Entry, type FileLocation, type Directory,
+} from "./files.ts";
 import { avatarInitial, colorsOf, fileIcon, folderIcon, foreground, ICON, projectColors } from "./icons.ts";
 import { type removal, type Win, team, unlockRisk, working } from "./model.ts";
 import { $, el, html, readingArea, S } from "./page.ts";
@@ -66,7 +69,6 @@ export interface Work {
 
 export interface IslandActions {
   files(op: "list" | "read" | "write" | "chunk" | "zip" | "put", path: string, text?: string, rev?: string, as?: string, offset?: number, len?: number): Promise<unknown>;
-  say(text: string): void;
   discuss(path: string): void;
   rename(name: string): void;
   draft(task: "agent" | "project"): void;
@@ -75,7 +77,7 @@ export interface IslandActions {
   gone(): boolean;
   recent(): string[];
   watch(on: boolean): void; // the workspace's desktop, live, while the island shows it
-  input(i: ScreenInput): unknown; // taking it over
+  input(i: ScreenInput): Promise<void | DesktopGrant>;
   stopLead(): void;
   /** Dial now: the person asked, while the connection is down. */
   retry(): void;
@@ -143,9 +145,6 @@ const IMAGE_MIME: Record<string, string> = {
 };
 const RASTER = new Set([...Object.keys(IMAGE_MIME), "heic", "tif", "tiff"]);
 const PREVIEW_MAX = 8 << 20;
-const CHUNK_SIZE = 1 << 20;
-const formatSize = (n: number): string =>
-  n < 1024 ? `${Math.round(n)} B` : n < 1 << 20 ? `${Math.round(n / 1024)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;
 const decodeBase64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 function encodeBase64(chunks: Uint8Array[]): string {
   let total = 0;
@@ -153,9 +152,7 @@ function encodeBase64(chunks: Uint8Array[]): string {
   const all = new Uint8Array(total);
   let at = 0;
   for (const c of chunks) (all.set(c, at), at += c.length);
-  let bin = "";
-  for (let i = 0; i < all.length; i += 0x8000) bin += String.fromCharCode(...all.subarray(i, i + 0x8000));
-  return btoa(bin);
+  return bytesToBase64(all);
 }
 /** Text as base64 (its UTF-8 bytes): a drawing in text, put in an image's address. */
 const b64 = (text: string) => btoa(Array.from(new TextEncoder().encode(text), (c) => String.fromCharCode(c)).join(""));
@@ -977,7 +974,7 @@ export class Island {
   }
 
   // A disconnect can invalidate the current client before the call returns a promise.
-  async #desktopInput(input: ScreenInput): Promise<unknown> {
+  async #desktopInput(input: ScreenInput): Promise<void | DesktopGrant> {
     return await this.#act.input(input);
   }
 
@@ -1225,13 +1222,19 @@ export class Island {
       for (const f of list) {
         const name = uploadName(f.name);
         try {
-          const issue = sensitive(f.name) || (f.size > 100 << 20 ? t("Files must be 100 MB or smaller.") : await scanFile(f));
+          const issue = sensitive(f.name) || (f.size > UPLOAD_MAX_BYTES ? t("Files must be 100 MB or smaller.") : await scanFile(f));
           if (!op.active()) return;
           if (issue) {
             failures.push(issue);
             continue;
           }
-          const path = await this.#putFileBytes(dir, name, f, op.active);
+          const path = await uploadFile(dir, f, {
+            files: this.#act.files,
+            active: op.active,
+            progress: (path, sent, total) => this.#dlStatus(t("Uploading {path}… {sent} / {total}", {
+              path, sent: formatSize(sent), total: formatSize(total),
+            })),
+          });
           if (!op.active()) return;
           saved.push(path);
         } catch (e) {
@@ -1248,31 +1251,6 @@ export class Island {
       else if (this.state === "open") this.drawOpen();
     } finally {
       op.finish();
-    }
-  }
-
-  async #putFileBytes(dir: string, name: string, file: File, active: () => boolean): Promise<string> {
-    for (let attempt = 0;; attempt++) {
-      const path = dir + "/" + uploadName(name, attempt ? "-" + crypto.randomUUID().slice(0, 6) : "");
-      let offset = 0, rev = "";
-      try {
-        do {
-          if (!active()) throw new DOMException("Cancelled", "AbortError");
-          const end = Math.min(file.size, offset + CHUNK_SIZE);
-          const final = end === file.size;
-          const revArg = offset === 0 ? (final ? "final" : "") : (final ? rev + ":final" : rev);
-          const chunk = new Uint8Array(await file.slice(offset, end).arrayBuffer());
-          if (!active()) throw new DOMException("Cancelled", "AbortError");
-          this.#dlStatus(t("Uploading {path}… {sent} / {total}", { path, sent: formatSize(offset), total: formatSize(file.size) }));
-          const result = await this.#act.files("put", path, encodeBase64([chunk]), revArg, undefined, offset) as { rev: string };
-          if (!result?.rev || typeof result.rev !== "string") throw new Error(t("Upload was not confirmed."));
-          rev = result.rev;
-          offset = end;
-        } while (offset < file.size);
-        return path;
-      } catch (e) {
-        if (!active() || offset || attempt >= 3 || !/changed since/.test((e as Error).message)) throw e;
-      }
     }
   }
 
@@ -1570,15 +1548,6 @@ export class Island {
   /** A confirmation can extend below the visible part of the sheet. Keep both choices in view. */
   #revealConfirmation(): void {
     this.settings.querySelector('[data-press="sure"]')?.closest(".dev-sure")?.scrollIntoView({ block: "nearest" });
-  }
-
-  /** The settings, at one device's removal (a line in the conversation leads here). */
-  askRemove(id: string): void {
-    setTimeout(() => {
-      this.#sure = id;
-      this.openPreferences();
-      this.#revealConfirmation();
-    });
   }
 
   /** Settings, at one device's line with its Details open (a device's Review in the conversation leads here). */
@@ -2548,9 +2517,6 @@ export class Island {
         return this.#toChange(action.dataset.go === "next-change" ? 1 : -1);
       case "copy-path":
         if (this.file) void this.#copyPath(action, this.file);
-        return;
-      case "download":
-        if (this.file) return void this.#downloadFile(this.file, action);
         return;
     }
   }
