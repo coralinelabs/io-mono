@@ -41,13 +41,14 @@ fi
 # tell in the conversation (toolUpdate, systemPromptUpdate), which a server that does not know the block it tells them
 # in refuses at that session's every request after. New sessions ask for that model by the row dsh's ACP side makes
 # its sessions with (`acp`: it reads no other default, and would ask for a model of DeepSeek's by name, which a server
-# that holds its model to its name refuses). Where the address says nothing of its model, the entry is the one dsh
-# brings in the locked version, so restated: a new version is one whose entry to restate here.
+# that holds its model to its name refuses). Where the address says nothing of its model, match the locked
+# dsh-acp-app default (deepseek-v4-flash), which differs from the Web profile.
 # This recipe writes no words of Io's and nothing over what the agent keeps in its own files (~/.dsh/AGENTS.md).
 mkdir -p "$HOME/.dsh"
 model=$(DENO_DIR="$DCACHE" DENO_NO_UPDATE_CHECK=1 "${IO_OPT}deno" run --quiet --no-config --allow-net --allow-env=IO_MODEL_URL,IO_MODEL_KEY,IO_MODEL_NAME "${IO_OPT}agent.ts" model 2> /dev/null) || model=
 said() { printf '%s\n' "$model" | sed -n "s/^$1 //p"; }
 ID=$(said id) WINDOW=$(said window) OUTPUT=$(said output) HEADROOM=$(said headroom) INPUT=$(said input | sed 's/ /, /g')
+RATIO=$(said compact_ratio) SUMMARY=$(said summary_max)
 if [ "${1:-}" = --worker ]; then
   # Some providers omit a manually entered model from /models. Never use the first model's
   # name, limits or capabilities when the graph explicitly selected a different one.
@@ -78,13 +79,16 @@ if [ -n "$ID" ]; then
 - id: compaction-basic
   name: '@deepseek-ai/dsh-compaction-basic'
   config:
-    headroomTokens: $HEADROOM}"
+    auto: true
+    thresholdRatio: $RATIO
+    headroomTokens: $HEADROOM
+    maxTokens: $SUMMARY}"
 else
   MODELS="- id: llm-deepseek
   name: '@deepseek-ai/dsh-llm-deepseek-api-key'
   config:
     models:
-      - { id: deepseek-flash, name: DeepSeek-V4.1-Flash, contextWindow: 1048576, inputModalities: [text, image] }
+      - { id: deepseek-v4-flash, name: DeepSeek-V4-Flash, contextWindow: 1048576, inputModalities: [text, image] }
       - { id: deepseek-v4-pro, name: DeepSeek-V4-Pro, contextWindow: 1048576 }"
 fi
 cat > "$HOME/.dsh/cordis.patch.yml" << YML

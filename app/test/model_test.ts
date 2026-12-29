@@ -9,6 +9,7 @@ import { type Author, type Body, type Request, signDoor } from "../../src/core/l
 import { SIG, ID } from "../../src/core/keys.ts";
 import { askCard, scope } from "../src/asks.ts";
 import { card, script } from "../src/chat.ts";
+import { parse, said } from "../src/commands.ts";
 import { asking, Conversation, mergeHeads, removal, stateOf, summary, whatLinkDoes, windowOf, windows } from "../src/model.ts";
 import { type Press, REST_MS, Rest, spend } from "../src/press.ts";
 import { explain, Local, Session, type Stage } from "../src/session.ts";
@@ -16,6 +17,17 @@ import * as store from "../src/store.ts";
 import { changedLines, fileHTML, lineChanges, md } from "../src/text.ts";
 
 const MIN = 60_000;
+
+Deno.test("a submitted /goal goes to Cora for status and remains a command in the conversation", () => {
+  assertEquals(parse(" /goal "), undefined);
+  assertEquals(said(" /goal "), { name: "goal", rest: "" });
+  for (const rest of ["pause", "resume", "clear", "edit deploy", "keep testing"]) {
+    assertEquals(said(`/goal ${rest}`), { name: "goal", rest });
+    assertEquals(parse(`/goal ${rest}`)?.rest, rest);
+  }
+  assertEquals(said("/compact now"), undefined);
+  assertEquals(said("/goals"), undefined);
+});
 // These presentation tests need the clock fixture's shape, even while the shared test fixtures are being ported.
 const time = { ...TIME, boot: ID.test(TIME.boot) ? TIME.boot : "A".repeat(43), sig: SIG.test(TIME.sig) ? TIME.sig : "A".repeat(6980) };
 

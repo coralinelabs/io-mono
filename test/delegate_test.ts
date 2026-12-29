@@ -4,7 +4,7 @@
 // task as it is asked and what of it reaches the workspace. The agent's runner is a stand-in, played by the test: what
 // it prints is its word, as a real one's is.
 import { context } from "./world.ts";
-import { assert, assertEquals } from "./assert.ts";
+import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { type BoxAddress, pipePair } from "../src/core/channel.ts";
 import { Client } from "../src/core/client.ts";
 import { generate } from "../src/core/keys.ts";
@@ -19,7 +19,7 @@ import type { Started } from "../src/door/sandbox.ts";
 import { Door } from "../src/exec/door.ts";
 import { DoorAway, type Task, type TaskLine } from "../src/exec/link.ts";
 import { FileSecrets, Keeper } from "../src/exec/secrets.ts";
-import { Tasks, TASKS } from "../src/exec/tasks.ts";
+import { taskOf, Tasks, TASKS } from "../src/exec/tasks.ts";
 import { inProcess, provision } from "./boxworld.ts";
 import { computer, newBox } from "./world.ts";
 import { start } from "./delegateworld.ts";
@@ -33,6 +33,32 @@ async function until<T>(check: () => T | undefined | false, ms = 5000): Promise<
     if (Date.now() - t0 > ms) throw new Error("timed out");
   }
 }
+
+Deno.test("delegate: both tiers carry the graph's worker harness through task validation", async () => {
+  const dir = await Deno.makeTempDir(), keys = await newBox(), logs = await Logs.create(dir, keys.pub);
+  const runs: Task[] = [], finish = Promise.withResolvers<void>();
+  const tasks = new Delegations(logs, {
+    show() {}, owe() {},
+    seatPolicy: () => ({ graphId: "graph", seatId: "seat", subsub: { providerId: "p", model: "m", count: 1, harness: "dsh" } }),
+    door: async (t, line) => {
+      runs.push(taskOf(t));
+      if (t.tier === 1) await finish.promise;
+      await line(JSON.stringify({ end: { how: "done", answer: "ok" } }));
+      return { exit: 0 };
+    },
+  });
+  const parent = tasks.delegate("lead", { agent: "coder", task: "run" });
+  try {
+    await tasks.subdelegate(runs[0].delegateToken!, { op: "spawn", task: "check", harness: "acp" });
+    assertEquals(runs.map((r) => [r.user, r.subsubHarness]), [["coder", "dsh"], ["pool", "dsh"]]);
+    await assertRejects(() => tasks.delegate("lead", { handle: "bad" }), "the 128 newest are kept");
+  } finally {
+    finish.resolve();
+    await parent;
+    await logs.close();
+    await Deno.remove(dir, { recursive: true });
+  }
+});
 
 Deno.test({
   name: "delegate: its steps are the agent's own in the records, it is in the list while it works, and its agent gets a short answer back",

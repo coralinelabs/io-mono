@@ -76,7 +76,7 @@ export class AcpHarness implements Harness {
   #gone = false;
   #kept?: Kept; // where the lead's session is remembered from one attachment to the next
   #desktop: boolean; // the workspace has a desktop (on bare metal it has none, SPEC §12)
-  #loads = false; // the agent says it can take up a session it had before
+  #restore?: "session/resume" | "session/load";
   #told = false; // the lead's session has taken a message
   #answered = new Set<string>(); // the conversations whose sessions have answered something: one that has not cannot be too long
   /** What an ACP agent gives a call of a server Io attaches through ACP, which has no field for it (SPEC §13). */
@@ -105,7 +105,9 @@ export class AcpHarness implements Harness {
       protocolVersion: 1,
       clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
     });
-    this.#loads = said?.agentCapabilities?.loadSession === true;
+    // ACP resume reattaches the tools without replaying history. Older agents offer only load.
+    const caps = said?.agentCapabilities;
+    this.#restore = caps?.sessionCapabilities?.resume ? "session/resume" : caps?.loadSession === true ? "session/load" : undefined;
     if (!this.#tool?.box) return; // the visits account: sessions are made as visits begin
     await this.#session("lead");
     this.#working();
@@ -293,7 +295,8 @@ export class AcpHarness implements Harness {
       // has it: it then knows what was said. What it sends while it loads is the past, said again: no session is
       // followed under that name until the load is over. Anything else is a new session, which Io tells what was said.
       // (one that was made and never given a message knows nothing, loaded or not: it is told the conversation)
-      const had = name === "lead" && this.#loads ? this.#kept?.read() : undefined;
+      const restore = this.#restore;
+      const had = name === "lead" && restore ? this.#kept?.read() : undefined;
       const made = (r: any, loaded: boolean) => {
         const sid = loaded ? had!.session : String(r?.sessionId);
         this.#names.set(sid, name);
@@ -307,7 +310,9 @@ export class AcpHarness implements Harness {
         return sid;
       };
       const fresh = () => this.#call("session/new", { cwd: this.#cwd, mcpServers }).then((r) => made(r, false));
-      const p = had === undefined ? fresh() : this.#call("session/load", { sessionId: had.session, cwd: this.#cwd, mcpServers }).then((r) => made(r, true), fresh);
+      const p = restore && had
+        ? this.#call(restore, { sessionId: had.session, cwd: this.#cwd, mcpServers }).then((r) => made(r, true), fresh)
+        : fresh();
       p.catch(() => this.#sessions.delete(name));
       this.#sessions.set(name, p);
     }

@@ -2,7 +2,7 @@
 // The dsh adapter against a stand-in that speaks dsh 0.4.0-rc.1's API: /connect and its cookie, unary calls,
 // streams on /api/remote.mux, the lead's session and a worker in its catalog. This checks the adapter's half of the
 // contract; it is not a substitute for running it against a real dsh (see DESIGN.md).
-import { assert, assertEquals } from "./assert.ts";
+import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { DshHarness } from "../src/box/dsh.ts";
 
 /**
@@ -10,12 +10,12 @@ import { DshHarness } from "../src/box/dsh.ts";
  * it). `gone`: it has no session of the name it is asked about (it was installed anew). `quiet`: a prompt is taken and
  * nothing is answered by itself (the test says what dsh reports, event by event).
  */
-function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: { id: string; rpcId?: string }[]; reminders?: { id: string; title: string; status: string }[]; goneReminder?: string } = {}) {
+function fakeDsh(o: { memory?: boolean; stateError?: string; empty?: boolean; hold?: boolean; gone?: boolean; quiet?: boolean; queue?: { id: string; rpcId?: string }[]; reminders?: { id: string; title: string; status: string }[]; goneReminder?: string } = {}) {
   const calls: { method: string; args: any }[] = [];
   const streams = new Map<string, { endpoint: string; args: any }>();
   const opened: string[] = [], openedAt: number[] = []; // (what was opened over the mux, and how many calls had been made then)
   const held: Request[] = [];
-  let ws: WebSocket | undefined, projections = 0, made = 0;
+  let ws: Pick<WebSocket, "send"> | undefined, projections = 0, made = 0;
   const catalog: { id: string; name: string; mode: string }[] = [];
   const send = (streamId: string, value: unknown) => ws?.send(JSON.stringify({ type: "item", streamId, value }));
   const toFollowers = (session: string, value: unknown) => {
@@ -47,10 +47,20 @@ function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: {
     });
     toFollowers(session, { type: "event", event: { type: "turn/end", seq: ++seq, data: { reason: { kind: "completed" } } } });
   };
-  const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, async (req) => {
+  const receive = (text: string) => {
+    const f = JSON.parse(text);
+    if (f.type === "cancel") streams.delete(f.streamId);
+    if (f.type !== "open") return;
+    streams.set(f.streamId, { endpoint: f.endpoint, args: f.payload.args });
+    (opened.push(f.endpoint), openedAt.push(calls.length));
+    // (a snapshot with a record that carries no number: nothing a stream says may silence what follows)
+    if (f.endpoint === "session/follow") send(f.streamId, { type: "snapshot", records: [{ event: {} }, {}], cursor: 0 });
+    if (f.endpoint === "session/observeProjections") send(f.streamId, { type: "ready" });
+  };
+  const handle = async (req: Request) => {
     const url = new URL(req.url);
     if (url.pathname === "/connect") {
-      if (url.searchParams.get("token") !== "T0KEN") return new Response("no", { status: 401 });
+      if (url.searchParams.get("token") !== "T0KEN" || url.searchParams.get("interactions") !== "none") return new Response("no", { status: 401 });
       return new Response(null, {
         status: 302,
         headers: { location: "./api/remote.mux", "set-cookie": "dsh-auth-x=v2.ok; Path=/" },
@@ -60,16 +70,7 @@ function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: {
     if (url.pathname === "/api/remote.mux") {
       const up = Deno.upgradeWebSocket(req);
       ws = up.socket;
-      ws.onmessage = (ev) => {
-        const f = JSON.parse(ev.data);
-        if (f.type === "cancel") streams.delete(f.streamId);
-        if (f.type !== "open") return;
-        streams.set(f.streamId, { endpoint: f.endpoint, args: f.payload.args });
-        (opened.push(f.endpoint), openedAt.push(calls.length));
-        // (a snapshot with a record that carries no number: nothing a stream says may silence what follows)
-        if (f.endpoint === "session/follow") send(f.streamId, { type: "snapshot", records: [{ event: {} }, {}], cursor: 0 });
-        if (f.endpoint === "session/observeProjections") send(f.streamId, { type: "ready" });
-      };
+      up.socket.onmessage = (ev) => receive(ev.data);
       return up.response;
     }
     const body = await req.json();
@@ -81,13 +82,15 @@ function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: {
     // dsh's own commands (dsh-commands' execute): a known one answers what came of it; an unknown one, nothing
     if (method === "commands/execute") {
       const line = String(args.line);
-      if (line === "/compact") return ok({ commandId: "cmd-1", result: { kind: "success", text: "Compacted 7 history items (~883 tokens)." } });
-      if (line.startsWith("/goal ")) return ok({ commandId: "cmd-2", result: { kind: line === "/goal clear" ? "success" : "error", text: "A goal is already active.\nUse /goal clear first." } });
+      if (line === "/compact") return ok({ commandId: "cmd-1", result: { kind: "success", text: o.empty ? "No compactable history yet." : "Compacted 7 history items (~883 tokens)." } });
+      if (line === "/goal") return ok({ commandId: "cmd-2", result: { kind: "success", text: "Goal\nStatus: paused\nObjective: Ship" } });
+      if (/^\/goal (pause|resume|clear|edit )/i.test(line)) return ok({ commandId: "cmd-2", result: { kind: "success", text: "Goal updated." } });
+      if (line.startsWith("/goal ")) return ok({ commandId: "cmd-2", result: { kind: "error", text: "A goal is already active.\nUse /goal clear first." } });
       if (line === "/plan" || line.startsWith("/plan ")) return ok({ commandId: "cmd-3", result: { kind: "success", text: line === "/plan off" ? "Plan mode off." : "Plan mode on." } });
       return Response.json({ type: "server-response", rpcId: body.rpcId, result: { ok: true } });
     }
     if (method === "session/state" && o.queue) return ok({ cursor: 0, active: true, running: true, queue: o.queue, pendingInput: [] });
-    if (method === "session/state" && o.gone) return Response.json({ type: "server-response", rpcId: body.rpcId, result: { ok: false, error: { code: "gateway/not-found", message: "no such session" } } });
+    if (method === "session/state" && (o.gone || o.stateError)) return Response.json({ type: "server-response", rpcId: body.rpcId, result: { ok: false, error: { code: o.stateError ?? "session/not-found", message: "no such session" } } });
     if (method === "session/prompt" && o.quiet) return ok({ accepted: true });
     if (method === "schedule/list") return ok({ items: o.reminders ?? [], total: o.reminders?.length ?? 0 });
     if (method === "schedule/edit") {
@@ -111,11 +114,39 @@ function fakeDsh(o: { hold?: boolean; gone?: boolean; quiet?: boolean; queue?: {
       return ok({ messageId: "m1" });
     }
     return ok({ accepted: true });
-  });
+  };
   const flood = (n: number) => {
     for (let i = 0; i < n; i++) changed();
   };
-  return { url: `http://127.0.0.1:${server.addr.port}/?token=T0KEN`, calls, streams, opened, openedAt, held, flood, server, event, frame, delta, rows, catalog };
+  const end = (streamId: string) => ws?.send(JSON.stringify({ type: "end", streamId }));
+  const timeouts: (number | undefined)[] = [];
+  const common = { calls, streams, opened, openedAt, held, flood, event, frame, delta, rows, catalog, end, timeouts };
+  // Exercise the real HTTP and WebSocket transport in the Linux integration suite.
+  if (!o.memory && Deno.permissions.querySync({ name: "net", host: "127.0.0.1" }).state === "granted") {
+    const server = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, handle);
+    return { ...common, url: `http://127.0.0.1:${server.addr.port}/?token=T0KEN`, server };
+  }
+  // The same RPC and mux fixture in-process, including the deadline passed to the transport.
+  const controller = new AbortController();
+  let feed!: ReadableStreamDefaultController<string>;
+  const reader = new ReadableStream<string>({ start(controller) { feed = controller; } }).getReader();
+  const connection: Exclude<ConstructorParameters<typeof DshHarness>[0], string> = {
+    token: "T0KEN",
+    async call(path, options) {
+      if (path === "/api/commands/execute") timeouts.push(options?.ms);
+      const r = await handle(new Request("http://localhost" + path, { ...options, signal: controller.signal }));
+      return { status: r.status, headers: r.headers, body: await r.bytes() };
+    },
+    socket() {
+      ws = { send: (text) => feed.enqueue(String(text)) };
+      return Promise.resolve({
+        send: (text) => Promise.resolve(receive(text)),
+        next: () => reader.read().then((r) => r.value ?? null),
+      });
+    },
+    end() { controller.abort(); ws = undefined; void reader.cancel(); },
+  };
+  return { ...common, url: connection, server: { shutdown: () => reader.cancel() } };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -125,7 +156,7 @@ Deno.test({
   sanitizeOps: false,
   sanitizeResources: false,
   fn: async () => {
-    const dsh = fakeDsh(), kept: unknown[] = [], steps: string[] = [], ends: string[] = [];
+    const dsh = fakeDsh({ quiet: true }), kept: unknown[] = [], steps: string[] = [], ends: string[] = [];
     const h = new DshHarness(dsh.url, { cwd: "/work", kept: { read: () => undefined, write: (session, told, answered) => void kept.push([session, told, answered]), forget: () => {} } });
     const nothing = () => Promise.resolve();
     await h.start({
@@ -152,24 +183,26 @@ Deno.test({
     await h.send("lead", "/compact");
     const compact = dsh.calls.findLast((c) => c.method === "commands/execute")!;
     assertEquals(compact.args, { agentId: "s-lead-3", line: "/compact", submittedAttachments: [] });
-    assertEquals([steps.at(-1), ends.at(-1)], ["lead: Summarized the conversation", "lead: done"]);
+    assertEquals([steps.at(-1), ends.at(-1)], ["lead: Requested conversation compaction", "lead: done (Compacted 7 history items (~883 tokens).)"]);
     // a goal dsh does not take: its first line, quietly, on the step
     await h.send("lead", "/goal  write the release notes ");
     assertEquals(dsh.calls.findLast((c) => c.method === "commands/execute")!.args.line, "/goal  write the release notes");
     assertEquals([steps.at(-1), ends.at(-1)], ["lead: Set the goal", "lead: failed (A goal is already active.)"]);
     await h.send("lead", "/plan");
     assertEquals(dsh.calls.findLast((c) => c.method === "commands/execute")!.args.line, "/plan");
-    assertEquals([steps.at(-1), ends.at(-1)], ["lead: Entered plan mode", "lead: done"]);
+    assertEquals([steps.at(-1), ends.at(-1)], ["lead: Entered plan mode", "lead: done (Plan mode on.)"]);
     await h.send("lead", "/plan off");
     assertEquals(dsh.calls.findLast((c) => c.method === "commands/execute")!.args.line, "/plan off");
-    assertEquals([steps.at(-1), ends.at(-1)], ["lead: Left plan mode", "lead: done"]);
+    assertEquals([steps.at(-1), ends.at(-1)], ["lead: Left plan mode", "lead: done (Plan mode off.)"]);
     await h.send("lead", "/plan ship rev5");
     assertEquals(dsh.calls.findLast((c) => c.method === "commands/execute")!.args.line, "/plan ship rev5");
-    assertEquals([steps.at(-1), ends.at(-1)], ["lead: Entered plan mode", "lead: done"]);
+    assertEquals([steps.at(-1), ends.at(-1)], ["lead: Entered plan mode", "lead: done (Plan mode on.)"]);
     assert(!dsh.calls.some((c) => c.method === "session/prompt"), "a command is never given to the model as words");
-    // a "/" that is not one of these is a message like any other (and /goal with no goal is one too)
-    for (const text of ["/usr/bin is full", "/goal", "/compact now"]) await h.send("lead", text);
-    assertEquals(dsh.calls.filter((c) => c.method === "session/prompt").map((c) => c.args.request.content[0].text), ["/usr/bin is full", "/goal", "/compact now"]);
+    await h.send("lead", "/goal");
+    assertEquals(steps.at(-1), "lead: Looked at the goal");
+    // a "/" that is not one of these is a message like any other
+    for (const text of ["/usr/bin is full", "/goals", "/compact now"]) await h.send("lead", text);
+    assertEquals(dsh.calls.filter((c) => c.method === "session/prompt").map((c) => c.args.request.content[0].text), ["/usr/bin is full", "/goals", "/compact now"]);
     assertEquals(dsh.calls.filter((c) => c.method === "session/prompt").map((c) => c.args.request.sessionId), ["s-lead-3", "s-lead-3", "s-lead-3"]);
     await h.close();
     await dsh.server.shutdown();
@@ -428,6 +461,7 @@ Deno.test({
     const dsh = fakeDsh({ quiet: true, queue, reminders, goneReminder: "t-4" }), w = written(), h = new DshHarness(dsh.url, { cwd: "/work" });
     await h.start(w.events);
     dsh.catalog.push({ id: "s-tests", name: "tests", mode: "continuable" }, { id: "s-docs", name: "docs", mode: "continuable" });
+    dsh.flood(1); // signal the catalog change even when the initial projection has already arrived
     await h.send("lead", "hire two");
     await until(() => [...dsh.streams.values()].filter((s) => s.endpoint === "session/follow").length === 3);
     // the lead and one worker at work, the other idle; a command of the lead's in the background
@@ -606,4 +640,142 @@ Deno.test({
     await again.server.shutdown();
     await anew.server.shutdown();
   },
+});
+
+Deno.test("dsh in-process: /compact gets five minutes and reports a no-op, /goal shows status and labels each control", async () => {
+  const dsh = fakeDsh({ memory: true, empty: true }), w = written(), kept: string[] = [];
+  const h = new DshHarness(dsh.url, { kept: { read: () => undefined, write: (_id, told) => void kept.push(String(told)), forget() {} } });
+  try {
+    await h.start(w.events);
+    for (const line of ["/compact", "/goal", "/goal pause", "/goal CLEAR"]) await h.send("lead", line);
+    assertEquals(kept, ["false"]);
+    for (const line of ["/goal resume", "/goal edit Ship", "/goal pause deployments"]) await h.send("lead", line);
+    assertEquals(kept, ["false", "true"]);
+    assertEquals(dsh.timeouts, [300_000, undefined, undefined, undefined, undefined, undefined, undefined]);
+    assertEquals(w.all.filter((s) => s.includes(" step ")).map((s) => s.split(": ")[1]), [
+      "Requested conversation compaction", "Looked at the goal", "Paused the goal", "Cleared the goal", "Resumed the goal", "Changed the goal", "Set the goal",
+    ]);
+    assert(w.all[1].endsWith("done (No compactable history yet.)"));
+    assert(w.all.includes("lead says: Goal\nStatus: paused\nObjective: Ship"));
+    assert(!dsh.calls.some((c) => c.method === "session/prompt"));
+  } finally {
+    await h.close();
+  }
+});
+
+Deno.test("dsh in-process: /plan stays active through an Io ask, only explicit /plan off exits", async () => {
+  const dsh = fakeDsh({ memory: true }), w = written(), h = new DshHarness(dsh.url);
+  const event = (type: string, data: unknown) => dsh.event("s-lead", type, data);
+  try {
+    await h.start(w.events);
+    await h.send("lead", "/plan review deployment");
+    event("command/run", { commandId: "cmd-3", name: "plan" });
+    event("plan/mode", { active: true });
+    event("command/done", { commandId: "cmd-3", kind: "success" });
+    event("turn/start", { turn: 1 });
+    event("assistant/message", { message: { content: [{ type: "text", text: "# Deployment plan" }] } });
+    event("tool/call", { callId: "review", name: "mcp__io__ask", arguments: "{}" });
+    event("tool/result", { message: { toolCallId: "review" } });
+    event("turn/end", { reason: { kind: "completed" } });
+    await until(() => w.all.includes("lead ended review: done"));
+    assertEquals(w.all.filter((s) => s.includes("Entered plan mode")).length, 1);
+    assert(w.all.includes("lead says: # Deployment plan"));
+    assert(!w.all.some((s) => s.includes("Left plan mode")));
+    assert(!dsh.opened.includes("$events"));
+    await h.send("lead", "/plan off");
+    assertEquals(dsh.calls.filter((c) => c.method === "commands/execute").map((c) => c.args.line), ["/plan review deployment", "/plan off"]);
+    assert(w.all.at(-1)?.endsWith("done (Plan mode off.)"));
+  } finally {
+    await h.close();
+  }
+});
+
+Deno.test("dsh in-process: automatic compaction and retry steps span the wait, without exposing the request or stale preview", async () => {
+  const dsh = fakeDsh({ memory: true }), w = written(), h = new DshHarness(dsh.url);
+  const event = (type: string, data: unknown) => dsh.event("s-lead", type, data);
+  try {
+    await h.start({ ...w.events, reset: (a) => void w.all.push(a + " reset") });
+    event("turn/start", { turn: 2 });
+    event("compaction/start", { compactionId: "manual", turn: null, sourceCommandId: "cmd-1" });
+    event("compaction/end", { compactionId: "manual", turn: null, sourceCommandId: "cmd-1" });
+    for (const [compactionId, error] of [["a", undefined], ["b", "Summary failed\ndetails"]]) {
+      event("compaction/start", { compactionId, turn: 2 });
+      event("compaction/end", { compactionId, turn: 2, error });
+    }
+    dsh.frame("s-lead", { type: "start", attemptId: "a" });
+    dsh.delta("s-lead", "partial", "a");
+    dsh.frame("s-lead", { type: "end", attemptId: "a" });
+    dsh.delta("s-lead", "late", "a");
+    event("llm/retry", { retryId: "r", retry: 2, maxRetries: 5, delayMs: 1500, failure: { message: "private" } });
+    event("llm/retry-started", { retryId: "r", retry: 2 });
+    dsh.frame("s-lead", { type: "start", attemptId: "b" });
+    dsh.delta("s-lead", "replacement", "b");
+    event("goal/change", { operation: "block" });
+    event("plan/mode", { active: false });
+    event("llm/retry", { retryId: "cancel", retry: 1, delayMs: 0 });
+    event("turn/end", { reason: { kind: "aborted" } });
+    await until(() => w.all.at(-1)?.endsWith(": stopped"));
+    assertEquals(w.all, [
+      "lead step io-1/compact/a: Summarizing earlier messages", "lead ended io-1/compact/a: done",
+      "lead step io-1/compact/b: Summarizing earlier messages", "lead ended io-1/compact/b: failed (Summary failed)",
+      "lead writes: partial", "lead step io-1/retry/r: Waiting for model retry 2 of 5 in 2s",
+      "lead reset", "lead ended io-1/retry/r: done (Retry started)", "lead writes: replacement",
+      "lead step: Said the goal is blocked", "lead step: Left plan mode",
+      "lead step io-1/retry/cancel: Waiting for model retry 1", "lead ended io-1/retry/cancel: stopped",
+    ]);
+  } finally {
+    await h.close();
+  }
+});
+
+Deno.test("dsh in-process: only session/not-found replaces a saved session, only a current lead end disconnects it", async () => {
+  for (const stateError of ["gateway/not-found", "session/writer-held", "session/not-found"]) {
+    const dsh = fakeDsh({ memory: true, stateError }), w = written(), saved: string[] = [];
+    const h = new DshHarness(dsh.url, { kept: { read: () => ({ session: "saved", told: true }), write: (id) => void saved.push(id), forget() {} } });
+    try {
+      if (stateError !== "session/not-found") {
+        await assertRejects(() => h.start(w.events), stateError);
+        assertEquals(dsh.calls.map((c) => c.method), ["session/state"]);
+        assertEquals(saved, []);
+        continue;
+      }
+      let gone = 0;
+      await h.start({ ...w.events, gone: () => { gone++; } });
+      assertEquals(saved, ["s-lead"]);
+      const follow = () => [...dsh.streams].find(([, s]) => s.endpoint === "session/follow")![0];
+      const before = follow();
+      await h.send("lead", "/clear");
+      dsh.end(before);
+      dsh.event("s-lead-2", "plan/mode", { active: true });
+      await until(() => w.all.includes("lead step: Entered plan mode"));
+      assertEquals(gone, 0);
+      dsh.end(follow());
+      await until(() => gone === 1);
+    } finally {
+      await h.close();
+    }
+  }
+});
+
+Deno.test("dsh in-process: an ended worker stream retires its steps and can be followed again", async () => {
+  const dsh = fakeDsh({ memory: true }), w = written(), h = new DshHarness(dsh.url);
+  dsh.catalog.push({ id: "s-tests", name: "tests", mode: "continuable" });
+  const follow = () => [...dsh.streams].find(([, s]) => s.args.request?.address?.childSessionId === "s-tests")?.[0];
+  try {
+    await h.start(w.events);
+    const stream = follow()!;
+    dsh.event("s-tests", "turn/start", { turn: 1 });
+    dsh.event("s-tests", "compaction/start", { turn: 1, compactionId: "a" });
+    dsh.end(stream);
+    dsh.streams.delete(stream);
+    await until(() => w.all.includes(`lead/tests ended ${stream}/compact/a: lost`));
+    assert(!dsh.streams.has(stream + "j"));
+    dsh.flood(1);
+    await until(follow);
+    assert(follow() !== stream);
+    dsh.event("s-tests", "plan/mode", { active: true });
+    await until(() => w.all.includes("lead/tests step: Entered plan mode"));
+  } finally {
+    await h.close();
+  }
 });

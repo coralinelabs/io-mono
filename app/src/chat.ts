@@ -880,7 +880,7 @@ function deviceNote(note: DeviceNote, next?: DeviceNote, review?: DeviceNote): s
   return `<div class="note device-note"><span aria-hidden="true">${icon}</span><span>${message}</span>${button}</div>`;
 }
 
-/** dsh's words about a command that did not run, on its chip: their first sentence, cut short. */
+/** A command's outcome on its chip, cut to the first sentence. */
 const brief = (note = "") => {
   const first = note.split(/(?<=[.!?])\s/)[0].trim();
   return first.length > 64 ? `${first.slice(0, 63).trimEnd()}…` : first;
@@ -895,10 +895,10 @@ function chip(c: { name: string; rest: string }, state: string, note?: string): 
     return state === "failed" ? `<div class="note">${t("Couldn’t start fresh")}${note ? `. ${esc(note)}` : ""}</div>`
       : `<div class="clear-line${state === "sending" ? " sending" : ""}" role="separator"><span>${esc(t("{name} started fresh", { name: S.name }))}</span></div>`;
   }
-  const says = c.name === "goal" || (c.name === "plan" && c.rest && c.rest !== "off") ? `<span class="cmd-t">${esc(c.rest)}</span>`
+  const says = (c.name === "goal" && c.rest) || (c.name === "plan" && c.rest && c.rest !== "off") ? `<span class="cmd-t">${esc(c.rest)}</span>`
     : `${c.name === "plan" && c.rest === "off" ? '<span class="cmd-t">off</span>' : ""}${
       state === "running" ? `<span class="cmd-st"><span class="pulse"></span>${t("working")}</span>`
-        : state === "done" ? `<span class="cmd-st">${t("done")}</span>`
+        : state === "done" ? `<span class="cmd-st">${esc(brief(note) || t("done"))}</span>`
         : state === "failed" || state === "stopped" ? `<span class="cmd-st no">${state === "stopped" ? t("stopped") : esc(brief(note) || t("didn’t run"))}</span>` : ""
     }`;
   return `<div class="cmd-said${state === "sending" ? " sending" : ""}"><span class="cmd-chip"><code>/${esc(c.name)}</code>${says}</span></div>`;

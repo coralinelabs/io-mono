@@ -222,6 +222,55 @@ Deno.test("Tasks use run tokens through both Door adapters and revoke on exit, c
   }
 });
 
+Deno.test("Trial seats and pooled workers use the offered model for discovery and the scoped run token", async () => {
+  const lent = "https://relay.example/model";
+  const offer = { model: "org/welcome-small", tokens: 10_000 };
+  const { studio, state } = fixture({
+    lent,
+    trial: {
+      offer, keyed: true, none: false, said: () => ({ trial: { by: "Io", tokens: offer.tokens } }),
+      stop() {}, again() {}, drop: () => Promise.resolve(),
+    },
+  });
+  const alias = { providerId: "trial", model: "trial" };
+  const editor = state.stored!.graphs[0].subagents[0];
+  editor.binding = { kind: "provider", ...alias };
+  editor.subsub = { count: 1, ...alias, harness: "acp" };
+  const launches: string[] = [];
+  const tasks = new Tasks({
+    spawn(user, _argv, env) {
+      const provider = state.profiles.find((p) => p.id === "trial" && !p.runId)!;
+      const scoped = state.profiles.find((p) => p.runId === env.IO_RUN)!;
+      assertEquals([env.IO_MODEL_NAME, env.IO_MODEL_KEY, scoped.allowedModel], [offer.model, scoped.token, offer.model]);
+      assert(scoped.token !== provider.token);
+      assertEquals([provider.url, scoped.url, env.IO_MODEL_URL], [lent, lent + "/v1", "http://gateway/model"]);
+      launches.push(user);
+      return {
+        status: Promise.resolve({ code: 0, success: true, signal: null }),
+        stdout: ReadableStream.from([]), stderr: ReadableStream.from([]),
+        kill() {}, output() { throw new Error("unexpected"); },
+      };
+    },
+    end: () => Promise.resolve(1),
+  }, { studio });
+  const worker = { ...task, ...seat, ...alias, tier: 2, user: "pool", parentAgent: "editor", subsubHarness: "acp" };
+  const dispatch = (request: unknown) => tasks.run(taskOf(request), () => Promise.resolve());
+  const parent = { ...task, ...seat, delegateToken: "0123456789abcdef", subsubHarness: "acp" };
+  await dispatch(parent);
+  await dispatch(worker);
+  await assertRejects(() => dispatch({ ...parent, subsubHarness: "dsh" }), "does not match");
+  await assertRejects(() => dispatch({ ...worker, subsubHarness: "dsh" }), "does not match");
+  await assertRejects(() => dispatch({ ...worker, subsubHarness: "arbitrary" }), "worker harness");
+  const queued = dispatch(worker);
+  offer.model = "another-model";
+  await assertRejects(() => queued, "changed during dispatch");
+  offer.model = "";
+  assertEquals(studio.profileEnv("trial", "trial")?.IO_MODEL_NAME, undefined);
+  await assertRejects(() => dispatch(worker), "advertised");
+  assertEquals(launches, ["editor", "sub01"]);
+  assert(!state.profiles.some((p) => p.runId));
+});
+
 Deno.test("Studio withdraws a failed mint and restores an accurate snapshot after credential loss", async () => {
   const pushed: ModelProfile[][] = [];
   const { studio, state } = fixture({
