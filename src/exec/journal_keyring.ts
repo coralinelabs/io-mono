@@ -207,7 +207,7 @@ export class JournalKeyring {
    * Unwraps any matching epochs, imports legacy K_j on first migration if keyring is empty, and wraps any already-unlocked
    * epochs for this device so surviving devices always share access.
    */
-  unlockWithDevice(deviceFp: Uint8Array, deviceV: Uint8Array, legacyKey?: Uint8Array): Promise<void> {
+  unlockWithDevice(deviceFp: Uint8Array, deviceV: Uint8Array, legacyKey?: Uint8Array): Promise<boolean> {
     const fp = deviceFp.slice();
     const v = deviceV.slice();
     const legacy = legacyKey?.slice();
@@ -233,7 +233,6 @@ export class JournalKeyring {
         // 2. Seamless one-time migration from legacy vault.json `held.journalKey` when keyring is empty.
         if (this.#record.epochs.length === 0 && legacy) {
           const epochId = b64(random(SIZE.id));
-          this.#keys.set(epochId, legacy.slice());
           const wraps = await this.#wrapAllDevices(epochId, legacy);
           const next: JournalKeyringRecord = {
             v: KEYRING_VERSION,
@@ -241,12 +240,14 @@ export class JournalKeyring {
             active: epochId,
             epochs: [{ id: epochId, createdAt: Math.max(0, clock.now()), wraps }],
           };
-          await this.#storeBestEffort(next);
-          return;
+          await this.#store(next);
+          this.#keys.set(epochId, legacy.slice());
+          return true;
         }
 
         // 3. Wrap all currently unlocked epochs for any connected device missing a wrap (and refresh this device's wrap).
         await this.#syncWrapsBestEffort(fpText);
+        return false;
       } finally {
         fp.fill(0);
         v.fill(0);

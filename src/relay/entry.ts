@@ -66,7 +66,7 @@ export type Limit = keyof typeof LIMITS;
  */
 export class Limiter {
   #asked = new Map<string, { at: number[]; until: number }>();
-  #claimOwners = new Map<string, { source: string; until: number }>();
+  #claimOwners = new Map<string, { source: string; at: number; until: number }>();
   #swept = 0;
   constructor(readonly holds = 20_000) {}
 
@@ -78,7 +78,7 @@ export class Limiter {
         for (const [k, v] of this.#claimOwners) if (v.until <= now) this.#claimOwners.delete(k);
         if (this.#claimOwners.size >= this.holds) this.#claimOwners.delete(this.#claimOwners.keys().next().value!);
       }
-      this.#claimOwners.set(claimId, { source, until: now + LIMITS.claim[1] });
+      this.#claimOwners.set(claimId, { source, at: now, until: now + LIMITS.claim[1] });
     }
     return ok;
   }
@@ -107,15 +107,23 @@ export class Limiter {
    * preventing cross-IP unclaim refunds. A source that has none counted is given nothing, and has spent nothing.
    */
   back(source: string, now = Date.now(), claimId?: string): void {
+    let chargedAt: number | undefined;
     if (claimId !== undefined) {
       const owner = this.#claimOwners.get(claimId);
       if (!owner || owner.until <= now || owner.source !== source) return;
+      chargedAt = owner.at;
       this.#claimOwners.delete(claimId);
     }
     const key = `claim ${source}`, [, within] = LIMITS.claim;
     const at = (this.#asked.get(key)?.at ?? []).filter((t) => now - t < within);
     if (!at.length || this.refuses("unclaim", source, now)) return;
-    at.pop();
+    if (chargedAt !== undefined) {
+      const idx = at.indexOf(chargedAt);
+      if (idx >= 0) at.splice(idx, 1);
+      else at.pop();
+    } else {
+      at.pop();
+    }
     if (at.length) this.#asked.set(key, { at, until: at[at.length - 1] + within });
     else this.#asked.delete(key);
   }

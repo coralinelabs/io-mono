@@ -375,7 +375,17 @@ Deno.test("door.sock: per-boot authToken blocks rogue same-UID callers while all
     const unauth = doorClient(sock);
     await assertRejects(() => unauth.checkpoint("n1"), "unauthorized door socket caller");
     await assertRejects(() => unauth.secrets("n2"), "unauthorized door socket caller");
-    await assertRejects(() => unauth.journalKey!(), "unauthorized door socket caller");
+    await assertRejects(() => unauth.journalFileKey!(b64(random(32)), 7), "unauthorized door socket caller");
+
+    // 1b. Authenticated caller requesting unsalted master journalkey is refused (master K_j never leaves Door).
+    const rawKeyConn = await Deno.connect({ transport: "unix", path: sock });
+    try {
+      await writeLine(rawKeyConn, { auth: authToken, journalkey: true });
+      const ans = JSON.parse(await readLine(rawKeyConn));
+      assertEquals(ans.refused, "a file salt is required");
+    } finally {
+      rawKeyConn.close();
+    }
 
     // 2. Caller with wrong token is rejected.
     const wrong = doorClient(sock, { authToken: b64(random(32)) });

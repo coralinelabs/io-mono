@@ -966,7 +966,10 @@ export class Client {
       },
     });
     // Verify the Door's root signature over the look result bound to our request signature (blocks daemon pin/list spoofing).
-    if (res.refused === undefined && this.roster.root) {
+    if (res.refused === undefined) {
+      if (!this.roster.root) {
+        throw new BoxError("cannot verify model look signature without workspace root key");
+      }
       if (typeof res.sig !== "string") {
         throw new BoxError("model look answer is missing Door signature");
       }
@@ -991,14 +994,15 @@ export class Client {
     const res = await this.#fromDoor<{ state?: ModelStudioState; error?: string; code?: StudioErrorCode }>({ t: "studio", ...m });
     if (res.state) {
       // Verify the Door's root signature over the Studio snapshot so an untrusted daemon cannot spoof provider URLs.
-      if (this.roster.root) {
-        if (typeof res.state.sig !== "string") {
-          throw new BoxError("Studio state is missing Door signature");
-        }
-        const { sig: stateSig, ...unsigned } = res.state;
-        if (!await verify(this.roster.root.key, "studio-state", utf8.encode(`${this.boxId}\n${JSON.stringify(unsigned)}`), stateSig)) {
-          throw new BoxError("Studio state has an invalid Door signature");
-        }
+      if (!this.roster.root) {
+        throw new BoxError("cannot verify Studio state signature without workspace root key");
+      }
+      if (typeof res.state.sig !== "string") {
+        throw new BoxError("Studio state is missing Door signature");
+      }
+      const { sig: stateSig, ...unsigned } = res.state;
+      if (!await verify(this.roster.root.key, "studio-state", utf8.encode(`${this.boxId}\n${JSON.stringify(unsigned)}`), stateSig)) {
+        throw new BoxError("Studio state has an invalid Door signature");
       }
       return res.state;
     }

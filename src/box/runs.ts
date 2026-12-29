@@ -232,9 +232,6 @@ export class Runs {
   get hasJournalFileKey(): boolean {
     return typeof this.#door.journalFileKey === "function";
   }
-  journalKey(): Promise<string | null> {
-    return this.#door.journalKey ? this.#door.journalKey() : Promise.resolve(null);
-  }
   journalFileKey(salt: string, version: 6 | 7 = 7): Promise<string | null> {
     return this.#door.journalFileKey ? this.#door.journalFileKey(salt, version) : Promise.resolve(null);
   }

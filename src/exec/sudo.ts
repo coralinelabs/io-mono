@@ -169,11 +169,10 @@ if (import.meta.main) {
     if (!review && !Deno.args.includes("--ran") && Deno.args.includes("--chat-stdin")) {
       // Door decrypts encrypted chat.log itself and pipes plaintext JSON entry lines followed by an empty sentinel line.
       // Root verifies the full chat hash-chain and request signatures without ever holding a decryption key.
-      const MAX_CHAT_TOTAL = 128 << 20;
+      // Bound each individual record to MAX_RECORD (parity with file-reading Journal.open, avoiding a total-chat ceiling).
       const records: string[] = [];
       const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
       let pending: Uint8Array = new Uint8Array(0);
-      let total = 0;
       const chunk = new Uint8Array(65536);
       let done = false;
       while (!done) {
@@ -186,8 +185,6 @@ if (import.meta.main) {
             done = true;
             break;
           }
-          total += lineBytes.length + 1;
-          if (total > MAX_CHAT_TOTAL) refuse("chat stream exceeds maximum size");
           records.push(strict.decode(lineBytes));
           continue;
         }

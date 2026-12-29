@@ -226,6 +226,8 @@ export interface DoorSocketOptions {
   requireAuth?: boolean;
   /** Allow strictly single-purpose root.key-signed host CLI operations without `authToken`. Default true. */
   allowRootSignedWithoutToken?: boolean;
+  /** Invoked after a verified `forgethistory` reset so a supervising Door can restart its box daemon cleanly. */
+  onHistoryReset?: () => void;
 }
 
 function sameToken(a: string, b: string): boolean {
@@ -350,35 +352,32 @@ export function serveDoor(
       const u = m.unlock;
       if (u !== undefined) return await secrets.keeper.unlock(u?.device, { envelope: u?.envelope }).then(() => ({ opened: true }), refused);
       if (m.forgethistory !== undefined) {
-        return await secrets.keeper.forgetHistory(m.forgethistory?.epoch, m.forgethistory?.sig).then(() => ({ forgot: true }), refused);
+        return await secrets.keeper.forgetHistory(m.forgethistory?.epoch, m.forgethistory?.sig).then(async () => {
+          await door.resetChatHistory();
+          opts?.onHistoryReset?.();
+          return { forgot: true };
+        }, refused);
       }
       return await secrets.keeper.forgetVault(m.vaultforget?.vault, m.vaultforget?.sig).then(() => ({ forgot: true }), refused);
     }
     if (m.journalkey === true) {
       if (!secrets) return { refused: "this door keeps no secrets" };
+      if (typeof m.salt !== "string" || !ID.test(m.salt)) {
+        return { refused: "a file salt is required" };
+      }
       try {
-        if (typeof m.salt === "string" && ID.test(m.salt)) {
-          const version = m.version === 6 ? 6 : 7;
-          const salt = unb64(m.salt, 32);
-          const fileKey = await secrets.keeper.journalFileKey(salt, version);
-          if (!fileKey) return { locked: true };
-          const master = await secrets.keeper.journalKey().catch(() => undefined);
-          try {
-            // Ensure Door holds the journal key BEFORE returning the derived fileKey to BoxServer.
-            if (master) door.setChatKey(master);
-            return { fileKey: b64(fileKey) };
-          } finally {
-            master?.fill(0);
-            fileKey.fill(0);
-          }
-        }
-        const key = await secrets.keeper.journalKey();
-        if (!key) return { locked: true };
+        const version = m.version === 6 ? 6 : 7;
+        const salt = unb64(m.salt, 32);
+        const fileKey = await secrets.keeper.journalFileKey(salt, version);
+        if (!fileKey) return { locked: true };
+        const master = await secrets.keeper.journalKey().catch(() => undefined);
         try {
-          door.setChatKey(key);
-          return { key: b64(key) };
+          // Ensure Door holds the journal key BEFORE returning the derived fileKey to BoxServer.
+          if (master) door.setChatKey(master);
+          return { fileKey: b64(fileKey) };
         } finally {
-          key.fill(0);
+          master?.fill(0);
+          fileKey.fill(0);
         }
       } catch (e) {
         return e instanceof Locked ? { locked: true } : refused(e);
@@ -638,12 +637,6 @@ export function doorClient(path: string, opts?: { authToken?: string }): DoorLin
       const r = await ask({ connecttokens: { nonce, sig } });
       if (Array.isArray(r?.ok) && r.ok.every((x: unknown) => typeof x === "string")) return r.ok as string[];
       throw new Error(typeof r?.refused === "string" ? r.refused : "the door answered something else");
-    },
-    journalKey: async () => {
-      const r = await ask({ journalkey: true });
-      if (typeof r?.key === "string" && ID.test(r.key)) return r.key;
-      if (r?.locked === true) return null;
-      throw new Error(typeof r?.refused === "string" ? r.refused : "the door gave no journal key");
     },
     journalFileKey: async (salt: string, version: 6 | 7 = 7) => {
       const r = await ask({ journalkey: true, salt, version });

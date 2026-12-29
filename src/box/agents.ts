@@ -310,6 +310,12 @@ export class Agents {
   activeGraphId?: () => string | undefined;
   #delegations: Delegations;
   #idle = new Set<() => void>(); // (what waits for the agents of this box to be at work no more)
+  #freshCutoffSeq = -1;
+
+  /** Records an in-memory fail-closed replay cutoff when the user requested a fresh context on switch. */
+  markFreshCutoff(): void {
+    this.#freshCutoffSeq = Math.max(this.#freshCutoffSeq, this.#logs.length("chat") - 1);
+  }
 
   constructor(logs: Logs, show: Show) {
     this.#logs = logs;
@@ -508,11 +514,25 @@ export class Agents {
           if (!mine(name)) return;
           const said = oneLine(text, 500) || "The turn ended in an error.", q = oneLine(quote, 200) || undefined;
           if (visits) {
-            // (a visit's failed turn is said here only under its verified roster visit identity: never trust the harness substring)
+            // (a visit's failed turn is said here only under its verified roster visit identity: never trust arbitrary harness strings)
             const visit = String(name).slice("visit:".length);
             const v = this.#logs.roster.visits.get(visit);
-            if (!v) return;
-            return void await this.#logs.write({ kind: "agent", name: v.agent }, { type: "failed", text: oneLine(`In the conversation of box ${v.box.slice(0, 8)}: ${said}`, 500), quote: q }).catch(quiet);
+            let agentName: string, boxLabel: string;
+            if (v) {
+              agentName = v.agent;
+              boxLabel = v.box.slice(0, 8);
+            } else if (this.abroad?.has(visit)) {
+              const slash = visit.indexOf("/");
+              const box = slash > 0 ? visit.slice(0, slash) : "";
+              const rawAgent = slash > 0 ? visit.slice(slash + 1) : "";
+              const cleaned = cleanName(rawAgent);
+              if (!box || !/^[A-Za-z0-9_-]{6,64}$/.test(box) || !cleaned || cleaned !== rawAgent || cleaned === "lead") return;
+              agentName = cleaned;
+              boxLabel = box.slice(0, 8);
+            } else {
+              return;
+            }
+            return void await this.#logs.write({ kind: "agent", name: agentName }, { type: "failed", text: oneLine(`In the conversation of box ${boxLabel}: ${said}`, 500), quote: q }).catch(quiet);
           }
           const by = named(name);
           if (!by) return;
@@ -986,8 +1006,9 @@ export class Agents {
       // (`skip`: the person's messages that are given to the session next, as messages)
       if (skip?.has(e.hash)) continue;
       // (the person's /clear or a fresh-context model/graph switch: nothing before it is replayed to the agent)
+      if (e.seq <= this.#freshCutoffSeq) break;
       if (b.type === "say" && by.kind === "you" && b.text.trim() === "/clear" && (!b.to?.length || b.to.includes("lead"))) break;
-      if (b.type === "say" && by.kind === "box" && b.text.includes(FRESH_CONTEXT_CUTOFF)) break;
+      if (b.type === "say" && by.kind === "box" && b.text === FRESH_CONTEXT_CUTOFF) break;
       if (b.type === "ended" && by.kind === "agent" && by.name === "lead" && (b.how === "stopped" || b.how === "failed")) {
         cut.set(b.of, b.how);
         if (cut.size > 256) cut.delete(cut.keys().next().value!);

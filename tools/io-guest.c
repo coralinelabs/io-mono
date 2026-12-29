@@ -567,12 +567,12 @@ static bool lookup_user(const char *name, UserInfo *u) {
 
 static int count_user_procs(uid_t uid) {
   DIR *d = opendir("/proc");
-  if (!d) return 0;
+  if (!d) return -1;
   int count = 0;
   struct dirent *e;
   while ((e = readdir(d)) != NULL) {
     if (!isdigit((unsigned char)e->d_name[0])) continue;
-    char p[64];
+    char p[300];
     snprintf(p, sizeof(p), "/proc/%s/status", e->d_name);
     FILE *f = fopen(p, "re");
     if (!f) continue;
@@ -590,54 +590,84 @@ static int count_user_procs(uid_t uid) {
   return count;
 }
 
-static void rm_tree_path(const char *path, int depth) {
-  if (depth > 64) return;
+// Descriptor-relative recursive removal using O_NOFOLLOW + unlinkat so no worker-planted symlink can ever
+// redirect root deletions outside the target directory (A1).
+static void rm_tree_at(int parent_fd, const char *name, int depth) {
+  if (depth > 64 || !name || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return;
   struct stat st;
-  if (lstat(path, &st) != 0) return;
+  if (fstatat(parent_fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0) return;
   if (!S_ISDIR(st.st_mode)) {
-    unlink(path);
+    unlinkat(parent_fd, name, 0);
     return;
   }
-  DIR *d = opendir(path);
-  if (d) {
-    struct dirent *e;
-    while ((e = readdir(d)) != NULL) {
-      if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
-      char child[PATH_MAX];
-      int n = snprintf(child, sizeof(child), "%s/%s", path, e->d_name);
-      if (n > 0 && (size_t)n < sizeof(child)) rm_tree_path(child, depth + 1);
+  int dfd = openat(parent_fd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (dfd >= 0) {
+    DIR *d = fdopendir(dfd);
+    if (d) {
+      struct dirent *e;
+      while ((e = readdir(d)) != NULL) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+        rm_tree_at(dfd, e->d_name, depth + 1);
+      }
+      closedir(d); // also closes dfd
+    } else {
+      close(dfd);
     }
-    closedir(d);
   }
-  rmdir(path);
+  unlinkat(parent_fd, name, AT_REMOVEDIR);
 }
 
-static void rm_dir_contents(const char *dir) {
-  DIR *d = opendir(dir);
-  if (!d) return;
+static void rm_dir_contents_fd(int dir_fd) {
+  int dup_fd = fcntl(dir_fd, F_DUPFD_CLOEXEC, 3);
+  if (dup_fd < 0) return;
+  DIR *d = fdopendir(dup_fd);
+  if (!d) { close(dup_fd); return; }
   struct dirent *e;
   while ((e = readdir(d)) != NULL) {
     if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
-    char child[PATH_MAX];
-    int n = snprintf(child, sizeof(child), "%s/%s", dir, e->d_name);
-    if (n > 0 && (size_t)n < sizeof(child)) rm_tree_path(child, 0);
+    rm_tree_at(dir_fd, e->d_name, 0);
   }
   closedir(d);
 }
 
-static void rm_owned_in_dir(const char *dir, uid_t uid) {
-  DIR *d = opendir(dir);
-  if (!d) return;
+// Recursively remove every entry owned by `uid` at any depth under `dir_fd`, descending only through O_NOFOLLOW
+// directories and staying on the same filesystem (dev) to mirror `find -P -xdev -uid <uid> -delete`.
+static void rm_owned_at(int dir_fd, dev_t root_dev, uid_t uid, int depth) {
+  if (depth > 64) return;
+  int dup_fd = fcntl(dir_fd, F_DUPFD_CLOEXEC, 3);
+  if (dup_fd < 0) return;
+  DIR *d = fdopendir(dup_fd);
+  if (!d) { close(dup_fd); return; }
   struct dirent *e;
   while ((e = readdir(d)) != NULL) {
     if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
-    char child[PATH_MAX];
-    int n = snprintf(child, sizeof(child), "%s/%s", dir, e->d_name);
-    if (n <= 0 || (size_t)n >= sizeof(child)) continue;
     struct stat st;
-    if (lstat(child, &st) == 0 && st.st_uid == uid) rm_tree_path(child, 0);
+    if (fstatat(dir_fd, e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
+    if (st.st_dev != root_dev) continue;
+    if (st.st_uid == uid) {
+      rm_tree_at(dir_fd, e->d_name, depth + 1);
+    } else if (S_ISDIR(st.st_mode)) {
+      int child_fd = openat(dir_fd, e->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+      if (child_fd >= 0) {
+        struct stat cst;
+        if (fstat(child_fd, &cst) == 0 && cst.st_dev == root_dev) {
+          rm_owned_at(child_fd, root_dev, uid, depth + 1);
+        }
+        close(child_fd);
+      }
+    }
   }
   closedir(d);
+}
+
+static void rm_owned_in_root(const char *root_path, uid_t uid) {
+  int fd = open(root_path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (fd < 0) return;
+  struct stat st;
+  if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
+    rm_owned_at(fd, st.st_dev, uid, 0);
+  }
+  close(fd);
 }
 
 static void send_json_line(int fd, const char *json) {
@@ -1168,7 +1198,13 @@ static void handle_end(int conn, const char *req) {
     return;
   }
   int had = count_user_procs(u.uid);
-  for (int i = 0; i < 50 && count_user_procs(u.uid) > 0; i++) {
+  if (had < 0) {
+    send_error(conn, "cannot inspect /proc");
+    return;
+  }
+  for (int i = 0; i < 50; i++) {
+    int cur = count_user_procs(u.uid);
+    if (cur <= 0) break;
     pid_t p = fork();
     if (p == 0) {
       int ofd = open("/proc/self/oom_score_adj", O_WRONLY);
@@ -1186,23 +1222,56 @@ static void handle_end(int conn, const char *req) {
     }
     usleep(50000);
   }
-  if (count_user_procs(u.uid) > 0) {
-    send_error(conn, "user still has processes running");
+  int left = count_user_procs(u.uid);
+  if (left != 0) {
+    send_error(conn, left < 0 ? "cannot inspect /proc" : "user still has processes running");
     return;
   }
   // Wipe reusable Tier-2 pool slot (sub01..sub32) home, transcripts, and scratch files only after 0 processes remain.
-  char expected_home[96];
-  snprintf(expected_home, sizeof(expected_home), "/home/%s", u.name);
-  if (u.uid >= POOL_FIRST && u.uid <= POOL_LAST && strcmp(u.home, expected_home) == 0) {
-    rm_dir_contents(u.home);
-    if (chown(u.home, u.uid, u.gid) != 0) { /* ignore if non-root test */ }
-    chmod(u.home, 0700);
-    char runs_dir[160];
-    snprintf(runs_dir, sizeof(runs_dir), "/var/lib/io-agents/%s/runs", u.name);
-    rm_dir_contents(runs_dir);
-    rm_owned_in_dir("/tmp", u.uid);
-    rm_owned_in_dir("/var/tmp", u.uid);
-    rm_owned_in_dir("/dev/shm", u.uid);
+  // All removals use descriptor-relative O_NOFOLLOW + unlinkat so worker-planted symlinks are never followed.
+  if (u.uid >= POOL_FIRST && u.uid <= POOL_LAST) {
+    char expected_home[96];
+    snprintf(expected_home, sizeof(expected_home), "/home/%s", u.name);
+    if (strchr(u.name, '/') != NULL || strcmp(u.home, expected_home) != 0) {
+      send_error(conn, "invalid pool slot home directory");
+      return;
+    }
+    int home_root = open("/home", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (home_root >= 0) {
+      int hfd = openat(home_root, u.name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+      if (hfd >= 0) {
+        rm_dir_contents_fd(hfd);
+        if (fchown(hfd, u.uid, u.gid) != 0) { /* ignore if non-root test */ }
+        fchmod(hfd, 0700);
+        close(hfd);
+      } else {
+        rm_tree_at(home_root, u.name, 0);
+        if (mkdirat(home_root, u.name, 0700) == 0) {
+          if (fchownat(home_root, u.name, u.uid, u.gid, AT_SYMLINK_NOFOLLOW) != 0) { /* ignore */ }
+          fchmodat(home_root, u.name, 0700, 0);
+        }
+      }
+      close(home_root);
+    }
+    int agents_root = open("/var/lib/io-agents", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (agents_root >= 0) {
+      int slot_fd = openat(agents_root, u.name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+      if (slot_fd >= 0) {
+        // Worker owns /var/lib/io-agents/subNN and may have replaced `runs` with a symlink; remove entry itself!
+        rm_tree_at(slot_fd, "runs", 0);
+        if (mkdirat(slot_fd, "runs", 0750) == 0) {
+          UserInfo cora_u;
+          gid_t runs_gid = lookup_user("cora", &cora_u) ? cora_u.gid : u.gid;
+          if (fchownat(slot_fd, "runs", u.uid, runs_gid, AT_SYMLINK_NOFOLLOW) != 0) { /* ignore */ }
+          fchmodat(slot_fd, "runs", 0750, 0);
+        }
+        close(slot_fd);
+      }
+      close(agents_root);
+    }
+    rm_owned_in_root("/tmp", u.uid);
+    rm_owned_in_root("/var/tmp", u.uid);
+    rm_owned_in_root("/dev/shm", u.uid);
   }
   char resp[64];
   snprintf(resp, sizeof(resp), "{\"ended\":%d}", had);

@@ -963,6 +963,7 @@ async function door() {
   // When --supervise-box is active, Door spawns and supervises the sandboxed box daemon directly,
   // piping the per-boot authToken exclusively over stdin (never in env, argv, or disk).
   let supervisedStop = () => {};
+  let supervisedRestart = () => {};
   const startSupervisedBox = () => {
     if (args["supervise-box"] !== "yes") return;
     const boxScript = args["box-script"] ?? `${app}/demo/box.sh`;
@@ -973,12 +974,15 @@ async function door() {
     let stopChild = false;
     let currentBox: Deno.ChildProcess | undefined;
     let currentStdin: WritableStreamDefaultWriter<Uint8Array> | undefined;
-    supervisedStop = () => {
-      stopChild = true;
+    supervisedRestart = () => {
       void currentStdin?.close().catch(() => {});
       try {
         currentBox?.kill("SIGTERM");
       } catch { /* ended */ }
+    };
+    supervisedStop = () => {
+      stopChild = true;
+      supervisedRestart();
     };
     up.push({ stop: () => supervisedStop() });
     const logOut = async (stream: ReadableStream<Uint8Array>) => {
@@ -1048,7 +1052,7 @@ async function door() {
       model: (q) => setModel ? setModel(q) : Promise.resolve({ refused: "this box has no gateway to ask a model with" }),
       studio: (device, q) => handleStudio ? handleStudio(device, q) : Promise.resolve({ error: "this box has no gateway for Agent Graph Studio", code: "unsupported" }),
     },
-    { authToken: doorAuthToken, requireAuth: true },
+    { authToken: doorAuthToken, requireAuth: true, onHistoryReset: () => supervisedRestart() },
   );
 }
 

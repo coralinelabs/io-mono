@@ -248,7 +248,7 @@ const id: Is = (v) => typeof v === "string" && ID.test(v);
 const fields = (of: Record<string, Is>): Is => (v) => {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
-  return Object.keys(o).every((k) => Object.hasOwn(of, k) || Object.hasOwn(of, `${k}?`)) && Object.entries(of).every(([k, is]) => k.endsWith("?") ? o[k.slice(0, -1)] === undefined || is(o[k.slice(0, -1)]) : is(o[k]));
+  return Object.keys(o).every((k) => !k.endsWith("?") && (Object.hasOwn(of, k) || Object.hasOwn(of, `${k}?`))) && Object.entries(of).every(([k, is]) => k.endsWith("?") ? o[k.slice(0, -1)] === undefined || is(o[k.slice(0, -1)]) : is(o[k]));
 };
 const list = (is: Is, most: number): Is => (v) => Array.isArray(v) && v.length <= most && v.every(is);
 const either = (...of: Is[]): Is => (v) => of.some((is) => is(v));

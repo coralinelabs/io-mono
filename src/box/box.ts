@@ -349,60 +349,48 @@ export class BoxServer {
         this.#chatKeySyncAgain = false;
         if (!this.logs.chatLocked && this.logs.chatEncrypted) return;
         const chatPath = `${this.logs.dir}/chat.log`;
-        if (this.#runs.hasJournalFileKey) {
-          const header = await readJournalHeader(chatPath).catch(() => undefined);
-          if (header?.partial) return;
-          if (header && (header.version === 6 || header.version === 7) && header.salt) {
-            const encoded = await this.#runs.journalFileKey(b64(header.salt), header.version).catch(() => null);
-            if (!encoded) return;
-            const fileKey = unb64(encoded, 64);
-            try {
-              const wasLocked = this.logs.chatLocked;
-              let finished = false;
-              if (header.version === 6) {
-                await this.logs.unlockChat({ fileKey, fileSalt: header.salt }, { migrateV5: false });
-                const v7Salt = random(32);
-                const enc7 = await this.#runs.journalFileKey(b64(v7Salt), 7).catch(() => null);
-                if (enc7) {
-                  const fk7 = unb64(enc7, 64);
-                  try {
-                    await this.logs.unlockChat({ fileKey: fk7, fileSalt: v7Salt }, { migrateV5: true });
-                    await finishUnlock(wasLocked, fk7);
-                    finished = true;
-                  } finally {
-                    zeroBytes(fk7);
-                  }
-                }
-              } else {
-                await this.logs.unlockChat({ fileKey, fileSalt: header.salt }, { migrateV5: false });
-              }
-              if (!finished) await finishUnlock(wasLocked, fileKey);
-            } finally {
-              zeroBytes(fileKey);
-            }
-          } else {
-            const v7Salt = random(32);
-            const encoded = await this.#runs.journalFileKey(b64(v7Salt), 7).catch(() => null);
-            if (!encoded) return;
-            const fileKey = unb64(encoded, 64);
-            try {
-              const wasLocked = this.logs.chatLocked;
-              await this.logs.unlockChat({ fileKey, fileSalt: v7Salt }, { migrateV5: true });
-              await finishUnlock(wasLocked, fileKey);
-            } finally {
-              zeroBytes(fileKey);
-            }
-          }
-        } else {
-          const encoded = await this.#runs.journalKey().catch(() => null);
+        if (!this.#runs.hasJournalFileKey) return;
+        const header = await readJournalHeader(chatPath).catch(() => undefined);
+        if (header?.partial) return;
+        if (header && (header.version === 6 || header.version === 7) && header.salt) {
+          const encoded = await this.#runs.journalFileKey(b64(header.salt), header.version).catch(() => null);
           if (!encoded) return;
-          const key = unb64(encoded, 32);
+          const fileKey = unb64(encoded, 64);
           try {
             const wasLocked = this.logs.chatLocked;
-            await this.logs.unlockChat(key, { migrateV5: true });
-            await finishUnlock(wasLocked, key);
+            if (header.version === 6) {
+              // Fetch the v7 target key BEFORE unlocking so v6 -> v7 migrates atomically inside one #withExclusive() call.
+              const v7Salt = random(32);
+              const enc7 = await this.#runs.journalFileKey(b64(v7Salt), 7).catch(() => null);
+              if (!enc7) return;
+              const fk7 = unb64(enc7, 64);
+              try {
+                await this.logs.unlockChat(
+                  { fileKey, fileSalt: header.salt },
+                  { migrateV5: true, migrateFileKey: fk7, migrateFileSalt: v7Salt },
+                );
+                await finishUnlock(wasLocked, fk7);
+              } finally {
+                zeroBytes(fk7);
+              }
+            } else {
+              await this.logs.unlockChat({ fileKey, fileSalt: header.salt }, { migrateV5: false });
+              await finishUnlock(wasLocked, fileKey);
+            }
           } finally {
-            zeroBytes(key);
+            zeroBytes(fileKey);
+          }
+        } else {
+          const v7Salt = random(32);
+          const encoded = await this.#runs.journalFileKey(b64(v7Salt), 7).catch(() => null);
+          if (!encoded) return;
+          const fileKey = unb64(encoded, 64);
+          try {
+            const wasLocked = this.logs.chatLocked;
+            await this.logs.unlockChat({ fileKey, fileSalt: v7Salt }, { migrateV5: true });
+            await finishUnlock(wasLocked, fileKey);
+          } finally {
+            zeroBytes(fileKey);
           }
         }
       } while (this.#chatKeySyncAgain);
@@ -548,8 +536,11 @@ export class BoxServer {
         if (m.fresh === true) this.#switchFresh = true;
         void this.#switch();
       } else if (m.fresh === true) {
+        this.#agents.markFreshCutoff();
         this.#forgetSession?.();
-        await this.logs.write({ kind: "box" }, { type: "say", text: FRESH_CONTEXT_CUTOFF }).catch(() => {});
+        await this.logs.write({ kind: "box" }, { type: "say", text: FRESH_CONTEXT_CUTOFF }).catch((err) => {
+          console.error(`io-box: fresh-context cutoff could not be written to chat.log: ${why(err)}`);
+        });
       }
       return { state };
     }
@@ -622,7 +613,12 @@ export class BoxServer {
         this.#forgetSession?.();
         const fresh = this.#switchFresh;
         this.#switchFresh = false;
-        if (fresh) await this.logs.write({ kind: "box" }, { type: "say", text: FRESH_CONTEXT_CUTOFF }).catch(() => {});
+        if (fresh) {
+          this.#agents.markFreshCutoff();
+          await this.logs.write({ kind: "box" }, { type: "say", text: FRESH_CONTEXT_CUTOFF }).catch((err) => {
+            console.error(`io-box: fresh-context cutoff could not be written to chat.log: ${why(err)}`);
+          });
+        }
         const r = await this.#runs.model({ now: true }).catch((e) => ({ refused: String((e as Error)?.message ?? e) } as Record<string, unknown>));
         const ok = r.ok as { to?: unknown; name?: unknown; as?: unknown; n?: unknown; by?: unknown } | undefined;
         if (!ok || typeof ok.to !== "string" || typeof ok.n !== "number") {

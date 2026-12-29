@@ -603,10 +603,17 @@ export class Vault implements SecretStore {
         }
         this.#devices.get(fingerprint)?.fill(0);
         this.#devices.set(fingerprint, vaultSecretV.slice());
+        let migratedLegacy = false;
         try {
-          await this.#keyring.unlockWithDevice(fp, vaultSecretV, legacyJournalKey);
+          migratedLegacy = await this.#keyring.unlockWithDevice(fp, vaultSecretV, legacyJournalKey);
         } finally {
           legacyJournalKey?.fill(0);
+        }
+        // F2: once legacy journalKey is durably migrated to door/journal.json, scrub it from vault.json so it can never resurrect forgotten history.
+        if (migratedLegacy && this.#key && this.#held?.journalKey !== undefined) {
+          const { journalKey: _, ...cleaned } = this.#held;
+          this.#kept = await this.#sealed(this.#key, this.#kept, cleaned);
+          this.#held = cleaned;
         }
         // Open from here, by that device, whatever the writing comes to: its copy made anew under the V it brought, and a
         // new key if one is owed, are written now if they can be, and otherwise at the next review that can (§6.9).
@@ -754,11 +761,7 @@ export class Vault implements SecretStore {
   /** Returns a copy of the 32-byte encrypted-journal key while unlocked; undefined while locked or unset. */
   journalKey(): Uint8Array | undefined {
     if (!this.#key) return undefined;
-    const fromKeyring = this.#keyring.activeKey();
-    if (fromKeyring) return fromKeyring;
-    const raw = this.#held?.journalKey;
-    if (!raw || !ID.test(raw)) return undefined;
-    return unb64(raw, SIZE.secret);
+    return this.#keyring.activeKey();
   }
 
   /**
@@ -794,7 +797,14 @@ export class Vault implements SecretStore {
 
   /** Explicitly resets encrypted chat history epochs (`io unlock --forget-history`), separate from `vault.forget()`. */
   forgetHistory(sig: string): Promise<void> {
-    return this.#locked(() => this.#keyring.forgetHistory(sig));
+    return this.#locked(async () => {
+      await this.#keyring.forgetHistory(sig);
+      if (this.#key && this.#held?.journalKey !== undefined) {
+        const { journalKey: _, ...cleaned } = this.#held;
+        this.#kept = await this.#sealed(this.#key, this.#kept, cleaned);
+        this.#held = cleaned;
+      }
+    });
   }
 
   /**

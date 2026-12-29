@@ -161,6 +161,7 @@ export class Door {
   #boxLog: Follower;
   #chatLog: Follower;
   #chatKey?: Uint8Array;
+  #chatLocked = false;
   #queue: Promise<unknown> = Promise.resolve();
   #broken?: Error;
   #closing = false;
@@ -249,6 +250,40 @@ export class Door {
     this.#chatKey?.fill(0);
     this.#chatKey = key ? key.slice() : undefined;
     this.#chatLog.setKey(key);
+  }
+
+  /**
+   * Coordinated reset for `io unlock --forget-history` (F1): drops the Door's chat key, archives the unopenable
+   * `chat.log` out of the way, resets the in-memory chat fold and follower, clears the chat pin in `door.log`,
+   * and discards stale outbox entries sealed under the forgotten chat history so the next unlock starts cleanly.
+   */
+  resetChatHistory(): Promise<void> {
+    return this.#serial(async () => {
+      this.#chatKey?.fill(0);
+      this.#chatKey = undefined;
+      this.#chatLocked = false;
+      this.#chatLog.close();
+      const chatPath = `${this.#cfg.logs}/chat.log`;
+      const archived = `${chatPath}.forgotten-${Date.now()}`;
+      await Deno.rename(chatPath, archived).catch((e) => {
+        if (!(e instanceof Deno.errors.NotFound)) throw e;
+      });
+      this.#chatLog = new Follower(chatPath, { durable: true, owner: this.#cfg.owner });
+      this.#chat = await Chat.create(this.#cfg.boxId);
+      if (this.#pin?.chat !== undefined) {
+        const next = { box: this.#pin.box };
+        await this.#note({ k: "pin", ...next });
+        this.#pin = next;
+      }
+      const outboxDir = `${this.#cfg.own}/outbox`;
+      try {
+        for await (const e of Deno.readDir(outboxDir)) {
+          if (e.isFile && e.name.endsWith(".json")) {
+            await Deno.remove(`${outboxDir}/${e.name}`).catch(() => {});
+          }
+        }
+      } catch { /* no outbox dir */ }
+    });
   }
 
   /**
@@ -358,6 +393,7 @@ export class Door {
   async modelStated(hash: string): Promise<{ s: ModelStated; in: boolean; current: boolean; fresh: boolean; card?: { model: ModelAsked; open: boolean } } | undefined> {
     const { roster, chat } = await this.reading(), s = roster.models.get(hash);
     if (!s) return undefined;
+    if (s.ask !== undefined && this.#chatLocked) return undefined;
     const age = clock.up() - s.time.up;
     const fresh = s.time.boot === this.#mark && age >= 0 && age <= FRESH && await verifyRunning(roster.root!.key, this.#cfg.boxId, s.time);
     const a = s.ask !== undefined ? chat.asks.get(s.ask) : undefined;
@@ -448,8 +484,10 @@ export class Door {
     let said: string[];
     try {
       said = await rows(this.#chatLog);
+      this.#chatLocked = false;
     } catch (e) {
       if (e instanceof JournalLocked) {
+        this.#chatLocked = true;
         // Encrypted chat.log awaits vault unlock; still verify box.log decision timestamps BEFORE returning so
         // timedWindowActive() accurately enforces timed-window guards while chat.log is locked (A04).
         await this.#judged(() => this.#times());
@@ -646,6 +684,7 @@ export class Door {
    * finds it itself). Reads nothing: it judges the logs as far as this door has read them.
    */
   #check(hash: string): { req: Request; grant?: string } {
+    if (this.#chatLocked) throw new JournalLocked("the conversation log is locked");
     const roster = this.#roster!, chat = this.#chat!;
     const req = chat.requests.get(hash);
     if (!req) throw new Error("no such request");

@@ -359,7 +359,7 @@ export function trialText(op: "key" | "drop", host: string, name: string, at: nu
 /** The shell command that fetches the pinned installer, checks its SHA-256, and runs it. */
 export function installLine(relay: string, sha256: string, run = ""): string {
   // deno-lint-ignore no-control-regex -- rejects shell/control metacharacters in relay URLs
-  if (typeof relay !== "string" || !/^https?:\/\/[^\s'"\\`$\u0000-\u001f\u007f]+$/.test(relay)) {
+  if (typeof relay !== "string" || !/^https?:\/\/[^\s'"\\`$;&|<>()!\u0000-\u001f\u007f]+$/.test(relay)) {
     throw new Error("setup: invalid relay URL");
   }
   if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) {
