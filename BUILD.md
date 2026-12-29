@@ -4,7 +4,7 @@ Use a clean Linux x86-64 checkout. The reference build used Deno 2.9.9, GCC 15.2
 
 ## Check dependencies
 
-Run `deno task audit` before making a release. The [supply chain guide](docs/supply-chain.md) explains the online checks, the per-platform runtime hashes and what remains trusted. Use a fresh private `DENO_DIR` for the release build. On Linux ARM64, installation builds the two static launchers from the package's C sources and requires a C compiler and static libc.
+Run `deno task audit` before making a release. The [supply chain guide](docs/supply-chain.md) explains the online checks, the per-platform runtime hashes and what remains trusted. For self-hosted security reviews against a local `dsh` / Cyber LoRA endpoint, `deno task audit:cyber -- --help` runs a read-only diff or full-tree audit with CI-friendly exit codes. Use a fresh private `DENO_DIR` for the release build. On Linux ARM64, installation builds the two static launchers from the package's C sources and requires a C compiler and static libc.
 
 ## Verify a browser download
 

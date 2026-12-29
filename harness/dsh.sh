@@ -113,7 +113,7 @@ for preset in "$runtime"/node_modules/@deepseek-ai/dsh-web-app/presets/*.patch.y
   [ -f "$preset" ] || { echo "missing harness presets" >&2; exit 1; }
   grep -Eq '^ *- id: (plan-mode|tool-(ask-user|plugin-manager|plugin-market)) *$' "$preset" || [ -n "$HEADROOM" ] || continue
   # (a preset's file is one list of declarations to insert; any other shape is one this recipe does not know)
-  if grep -v '^ \|^#\|^$' "$preset" | grep -qv '^- insert: *$'; then
+  if grep -Ev '^ |^#|^$' "$preset" | grep -qv '^- insert: *$'; then
     echo "unexpected format for the locked harness preset $(basename "$preset")" >&2
     exit 1
   fi

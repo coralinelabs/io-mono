@@ -30,6 +30,6 @@ jobs:
           test "$(id -u)" -ne 0
           deno test --parallel --cached-only --allow-read --allow-write --allow-run --allow-env --allow-sys --allow-net \
             test/dsh_test.ts test/acp_test.ts test/recipe_test.ts test/agent_test.ts \
-            test/studio_test.ts test/studio_worker_test.ts test/delegate_test.ts test/runtime_hardening_test.ts
+            test/studio_test.ts test/studio_worker_test.ts test/delegate_test.ts test/runtime_hardening_test.ts test/cyber_audit_test.ts
       - name: App catalogs and conversation model
         run: deno test --config app/deno.json --cached-only --allow-read --allow-env app/test/coherence_test.ts app/test/model_test.ts

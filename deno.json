@@ -13,6 +13,7 @@
   },
   "tasks": {
     "audit": "sh tools/audit-dependencies.sh",
+    "audit:cyber": "deno run --allow-read --allow-write --allow-run --allow-env tools/cyber-audit.ts",
     "i18n:sync": "deno run --allow-read --allow-write site/i18n/sync.ts sync",
     "i18n:apply": "deno run --allow-read --allow-write site/i18n/sync.ts apply",
     "i18n:translate": "deno run --allow-read --allow-write --allow-net --allow-env site/i18n/translate.ts",
