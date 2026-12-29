@@ -17,6 +17,10 @@
     "i18n:apply": "deno run --allow-read --allow-write site/i18n/sync.ts apply",
     "i18n:translate": "deno run --allow-read --allow-write --allow-net --allow-env site/i18n/translate.ts",
     "i18n:check": "deno run --allow-read site/i18n/sync.ts check",
+    "check:host": "deno check harness/measure.ts src/ test/ demo/ tools/ deploy/deployment.ts deploy/site-cf/ site/build.ts site/i18n/sync.ts site/i18n/translate.ts",
+    "check:app": "deno check --config app/deno.json app/src/main.ts app/src/side.ts app/build.ts app/ext/background.ts app/ext/opener.ts app/ext/page.ts app/ext/boot.ts app/test/ deploy/smoke.ts",
+    "lint": "deno lint harness/measure.ts harness/locked/setup.ts src test app/src app/ext app/test tools demo deploy/deployment.ts deploy/relay-cf/aliases.ts deploy/site-cf deploy/smoke.ts site/build.ts site/i18n",
+    "test:fast": "deno test --no-check --no-prompt --cached-only --parallel test/note_test.ts test/steps_test.ts test/dsh_test.ts test/acp_resume_test.ts test/balloon_test.ts && deno test --no-check --no-prompt --cached-only --parallel --config app/deno.json app/test/connect_test.ts app/test/devices_test.ts app/test/ext_hardening_test.ts app/test/gate_test.ts app/test/keys_test.ts app/test/studio_graph_test.ts app/test/studio_picker_test.ts app/test/studio_providers_test.ts app/test/workspace_test.ts",
     "test": "deno test --allow-read --allow-write --allow-net --allow-run --allow-env --allow-sys test/ && deno test --config app/deno.json --allow-read --allow-env app/test/",
     "check": "deno check harness/measure.ts src/ test/ demo/ tools/ deploy/deployment.ts deploy/site-cf/ site/build.ts site/i18n/sync.ts site/i18n/translate.ts && deno check --config app/deno.json app/src/main.ts app/src/side.ts app/build.ts app/ext/background.ts app/ext/opener.ts app/ext/page.ts app/ext/boot.ts app/test/ deploy/smoke.ts && deno lint harness/measure.ts harness/locked/setup.ts src test app/src app/ext app/test tools demo deploy/deployment.ts deploy/relay-cf/aliases.ts deploy/site-cf deploy/smoke.ts site/build.ts site/i18n"
   },
