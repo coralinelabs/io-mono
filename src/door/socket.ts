@@ -360,6 +360,9 @@ export function serveDoor(
       }
       return await secrets.keeper.forgetVault(m.vaultforget?.vault, m.vaultforget?.sig).then(() => ({ forgot: true }), refused);
     }
+    if (m.journalencrypted === true) {
+      return { encrypted: secrets ? secrets.keeper.journalEncrypted : false };
+    }
     if (m.journalkey === true) {
       if (!secrets) return { refused: "this door keeps no secrets" };
       if (typeof m.salt !== "string" || !ID.test(m.salt)) {
@@ -637,6 +640,10 @@ export function doorClient(path: string, opts?: { authToken?: string }): DoorLin
       const r = await ask({ connecttokens: { nonce, sig } });
       if (Array.isArray(r?.ok) && r.ok.every((x: unknown) => typeof x === "string")) return r.ok as string[];
       throw new Error(typeof r?.refused === "string" ? r.refused : "the door answered something else");
+    },
+    journalEncrypted: async () => {
+      const r = await ask({ journalencrypted: true });
+      return r?.encrypted === true;
     },
     journalFileKey: async (salt: string, version: 6 | 7 = 7) => {
       const r = await ask({ journalkey: true, salt, version });

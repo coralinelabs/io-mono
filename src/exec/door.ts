@@ -1098,6 +1098,10 @@ export class Door {
     let child: Deno.ChildProcess;
     const pipeChat = !!this.#chatKey;
     const chatLines = pipeChat ? await readJournal(`${this.#cfg.logs}/chat.log`, { key: this.#chatKey }) : undefined;
+    if (this.#stopped.has(hash)) {
+      if (again) throw new Error("it was stopped, and the sudo helper did not say whether it had begun it");
+      return { refused: STOPPED, over: true };
+    }
     try {
       child = new Deno.Command(helper[0], {
         args: [
@@ -1116,15 +1120,25 @@ export class Door {
       throw new Error(`the sudo helper could not be started: ${(e as Error).message}`); // (trouble, not a refusal: asked again)
     }
     const input = child.stdin.getWriter();
-    if (chatLines) {
-      for (const rec of chatLines) {
-        await input.write(utf8.encode(`${rec}\n`)).catch(() => {});
-      }
-      // Empty sentinel line ends the piped chat stream; stdin remains open for stop-on-EOF.
-      await input.write(new Uint8Array([10])).catch(() => {});
-    }
     const hangUp = () => void input.close().catch(() => {});
     this.#running.set(hash, hangUp);
+    if (chatLines) {
+      let stoppedDuringPipe = false;
+      for (const rec of chatLines) {
+        if (this.#stopped.has(hash)) { stoppedDuringPipe = true; break; }
+        await input.write(utf8.encode(`${rec}\n`)).catch(() => {});
+      }
+      if (stoppedDuringPipe || this.#stopped.has(hash)) {
+        // Closing stdin before the empty sentinel aborts sudo helper cleanly before execution.
+        hangUp();
+      } else {
+        // Empty sentinel line ends the piped chat stream; stdin remains open for stop-on-EOF.
+        await input.write(new Uint8Array([10])).catch(() => {});
+        if (this.#stopped.has(hash)) hangUp();
+      }
+    } else if (this.#stopped.has(hash)) {
+      hangUp();
+    }
     // Its answers are lines of JSON, the last one around at most 64 KiB of output: read up to a size that always
     // holds them. The helper's own deadline is the script's; the door's bounds the wait for a helper that says
     // nothing more (its input is closed then, and half a minute later it is not waited on any longer).
@@ -1168,6 +1182,7 @@ export class Door {
       }
       // root's own record of a script it ran before the door asked (someone called the helper directly): that is how it ended
       if (out?.already && typeof out.already === "object") return { result: Promise.resolve({ ...out.already, output: undefined, lost: true as const }) };
+      if (this.#stopped.has(hash) && !again) return { refused: STOPPED, over: true };
       // Anything else is trouble, and nothing is known from it (the helper could not work, or its answer was lost
       // on the way: it may have begun). It is asked once more: its own record says what became of the script.
       if (!again) return await this.#asRoot(hash, timeout, grant, true);

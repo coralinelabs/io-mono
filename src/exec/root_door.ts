@@ -178,56 +178,33 @@ function scriptEnv(asRoot: boolean): Record<string, string> {
 }
 
 /**
- * Verify that `p` and its canonical target live exclusively under root-owned, non-group/world-writable paths.
- * Prevents local privilege escalation when executing helpers as root on systems with user-writable prefixes
- * (e.g., Homebrew under /opt/homebrew or /usr/local on macOS).
- */
-async function rootOwnedFile(p: string): Promise<string | undefined> {
-  const checkChain = async (target: string, requireRegularLeaf: boolean): Promise<boolean> => {
-    let cur = target;
-    for (let i = 0; i < 64; i++) {
-      const st = await Deno.lstat(cur).catch(() => undefined);
-      if (!st || st.uid !== 0 || st.mode === null) return false;
-      if (cur === target && requireRegularLeaf && (!st.isFile || st.isSymlink)) return false;
-      if (!st.isSymlink && (st.mode & 0o022) !== 0) return false;
-      if (cur === "/") return true;
-      const slash = cur.lastIndexOf("/");
-      cur = slash <= 0 ? "/" : cur.slice(0, slash);
-    }
-    return false;
-  };
-  if (!(await checkChain(p, false))) return undefined;
-  const real = await Deno.realPath(p).catch(() => undefined);
-  if (!real || !(await checkChain(real, true))) return undefined;
-  return real;
-}
-
-/**
  * `timeout` by its full path: which program starts a script is never left to a search path someone could add to.
  * It puts the script in a process group of its own and ends that group at the deadline even if the door is gone by
  * then (the door's own timer comes first, and says so in the result).
  */
 let timeoutBinUser: string | undefined;
 async function findTimeout(asRoot: boolean): Promise<string> {
+  // When executing as root (io-sudo), never look inside user-writable prefixes like Homebrew (/opt/homebrew, /usr/local);
+  // only OS-owned system paths (/usr/bin/timeout, /bin/timeout) are permitted (matching helperFlags --allow-read).
+  if (asRoot) {
+    let runningAsRoot = false;
+    try {
+      runningAsRoot = typeof Deno.uid === "function" && Deno.uid() === 0;
+    } catch {
+      runningAsRoot = false;
+    }
+    for (const p of ["/usr/bin/timeout", "/bin/timeout"]) {
+      const st = await Deno.stat(p).catch(() => undefined);
+      if (st?.isFile && st.mode !== null && (st.mode & 0o022) === 0 && (!runningAsRoot || st.uid === 0)) {
+        return p;
+      }
+    }
+    throw new Error("timeout is not installed in a root-owned system path on this computer (it is part of coreutils)");
+  }
+  if (timeoutBinUser) return timeoutBinUser;
   const candidates = Deno.build.os === "darwin"
     ? ["/usr/bin/timeout", "/bin/timeout", "/opt/homebrew/bin/gtimeout", "/usr/local/bin/gtimeout", "/opt/homebrew/bin/timeout", "/usr/local/bin/timeout"]
     : ["/usr/bin/timeout", "/bin/timeout"];
-  if (asRoot) {
-    const runningAsRoot = typeof Deno.uid === "function" && Deno.uid() === 0;
-    for (const p of candidates) {
-      const systemPath = p === "/usr/bin/timeout" || p === "/bin/timeout";
-      if (runningAsRoot || !systemPath) {
-        const safe = await rootOwnedFile(p);
-        if (safe) return safe;
-      } else {
-        // Non-root test/userns environment: system /usr/bin or /bin timeout may map host root to overflowuid (65534).
-        const st = await Deno.stat(p).catch(() => undefined);
-        if (st?.isFile && st.mode !== null && (st.mode & 0o022) === 0) return p;
-      }
-    }
-    throw new Error("timeout is not installed in a root-owned path on this computer (it is part of coreutils)");
-  }
-  if (timeoutBinUser) return timeoutBinUser;
   for (const p of candidates) {
     if (await Deno.stat(p).then((s) => s.isFile, () => false)) return (timeoutBinUser = p);
   }

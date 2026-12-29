@@ -1450,7 +1450,9 @@ async function box() {
   if (!await checkBox(cfg.pub) || await idOf(cfg.pub.root) !== cfg.box || !sameKey(cfg.pub.key, me.pub)) {
     throw new Error("box/config.json and box/box.key do not belong together");
   }
-  const logs = await Logs.open(`${dir()}/box`, cfg.box, undefined, { allowLockedChat: true });
+  const door = doorClient(`${dir()}/run/door.sock`, doorAuthToken ? { authToken: doorAuthToken } : undefined);
+  const mustEncryptChat = await door.journalEncrypted?.().catch(() => false) ?? false;
+  const logs = await Logs.open(`${dir()}/box`, cfg.box, undefined, { allowLockedChat: true, mustEncryptChat });
   // other boxes are reached through the relay their owner named (for visits)
   const reach = async (boxId: string, relay: string) => socketPipe(await openSocket(`${wsUrl(relay)}/c/${boxId}`), { keepalive: true });
   // The daemon knows a harness by the protocol it speaks and by nothing else: which one, its recipe says, and the
@@ -1460,7 +1462,7 @@ async function box() {
   // (bare metal, SPEC §12, as whoever starts the daemon says it, as it says it to the door: that workspace has no
   // desktop, and no address that adds a bound secret to a request)
   const bare = args["dangerously-bare-metal"] === "yes";
-  const server = new BoxServer(me, logs, doorClient(`${dir()}/run/door.sock`, doorAuthToken ? { authToken: doorAuthToken } : undefined), {
+  const server = new BoxServer(me, logs, door, {
     reach,
     consoleKey: cfg.consoleKey,
     visits: !!visits,

@@ -21,6 +21,19 @@ Deno.test("recovery examples and accepted spellings stay out of messages and bin
   }
   for (const spelling of v.spellings) if (spelling.takes) assert(sensitive(spelling.text));
   assert(await scanFile(new Blob(["\0io-let5.example"])));
+  const encodeUtf16 = (s: string, le: boolean) => {
+    const out = new Uint8Array(s.length * 2);
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      out[i * 2] = le ? c & 0xff : c >> 8;
+      out[i * 2 + 1] = le ? c >> 8 : c & 0xff;
+    }
+    return out;
+  };
+  assert(await scanFile(new Blob([encodeUtf16("secret io-connect1.example", true)])));
+  assert(await scanFile(new Blob([encodeUtf16("secret io-connect1.example", false)])));
+  assert(await scanFile(new Blob([encodeUtf16(v.recovery[0].code, true)])));
+  assert(await scanFile(new Blob([encodeUtf16(v.recovery[0].code, false)])));
   assert(sensitive("io-claude://test"));
   assert(sensitive("io-connect1.example"));
   assertEquals(sensitive("io-connect1.example", true), "");

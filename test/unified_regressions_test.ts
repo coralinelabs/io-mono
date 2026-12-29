@@ -30,6 +30,7 @@ import { listText, signList } from "../src/core/seal.ts";
 import { type ModelStudioState } from "../src/core/studio.ts";
 import { aead2Open, kdf2, SIZE } from "../src/core/suite.ts";
 import { answerVault, forgetText } from "../src/core/vault.ts";
+import { rotateVault } from "../src/core/vault5.ts";
 import { encodeSignedGrant, grantArgs } from "../src/core/wire.ts";
 import { type DoorSocketOptions, readLine, serveDoor, writeLine } from "../src/door/socket.ts";
 import { clock, Door, type Signed } from "../src/exec/door.ts";
@@ -348,7 +349,7 @@ Deno.test("Door checks window time while encrypted chat is locked and refuses un
     await approveRequest(door, logs, request.hash, true);
     assertEquals((await door.reading()).chat.seq, -1);
     assert(await door.timedWindowActive(), "a locked chat must not bypass the enrollment guard");
-    await assertRejects(() => door.run(request.hash), "no such request");
+    await assertRejects(() => door.run(request.hash), "the conversation log is locked");
     const up = clock.up;
     try {
       clock.up = () => up() + 61_000;
@@ -404,7 +405,7 @@ Deno.test({
         "--config",
         new URL("../deno.json", import.meta.url).pathname,
         "--no-prompt",
-        "--allow-sys=osUptime",
+        "--allow-sys=uid,osUptime",
         "--allow-run",
         "--allow-env=HOME,LANG",
         `--allow-read=${dir}/box.log,${own},/usr/bin/timeout,/bin/timeout`,
@@ -1196,4 +1197,162 @@ Deno.test("relay: trial authentication precedes both content-length checks and s
   } finally {
     relay.close();
   }
+});
+
+Deno.test("Door refuses to use cached approval when a stop is hidden by a relocked chat", async () => {
+  await encryptedDoor(async (door, logs, key) => {
+    const { member } = await testKeys();
+    const req = await logs.write(lead, { type: "request", command: "true" });
+    await approveRequest(door, logs, req.hash, true);
+    door.setChatKey(key);
+    assert((await door.reading()).chat.requests.has(req.hash));
+    door.setChatKey(undefined);
+    await logs.write(you(member), { type: "stop", target: req.hash });
+    assert(logs.chat.requests.get(req.hash)?.stopped);
+    const began = await door.run(req.hash).catch((e) => {
+      assert(e instanceof JournalLocked || /locked|no such request/.test(e.message), String(e));
+      return undefined;
+    });
+    assert(!began || "declined" in began, "Door started an already-stopped request using cached chat");
+  });
+});
+
+Deno.test("relay: refunding the oldest claim must not expire a different claim at the window boundary", () => {
+  const limiter = new Limiter(), ip = "192.0.2.1", [max, span] = LIMITS.claim;
+  let count = counted(undefined, "charge", "0", 0).count;
+  assert(limiter.allow("claim", ip, 0, "0"));
+  for (let i = 1; i < max; i++) {
+    assert(limiter.allow("claim", ip, i, String(i)));
+    count = counted(count, "charge", String(i), i).count;
+  }
+  limiter.back(ip, 100, "0");
+  count = counted(count, "back", "0", 100).count;
+  assert(limiter.allow("claim", ip, 100, "replacement"));
+  count = counted(count, "charge", "replacement", 100).count;
+  // The only charge old enough to expire was already refunded.
+  assert(!counted(count, "charge", "extra", span).ok);
+  assert(!limiter.allow("claim", ip, span, "extra"), "an unexpired charge was dropped");
+  assert(limiter.allow("claim", ip, span + 1, "extra"));
+});
+
+Deno.test("vault: a migrated legacy vault cannot resurrect the history key after a signed reset", async () => {
+  const dir = await Deno.makeTempDir(), path = dir + "/vault.json";
+  try {
+    const { keys: { root }, member: device } = await testKeys();
+    const doorKeyD = random(SIZE.hash), vaultSecretV = random(SIZE.secret);
+    const key = random(SIZE.secret), chat = dir + "/chat.log";
+    await appendJournal(chat, { key }, "legacy history");
+    const legacy = utf8.encode(JSON.stringify({ v: 1, kept: [], taken: [], journalKey: b64(key) }));
+    const { record, dek } = await rotateVault(root.party.fp, legacy, new Map([[device.fp, vaultSecretV]]));
+    dek.fill(0);
+    await Deno.writeTextFile(path, JSON.stringify(record));
+    const start = async () => {
+      const v = await Vault.open({ path, root, boxId: root.id, bootId: random(SIZE.id) });
+      const asked = await v.request(device.id, device.party.fp, doorKeyD);
+      const grant = await answerVault(device, root.pub, doorKeyD, vaultSecretV, asked);
+      assert(grant);
+      await v.unlock(device.id, device.pub, grant, doorKeyD);
+      return v;
+    };
+    const migrated = await start();
+    assertEquals(await migrated.ensureJournalKey(), key);
+    await migrated.forgetHistory(await sign(root, "journal", forgetHistoryText(root.id, migrated.journalEpoch)));
+    assertEquals(migrated.journalEpoch, "");
+    const cached = migrated.journalKey();
+    await migrated.lock();
+    const restarted = await start();
+    const next = await restarted.ensureJournalKey();
+    await assertRejects(() => readJournal(chat, { key: next }), "damaged");
+    assertEquals(cached, undefined);
+    await restarted.lock();
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("vault: legacy vault without metaSigned upgrades on first unlock and rejects subsequent MAC stripping", async () => {
+  await inTempDir(async (dir) => {
+    const path = `${dir}/vault.json`, meta = `${path}.meta`;
+    const { keys: { root }, member: device } = await testKeys();
+    const doorKeyD = random(SIZE.hash), vaultSecretV = random(SIZE.secret);
+    const legacy = utf8.encode(JSON.stringify({ v: 1, kept: [], taken: [] }));
+    const { record, dek } = await rotateVault(root.party.fp, legacy, new Map([[device.fp, vaultSecretV]]));
+    dek.fill(0);
+    await Deno.writeTextFile(path, JSON.stringify(record));
+
+    const unlockOnce = async () => {
+      const v = await Vault.open({ path, root, boxId: root.id, bootId: random(SIZE.id) });
+      const asked = await v.request(device.id, device.party.fp, doorKeyD);
+      const grant = await answerVault(device, root.pub, doorKeyD, vaultSecretV, asked);
+      assert(grant);
+      await v.unlock(device.id, device.pub, grant, doorKeyD);
+      return v;
+    };
+
+    const first = await unlockOnce();
+    await first.lock();
+    // After the first unlock, metadata is signed and vault.json records metaSigned: true.
+    const rawMeta = JSON.parse(await Deno.readTextFile(meta)) as Array<{ record: string; fields: Record<string, unknown>; mac?: string }>;
+    assert(rawMeta.length >= 1);
+    assert(rawMeta.every((row) => typeof row.mac === "string"));
+    // Stripping the MAC and tampering metadata must fail closed on the next unlock.
+    for (const row of rawMeta) {
+      delete row.mac;
+      row.fields.choice = { trial: true };
+    }
+    await Deno.writeTextFile(meta, JSON.stringify(rawMeta));
+    await assertRejects(() => unlockOnce(), "metadata MAC missing");
+  });
+});
+
+Deno.test("Door.resetChatHistory clears chat pin and archives chat.log so forget-history survives restart", async () => {
+  await encryptedDoor(async (door1, logs1, oldKey, reopen) => {
+    const logsDir = logs1.dir;
+    await logs1.write(lead, { type: "request", command: "true" });
+    door1.setChatKey(oldKey);
+    const cp1 = await door1.checkpoint("before-reset");
+    assertEquals(cp1.chat.seq, 0);
+    await logs1.lockChat();
+    await door1.resetChatHistory();
+    // Old chat.log was archived aside so a new epoch can start cleanly at seq 0.
+    assert((await assertRejects(() => Deno.lstat(`${logsDir}/chat.log`))) instanceof Deno.errors.NotFound);
+    const entries = [];
+    for await (const e of Deno.readDir(logsDir)) entries.push(e.name);
+    assert(entries.some((n) => n.startsWith("chat.log.forgotten-")));
+
+    const newKey = random(SIZE.secret);
+    await logs1.unlockChat(newKey, { migrateV5: true });
+    await logs1.write(lead, { type: "request", command: "echo fresh" });
+    door1.setChatKey(newKey);
+    const cp2 = await door1.checkpoint("after-reset");
+    assertEquals(cp2.chat.seq, 0);
+    assert(cp2.chat.hash !== cp1.chat.hash);
+
+    // Restarting Door after resetChatHistory must also open cleanly against the new chat epoch.
+    const door2 = await reopen();
+    assertEquals((await door2.reading()).roster.seq, 1);
+    door2.setChatKey(newKey);
+    assertEquals((await door2.reading()).chat.seq, 0);
+  });
+});
+
+Deno.test("Logs: mustEncryptChat refuses plaintext chat.log downgrade while locked and on unlock", async () => {
+  await inTempDir(async (dir) => {
+    const { keys } = await testKeys();
+    // Plant a plaintext v5 chat.log alongside a valid box.log.
+    const plainLogs = await memberLogs(dir);
+    await plainLogs.write(lead, { type: "request", command: "echo spoofed" });
+    await plainLogs.close();
+
+    // Opening with mustEncryptChat keeps chatLocked=true (never serves planted plaintext).
+    const locked = await Logs.open(dir, keys.id, undefined, { allowLockedChat: true, mustEncryptChat: true });
+    try {
+      assertEquals(locked.chatLocked, true);
+      assertEquals(locked.length("chat"), 0);
+      // Attempting unlock must reject the plaintext downgrade instead of migrating it into ciphertext.
+      await assertRejects(() => locked.unlockChat(random(SIZE.secret), { migrateV5: true }), "plaintext journal refused");
+    } finally {
+      await locked.close();
+    }
+  });
 });

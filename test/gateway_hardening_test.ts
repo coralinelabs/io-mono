@@ -217,6 +217,10 @@ Deno.test("run capabilities check JSON on generation routes and are replaced ato
         assertEquals(await post(route, invalid), 403);
       }
     }
+    // Non-generation endpoints cannot bypass a run token's allowedModel scope.
+    for (const blocked of ["embeddings", "images/generations", "audio/speech", "models/b:generateContent"]) {
+      assertEquals(await post(blocked, '{"model":"b"}'), 403);
+    }
     LIMITS.scopedBody = 32;
     assertEquals(await post("responses", " ".repeat(33)), 413);
     assertEquals(await post("responses", new Blob([" ".repeat(33)]).stream()), 413);

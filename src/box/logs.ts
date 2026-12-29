@@ -113,6 +113,7 @@ export class Logs {
   // where an entry is judged before it is written: one step ahead of the folds above while a write is under way
   #staged: { roster: Roster; chat: Chat };
   #journals: { box: Journal; chat?: Journal };
+  #mustEncryptChat: boolean;
   #listeners = new Set<(log: LogName, e: Entry) => void>();
   #first: Job[] = []; // what a device signed or said, and what the door signed
   #after: Job[] = []; // what agents, guests and the box itself have to say
@@ -130,11 +131,12 @@ export class Logs {
   #open = new Set<string>(); // agents' requests that wait for a decision
   #taking = 0; // ...and those on their way into the chat
 
-  private constructor(dir: string, boxId: string, folds: { roster: Roster; chat: Chat }[], journals: { box: Journal; chat?: Journal }) {
+  private constructor(dir: string, boxId: string, folds: { roster: Roster; chat: Chat }[], journals: { box: Journal; chat?: Journal }, mustEncryptChat = false) {
     this.dir = dir;
     this.boxId = boxId;
     [{ roster: this.roster, chat: this.#chat }, this.#staged] = folds;
     this.#journals = journals;
+    this.#mustEncryptChat = mustEncryptChat;
     this.failed = new Promise((r) => this.#fail = r);
   }
 
@@ -197,7 +199,7 @@ export class Logs {
       }
       const folds = [];
       for (let i = 0; i < 2; i++) folds.push({ roster: await Roster.create(boxId), chat: await Chat.create(boxId) });
-      const logs = new Logs(dir, boxId, folds, { box: boxJournal, chat: chatJournal });
+      const logs = new Logs(dir, boxId, folds, { box: boxJournal, chat: chatJournal }, opts.mustEncryptChat === true);
       for (const raw of boxJournal.records) {
         const e = await parseEntry(raw);
         for (const f of folds) await f.roster.apply(e);
@@ -270,10 +272,11 @@ export class Logs {
       if (this.#journals.chat) {
         if (this.#journals.chat.version === 7 || !opts.migrateV5) return [];
         await migrate(this.#journals.chat);
+        this.#mustEncryptChat = true;
         return [];
       }
 
-      const chatJournal = await Journal.open(chatPath, keyOpts);
+      const chatJournal = await Journal.open(chatPath, { ...keyOpts, ...(this.#mustEncryptChat ? { mustEncrypt: true } : {}) });
       const loaded: Entry[] = [];
       try {
         // Always rebuild fresh chat folds from scratch so unlock after lockChat never double-applies entries.
@@ -300,6 +303,7 @@ export class Logs {
         if (chatJournal.version < 7 && opts.migrateV5) {
           await migrate(chatJournal);
         }
+        if (this.#journals.chat?.version === 7) this.#mustEncryptChat = true;
         return loaded;
       } catch (e) {
         chatJournal.close();

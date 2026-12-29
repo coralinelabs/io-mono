@@ -1408,15 +1408,22 @@ export class Gateway {
     const atRoot = typed === "" || /^\/v[0-9]+$/.test(typed);
     const served = !p.trial && atRoot && method === "GET" && from.search === "" && (path === "/props" || path === "/api/ps");
     if (!served && (!plain || (path !== under && !path.startsWith(under + "/")))) return new Response("not the model's address", { status: 404 });
-    if (p.allowedModel !== undefined && method === "POST" && /\/(?:chat\/completions|completions|responses|messages)\/?$/i.test(path)) {
-      if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
-      p.asking.now++;
-      try {
-        const checked = await scopedRequest(req, p.allowedModel);
-        if (checked instanceof Response) return checked;
-        req = checked;
-      } finally {
-        p.asking.now--;
+    if (p.allowedModel !== undefined) {
+      const generation = method === "POST" && /\/(?:chat\/completions|completions|responses|messages)\/?$/i.test(path);
+      const discovery = method === "GET" && (served || path === `${under}/models` || path === `${under}/models/`);
+      if (!generation && !discovery) {
+        return new Response("this run token may only call generation endpoints for its assigned model", { status: 403 });
+      }
+      if (generation) {
+        if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
+        p.asking.now++;
+        try {
+          const checked = await scopedRequest(req, p.allowedModel);
+          if (checked instanceof Response) return checked;
+          req = checked;
+        } finally {
+          p.asking.now--;
+        }
       }
     }
     const now = this.#now(), wait = this.#profileFull(p, now);

@@ -321,6 +321,15 @@ export class Keeper {
     });
   }
 
+  /** Whether encrypted journal history has an active epoch in Door's keyring (readable even while locked). */
+  get journalEncrypted(): boolean {
+    try {
+      return (this.#vault().journalEpoch ?? "") !== "";
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Derives a 64-byte per-file key inside Door for `(fileSalt, version)` so master `K_j` never leaves Door.
    * Throws `Locked` while locked, or returns `undefined` when no device wrap exists yet.

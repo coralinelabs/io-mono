@@ -609,11 +609,13 @@ export class Vault implements SecretStore {
         } finally {
           legacyJournalKey?.fill(0);
         }
-        // F2: once legacy journalKey is durably migrated to door/journal.json, scrub it from vault.json so it can never resurrect forgotten history.
-        if (migratedLegacy && this.#key && this.#held?.journalKey !== undefined) {
-          const { journalKey: _, ...cleaned } = this.#held;
-          this.#kept = await this.#sealed(this.#key, this.#kept, cleaned);
-          this.#held = cleaned;
+        // F2 + M4: once legacy journalKey is durably migrated to door/journal.json, scrub it from vault.json,
+        // and upgrade pre-MAC legacy vaults to `metaSigned: true` on first unlock so metadata MAC stripping is rejected.
+        if (this.#key && this.#held && ((migratedLegacy && this.#held.journalKey !== undefined) || !this.#held.metaSigned)) {
+          const { journalKey: _legacy, ...rest } = this.#held;
+          const upgraded: Held = { ...(migratedLegacy ? rest : this.#held), metaSigned: true };
+          this.#kept = await this.#sealed(this.#key, this.#kept, upgraded);
+          this.#held = upgraded;
         }
         // Open from here, by that device, whatever the writing comes to: its copy made anew under the V it brought, and a
         // new key if one is owed, are written now if they can be, and otherwise at the next review that can (§6.9).

@@ -54,6 +54,8 @@ export interface DoorLink {
   staged?(device: Public, requestId: string, sig: string): Promise<boolean>;
   /** Root-signed query returning sealed `io-connect1.` tokens from verified live member chat messages when chat.log is encrypted. */
   connectTokens?(nonce: string, sig: string): Promise<string[]>;
+  /** Whether Door's journal keyring already has an active encrypted history epoch (works while locked). */
+  journalEncrypted?(): Promise<boolean>;
   /** Derives the 64-byte per-file key (base64url) inside Door for `(salt, version)` so master K_j never leaves Door. */
   journalFileKey?(salt: string, version?: 6 | 7): Promise<string | null>;
   /**

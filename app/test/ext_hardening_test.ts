@@ -151,6 +151,7 @@ Deno.test("extension host validates model and Studio calls, forwards optional fr
   await invalid("model", [{ trial: true, fresh: true }, 3]);
   await invalid("saveProvider", [{ label: provider.label }, 3, true]);
   await invalid("saveGraph", [graph, { fresh: true }]);
+  await invalid("saveGraph", [graph, { shown: 3, "fresh?": "bad" }]);
   await invalid("activateGraph", [graph.id, -1, true]);
   for (const key of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
     await invalid("saveProvider", [{ ...provider, [key]: true }, 3]);
