@@ -267,7 +267,7 @@ export class Delegations {
       const r = typeof a.handle === "string" ? this.#runs.get(a.handle) : undefined;
       const lost = typeof a.handle === "string" ? this.#gone.get(a.handle) : undefined;
       if (!r && lost && lost.by === by) return lost.text;
-      if (!r || r.tier !== 1 || r.by !== by) throw new Error("there is no task with that handle (the 64 newest are kept)");
+      if (!r || r.tier !== 1 || r.by !== by) throw new Error(`there is no task with that handle (the ${DELEGATE.kept} newest are kept)`);
       return r.told ? (r.late = false, r.told) : await this.#wait(r, wait, gone);
     }
     const agent = typeof a.agent === "string" ? a.agent : "";
@@ -336,7 +336,9 @@ export class Delegations {
       tier: 1,
       ...(run.graphId ? { graphId: run.graphId } : {}),
       ...(run.seatId ? { seatId: run.seatId } : {}),
-      ...(delegateToken && subsub ? { delegateToken, subsubMax: subsub.count, subsubModel: subsub.model } : {}),
+      ...(delegateToken && subsub ? {
+        delegateToken, subsubMax: subsub.count, subsubModel: subsub.model, subsubHarness: subsub.harness,
+      } : {}),
     };
     this.#keepLate();
     void this.#go(run, t);

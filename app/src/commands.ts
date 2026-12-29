@@ -34,22 +34,28 @@ export const COMMANDS: readonly Command[] = [
   { name: "help", about: () => t("List these commands"), sent: false },
 ];
 
-/** A command as it was typed whole: its name and what follows it. Anything else is a message like any other. */
-export function parse(text: string): { cmd: Command; rest: string } | undefined {
+/** A command as it was typed whole, with the words that follow it. */
+function match(text: string): { cmd: Command; rest: string } | undefined {
   const m = /^\/([a-z]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
   const cmd = m && COMMANDS.find((c) => c.name === m[1]);
   return cmd ? { cmd, rest: (m[2] ?? "").trim() } : undefined;
 }
 
+/** The composer's local actions include prefilling a goal when picked from the menu.
+ * A submitted bare /goal goes straight through the message path for a status check. */
+export function parse(text: string): { cmd: Command; rest: string } | undefined {
+  const p = match(text);
+  return p?.cmd.name === "goal" && !p.rest ? undefined : p;
+}
+
 /**
  * A message of the person's that is one of the commands said to Cora (as the records keep it: the person's words),
- * drawn in the conversation as a small chip rather than a bubble. `/goal` requires text; `/plan` takes none, `off`,
- * or a task; `/clear` and `/compact` take nothing.
+ * drawn in the conversation as a small chip. Bare `/goal` shows status. `/plan` takes none, `off`,
+ * or a task. `/clear` and `/compact` take nothing.
  */
 export function said(text: string): { name: "clear" | "compact" | "goal" | "plan"; rest: string } | undefined {
-  const p = parse(text);
+  const p = match(text);
   if (!p || !p.cmd.sent) return undefined;
-  if (p.cmd.name === "goal" && !p.rest) return undefined;
   if ((p.cmd.name === "clear" || p.cmd.name === "compact") && p.rest) return undefined;
   return { name: p.cmd.name as "clear" | "compact" | "goal" | "plan", rest: p.rest };
 }
@@ -177,6 +183,8 @@ export class CommandMenu {
 
   #key(e: KeyboardEvent): void {
     if (!this.open || composing(e) || !!document.querySelector("dialog[open]")) return;
+    // Let the form submit an exact status query. Prefixes and Tab still complete the command.
+    if (e.key === "Enter" && !e.shiftKey && !this.#all && this.#input.value === "/goal") return;
     const n = this.#shown.length, choice = this.#shown[this.#at];
     const partialClear = choice.name === "clear" && this.#input.value !== "/clear";
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {

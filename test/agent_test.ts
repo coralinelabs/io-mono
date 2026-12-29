@@ -6,7 +6,7 @@
 // program prints is its word: a line that is not what it should be is passed over, and nothing it says is taken for
 // more than it is.
 import { assert, assertEquals } from "./assert.ts";
-import { changes, commandOf, endLine, forwarded, LINE, look, own, type Outcome, patience, runTask, shown, type Told, Transcript, type Way, wayOf } from "../src/inside/agent.ts";
+import { changes, commandOf, endLine, forwarded, LINE, look, own, type Outcome, patience, runTask, shown, type Told, Transcript, type Way, wayOf, wayToSet } from "../src/inside/agent.ts";
 
 const fixture = (name: string) => new URL(`./fixtures/agents/${name}`, import.meta.url).pathname;
 const WAYS: Record<"acp" | "events" | "text", Way> = {
@@ -83,6 +83,30 @@ Deno.test({
       assertEquals([anew.out.how, anew.out.session, anew.out.anew], ["done", "acp-1", true], session);
     }
   },
+});
+
+Deno.test("agent: dsh resumes a saved ACP session without a load or a replacement session", async () => {
+  const home = await Deno.makeTempDir();
+  try {
+    const script = `
+      import { lines } from "${new URL("../src/inside/lines.ts", import.meta.url)}";
+      for await (const text of lines(Deno.stdin.readable, 4096)) {
+        const { method, id } = JSON.parse(text);
+        const result = method === "initialize" ? { protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } } }
+          : method === "session/resume" ? { configOptions: [] }
+          : { stopReason: "end_turn" };
+        console.log(JSON.stringify({ jsonrpc: "2.0", id, result }));
+      }`;
+    const way: Way = { protocol: "acp", command: [Deno.execPath(), "eval", "--no-config", script] };
+    const r = await task(way, "continue", { home, session: "saved" });
+    assertEquals([r.out.how, r.out.session, r.out.anew, r.kept], ["done", "saved", undefined, ["saved"]], r.transcript.join("\n"));
+    const sent = r.transcript.flatMap((line) => JSON.parse(line).sent ?? []);
+    assertEquals(sent.map((m) => m.method), ["initialize", "session/resume", "session/prompt"]);
+    assertEquals(sent[1].params, { sessionId: "saved", cwd: home, mcpServers: [] });
+    assertEquals(sent[2].params.sessionId, "saved");
+  } finally {
+    await Deno.remove(home, { recursive: true });
+  }
 });
 
 Deno.test({
@@ -203,6 +227,55 @@ Deno.test("agent: how an agent is run is said in its entry, a protocol and a com
     })(), `${bad.length} words`);
   }
   assertEquals(shown(["codex-acp", "--model", "a model's name", "it's"]), "codex-acp --model 'a model'\\''s name' 'it'\\''s'");
+});
+
+Deno.test("agent: io-agent rejects conflicting login modes and invalid usage before touching a helper", async () => {
+  const agent = new URL("../src/inside/agent.ts", import.meta.url).pathname;
+  const cli = (...args: string[]) => new Deno.Command(Deno.execPath(), {
+    args: ["run", "--no-config", agent, ...args], stdin: "null",
+  }).output();
+  const dec = new TextDecoder();
+  const flags = ["--own-login", "--managed-model"];
+  for (const flag of flags) {
+    const words = ["helper", ...flags];
+    assertEquals(wayToSet("test", [flag, "--protocol", "acp", "--", ...words]), {
+      protocol: "acp", command: words, managedModel: flag === "--managed-model",
+    });
+    const conflict = await cli("set", "test", flag, "--protocol", "acp", flags.find((f) => f !== flag)!, "--", "helper");
+    assert(!conflict.success && dec.decode(conflict.stderr).includes("either --own-login or --managed-model"));
+  }
+  for (const args of [["unknown"], ["set"], ["list", "--typo"], ["remove", "test", "extra"]]) {
+    const out = await cli(...args);
+    assertEquals(out.code, 2, dec.decode(out.stderr));
+  }
+  assert((await cli("--help")).success);
+});
+
+Deno.test("agent: io-subagent rejects unknown and incomplete flags and accepts literal task text after --", async () => {
+  const opt = await Deno.makeTempDir();
+  try {
+    await Deno.symlink(Deno.execPath(), opt + "/deno");
+    const script = new URL("../src/inside/io-subagent", import.meta.url).pathname;
+    const cli = (...args: string[]) => new Deno.Command("/bin/sh", {
+      args: [script, ...args], clearEnv: true, env: { IO_OPT: opt, DENO_DIR: opt + "/cache" },
+    }).output();
+    const dec = new TextDecoder();
+    for (const args of [
+      ["spawn", "--unknown", "task"], ["spawn", "task", "--wait"], ["spawn", "task", "--cwd"],
+      ["spawn", "--cwd", "--wait", "5", "task"], ["spawn", "--wait", "invalid", "task"], ["spawn", "--cwd", "/shared"],
+      ["wait"], ["wait", "handle", "--wait"], ["wait", "handle", "--other", "5"], ["status", "--other"], ["stop", "handle", "extra"],
+    ]) {
+      const r = await cli(...args);
+      assertEquals(r.code, 2, args.join(" ") + "\n" + dec.decode(r.stderr));
+      assert(dec.decode(r.stderr).includes("Usage: io-subagent"));
+    }
+    // A valid request reaches the delegation check. No token or broker is needed for this test.
+    const literal = await cli("spawn", "--cwd", "/shared", "--wait", "5", "--", "--flag");
+    assertEquals(literal.code, 1);
+    assert(dec.decode(literal.stderr).includes("no subsubagents are assigned"));
+  } finally {
+    await Deno.remove(opt, { recursive: true });
+  }
 });
 
 Deno.test("agent: io-agent run gives its agent of its caller's environment only what is named, and none of the names Io keeps for itself, the model's among them: a name refused ends it before anything runs, saying which", () => {

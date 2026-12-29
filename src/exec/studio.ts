@@ -317,7 +317,7 @@ export class Studio {
     }
   }
 
-  mintRunToken({ runId, ...binding }: RunBinding & { runId: string }): Promise<string> {
+  mintRunToken({ runId, ...binding }: RunBinding & { runId: string }, expectedModel?: string): Promise<string> {
     // The agent and tier have just been resolved. Do not mint against a seat edited while queued.
     const version = this.#stored().n;
     return this.#serial(async () => {
@@ -333,9 +333,14 @@ export class Studio {
       if (!seat || !(seat.binding.kind === "provider" && matches(seat.binding) || matches(seat.subsub))) {
         throw new TaskRefused("the model is not authorized for this graph seat");
       }
-      if (!this.profileEnv(providerId, model)) throw new TaskRefused("the provider is unavailable");
+      const env = this.profileEnv(providerId, model);
+      if (!env) throw new TaskRefused("the provider is unavailable");
+      // Authorize the stored graph alias above, then scope the run to the concrete model.
+      // The gateway requires an allowedModel on every run token.
+      if (!env.IO_MODEL_NAME) throw new TaskRefused("the trial has not advertised its model yet");
+      if (expectedModel && expectedModel !== env.IO_MODEL_NAME) throw new TaskRefused("the model changed during dispatch");
       const token = b64(random(16));
-      this.#runs.set(runId, { ...binding, token });
+      this.#runs.set(runId, { ...binding, model: env.IO_MODEL_NAME, token });
       try {
         await this.#sync();
         if (!this.#runs.has(runId) || this.#stored().n !== version) throw new TaskRefused("the provider changed during dispatch");
@@ -403,7 +408,11 @@ export class Studio {
     for (const id of this.#tokens.keys()) if (!byId.has(id)) this.#forget(id);
     for (const [runId, run] of this.#runs) {
       const base = byId.get(run.providerId);
-      if (base) profiles.push({ ...base, runId, token: run.token, allowedModel: run.model });
+      if (!base) continue;
+      // Keep the trial provider at /model for key renewal. Run tokens authorize discovery
+      // at <base>/models, so their base must be the relay's versioned API root.
+      const url = base.keyed === "trial" ? `${base.url.replace(/\/$/, "")}/v1` : base.url;
+      profiles.push({ ...base, url, runId, token: run.token, allowedModel: run.model });
     }
     if (!this.#unconfirmed && JSON.stringify(profiles) === JSON.stringify(this.#lastProfiles)) return;
     // Retain the last acknowledged credentials for rotation even when a write loses its acknowledgment.
@@ -434,10 +443,11 @@ export class Studio {
     if (providerId === TRIAL_PROVIDER_ID) {
       if (!this.#d.lent || !this.#trialAvailable()) return undefined;
       const parsed = new URL(this.#d.lent);
+      const name = model && model !== TRIAL_PROVIDER_ID ? model : this.#d.trial?.offer?.model;
       return {
         IO_MODEL_URL: `http://${this.#d.gatewayHost()}${parsed.pathname.replace(/\/$/, "")}`,
         IO_MODEL_KEY: this.#tokenFor(TRIAL_PROVIDER_ID),
-        ...(model && model !== TRIAL_PROVIDER_ID ? { IO_MODEL_NAME: model } : {}),
+        ...(name && /^[\x21-\x7e]{1,200}$/.test(name) ? { IO_MODEL_NAME: name } : {}),
       };
     }
     const stored = this.#stored();
@@ -488,7 +498,7 @@ export class Studio {
   }
 
   /** Only the parent's configured worker binding may be delegated. */
-  tier2ModelEnv(parentAgent: string | undefined, providerId: string, model: string, graphId?: string, seatId?: string): TaskModelEnv {
+  tier2ModelEnv(parentAgent: string | undefined, providerId: string, model: string, graphId?: string, seatId?: string, harness?: SubSubPool["harness"]): TaskModelEnv {
     const g = this.#runtimeGraph(graphId, seatId);
     if (!g) throw new TaskRefused("no active Model Studio graph allows subsubagent tasks");
     const seat = g.subagents.find((s) =>
@@ -496,6 +506,7 @@ export class Studio {
       s.subsub?.providerId === providerId && s.subsub.model === model
     );
     if (!seat?.subsub) throw new TaskRefused(`subsubagent model (${providerId}/${model}) is not authorized by graph "${g.name}"`);
+    if (harness !== undefined && harness !== seat.subsub.harness) throw new TaskRefused("the worker harness does not match its graph seat");
     return this.#managed(g, seat, seat.subsub);
   }
 

@@ -34,6 +34,7 @@ mkdir -p "$HOME/.dsh" "$HOME/.agents"
 model=$(DENO_DIR="$DCACHE" DENO_NO_UPDATE_CHECK=1 "${IO_OPT}deno" run --quiet --no-config --allow-net --allow-env=IO_MODEL_URL,IO_MODEL_KEY,IO_MODEL_NAME "${IO_OPT}agent.ts" model 2> /dev/null) || model=
 said() { printf '%s\n' "$model" | sed -n "s/^$1 //p"; }
 ID=$(said id) WINDOW=$(said window) OUTPUT=$(said output) HEADROOM=$(said headroom) INPUT=$(said input | sed 's/ /, /g')
+RATIO=$(said compact_ratio) SUMMARY=$(said summary_max)
 # dsh's model is that one, by its id, sized by its window: what one answer may take, and the same for a model the entry
 # does not list (a session made before asks for the id it was made with); new sessions ask for it, and the
 # conversation is made shorter in time, with that headroom. The entry is stated without the two kinds of change dsh
@@ -58,7 +59,10 @@ if [ -n "$ID" ]; then
 - id: compaction-basic
   name: '@deepseek-ai/dsh-compaction-basic'
   config:
-    headroomTokens: $HEADROOM}"
+    auto: true
+    thresholdRatio: $RATIO
+    headroomTokens: $HEADROOM
+    maxTokens: $SUMMARY}"
 else
   MODELS="- id: llm-deepseek
   name: '@deepseek-ai/dsh-llm-deepseek-api-key'
@@ -97,38 +101,48 @@ ${COMPUTER_MCP:+$COMPUTER_MCP
   disabled: true
 - id: tool-plugin-manager
   disabled: true
+- id: user-questions
+  disabled: true
 $MODELS
 YML
-# dsh's own question tool is switched off: asked through it, a question waits for an answer in a page of dsh's own,
-# which nobody is shown. Io's ask is the one that reaches the person. In dsh web a tool is a row of an agent preset,
-# and a preset is changed by stating its whole declaration again (dsh's upgrade guides say so). So each preset of
-# the installed dsh is restated here without that tool or the plugin manager and market, which could install code outside
-# the reviewed lock under full access. Each preset compacts its agents' conversations by a row of its
-# own (`compaction-basic`, with dsh's sizes, which are for a window of a million: its headroom of 65,536 is more than
-# a window of 32,768 holds), so where the address told the model's window, that row is given the headroom for it.
+# The Web client owns dsh's questions. Io uses its own ask tool. Disabling the user-questions
+# service also makes exit_plan_mode return immediately if called despite the plan guidance.
+# Each Web preset owns its plugins. Restate the locked declarations with Io's plan and
+# compaction policies, omitting the native question tool and installers outside the lock.
 for preset in "$runtime"/node_modules/@deepseek-ai/dsh-web-app/presets/*.patch.yml; do
   [ -f "$preset" ] || { echo "missing harness presets" >&2; exit 1; }
-  grep -Eq '^ *- id: tool-(ask-user|plugin-manager|plugin-market) *$' "$preset" || [ -n "$HEADROOM" ] || continue
+  grep -Eq '^ *- id: (plan-mode|tool-(ask-user|plugin-manager|plugin-market)) *$' "$preset" || [ -n "$HEADROOM" ] || continue
   # (a preset's file is one list of declarations to insert; any other shape is one this recipe does not know)
   if grep -v '^ \|^#\|^$' "$preset" | grep -qv '^- insert: *$'; then
     echo "unexpected format for the locked harness preset $(basename "$preset")" >&2
     exit 1
   fi
-  awk -v headroom="$HEADROOM" '
+  awk -v headroom="$HEADROOM" -v ratio="$RATIO" -v summary="$SUMMARY" '
     { match($0, /^ */); n = RLENGTH }
     /^- insert: *$/ { next }
     skip && (n > indent || $0 ~ /^ *$/) { next }
     { skip = 0 }
     /^ *- id: tool-(ask-user|plugin-manager|plugin-market) *$/ { indent = n; skip = 1; next }
-    { sub(/^    /, "") }
-    pending {
-      pending = 0
-      if ($0 ~ ("^" pad "config: *$")) { print; print pad "  headroomTokens: " headroom; next }
-      print pad "config:"; print pad "  headroomTokens: " headroom
+    # Replace the config of a matched plugin, whether or not one was already present.
+    replace && n == replace && /^ *config:/ { indent = n; skip = 1; replace = 0; next }
+    { replace = 0; sub(/^    /, ""); print }
+    /^ *name: .@deepseek-ai\/dsh-plan-mode. *$/ {
+      replace = n; pad = substr($0, 1, n - 4)
+      print pad "config:"
+      print pad "  section: |"
+      print pad "    Plan mode is read-only. Explore with non-mutating checks. Do not edit files, change settings or implement anything."
+      print pad "    Present the complete plan in chat with assumptions, steps and tests. Use mcp__io__ask for feedback or approval."
+      print pad "    Never call exit_plan_mode or ask_user_question. They cannot reach the user here."
+      print pad "    Approval alone leaves plan mode active. Ask the user to send /plan off and then request implementation."
     }
-    headroom != "" && /^ *name: .@deepseek-ai\/dsh-compaction-basic. *$/ { match($0, /^ */); pad = substr($0, 1, RLENGTH); pending = 1 }
-    { print }
-    END { if (pending) { print pad "config:"; print pad "  headroomTokens: " headroom } }
+    headroom != "" && /^ *name: .@deepseek-ai\/dsh-compaction-basic. *$/ {
+      replace = n; pad = substr($0, 1, n - 4)
+      print pad "config:"
+      print pad "  auto: true"
+      print pad "  thresholdRatio: " ratio
+      print pad "  headroomTokens: " headroom
+      print pad "  maxTokens: " summary
+    }
   ' "$preset" >> "$HOME/.dsh/cordis.patch.yml"
 done
 # Who it is in Io, and what it remembers: dsh reads two files of the user's own into every new session, the
