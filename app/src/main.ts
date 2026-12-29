@@ -11,7 +11,7 @@ import { RemoteSession } from "./remote.ts";
 import { fingerprint, idOf } from "../../src/core/keys.ts";
 import type { Entry } from "../../src/core/log.ts";
 import { ChatView, hhmm, type Now } from "./chat.ts";
-import { type Command, CommandMenu, ModelPicker, parse } from "./commands.ts";
+import { type Command, CommandMenu, ModelPicker, parse, said } from "./commands.ts";
 import { acceptsAttachments, bytesToBase64, formatSize, uploadFile, UPLOAD_MAX_BYTES } from "./files.ts";
 import { gate, gateSays } from "./gate.ts";
 import { ICON } from "./icons.ts";
@@ -121,6 +121,7 @@ const views: SessionEvents = {
     // (what was on its way and is in the records now has arrived: it is drawn there)
     const kept = new Set(c.entries.chat.map((e) => e.body.type === "say" ? e.body.ref : undefined));
     for (let i = outbox.length - 1; i >= 0; i--) if (kept.has(outbox[i].ref)) outbox.splice(i, 1);
+    for (const [k, v] of retry) if (kept.has(v.ref)) retry.delete(k);
     chat.pending(outbox.map(shownOut));
     // (and typing goes to the composer at once, where the screen is not one for fingers, whose keyboard would cover
     // it: also a moment later, as the composer may still be hidden with the gate in the instant this comes)
@@ -144,9 +145,14 @@ const views: SessionEvents = {
     // (your own words, on their way until now: the entry takes their place)
     const ref = e.body.type === "say" && e.by.kind === "you" && e.by.device === S.me ? e.body.ref : undefined, sent = ref ? outbox.findIndex((m) => m.ref === ref) : -1;
     if (sent >= 0) (outbox.splice(sent, 1), chat.pending(outbox.map(shownOut)));
+    if (ref) for (const [k, v] of retry) if (v.ref === ref) retry.delete(k);
     const before = conv.turns.at(-1), was = conv.answering(), t = conv.add(e, c.chat);
     // what an agent was saying is no longer being said once it is said, or once it was stopped
-    if (e.body.type === "say" && e.by.kind === "agent") (S.live.delete(e.by.name), island.refreshOpen());
+    // (a side command reply like /goal status lands on its own command turn without clearing the lead's live draft on an earlier turn)
+    if (e.body.type === "say" && e.by.kind === "agent") {
+      if (!(e.by.name === "lead" && was && t !== was && conv.answering() === was)) S.live.delete(e.by.name);
+      island.refreshOpen();
+    }
     else if (e.body.type === "stop") S.live.delete(e.body.target);
     else if (e.body.type === "kept") void island.loadSecrets(); // (Settings lists what is kept, if open)
     else if (e.body.type === "activity" && e.body.path) island.refreshOpen(e.body.path);
@@ -788,15 +794,16 @@ $("composer").addEventListener("submit", (e) => {
   if (!text && !files.length) return;
   const why = sensitive(text, true);
   if (why) return note(why);
-  const c = parse(text);
+  const c = parse(text), sub = said(text);
   if (!online() && (!c || c.cmd.sent)) {
     note(translate("Your draft is here. Send it when Io reconnects."));
     return;
   }
-  // Local commands must never send a waiting attachment. Ordinary paths (including absolute paths)
-  // remain message text, and a goal or plan can include files.
+  // Local commands must never send a waiting attachment. Sent control commands
+  // (/clear, /compact, bare /goal, /goal pause|resume|clear|status, /plan, /plan off)
+  // must not upload or attach waiting files either.
   if (c && (!c.cmd.sent || (!c.rest && c.cmd.name !== "plan"))) return command(c.cmd, c.rest);
-  if (c && files.length && !acceptsAttachments(c.cmd.name, c.rest)) return note(finishDraft, "draft");
+  if (sub && files.length && !acceptsAttachments(sub.name, sub.rest)) return note(finishDraft, "draft");
   menu.close();
   modelPicker.close();
   input.value = "";

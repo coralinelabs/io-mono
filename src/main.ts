@@ -89,7 +89,7 @@ import { BoxServer } from "./box/box.ts";
 import { Pairing } from "./box/pairing.ts";
 import { AcpHarness } from "./box/acp.ts";
 import { DshHarness } from "./box/dsh.ts";
-import { EchoHarness, type Harness, type Kept } from "./box/harness.ts";
+import { EchoHarness, type Harness, keptSession } from "./box/harness.ts";
 import { Logs } from "./box/logs.ts";
 import type { GuestKey } from "./box/gate.ts";
 import { linkRelay, wsUrl } from "./box/relaylink.ts";
@@ -197,7 +197,7 @@ async function* typed(): AsyncGenerator<string> {
 
 /** What a server says, as JSON: asked with a deadline, and read only so far (it does not decide how long or how much). */
 async function ask<T>(url: string, init: RequestInit = {}): Promise<{ ok: boolean; status: number; json: T | undefined }> {
-  const r = await fetch(url, { cache: "no-store", ...init, signal: AbortSignal.timeout(20_000) });
+  const r = await fetch(url, { cache: "no-store", redirect: "error", ...init, signal: AbortSignal.timeout(20_000) });
   let json: T | undefined;
   try {
     json = JSON.parse(new TextDecoder().decode(await readCapped(r.body, 1 << 20)));
@@ -290,6 +290,7 @@ async function unlock() {
       } finally {
         await logs.close();
       }
+      await Deno.remove(`${dir()}/box/session.json`).catch(() => {});
     }
     // 2. Retire Door's encrypted journal keyring (via door.sock if running, or directly on disk if stopped).
     const keyring = await readJson<{ active?: string }>(`${dir()}/door/journal.json`).catch(() => ({ active: "" }));
@@ -428,9 +429,14 @@ async function door() {
   if (!hardened.ok) {
     console.error(`door: it could not make itself non-dumpable (${visible(hardened.reason ?? hardened.mechanism)}): the person's other programs may read its memory`);
   }
-  const doorAuthToken = args["door-token-stdin"] === "yes"
-    ? await readTokenFromStdin()
-    : (takeEnvSecret("IO_DOOR_TOKEN") ?? hex(random(32)));
+  let doorAuthToken: string;
+  if (args["door-token-stdin"] === "yes") {
+    doorAuthToken = await readTokenFromStdin();
+  } else {
+    const rawTok = takeEnvSecret("IO_DOOR_TOKEN");
+    if (rawTok !== undefined && !rawTok.trim()) throw new Error("IO_DOOR_TOKEN must not be blank");
+    doorAuthToken = rawTok?.trim() ?? hex(random(32));
+  }
   // The recipes, each read once (src/door/recipe.ts) and kept as exactly those bytes in a file of the door's own for
   // this start: the sandbox is shown that file read-only and runs it by its path there, at its first start and at
   // every restart. (A recipe that is none is said here, before anything is started.)
@@ -508,14 +514,17 @@ async function door() {
   // the gateway (below), which adds it to requests for that host; any other is given to a command the door starts in
   // the sandbox, and to nothing else.
   const settings = args.env;
+  // Capture env presence before Vault.open() scrubs IO_MODEL_KEY from Deno.env so stale $D/env entries are removed.
+  const envModelKey = Deno.env.get("IO_MODEL_KEY") || undefined;
+  const envModelUrl = Deno.env.get("IO_MODEL_URL") || undefined;
   const vault = await Vault.open({
     path: `${dir()}/door/vault.json`,
     boxId: pin.box,
     root: key,
     bootId: d.bootId,
     legacy: `${dir()}/door/secrets.json`,
-    given: Deno.env.get("IO_MODEL_KEY") || undefined,
-    installed: Deno.env.get("IO_MODEL_URL") || undefined,
+    given: envModelKey,
+    installed: envModelUrl,
     // (the model's key given at the computer is in the vault, which can be opened again: out of the runbook's settings)
     cleared: () =>
       settings && dropSetting(settings, "IO_MODEL_KEY").catch((e) => console.error(`door: the model's key is in the vault, and could not be taken out of ${settings}: ${visible(e.message)}`)),
@@ -524,10 +533,10 @@ async function door() {
   for (const note of vault.notes) console.log(`door: ${note}`);
   // What the computer was told is its model until the person chooses one, and never after (SPEC §18): said, and
   // the two are taken out of the runbook's settings (the key is no model's key any more, and nothing reads the address).
-  if (vault.choice && (Deno.env.get("IO_MODEL_URL") || Deno.env.get("IO_MODEL_KEY"))) {
+  if (vault.choice && (envModelUrl || envModelKey)) {
     console.log("door: IO_MODEL_URL and IO_MODEL_KEY in this computer's settings are not used: its model was chosen since (the app's settings show it, and `io model` at the computer). They are taken out of the settings");
-    for (const k of ["IO_MODEL_KEY", "IO_MODEL_URL"]) {
-      if (settings && Deno.env.get(k)) await dropSetting(settings, k).catch((e) => console.error(`door: ${k} could not be taken out of ${settings}: ${visible(e.message)}`));
+    for (const [k, had] of [["IO_MODEL_KEY", envModelKey], ["IO_MODEL_URL", envModelUrl]] as const) {
+      if (settings && had) await dropSetting(settings, k).catch((e) => console.error(`door: ${k} could not be taken out of ${settings}: ${visible(e.message)}`));
     }
   }
   // (what its list says of the model, §18: the trial, once it is known below, or the person's own, by its host)
@@ -1562,7 +1571,7 @@ async function box() {
     workspace: harness !== undefined && harness !== "echo",
     bare,
     // (when the box's model was changed, SPEC §18: the agent is given a new session, which asks the model by its name)
-    forgetSession: () => keptSession(`${dir()}/box/session.json`, "").forget(),
+    forgetSession: () => keptSession(`${dir()}/box/session.json`, "", () => logs.roster.chatEpoch).forget(),
     // Its records cannot be written: the daemon has told the connected devices why, in its own words. It stops here
     // (after a moment, for those words to go out); whoever keeps it running starts it again, and a new one reads what is there.
     stopped: (why) => {
@@ -1589,7 +1598,7 @@ async function box() {
   // come back.
   // (the session this box's own agent had last is remembered beside the logs: an agent that is started again is
   // given that session where its harness still has it, and so knows what was said)
-  const kept = (speaks: string) => keptSession(`${dir()}/box/session.json`, speaks);
+  const kept = (speaks: string) => keptSession(`${dir()}/box/session.json`, speaks, () => logs.roster.chatEpoch);
   const make = (speaks: string | undefined, url: string, visits: boolean): Harness =>
     speaks === "dsh"
       // (the account our agent visits from works in its home; the tools for the shared folders are an ACP harness's)
@@ -1605,37 +1614,6 @@ async function box() {
   if (visits === "echo") await server.attach(echo(), { visits: true });
   else if (visits) void stayAttached(server, "visit-harness", (url) => make(visits, url, true), true);
   console.log(`box ${cfg.box}, harness: ${harness ?? "none"}, visits: ${visits ?? "none"}`);
-}
-
-/**
- * Which session of its harness the box's own agent had last, in a file of the daemon's own (one line of JSON: the
- * protocol and the session's name as the harness gave it). What is read there goes back to that harness and nowhere
- * else; a file that is not there, or is not such a line, means that a new session is made.
- */
-function keptSession(path: string, protocol: string): Kept {
-  const write = (k: { protocol: string; session: string; told: boolean; answered: boolean } | Record<string, never>) => {
-    try {
-      Deno.writeTextFileSync(`${path}.new`, JSON.stringify(k), { mode: 0o600 });
-      Deno.renameSync(`${path}.new`, path);
-    } catch (e) {
-      console.error(`box: which session the agent has could not be noted: ${(e as Error).message}`);
-    }
-  };
-  return {
-    read: () => {
-      try {
-        const k = JSON.parse(Deno.readTextFileSync(path));
-        // (a note from before `told` was kept says nothing of it: that session is told the conversation again; one
-        // from before `answered` was, that it had answered where it had been told anything, as it was taken then)
-        const answered = typeof k?.answered === "boolean" ? k.answered : k?.told === true;
-        return k?.protocol === protocol && typeof k.session === "string" && k.session.length > 0 && k.session.length <= 200 ? { session: k.session, told: k.told === true, answered } : undefined;
-      } catch {
-        return undefined;
-      }
-    },
-    write: (session, told, answered) => write({ protocol, session: String(session).slice(0, 200), told: told === true, answered: answered === true }),
-    forget: () => write({}),
-  };
 }
 
 /**
@@ -2482,6 +2460,9 @@ async function chat() {
     return e.hash;
   };
   const boxOf = async (relay: string, id: string) => {
+    if (typeof relay !== "string" || !relayOk(relay) || typeof id !== "string" || !ID.test(id)) {
+      throw new Error("give a valid relay URL and box ID");
+    }
     const b = (await ask<BoxPublic>(`${relay.replace(/\/$/, "")}/key/${id}`)).json;
     if (!isBoxPublic(b) || !await checkBox(b) || await idOf(b.root) !== id) throw new Error("the relay gave keys that are not that box's");
     return { id, key: b.key };

@@ -4,6 +4,7 @@
 // prompt at a time per session. The person's own agent's sessions get Io's `host` tool, attached by Io itself; a
 // visit's session (the account `visits`) gets the tools for the shared folders, and never that one. The agent is in the sandbox: what it sends is read one message at a time (the next only
 // when the last was dealt with), every call has its time, and a turn that the agent does not end is ended here.
+import { CONTROL } from "../core/bytes.ts";
 import type { Ended } from "../core/log.ts";
 import { type Ending, type Harness, type HarnessEvents, isLengthRefusal, type Kept, lengthRefusal, Said } from "./harness.ts";
 import { stepOf } from "./dsh.ts";
@@ -26,11 +27,34 @@ const MAX_TURN = 64 << 10; // of a turn's text, what is kept (a message holds 60
 const MAX_MESSAGE = 4 << 20; // no message of the protocol is larger: the bridge passes none on that is
 const WAITING = 8; // messages that may wait for one conversation
 const STEPS = 256; // tool calls of one turn that are followed to their end
+const CONTROL_G = new RegExp(CONTROL.source, "g");
 /** How long the agent has: to answer a call, to give a sign of life within a turn, and to end a turn it was told to end. (Tests lower them.) */
 export const patience = { call: 60_000, silent: 600_000, stop: 5_000 };
 
 /** A turn that Io ended itself: the sentence is Io's own, and is said in the conversation as it is. */
 class Over extends Error {}
+
+/** JSON-RPC error returned by an ACP agent, preserving its numeric error code for restore classification. */
+class AcpRpcError extends Error {
+  readonly code?: number;
+  constructor(message: string, code?: number) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function isUnsupportedRestore(e: unknown): boolean {
+  if (e instanceof AcpRpcError && e.code === -32601) return true;
+  return /\bmethod not found\b|\bnot offered\b|\bnot supported\b|\bunsupported\b/i.test(String((e as Error)?.message ?? e));
+}
+
+function isMissingSession(e: unknown): boolean {
+  const msg = String((e as Error)?.message ?? e);
+  if (e instanceof AcpRpcError && e.code === -32002) return true;
+  if (e instanceof AcpRpcError && e.code === -32602 && /\bsession\b/i.test(msg)) return true;
+  return /\bsession[\s/_-]*not[\s/_-]*found\b|\bno such session\b|\bunknown session\b|\bnot resumable\b|\bsession\b.*\b(missing|expired|invalid|deleted|not found)\b/i
+    .test(msg);
+}
 
 /** Why a turn ended short of its end, by the protocol's own words for it, in Io's. */
 const SHORT: Record<string, string | undefined> = Object.assign(Object.create(null), {
@@ -76,9 +100,11 @@ export class AcpHarness implements Harness {
   #gone = false;
   #kept?: Kept; // where the lead's session is remembered from one attachment to the next
   #desktop: boolean; // the workspace has a desktop (on bare metal it has none, SPEC §12)
-  #restore?: "session/resume" | "session/load";
+  #canResume = false;
+  #canLoad = false;
   #told = false; // the lead's session has taken a message
   #answered = new Set<string>(); // the conversations whose sessions have answered something: one that has not cannot be too long
+  #sessionEpoch = ""; // chat epoch active when lead's ACP session was opened (guards late writes after history.reset)
   /** What an ACP agent gives a call of a server Io attaches through ACP, which has no field for it (SPEC §13). */
   readonly toolCall = ACP_TOOL_DEADLINE;
   /** After `start`: whether the lead has the session it had before (see `Harness`). */
@@ -99,7 +125,7 @@ export class AcpHarness implements Harness {
 
   async start(events: HarnessEvents): Promise<void> {
     this.#ev = events;
-    const sock = this.#sock = await this.#at.socket(`/?token=${this.#at.token}`);
+    const sock = this.#sock = await this.#at.socket(`/?token=${encodeURIComponent(this.#at.token)}`);
     void this.#read(sock);
     const said = await this.#call("initialize", {
       protocolVersion: 1,
@@ -107,7 +133,8 @@ export class AcpHarness implements Harness {
     });
     // ACP resume reattaches the tools without replaying history. Older agents offer only load.
     const caps = said?.agentCapabilities;
-    this.#restore = caps?.sessionCapabilities?.resume ? "session/resume" : caps?.loadSession === true ? "session/load" : undefined;
+    this.#canResume = Boolean(caps?.sessionCapabilities?.resume);
+    this.#canLoad = caps?.loadSession === true;
     if (!this.#tool?.box) return; // the visits account: sessions are made as visits begin
     await this.#session("lead");
     this.#working();
@@ -216,7 +243,8 @@ export class AcpHarness implements Harness {
   #heard(conversation: string): void {
     if (conversation !== "lead" || this.#told) return;
     this.#told = true;
-    void this.#sessions.get("lead")?.then((sid) => this.#kept?.write(sid, true, this.#answered.has("lead")), () => {});
+    const epoch = this.#sessionEpoch;
+    void this.#sessions.get("lead")?.then((sid) => this.#kept?.write(sid, true, this.#answered.has("lead"), epoch), () => {});
   }
 
   /**
@@ -226,7 +254,8 @@ export class AcpHarness implements Harness {
   #answers(conversation: string): void {
     if (this.#answered.has(conversation)) return;
     this.#answered.add(conversation);
-    if (conversation === "lead") void this.#sessions.get("lead")?.then((sid) => this.#kept?.write(sid, this.#told, true), () => {});
+    const epoch = this.#sessionEpoch;
+    if (conversation === "lead") void this.#sessions.get("lead")?.then((sid) => this.#kept?.write(sid, this.#told, true, epoch), () => {});
   }
 
   /** The turn is over: every tool call of it whose end the agent did not say ends as the turn did. */
@@ -241,6 +270,23 @@ export class AcpHarness implements Harness {
   stop(_target?: string): Promise<Ending> {
     const t = this.#talks.get("lead");
     return Promise.resolve({ unread: Math.max(0, (t?.waiting ?? 0) - (t?.end ? 1 : 0)) });
+  }
+
+  resetHistory(): Promise<void> {
+    const prev = this.#sessions.get("lead");
+    this.#sessions.delete("lead");
+    for (const [sid, conv] of [...this.#names]) {
+      if (conv === "lead") this.#names.delete(sid);
+    }
+    this.#answered.delete("lead");
+    this.#told = false;
+    this.knows = "nothing";
+    this.#sessionEpoch = this.#kept?.currentEpoch?.() ?? "";
+    this.#kept?.forget();
+    if (prev) {
+      void prev.then((sessionId) => this.#say({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId } }), () => {});
+    }
+    return Promise.resolve();
   }
 
   close(): Promise<void> {
@@ -295,24 +341,43 @@ export class AcpHarness implements Harness {
       // has it: it then knows what was said. What it sends while it loads is the past, said again: no session is
       // followed under that name until the load is over. Anything else is a new session, which Io tells what was said.
       // (one that was made and never given a message knows nothing, loaded or not: it is told the conversation)
-      const restore = this.#restore;
-      const had = name === "lead" && restore ? this.#kept?.read() : undefined;
+      const restoreMethods: ("session/resume" | "session/load")[] = [];
+      if (this.#canResume) restoreMethods.push("session/resume");
+      if (this.#canLoad) restoreMethods.push("session/load");
+      const epoch = this.#kept?.currentEpoch?.() ?? "";
+      const had = name === "lead" && restoreMethods.length ? this.#kept?.read() : undefined;
       const made = (r: any, loaded: boolean) => {
         const sid = loaded ? had!.session : String(r?.sessionId);
         this.#names.set(sid, name);
         // (a session it had before, which had answered something then: not one that only took a message, and was refused)
         if (loaded && had!.answered) this.#answered.add(name);
         if (name === "lead") {
+          this.#sessionEpoch = epoch;
           this.#told = loaded && had!.told;
           this.knows = this.#told ? "all" : "nothing";
-          if (!loaded) this.#kept?.write(sid, false);
+          if (!loaded) this.#kept?.write(sid, false, false, epoch);
         }
         return sid;
       };
       const fresh = () => this.#call("session/new", { cwd: this.#cwd, mcpServers }).then((r) => made(r, false));
-      const p = restore && had
-        ? this.#call(restore, { sessionId: had.session, cwd: this.#cwd, mcpServers }).then((r) => made(r, true), fresh)
-        : fresh();
+      const restore = async (): Promise<string> => {
+        for (let i = 0; i < restoreMethods.length; i++) {
+          try {
+            const r = await this.#call(restoreMethods[i], { sessionId: had!.session, cwd: this.#cwd, mcpServers });
+            return made(r, true);
+          } catch (e) {
+            if (isUnsupportedRestore(e)) {
+              if (i + 1 < restoreMethods.length) continue;
+              return await fresh();
+            }
+            if (isMissingSession(e)) return await fresh();
+            // Transient error (timeout, internal error, transport failure): keep the saved session ID intact.
+            throw e;
+          }
+        }
+        return await fresh();
+      };
+      const p = had ? restore() : fresh();
       p.catch(() => this.#sessions.delete(name));
       this.#sessions.set(name, p);
     }
@@ -324,7 +389,7 @@ export class AcpHarness implements Harness {
       const c = this.#calls.get(m.id);
       this.#calls.delete(m.id);
       clearTimeout(c?.timer);
-      if (m.error) c?.reject(new Error(String(m.error.message ?? "error")));
+      if (m.error) c?.reject(new AcpRpcError(String(m.error.message ?? "error"), typeof m.error.code === "number" ? m.error.code : undefined));
       else c?.resolve(m.result);
       return;
     }
@@ -332,14 +397,14 @@ export class AcpHarness implements Harness {
       const u = m.params?.update ?? {}, name = this.#names.get(String(m.params?.sessionId)), t = name === undefined ? undefined : this.#talks.get(name);
       if (name === undefined || !t) return; // a session Io did not make
       t.heard = Date.now();
-      const id = typeof u.toolCallId === "string" ? u.toolCallId.slice(0, 200) : "";
+      const id = typeof u.toolCallId === "string" ? u.toolCallId.slice(0, 200).toWellFormed() : "";
       // (only a turn that is under way says anything: what comes between turns is no one's)
       if (!t.end) return;
       t.updates++;
       this.#heard(name);
       if (u.sessionUpdate === "agent_message_chunk" || u.sessionUpdate === "agent_thought_chunk" || u.sessionUpdate === "tool_call") this.#answers(name);
       if (u.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") {
-        const said = String(u.content.text).slice(0, MAX_TURN);
+        const said = String(u.content.text).slice(0, MAX_TURN).toWellFormed();
         if (t.text.length < MAX_TURN) t.text += said; // the log keeps 60,000 characters of a message anyway
         this.#ev?.delta(name, said);
       } else if (u.sessionUpdate === "tool_call") {
@@ -347,7 +412,8 @@ export class AcpHarness implements Harness {
         const title = String(u.title ?? u.kind ?? "a tool");
         // (a call titled by its tool's name, as dsh behind ACP titles them, is said in the words of dsh's step for that
         // tool, from what it was given; any other by the agent's own title; Io's host tool is no step: its card is)
-        const step = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(title) ? stepOf(title, JSON.stringify(u.rawInput ?? {})) : { text: `used ${title.slice(0, 200)}` };
+        const cleanTitle = title.replace(CONTROL_G, " ").replace(/\s+/g, " ").trim().slice(0, 200).toWellFormed() || "a tool";
+        const step = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(title) ? stepOf(title, JSON.stringify(u.rawInput ?? {})) : { text: `used ${cleanTitle}` };
         if (step === null) return;
         const followed = !!id && !t.steps.has(id) && t.steps.size < STEPS;
         if (followed) t.steps.add(id);

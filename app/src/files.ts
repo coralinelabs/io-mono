@@ -81,8 +81,8 @@ export function uploadName(filename: string, suffix = ""): string {
 
 /** Keep control commands intact. Only a goal or plan with a task can take attached paths. */
 export function acceptsAttachments(command: string, rest: string): boolean {
-  if (command === "plan") return !!rest && rest !== "off";
-  return command === "goal" && !!rest && !/^(pause|resume|clear|status)$/.test(rest);
+  if (command === "plan") return !!rest && rest.toLowerCase() !== "off";
+  return command === "goal" && !!rest && !/^(pause|resume|clear|status)$/i.test(rest);
 }
 
 export const CHUNK_SIZE = 1 << 20;

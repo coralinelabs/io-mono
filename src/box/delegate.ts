@@ -4,7 +4,7 @@
 // sees on the one page what it does. What the person's own agent is told back is short on purpose: how it ended, its
 // answer within a measure (and how long it was), the files it changed, where all of it is. That is the tool's point:
 // a task costs the person's own agent a few hundred words, not everything the other program printed.
-import { b64, random } from "../core/bytes.ts";
+import { b64, CONTROL, random, UNSEEN } from "../core/bytes.ts";
 import type { Ended } from "../core/log.ts";
 import type { SubSubPool } from "../core/studio.ts";
 import type { AgentInfo } from "../core/wire.ts";
@@ -44,9 +44,11 @@ function sameToken(a: string, b: string): boolean {
 }
 /** A name an agent beside the person's own has (src/inside/agent.ts makes them so). */
 const NAME = /^[a-z][a-z0-9-]{0,30}$/;
-// deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
-const ONE_LINE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
-const words = (v: unknown, most: number) => String(v ?? "").replace(ONE_LINE, " ").replace(/\s+/g, " ").trim().slice(0, most).toWellFormed();
+// Match chat.log's exact CONTROL + UNSEEN sets (including all 12 Unicode bidi controls) so sanitized steps never get dropped.
+const CONTROL_G = new RegExp(CONTROL.source, "g");
+const UNSEEN_G = new RegExp(UNSEEN.source, "gu");
+const words = (v: unknown, most: number) =>
+  String(v ?? "").replace(CONTROL_G, " ").replace(UNSEEN_G, " ").replace(/\s+/g, " ").trim().slice(0, most).toWellFormed();
 
 /** The door, as a task needs it: a run, its runner's lines as they come, each taken before the next, and its end (SPEC §6.6). */
 type Door = DoorLink["agent"];
@@ -63,8 +65,7 @@ const POOL_RESERVED = /^(pool|sub[0-9]{2})$/;
  * so `CLOSED` checks and `/shared` confinement can never be bypassed with `/./work` or `/shared/../work`.
  */
 function normalizeAbsPath(raw: string): string | undefined {
-  // deno-lint-ignore no-control-regex -- rejects NUL and control characters in workspace paths
-  if (typeof raw !== "string" || !raw.startsWith("/") || raw.length > 4096 || /[\u0000-\u001f\u007f]/.test(raw)) {
+  if (typeof raw !== "string" || !raw.startsWith("/") || raw.length > 4096 || CONTROL.test(raw) || UNSEEN.test(raw)) {
     return undefined;
   }
   const trimmed = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
@@ -596,12 +597,16 @@ export class Delegations {
       const failed = end?.how === "done" && o.exit === 0 ? "" : words(end?.why, 500) || (o.exit !== undefined ? `its runner ended with exit ${o.exit}${o.said ? `: ${words(o.said, 300)}` : ""}` : "");
       if (why || failed) lines.push(`Why: ${why || failed}`);
     }
-    const answer = typeof end?.answer === "string" ? end.answer.toWellFormed() : "";
+    const answer = typeof end?.answer === "string"
+      // deno-lint-ignore no-control-regex -- strip ANSI CSI escape sequences and control/bidi characters from untrusted child output
+      ? end.answer.replace(/\r\n?/g, "\n").replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, "").replace(CONTROL_G, "").toWellFormed()
+      : "";
     const length = Number.isSafeInteger(end?.length) ? Math.max(end!.length!, answer.length) : answer.length;
     if (answer.trim()) {
       const shown = answer.length > DELEGATE.answer ? answer.slice(0, DELEGATE.answer).toWellFormed() : answer;
       lines.push(`Its answer:\n${shown.trim()}`);
       if (length > shown.length) lines.push(`[its answer was ${length.toLocaleString("en")} characters; the first ${shown.length.toLocaleString("en")} are above, and all of it is in the transcript]`);
+      lines.push(`[end of ${r.agent}'s answer]`);
     } else if (!r.stopped) lines.push("It gave no answer.");
     if (!r.stopped && end?.anew === true) lines.push("It could not go on with its last conversation: this task began a new one.");
     const where = r.cwd ? ` in ${r.cwd}` : "";
@@ -621,8 +626,7 @@ export class Delegations {
 
 /** One absolute path, as a step's `path` takes it, or nothing. */
 function pathOf(p: unknown): string | undefined {
-  // deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
-  return typeof p === "string" && /^\/[^\n\t]{0,1023}$/.test(p) && !/[\u0000-\u001f\u007f-\u009f]/.test(p) ? p : undefined;
+  return typeof p === "string" && /^\/[^\n\t]{0,1023}$/.test(p) && !CONTROL.test(p) && !UNSEEN.test(p) ? p : undefined;
 }
 
 function minutes(ms: number): string {

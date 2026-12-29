@@ -252,7 +252,8 @@ export class Gate {
   #consoleGates = new ReplayCache({ maxEntries: 512, maxPerSlot: 512 });
   #accepted = new ReplayCache();
   #consoleAccepted = new ReplayCache({ maxEntries: 512, maxPerSlot: 512 });
-  #stops = new ReplayCache();
+  // Boot-lifetime stop nonce cache (matching Door): stop frames carry no expiry timestamp.
+  #stops = new ReplayCache({ maxEntries: 16_384, maxPerSlot: 2_048, ttlMs: 3_153_600_000_000 });
   #pending = new WeakMap<Uint8Array, AcceptOptions>();
   #slots = new Map<string, string>();
   #console?: ReturnType<typeof consoleContext>;
@@ -701,7 +702,18 @@ export class Gate {
       }
       s.send({ t: "entries", log, from: e.seq, records: [s.guest ? this.#logs.guestRecord(e.seq)! : e.raw] });
       s.shown(log, e.seq, e.seq + 1);
-      if (log === "box" && e.body.type === "history.reset") s.resetChat();
+    }
+    if (log === "box" && e.body.type === "history.reset") {
+      for (const s of [...this.#sessions]) {
+        if (s.role === "guest") {
+          // Guests do not read box.log, so close cleanly for an immediate reconnect at the rebased seq 0 origin.
+          this.#sessions.delete(s);
+          s.end();
+          s.ch.close(1000);
+        } else {
+          s.resetChat();
+        }
+      }
     }
     if (log !== "box" || e.body.type === "decide" || e.body.type === "revoke") return;
     this.#recheck();

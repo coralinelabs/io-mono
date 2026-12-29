@@ -325,11 +325,7 @@ export class Keeper {
 
   /** Whether encrypted `chat.log` enforcement is latched in Door's keyring (readable even while locked). */
   get journalEncrypted(): boolean {
-    try {
-      return this.#vault().chatEncrypted === true;
-    } catch {
-      return false;
-    }
+    return lockable(this.#store) && this.#store.chatEncrypted === true;
   }
 
   /** Latches encrypted `chat.log` enforcement once `chat.log` is observed encrypted on disk. */

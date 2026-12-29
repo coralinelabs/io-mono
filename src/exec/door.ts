@@ -148,7 +148,9 @@ export class Door {
   #pin?: { box: Mark; chat?: Mark; reset?: number };
   #timed = new Map<string, boolean>(); // every yes, by its request: whether the running time it names is this door's own word
   #hostBoot = "";
-  #stops = new ReplayCache(); // each device's stops of its agent, by nonce, for five minutes of the computer's running time
+  // Each device's stops of its agent, by nonce, kept for the full lifetime of this Door boot
+  // (stop frames carry no wall-clock expiry, so boot-lifetime retention prevents replay after 5 minutes).
+  #stops = new ReplayCache({ maxEntries: 16_384, maxPerSlot: 2_048, ttlMs: 3_153_600_000_000 });
   authority?: Authority;
   onDeviceRemoval?: (roster: Roster) => Promise<void>;
   #mark = ""; // this start of the computer, as the door writes it into its running time

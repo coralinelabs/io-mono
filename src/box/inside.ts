@@ -43,6 +43,9 @@ export class Inside {
   #terms = new Map<Port, Map<number, Terminal>>();
   #inputs = new Map<Port, { last: Promise<unknown>; waiting: number }>();
   #takes = new WeakMap<Port, number>();
+  /** The connection currently holding desktop control, with listeners to drop ownership when it leaves or the desktop restarts. */
+  #desktopOwner?: { port: Port; at: Attachment; left: () => void; ended: () => void };
+  #controlChain: Promise<unknown> = Promise.resolve();
   /** The connections with a button down on the desktop, each with its one listener for its leaving or the desktop ending. */
   #pressed = new Map<Port, { at: Attachment; buttons: Set<number>; left: () => void; ended: () => void }>();
   #watching = new Map<Port, () => void>(); // the connections that watch the desktop, each with its one listener for its leaving
@@ -203,25 +206,98 @@ export class Inside {
       // what a device that has left still had waiting is let go; and so is what waited for a desktop that has been
       // started again since: a click meant for the old page does not land on the new one
       if (port.gone.aborted || at.ended.aborted) return;
+      if (i.type === "take") {
+        await this.#controlOp(async () => {
+          if (port.gone.aborted || at.ended.aborted) return;
+          const owner = this.#owner(at);
+          if (owner && owner.port !== port) throw new Error("another device is controlling the desktop");
+          this.#own(port, at);
+          try {
+            const reply = await this.#input(at, input);
+            const answer = JSON.parse(new TextDecoder().decode(reply));
+            // Older services answer a successful take with just {ok:true}.
+            if (answer?.ok !== true || (answer.granted !== undefined && answer.granted !== true)) throw new Error("control was not granted");
+            if (port.gone.aborted || at.ended.aborted || !this.#watching.has(port)) {
+              this.#disown(port, at);
+              if (!at.ended.aborted && !port.gone.aborted) void this.#input(at, '{"type":"release"}').catch(() => {});
+              return;
+            }
+            // An empty frame without 'down' cannot come from the picture feed. Send it reliably to this viewer alone.
+            port.send({ t: "screen", n: take!, jpeg: "", w: 1, h: 1, url: "", title: "granted" });
+          } catch (e) {
+            this.#disown(port, at);
+            throw e;
+          }
+        });
+        return;
+      }
+      if (i.type === "release") {
+        await this.#controlOp(async () => {
+          if (at.ended.aborted) return;
+          const owner = this.#owner(at);
+          // A viewer that does not own desktop control must never release another device's hold.
+          if (owner && owner.port !== port) {
+            this.#lift(port);
+            return;
+          }
+          this.#disown(port, at);
+          try {
+            await this.#input(at, input);
+          } finally {
+            this.#lift(port);
+          }
+        });
+        return;
+      }
+      const owner = this.#owner(at);
+      if (owner && owner.port !== port) throw new Error("another device is controlling the desktop");
       const btn = i.type === "down" ? (i.button ?? 1) : undefined;
       const added = btn !== undefined && !(this.#pressed.get(port)?.at === at && this.#pressed.get(port)?.buttons.has(btn));
       if (btn !== undefined) this.#press(port, at, btn);
       try {
-        const reply = await this.#input(at, input);
-        if (take !== undefined && !port.gone.aborted && !at.ended.aborted && this.#watching.has(port)) {
-          const answer = JSON.parse(new TextDecoder().decode(reply));
-          // Older services answer a successful take with just {ok:true}.
-          if (answer?.ok !== true || (answer.granted !== undefined && answer.granted !== true)) throw new Error("control was not granted");
-          // An empty frame without 'down' cannot come from the picture feed. Send it reliably to this viewer alone.
-          port.send({ t: "screen", n: take, jpeg: "", w: 1, h: 1, url: "", title: "granted" });
-        }
+        await this.#input(at, input);
       } catch (e) {
         if (added) this.#lift(port, btn);
         throw e;
       }
       if (i.type === "up") this.#lift(port, i.button ?? 1);
-      else if (i.type === "release") this.#lift(port);
     }).catch((e) => port.send({ t: "error", message: `The desktop did not take that: ${words(e)}` })).finally(() => --q.waiting || this.#inputs.delete(port));
+  }
+
+  /** Serialize take/release transitions across viewers so two devices never race for desktop ownership. */
+  #controlOp<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.#controlChain.then(fn);
+    this.#controlChain = run.catch(() => {});
+    return run;
+  }
+
+  #owner(at: Attachment): { port: Port; at: Attachment; left: () => void; ended: () => void } | undefined {
+    const o = this.#desktopOwner;
+    if (!o) return undefined;
+    if (o.at !== at || o.port.gone.aborted || o.at.ended.aborted) {
+      this.#disown(o.port, o.at);
+      return undefined;
+    }
+    return o;
+  }
+
+  #own(port: Port, at: Attachment): void {
+    const cur = this.#desktopOwner;
+    if (cur?.port === port && cur.at === at) return;
+    if (cur) this.#disown(cur.port, cur.at);
+    const left = () => this.#disown(port, at);
+    const ended = () => this.#disown(port, at);
+    port.gone.addEventListener("abort", left, { once: true });
+    at.ended.addEventListener("abort", ended, { once: true });
+    this.#desktopOwner = { port, at, left, ended };
+  }
+
+  #disown(port: Port, at?: Attachment): void {
+    const cur = this.#desktopOwner;
+    if (!cur || cur.port !== port || (at && cur.at !== at)) return;
+    cur.port.gone.removeEventListener("abort", cur.left);
+    cur.at.ended.removeEventListener("abort", cur.ended);
+    this.#desktopOwner = undefined;
   }
 
   /** One step given to the desktop's service. (Whose it is, is said by the token: the person's own, which the door gives out with the address.) */
@@ -267,6 +343,15 @@ export class Inside {
 
   /** A connection watches no more (it said so, or it left): its listener goes with it. */
   #unwatch(port: Port): void {
+    const owned = this.#desktopOwner?.port === port ? this.#desktopOwner.at : undefined;
+    if (owned) {
+      this.#disown(port, owned);
+      if (!port.gone.aborted && !owned.ended.aborted) {
+        void this.#controlOp(async () => {
+          if (!owned.ended.aborted) await this.#input(owned, '{"type":"release"}');
+        }).catch(() => {});
+      }
+    }
     const left = this.#watching.get(port);
     if (!left) return;
     port.gone.removeEventListener("abort", left);

@@ -544,6 +544,7 @@ export class Trial<S extends Sock> {
   #line: Req<S>[] = [];
   /** What each origin has under way, by its socket (found anew after a sleep: then nothing was under way). */
   #mem = new Map<S, { load: number; reqs: Map<number, Req<S>> }>();
+  #proving = new WeakSet<S>();
   #next = 1;
 
   constructor(o: TrialOptions<S>) {
@@ -759,7 +760,15 @@ export class Trial<S extends Sock> {
   async message(s: S, data: string | ArrayBuffer): Promise<void> {
     const n = this.#o.sockets.note(s);
     if (!n) return s.close(4400, "not an origin's socket");
-    if (!n.key) return await this.#prove(s, n, data);
+    if (!n.key) {
+      if (this.#proving.has(s)) return s.close(4400, "duplicate proof");
+      this.#proving.add(s);
+      try {
+        return await this.#prove(s, n, data);
+      } finally {
+        this.#proving.delete(s);
+      }
+    }
     if (typeof data !== "string") return this.#bytes(s, new Uint8Array(data));
     if (data === "ping") return s.send("pong"); // (where the runtime does not answer it itself)
     if (data.length > TEXT) return s.close(4413, "a message too large");

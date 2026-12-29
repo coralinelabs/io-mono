@@ -38,7 +38,7 @@ export function whole(text: string, at: number): number {
 /** What a sandbox program says is of any size: it is cut to what is taken, visibly, never dropped. */
 export function clip(text: unknown, max: number): string {
   const t = String(text ?? "");
-  return t.length > max ? `${t.slice(0, whole(t, max - 40))}… [cut: too long]` : t;
+  return (t.length > max ? `${t.slice(0, whole(t, max - 40))}… [cut: too long]` : t).toWellFormed();
 }
 
 /** A sandbox program as a sentence names it (by the name the door knows it by). */

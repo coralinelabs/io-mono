@@ -281,6 +281,7 @@ export class BoxServer {
       if (log !== "box") return;
       if (e.body.type === "history.reset") {
         this.#forgetSession?.();
+        this.#agents.resetHistory();
         this.#runs.resetChat();
       }
       this.#attest();

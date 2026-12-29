@@ -166,6 +166,9 @@ export class Conversation {
   #running = new Map<string, { step: Step; turn: Turn }>(); // the steps that are running, by their entry (at most `STEPS`, as §5.3 counts them)
   #said = new Map<string, { line: Line; turn: Turn }>(); // the last messages agents said, by their entry: one of them may be marked as cut off
   #owed: Turn[] = []; // the turns the lead is still answering, oldest first, while newer words of yours wait behind them (see add)
+  #cmdTurns: { turn: Turn; labels: Set<string>; reply: boolean }[] = []; // control command turns awaiting their lead step/reply while an earlier turn is still answering
+  #cmdSteps = new Map<string, Turn>(); // running control-command step entry hash -> its command turn (when it may emit a direct lead status reply)
+  #nextCmdReply?: Turn; // command turn whose step just finished with a direct status reply queued next from lead
 
   /** `notes`: who was let in and out, by the device list; each takes its place in the conversation by its time. */
   constructor(notes: DeviceNote[] = []) {
@@ -193,9 +196,19 @@ export class Conversation {
       // (more than one may wait so: the lead answers them one after another, each in its turn)
       // (after /clear nothing is owed: Cora starts fresh, and what she was answering before is let go with it)
       const prev = this.turns.at(-1);
-      if (/^\/clear$/.test(b.text.trim())) this.#owed = [];
-      else if (prev && !this.#owed.includes(prev) && owes(prev, e)) this.#owed.push(prev);
-      return this.#start(at, { ...at, by: e.by, text: b.text });
+      if (/^\/clear$/.test(b.text.trim())) {
+        this.#owed = [];
+        this.#cmdTurns = [];
+        this.#cmdSteps.clear();
+        this.#nextCmdReply = undefined;
+      } else if (prev && !this.#owed.includes(prev) && owes(prev, e)) this.#owed.push(prev);
+      const t = this.#start(at, { ...at, by: e.by, text: b.text });
+      const cmd = commandMeta(b.text);
+      if (cmd) {
+        this.#cmdTurns.push({ turn: t, ...cmd });
+        if (this.#cmdTurns.length > STEPS) this.#cmdTurns.shift();
+      }
+      return t;
     }
     if (b.type === "start" || b.type === "result" || b.type === "declined") return this.cards.get(b.request) ?? this.#current(at);
     // an answer, the note that a secret is kept, and a stop of the question itself change the card they are for; so
@@ -213,6 +226,11 @@ export class Conversation {
         // (`lost`: the box did not follow it to its end, and nothing is known of how it ended)
         ran.step.state = b.how === "lost" ? undefined : b.how;
         ran.step.note = b.note;
+        const cmdTurn = this.#cmdSteps.get(b.of);
+        if (cmdTurn) {
+          this.#cmdSteps.delete(b.of);
+          if (b.how === "done" && b.note === undefined) this.#nextCmdReply = cmdTurn;
+        }
         return ran.turn;
       }
       if (said && said.line.by.kind === "agent" && said.line.by.name === by && (b.how === "stopped" || b.how === "failed")) {
@@ -221,13 +239,53 @@ export class Conversation {
       }
       return this.#current(at);
     }
+    // Control command status replies (/goal, /goal pause, /goal clear) belong to their command turn
+    // and never resolve an earlier queued task in `#owed`.
+    if (b.type === "say" && isLead(e.by) && this.#nextCmdReply) {
+      const t = this.#nextCmdReply;
+      this.#nextCmdReply = undefined;
+      t.last = at;
+      const line: Line = { ...at, by: e.by, text: b.text };
+      t.items.push({ kind: "say", line });
+      this.#said.set(e.hash, { line, turn: t });
+      if (this.#said.size > STEPS) this.#said.delete(this.#said.keys().next().value!);
+      return t;
+    }
+    // Control command steps attach to their own command turn instead of the earlier answering turn.
+    if (b.type === "step" && isLead(e.by) && this.#cmdTurns.length) {
+      const idx = this.#cmdTurns.findIndex((c) => c.labels.has(b.text));
+      if (idx >= 0) {
+        const cmd = this.#cmdTurns.splice(idx, 1)[0];
+        const t = cmd.turn;
+        t.last = at;
+        const step: Step = { ...at, agent: agentName(e.by), text: b.text, path: b.path, state: "running" };
+        t.steps.push(step);
+        this.#running.set(e.hash, { step, turn: t });
+        if (cmd.reply) {
+          this.#cmdSteps.set(e.hash, t);
+          if (this.#cmdSteps.size > STEPS) this.#cmdSteps.delete(this.#cmdSteps.keys().next().value!);
+        }
+        if (this.#running.size > STEPS) {
+          const [oldest, lost] = this.#running.entries().next().value!;
+          this.#running.delete(oldest);
+          this.#cmdSteps.delete(oldest);
+          lost.step.state = undefined;
+        }
+        return t;
+      }
+    }
     // (an agent's work goes to the turn the lead is answering; the rest, to the newest)
     const t = e.by.kind === "agent" ? this.answering() ?? this.#current(at) : this.#current(at);
     t.last = at;
     // the lead's answer, or its failure, ends the wait of the turn it answers; a stop of yours ends every wait, and so
     // does a note of the box's (it says what became of the agents, and of what waited for them)
     if ((b.type === "say" || b.type === "failed") && isLead(e.by)) this.#owed.shift();
-    else if ((b.type === "say" || b.type === "failed") && e.by.kind === "box" || b.type === "stop") this.#owed = [];
+    else if ((b.type === "say" || b.type === "failed") && e.by.kind === "box" || b.type === "stop") {
+      this.#owed = [];
+      this.#cmdTurns = [];
+      this.#cmdSteps.clear();
+      this.#nextCmdReply = undefined;
+    }
     if (b.type === "say") {
       const line: Line = { ...at, by: e.by, text: b.text };
       t.items.push({ kind: e.by.kind === "box" ? "note" : "say", line });
@@ -338,10 +396,31 @@ function owes(t: Turn, e: Entry): boolean {
 }
 
 /**
- * The person's message is one of the commands Cora's software takes that are answered with no words (/clear: she starts
- * fresh; /compact: she summarizes what was said): no answer is owed to it, and what is said next is a turn of its own.
+ * The person's message is one of the commands Cora's software takes that do not start a model turn
+ * (/clear, /compact, /plan, /plan off, bare /goal, /goal status|pause|resume|clear): no model answer is owed to it,
+ * and what is said next is a turn of its own.
  */
-export const quiet = (text: string): boolean => /^\/(clear|compact|plan(?:\s+off)?)$/.test(text.trim());
+export const quiet = (text: string): boolean =>
+  /^\/(?:clear|compact|plan(?:\s+[Oo][Ff][Ff])?|goal(?:\s+(?:[Ss][Tt][Aa][Tt][Uu][Ss]|[Pp][Aa][Uu][Ss][Ee]|[Rr][Ee][Ss][Uu][Mm][Ee]|[Cc][Ll][Ee][Aa][Rr]))?)$/
+    .test(text.trim());
+
+/** Expected step label(s) and whether a harness control command may emit a direct lead status `say`. */
+function commandMeta(text: string): { labels: Set<string>; reply: boolean } | undefined {
+  const m = /^\/(compact|goal|plan)(?:\s+([\s\S]*))?$/.exec(text.trim());
+  if (!m) return undefined;
+  const cmd = m[1], arg = (m[2] ?? "").trim();
+  if (cmd === "compact") return arg ? undefined : { labels: new Set(["Requested conversation compaction"]), reply: false };
+  if (cmd === "plan") {
+    if (!arg) return { labels: new Set(["Entered plan mode"]), reply: false };
+    if (arg.toLowerCase() === "off") return { labels: new Set(["Left plan mode"]), reply: false };
+    return undefined;
+  }
+  if (!arg || /^status$/i.test(arg)) return { labels: new Set(["Looked at the goal"]), reply: true };
+  if (/^pause$/i.test(arg)) return { labels: new Set(["Paused the goal"]), reply: true };
+  if (/^clear$/i.test(arg)) return { labels: new Set(["Cleared the goal"]), reply: true };
+  if (/^resume$/i.test(arg)) return { labels: new Set(["Resumed the goal"]), reply: false };
+  return undefined;
+}
 
 /** A /goal or /plan task of the person's that Cora's software did not take (its step failed): no answer comes to it. */
 const unset = (t: Turn): boolean => /^\/(goal|plan)\s/.test(t.you?.text.trim() ?? "") && t.steps.find((s) => s.agent === "lead")?.state === "failed";

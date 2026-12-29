@@ -37,9 +37,64 @@ export interface HarnessEvents {
  */
 export interface Kept {
   read(): { session: string; told: boolean; answered?: boolean } | undefined;
-  write(session: string, told: boolean, answered?: boolean): void;
+  write(session: string, told: boolean, answered?: boolean, expectedEpoch?: string): void;
   /** That session is not to be given back (a turn Io had to end itself may still be talking in it). */
   forget(): void;
+  /** Current chat epoch hash (or undefined before the first history reset), used to bind saved session IDs. */
+  currentEpoch?(): string | undefined;
+}
+
+/**
+ * Persists the lead's harness session ID on disk bound to `protocol` and `currentEpoch()` so
+ * offline or live `history.reset` can never resume a pre-reset harness session.
+ */
+export function keptSession(path: string, protocol: string, currentEpoch?: () => string | undefined): Kept {
+  const write = (k: { protocol: string; session: string; told: boolean; answered: boolean; epoch?: string } | Record<string, never>) => {
+    const tmp = `${path}.new.${crypto.randomUUID().slice(0, 8)}`;
+    try {
+      Deno.writeTextFileSync(tmp, JSON.stringify(k), { createNew: true, mode: 0o600 });
+      Deno.renameSync(tmp, path);
+    } catch (e) {
+      try {
+        Deno.removeSync(tmp);
+      } catch { /* ignore */ }
+      console.error(`box: which session the agent has could not be noted: ${(e as Error).message}`);
+    }
+  };
+  return {
+    currentEpoch: () => currentEpoch?.(),
+    read: () => {
+      try {
+        const k = JSON.parse(Deno.readTextFileSync(path));
+        const want = currentEpoch?.();
+        const savedEpoch = typeof k?.epoch === "string" ? k.epoch : undefined;
+        // Legacy records without `epoch` are valid only before the first history reset; after any reset, exact epoch match is required.
+        if (want === undefined) {
+          if (savedEpoch !== undefined && savedEpoch !== "") return undefined;
+        } else if (savedEpoch !== want) {
+          return undefined;
+        }
+        // (a note from before `told` was kept says nothing of it: that session is told the conversation again; one
+        // from before `answered` was, that it had answered where it had been told anything, as it was taken then)
+        const answered = typeof k?.answered === "boolean" ? k.answered : k?.told === true;
+        return k?.protocol === protocol && typeof k.session === "string" && k.session.length > 0 && k.session.length <= 200 ? { session: k.session, told: k.told === true, answered } : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    write: (session, told, answered, expectedEpoch) => {
+      const now = currentEpoch?.();
+      if (expectedEpoch !== undefined && expectedEpoch !== (now ?? "")) return;
+      write({
+        protocol,
+        session: String(session).slice(0, 200),
+        told: told === true,
+        answered: answered === true,
+        ...(now !== undefined ? { epoch: now } : {}),
+      });
+    },
+    forget: () => write({}),
+  };
 }
 
 /**
@@ -128,10 +183,17 @@ export interface Harness {
    */
   readonly toolCall?: number;
   /**
+   * Whether sending `text` to `to` starts a model turn that consumes the one-shot conversation replay (`before`).
+   * Commands handled locally by the harness without delivering a model prompt (e.g. `/goal`, `/compact`, `/plan`)
+   * return `false` so the replay is preserved for the next prompt.
+   */
+  consumesReplay?(to: string, text: string): boolean;
+  /**
    * To the lead, or straight to a worker (it receives the message at its next step, the lead keeps working).
    * `before`: the conversation so far, for a session that does not know it: given ahead of the message, once.
+   * Returns `"unused"` when the harness ran a control command without consuming `before`.
    */
-  send(to: string, text: string, before?: string): Promise<void>;
+  send(to: string, text: string, before?: string): Promise<void | "unused">;
   /**
    * The person stopped that agent: every program of it is about to be ended (by the door, not here). Before that,
    * what the harness keeps of the agent's work across a start of its own is let go where it offers a way (dsh: the
@@ -139,6 +201,8 @@ export interface Harness {
    * no workspace, ends what it has under way itself.
    */
   stop(target: string): Promise<Ending | void>;
+  /** Replaces any live lead session after a verified `history.reset` so the next prompt never reuses old context. */
+  resetHistory?(): Promise<void>;
   close(): Promise<void>;
 }
 

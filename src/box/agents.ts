@@ -869,7 +869,7 @@ export class Agents {
       const boxId = this.#logs.boxId;
       this.#owedWrite = this.#owedWrite.then(async () => {
         try {
-          if (seq < this.#owedSeq || this.#closed.signal.aborted) return;
+          if (seq < this.#owedSeq) return;
           const salt = random(32);
           const writeKey = await kdf2(key, salt, "io/7 owed write", 64);
           try {
@@ -1200,8 +1200,10 @@ export class Agents {
     at.asked += mine;
     // The first thing the lead is given comes after Io's words for it, once (that it was stopped; the conversation so
     // far, for a new session). Whose it is, Io's last line says; one that is not the person's own is given as data,
-    // so that nothing outside the telling is anyone's but Io's. One that was not taken leaves Io's words for the next.
-    const first = to === "lead" ? at.first : undefined;
+    // so that nothing outside the telling is anyone's but Io's. Harness-local control commands (/goal, /compact, /plan)
+    // do not consume the replay; one that was not taken leaves Io's words for the next.
+    const usesReplay = to === "lead" && at.harness.consumesReplay?.(to, text) !== false;
+    const first = usesReplay ? at.first : undefined;
     let before: string | undefined, sent = text;
     if (first) {
       at.first = undefined;
@@ -1214,8 +1216,9 @@ export class Agents {
       for (const o of how.owed) (o.at = at, o.given = true);
       this.#saveOwed();
     }
-    (async () => await at.harness.send(at.names.get(to) ?? to, sent, before))().then(() => {
+    (async () => await at.harness.send(at.names.get(to) ?? to, sent, before))().then((outcome) => {
       at.asked -= mine;
+      if (outcome === "unused" && first && !at.gone) at.first ??= first;
       how.taken?.();
       // (the harness has it: what was owed is owed no more, and what was let go of it has been said)
       if (how.owed) {
@@ -1292,9 +1295,10 @@ export class Agents {
       if (this.#turns === AGENT_TURNS + 1) this.#logs.note(`The agents have spoken ${AGENT_TURNS} times without a person; they wait for one of you now.`);
       return;
     }
-    const said = `[${agent}@${box.slice(0, 6)}, a guest in this conversation] ${text}`, from = `guest ${agent}@${box.slice(0, 6)}`;
+    const clean = text.replace(new RegExp(CONTROL.source, "g"), "").toWellFormed();
+    const said = `[${agent}@${box.slice(0, 6)}, a guest in this conversation] ${clean}`, from = `guest ${agent}@${box.slice(0, 6)}`;
     // (not a note when it fails: the guest chose the words)
-    for (const t of names.filter((n) => this.#ours(n))) this.#give(t, said, { from, raw: text, failed: (e) => console.error(`io-box: a guest's message was not taken: ${why(e)}`) });
+    for (const t of names.filter((n) => this.#ours(n))) this.#give(t, said, { from, raw: clean, failed: (e) => console.error(`io-box: a guest's message was not taken: ${why(e)}`) });
   }
 
   /**
@@ -1391,7 +1395,7 @@ export class Agents {
 
   /** Gives a message to our agent on a visit (the conversation `visit:<box>/<agent>` of the visits harness). */
   toVisit(visit: string, text: string): Promise<void> {
-    return this.#away ? this.#away.harness.send(`visit:${visit}`, text) : Promise.reject(new Error("no visits agent is attached"));
+    return this.#away ? this.#away.harness.send(`visit:${visit}`, text).then(() => {}) : Promise.reject(new Error("no visits agent is attached"));
   }
 
   /**
@@ -1537,8 +1541,8 @@ export class Agents {
       timeout: short ?? asked,
       path: typeof a.path === "string" && a.path ? a.path.slice(0, 4096) : undefined,
     };
-    const shown = command.replace(/\s+/g, " ").trim();
-    const noted = await this.#logs.write(by, { type: "step", text: `runs a command with ${names.join(", ")}: ${shown.slice(0, 200)}${shown.length > 200 ? "…" : ""}` }).catch(refusal);
+    const shown = command.replace(new RegExp(CONTROL.source, "g"), " ").replace(/\s+/g, " ").trim();
+    const noted = await this.#logs.write(by, { type: "step", text: `runs a command with ${names.join(", ")}: ${shown.slice(0, 200).toWellFormed()}${shown.length > 200 ? "…" : ""}` }).catch(refusal);
     // (what became of it is said of that step: by its exit code, that its time was up, or that it was stopped)
     const ended = (how: Ended, note?: string) => void this.#logs.write(by, { type: "ended", of: noted.hash, how, note }).catch(quiet);
     // (ended when the person's own agent is stopped, whatever agent the call named, so that its step says so, and when
@@ -1869,6 +1873,24 @@ export class Agents {
         else perParent.delete(parentHandle);
       }
     }, { max: hostTool.calls, signal: this.#closed.signal });
+  }
+
+  /** Drops live session/replay/owed state after a verified `history.reset` so the next prompt starts fresh. */
+  resetHistory(): void {
+    if (this.#home) {
+      this.#home.first = undefined;
+      this.#home.steps.clear();
+      void this.#home.harness.resetHistory?.();
+    }
+    this.#talk.clear();
+    this.#owed = [];
+    this.#lost.clear();
+    this.#early = [];
+    this.#live.clear();
+    this.#owedSeq++;
+    try {
+      Deno.removeSync(this.#owedPath);
+    } catch { /* absent */ }
   }
 
   close(): void {

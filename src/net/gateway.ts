@@ -1334,23 +1334,69 @@ export class Gateway {
   }
 
   /**
-   * A request for the trial's key, signed by the door (SPEC §18): sent to the trial, whose key is then what the trial
-   * is asked with (`#trialKey`), in this memory and nowhere else; an hour before its day is over the door is asked for
-   * the next. One that gives the key up is sent also when nothing here is on the trial any more.
+   * Public pin for trial endpoints outside loopback so a hostile or rebinding DNS entry for the trial host
+   * cannot steer the gateway to loopback, RFC1918, link-local, or host interface addresses.
+   */
+  #trialPin(url: URL): string | undefined {
+    const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    return host === "127.0.0.1" || host === "::1" || host === "localhost" ? undefined : "public";
+  }
+
+  /**
+   * A request for the trial's key, signed by the door (SPEC §18): sent to the trial over `#toModel` + `exchange`
+   * (checked/pinned dial, no redirects, bounded 64 KiB body), whose key is then what the trial is asked with
+   * (`#trialKey`), in this memory and nowhere else; an hour before its day is over the door is asked for the next.
+   * One that gives the key up is sent also when nothing here is on the trial any more.
    */
   async trialKey(body: string): Promise<void> {
     const drop = /"drop":true/.test(body), at = this.#lent() ?? (drop ? this.#lender : undefined), had = this.#trialKey;
     if (!at) return drop ? this.#o.said?.("trial dropped 0") : undefined; // (none was lent here)
     this.#lender = at;
+    const url = new URL(`${at.href.replace(/\/$/, "")}/key`);
+    const gone = AbortSignal.timeout(30_000);
+    let up: Deno.Conn | undefined;
     let r: Response;
+    let said: Record<string, unknown> | undefined;
     try {
-      r = await fetch(`${at.href.replace(/\/$/, "")}/key`, { method: "POST", headers: { "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(30_000) });
+      const way = await this.#toModel(url, this.#trialPin(url), gone);
+      if (!way) throw new Error(`could not reach ${url.host}`);
+      up = way.up;
+      const bodyBytes = bytes.encode(body);
+      const req = new Request(url.href, {
+        method: "POST",
+        headers: { "content-type": "application/json", "content-length": String(bodyBytes.length) },
+        body: bodyBytes,
+      });
+      r = await exchange(up, req, url.pathname + url.search, {
+        host: url.host,
+        drop: new Set(["accept-encoding", "cookie"]),
+        add: [latin1("accept-encoding: identity\r\n")],
+        head: 30_000,
+      }, gone, () => true);
+      // Cap the trial /key response body to 64 KiB so a misbehaving endpoint cannot exhaust gateway memory.
+      const reader = r.body?.getReader(), parts: Uint8Array[] = [];
+      let size = 0;
+      for (let p = await reader?.read(); p && !p.done; p = await reader!.read()) {
+        if ((size += p.value.length) > 65_536) {
+          void reader?.cancel().catch(() => {});
+          parts.length = 0;
+          break;
+        }
+        parts.push(p.value);
+      }
+      if (parts.length) {
+        try {
+          const parsed = JSON.parse(new TextDecoder().decode(joined(parts)));
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) said = parsed as Record<string, unknown>;
+        } catch { /* not JSON */ }
+      }
     } catch (e) {
       if (drop) return this.#o.said?.("trial dropped 0"); // (it did not go through: that key lapses with its day)
       if (this.#lent()?.href !== at.href) return;
       return this.#o.said?.(`trial no 0 ${JSON.stringify({ error: (e as Error).message.slice(0, 200) })}`);
+    } finally {
+      if (up) shut(up);
     }
-    const said = await r.json().catch(() => undefined) as Record<string, unknown> | undefined;
     // (a key given up, as the door signed for it: the trial knows it no more, and this gateway asks it no more)
     if (drop) {
       if (this.#trialKey === had) this.#trialKey = undefined;
@@ -1483,24 +1529,7 @@ export class Gateway {
     if (!p.local) count(this.#asked, now);
     this.#use().asked++;
     if (!p.trial) return await this.#askOwn(p, req, path + from.search, key, ways, gone.signal);
-    const to = new URL(base);
-    to.pathname = path;
-    to.search = from.search;
-    try {
-      const r = await fetch(to, { method, headers, body: req.body, redirect: "manual", signal: gone.signal });
-      if (r.status === 401 && r.headers.get("io-trial") === "unknown") {
-        void r.body?.cancel().catch(() => {});
-        if (this.#trialKey === key) this.#trialKey = undefined;
-        this.trialAgain(true);
-        return new Response("the trial model's key is being renewed: ask again in a moment", { status: 503, headers: { "retry-after": "2" } });
-      }
-      const out = new Headers(r.headers);
-      for (const h of ["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"]) out.delete(h);
-      const counted = new TransformStream<Uint8Array, Uint8Array>({ transform: (piece, on) => (this.#use().bytes += piece.length, on.enqueue(piece)) });
-      return new Response(r.body?.pipeThrough(counted), { status: r.status, headers: out });
-    } catch (e) {
-      return new Response(`the model at ${base.host} could not be reached (${(e as Error).message.slice(0, 80)})`, { status: 502 });
-    }
+    return await this.#askTrial(p, req, path + from.search, key, ways, gone.signal, false);
   }
 
   async #ask(req: Request, answered: Promise<void>): Promise<Response> {
@@ -1583,11 +1612,42 @@ export class Gateway {
     count(this.#asked, now);
     this.#use().asked++;
     if (!t.trial) return await this.#askOwn(t, req, path + from.search, key, ways, gone.signal);
+    return await this.#askTrial(t, req, path + from.search, key, ways, gone.signal, true);
+  }
+
+  /**
+   * A question for the trial model over `#toModel` + `exchange` (pinned/public dial outside loopback, zero redirects,
+   * never trusting plain `fetch()` DNS resolution). Handles key renewal when the trial rejects an expired key.
+   */
+  async #askTrial(
+    t: ModelTarget,
+    req: Request,
+    target: string,
+    key: string | undefined,
+    ways: string[],
+    gone: AbortSignal,
+    guidance: boolean,
+  ): Promise<Response> {
+    const base = t.base;
+    const add = !key ? [] : (ways.length ? ways : ["authorization"]).flatMap((h) => [latin1(`${h}: ${h === "authorization" ? "Bearer " : ""}`), bytes.encode(key), CRLF]);
+    add.push(latin1("accept-encoding: identity\r\n"));
+    const to: Upstream = {
+      host: base.host,
+      drop: new Set(["authorization", "x-api-key", "api-key", "cookie", "accept-encoding"]),
+      add,
+    };
+    const way = await this.#toModel(base, this.#trialPin(base), gone);
+    if (!way) {
+      return new Response(
+        `the model at ${base.host} could not be reached${guidance ? ": start it again, or choose another model in the app's settings" : ""}`,
+        { status: 502 },
+      );
+    }
     try {
-      const r = await fetch(to, { method, headers, body: req.body, redirect: "manual", signal: gone.signal });
+      const r = await exchange(way.up, req, target, to, gone, () => this.#isLiveTarget(t));
       // (the trial does not know this key: it was replaced, or is a day old. The next is asked for at once, and the
       // harness, told to ask again, is answered with it)
-      if (t.trial && r.status === 401 && r.headers.get("io-trial") === "unknown") {
+      if (r.status === 401 && r.headers.get("io-trial") === "unknown") {
         void r.body?.cancel().catch(() => {});
         if (this.#trialKey === key) this.#trialKey = undefined;
         this.trialAgain(true);
@@ -1595,12 +1655,15 @@ export class Gateway {
       }
       const out = new Headers(r.headers);
       for (const h of ["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"]) out.delete(h);
-      // (what the model answers is counted as it passes, piece by piece, for what is said of its use)
       const counted = new TransformStream<Uint8Array, Uint8Array>({ transform: (piece, on) => (this.#use().bytes += piece.length, on.enqueue(piece)) });
       return new Response(r.body?.pipeThrough(counted), { status: r.status, headers: out });
     } catch (e) {
-      // (said where a harness shows its turn failed: what happened, and what the person does about it)
-      return new Response(`the model at ${base.host} could not be reached (${(e as Error).message.slice(0, 80)}): start it again, or choose another model in the app's settings`, { status: 502 });
+      shut(way.up);
+      if (e instanceof Changed) return new Response("the box's model was changed just now: ask again", { status: 503, headers: { "retry-after": "1" } });
+      return new Response(
+        `the model at ${base.host} could not be reached (${(e as Error).message.slice(0, 80)})${guidance ? ": start it again, or choose another model in the app's settings" : ""}`,
+        { status: 502 },
+      );
     }
   }
 
@@ -1921,7 +1984,14 @@ export class Gateway {
         if (!answer || answer.length < 12 || answer[0] !== asks.plain[0] || answer[1] !== asks.plain[1] || !(answer[2] & 0x80)) return;
         if (only) {
           const key = `${network} ${asks.name}`;
-          this.#known.set(key, new Set([...addresses(answer), ...(this.#known.get(key) ?? [])].slice(0, 64)));
+          // Only cache public, non-host IPv4 addresses for DNS-resolved named places so a hostile
+          // visited relay hostname cannot rebind to loopback, RFC1918, link-local, or host IPs.
+          // (Literal IPs explicitly placed on the allowlist — e.g. 127.0.0.1 for a local relay — still match directly in #place.)
+          const pub = addresses(answer).filter((ip) => {
+            const n = address(ip);
+            return n !== undefined && isPublic(n) && !this.#own.has(ip);
+          });
+          if (pub.length) this.#known.set(key, new Set([...pub, ...(this.#known.get(key) ?? [])].slice(0, 64)));
         }
       }
       const out = answer.length > ANSWER ? cut(asks.plain, answer) : answer;

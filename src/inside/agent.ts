@@ -64,10 +64,15 @@ function runtimeTokens() {
   return tokens;
 }
 
+// Match src/core/bytes.ts CONTROL (C0/DEL/C1 + all 12 Unicode bidi controls and line/paragraph separators).
+// deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
+const CTRL = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/;
+// deno-lint-ignore no-control-regex -- global form for stripping
+const CTRL_G = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]+/g;
+
 const line = (v: unknown, most = WORDS) => {
-  // deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
-  const t = str(v).replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
-  return t.length > most ? `${t.slice(0, most - 1)}…` : t;
+  const t = str(v).replace(CTRL_G, " ").replace(/\s+/g, " ").trim();
+  return (t.length > most ? `${t.slice(0, most - 1)}…` : t).toWellFormed();
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -163,8 +168,7 @@ const parsed = (text: string): any => {
     return undefined;
   }
 };
-// deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
-const absolute = (p: unknown) => typeof p === "string" && /^\/[^\n\t]{0,1023}$/.test(p) && !/[\u0000-\u001f]/.test(p) ? p : undefined;
+const absolute = (p: unknown) => typeof p === "string" && /^\/[^\n\t]{0,1023}$/.test(p) && !CTRL.test(p) ? p.toWellFormed() : undefined;
 
 /** The steps begun, and of them those not ended: each is begun once and ended once (bounded: the oldest are let go). */
 class Open {
@@ -174,6 +178,7 @@ class Open {
     if (this.#seen.has(id)) return false;
     this.#seen.add(id), this.#open.add(id);
     if (this.#seen.size > 4096) this.#seen.delete(this.#seen.values().next().value!);
+    if (this.#open.size > 4096) this.#open.delete(this.#open.values().next().value!);
     return true;
   }
   end(id: string): boolean {
@@ -397,6 +402,27 @@ export function delegationServers(env: Record<string, string>) {
   }];
 }
 
+class AcpRpcError extends Error {
+  readonly code?: number;
+  constructor(message: string, code?: number) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function isUnsupportedRestore(e: unknown): boolean {
+  if (e instanceof AcpRpcError && e.code === -32601) return true;
+  return /\bmethod not found\b|\bnot offered\b|\bnot supported\b|\bunsupported\b/i.test(String((e as Error)?.message ?? e));
+}
+
+function isMissingSession(e: unknown): boolean {
+  const msg = String((e as Error)?.message ?? e);
+  if (e instanceof AcpRpcError && e.code === -32002) return true;
+  if (e instanceof AcpRpcError && e.code === -32602 && /\bsession\b/i.test(msg)) return true;
+  return /\bsession[\s/_-]*not[\s/_-]*found\b|\bno such session\b|\bunknown session\b|\bnot resumable\b|\bsession\b.*\b(missing|expired|invalid|deleted|not found)\b/i
+    .test(msg);
+}
+
 /**
  * `acp`: the Agent Client Protocol on the program's input and output, one JSON-RPC message a line, as Io's bridge for
  * the person's own agent frames it (src/inside/acp.ts). Io is the client: it offers no files and no terminal of its
@@ -455,8 +481,9 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
       const c = typeof m.id === "number" ? calls.get(m.id) : undefined;
       if (!c) return;
       calls.delete(m.id), clearTimeout(c.timer);
-      if (m.error !== undefined) c.reject(new Error(line(m.error?.message, 300) || "it answered with an error"));
-      else c.resolve(m.result);
+      if (m.error !== undefined) {
+        c.reject(new AcpRpcError(line(m.error?.message, 300) || "it answered with an error", typeof m.error?.code === "number" ? m.error.code : undefined));
+      } else c.resolve(m.result);
     } else if (m.method === "session/update") {
       if (prompting && m.params?.sessionId === sid) update(m.params?.update);
     } else if (m.method === "session/request_permission" && m.id !== undefined) {
@@ -495,10 +522,25 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
     const hello = await until(call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } }, r.env.IO_TIER === "2" ? 600_000 : patience.start));
     const caps = hello?.agentCapabilities;
     // Prefer resume without history replay (dsh 0.4). Older agents advertise only loadSession.
-    const resume = caps?.sessionCapabilities?.resume ? "session/resume" : caps?.loadSession === true ? "session/load" : undefined;
-    if (resume && r.session && !r.stop.aborted) {
-      const loaded = await until(call(resume, { sessionId: r.session, cwd: r.cwd, mcpServers: subMcp }, patience.call).then(() => true, () => false));
-      if (loaded === true) sid = r.session; // (else a new one: it says so, `anew`)
+    const restoreMethods: ("session/resume" | "session/load")[] = [];
+    if (caps?.sessionCapabilities?.resume) restoreMethods.push("session/resume");
+    if (caps?.loadSession === true) restoreMethods.push("session/load");
+    if (restoreMethods.length && r.session && !r.stop.aborted) {
+      stage = "it could not restore the session";
+      for (let i = 0; i < restoreMethods.length && !sid && !r.stop.aborted; i++) {
+        try {
+          const loaded = await until(call(restoreMethods[i], { sessionId: r.session, cwd: r.cwd, mcpServers: subMcp }, patience.call));
+          if (loaded === "stopped") break;
+          sid = r.session;
+        } catch (e) {
+          if (isUnsupportedRestore(e)) {
+            if (i + 1 < restoreMethods.length) continue;
+            break; // fall through to session/new
+          }
+          if (isMissingSession(e)) break; // confirmed missing: fall through to session/new (`anew`)
+          throw e; // transient error: fail without overwriting the saved session
+        }
+      }
     }
     if (hello !== "stopped" && !r.stop.aborted && !sid) {
       stage = "it made no session (an agent that must be logged in first is logged in as its user: io-agent run)";

@@ -1429,18 +1429,21 @@ Deno.test("door: an enrollment it holds runs out by the computer's running time 
   }
 });
 
-Deno.test("door: a stop of a device's agent is taken once in five minutes of the computer's running time, whatever the clock says", async () => {
+Deno.test("door: a stop of a device's agent is taken once per Door boot, whatever the clock or uptime says", async () => {
   const w = await world(), now = Date.now, up = clock.up, nonce = b64(random(32));
   const frame = { t: "stop" as const, target: "lead", nonce, sig: await sign(w.laptop, "stop", stopText(w.box.id, "lead", nonce)) };
   await w.door.authorizeStop(w.laptop.id, frame);
   await assertRejects(() => w.door.authorizeStop(w.laptop.id, frame), "invalid or repeated stop request");
   try {
-    // the clock is set five minutes on, and the computer has run on a moment: the same stop is one taken a moment ago
+    // Replaying the same stop nonce stays rejected across both wall-clock jumps and monotonic uptime > 5 minutes.
     Date.now = () => now() + 5 * 60_000;
     await assertRejects(() => w.door.authorizeStop(w.laptop.id, frame), "invalid or repeated stop request");
-    // five minutes of running time on, it was not taken in the five minutes before
     clock.up = () => up() + 5 * 60_000;
-    await w.door.authorizeStop(w.laptop.id, frame);
+    await assertRejects(() => w.door.authorizeStop(w.laptop.id, frame), "invalid or repeated stop request");
+    // A fresh stop nonce from the same device is still accepted.
+    const nextNonce = b64(random(32));
+    const nextFrame = { t: "stop" as const, target: "lead", nonce: nextNonce, sig: await sign(w.laptop, "stop", stopText(w.box.id, "lead", nextNonce)) };
+    await w.door.authorizeStop(w.laptop.id, nextFrame);
   } finally {
     Date.now = now;
     clock.up = up;

@@ -970,6 +970,8 @@ export class Roster {
         this.historyResets = b.n;
         this.historyResetSeq = e.seq;
         this.chatEpoch = e.hash;
+        // Rebase retained guests onto the restarted chat origin so they receive new epoch messages from seq 0.
+        for (const g of this.guests.values()) g.since = 0;
       } else if (own) {
         fail(OWN_KEY);
       } else if (b.type === "guest.add") {

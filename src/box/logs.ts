@@ -9,6 +9,17 @@ import { type BoxPublic, idOf } from "../core/keys.ts";
 import { type Author, type Body, Chat, type Entry, FIRST_RULES, type LogName, makeEntry, parseEntry, Roster, spell } from "../core/log.ts";
 import { Journal, type JournalKeyOptions, JournalLocked, RECORD_OVERHEAD, syncDir } from "./journal.ts";
 
+/** Whether an archive from history reset `#resetNum` already exists in `dir`. */
+async function hasResetArchive(dir: string, resetNum: number): Promise<boolean> {
+  const prefix = `chat.log.forgotten-${resetNum}-`;
+  try {
+    for await (const e of Deno.readDir(dir)) {
+      if (e.isFile && e.name.startsWith(prefix)) return true;
+    }
+  } catch { /* best-effort check */ }
+  return false;
+}
+
 /** Atomically writes and fsyncs `chat.epoch` before renaming so a power loss never leaves a 0-byte marker. */
 async function writeEpochFile(dir: string, epoch: string): Promise<void> {
   const epochFile = `${dir}/chat.epoch`;
@@ -228,7 +239,7 @@ export class Logs {
     let chatJournal: Journal | undefined;
     try {
       boxJournal = await openBox(`${dir}/box.log`);
-      const folds = [];
+      const folds: { roster: Roster; chat: Chat }[] = [];
       for (let i = 0; i < 2; i++) folds.push({ roster: await Roster.create(boxId), chat: await Chat.create(boxId) });
       const boxEntries: Entry[] = [];
       for (const raw of boxJournal.records) {
@@ -241,21 +252,78 @@ export class Logs {
         for (const f of folds) f.chat = await Chat.create(boxId, chatEpoch);
         if (!journal) {
           const epochFile = `${dir}/chat.epoch`;
-          const recorded = await Deno.readTextFile(epochFile).then((s) => s.trim(), () => "");
+          let recorded: string | undefined;
+          try {
+            recorded = (await Deno.readTextFile(epochFile)).trim();
+          } catch (e) {
+            if (!(e instanceof Deno.errors.NotFound)) throw e;
+          }
           if (recorded !== chatEpoch) {
-            const archived = `${dir}/chat.log.forgotten-${folds[0].roster.historyResets}-${Date.now()}`;
-            await Deno.rename(`${dir}/chat.log`, archived).catch((e) => {
-              if (!(e instanceof Deno.errors.NotFound)) throw e;
-            });
-            await Deno.remove(`${dir}/owed.json`).catch(() => {});
-            await writeEpochFile(dir, chatEpoch);
+            const chatPath = `${dir}/chat.log`;
+            let chatExists = true;
+            try {
+              await Deno.stat(chatPath);
+            } catch (e) {
+              if (e instanceof Deno.errors.NotFound) chatExists = false;
+              else throw e;
+            }
+            const archiveAndReset = async () => {
+              const archived = `${dir}/chat.log.forgotten-${folds[0].roster.historyResets}-${Date.now()}`;
+              await Deno.rename(chatPath, archived).catch((e) => {
+                if (!(e instanceof Deno.errors.NotFound)) throw e;
+              });
+              await Deno.remove(`${dir}/owed.json`).catch(() => {});
+              await writeEpochFile(dir, chatEpoch);
+            };
+            if (!chatExists) {
+              await Deno.remove(`${dir}/owed.json`).catch(() => {});
+              await writeEpochFile(dir, chatEpoch);
+            } else {
+              let probe: Journal | undefined;
+              let locked = false;
+              try {
+                probe = await openChat(chatPath);
+              } catch (e) {
+                if (opts.allowLockedChat && e instanceof JournalLocked) locked = true;
+                else throw e;
+              }
+              if (probe) {
+                if (probe.records.length > 0) {
+                  const first = await parseEntry(probe.records[0]).catch(() => undefined);
+                  if (first?.prev === folds[0].chat.head) {
+                    // Existing chat.log already chains from this epoch's genesis; only the marker was missing/stale.
+                    chatJournal = probe;
+                    await writeEpochFile(dir, chatEpoch);
+                  } else {
+                    probe.close();
+                    await archiveAndReset();
+                  }
+                } else if (await hasResetArchive(dir, folds[0].roster.historyResets)) {
+                  // Reset already archived the prior log and left an empty current-epoch journal.
+                  chatJournal = probe;
+                  await writeEpochFile(dir, chatEpoch);
+                } else {
+                  probe.close();
+                  await archiveAndReset();
+                }
+              } else if (locked) {
+                if (await hasResetArchive(dir, folds[0].roster.historyResets)) {
+                  // Prior epoch was already archived for this reset; keep the newer locked chat.log & owed.json intact.
+                  await writeEpochFile(dir, chatEpoch);
+                } else {
+                  await archiveAndReset();
+                }
+              }
+            }
           }
         }
       }
-      try {
-        chatJournal = await openChat(`${dir}/chat.log`);
-      } catch (e) {
-        if (!(opts.allowLockedChat && e instanceof JournalLocked)) throw e;
+      if (!chatJournal) {
+        try {
+          chatJournal = await openChat(`${dir}/chat.log`);
+        } catch (e) {
+          if (!(opts.allowLockedChat && e instanceof JournalLocked)) throw e;
+        }
       }
       const logs = new Logs(dir, boxId, folds, { box: boxJournal, chat: chatJournal }, opts.mustEncryptChat === true);
       for (const e of boxEntries) logs.#counted("box", e);

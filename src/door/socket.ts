@@ -654,7 +654,8 @@ export function doorClient(path: string, opts?: { authToken?: string }): DoorLin
     },
     journalEncrypted: async () => {
       const r = await ask({ journalencrypted: true });
-      return r?.encrypted === true;
+      if (typeof r?.encrypted === "boolean") return r.encrypted;
+      throw new Error(typeof r?.refused === "string" ? r.refused : "the door did not confirm chat encryption state");
     },
     journalFileKey: async (salt: string, version: 6 | 7 = 7) => {
       const r = await ask({ journalkey: true, salt, version });
