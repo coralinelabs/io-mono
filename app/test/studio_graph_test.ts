@@ -3,7 +3,8 @@ import { initial, runners } from "./studio_fixture.ts";
 import { teamRows } from "../src/studio_team.ts";
 import { quickPicks } from "../src/studio_picker.ts";
 import {
-  availableAgents, graphIssue, graphRecipients, newGraph, providerIssue, workerCount, workerLimit,
+  activeDestination, availableAgents, graphDestination, graphIssue, graphIssues, graphRecipients, graphRoute,
+  newGraph, providerIssue, providerState, workerCount, workerLimit,
 } from "../src/studio_graph.ts";
 import type { AgentGraph, ModelStudioState, SubAgentSeat } from "../src/studio_types.ts";
 
@@ -143,7 +144,7 @@ Deno.test("The same graph snapshot drives editor limits, picker totals and actua
   assertEquals(graphIssue(state, local), undefined);
   assertEquals(workerCount(local), 24);
   const picks = quickPicks(state);
-  assertEquals(picks.find((p) => p.kind === "graph" && p.current)?.detail, "6 agents · 24 workers");
+  assertEquals(picks.find((p) => p.kind === "graph" && p.current)?.detail, "6 subagents · 24 workers");
   const working = roster.filter((a) => a.state === "working").map((a) => ({ agent: a.name }));
   const rows = teamRows(working, roster);
   assertEquals(rows.filter((r) => r.child).length, 3);
@@ -155,4 +156,70 @@ Deno.test("The same graph snapshot drives editor limits, picker totals and actua
   const missing = initial("missing");
   assert(quickPicks(missing).some((p) => p.kind === "graph" && p.issue));
   assertEquals(quickPicks(initial("empty")), []);
+});
+
+Deno.test("all graph errors retain their own inspector and field, including multiple invalid workers", () => {
+  const state = initial("mixed"), graph = state.graphs[2];
+  graph.name = "Solo";
+  graph.orchestrator.model = "";
+  graph.subagents[0].label = "x".repeat(41);
+  graph.subagents[1].subsub!.count = 17;
+  graph.subagents[1].subsub!.model = "not an ID";
+  const issues = graphIssues(state, graph);
+  assertEquals(issues.map((issue) => [issue.target?.kind, issue.field]), [
+    [undefined, "name"], ["lead", "model"], ["seat", "role"], ["pool", "count"], ["pool", "model"],
+  ]);
+  assertEquals(issues[2].target, { kind: "seat", id: "write" });
+  assertEquals(issues[4].target, { kind: "pool", id: "read" });
+  assertEquals(graphIssue(state, graph), issues[0].message);
+});
+
+Deno.test("renames and color are cosmetic, but model ID, provider identity and helper changes are reviewable", () => {
+  const state = initial("mixed"), graph = state.graphs[2];
+  const before = graphRoute(graph);
+  graph.name = "图".repeat(64);
+  graph.subagents[0].color = 7;
+  graph.subagents[0].label = "Идеи";
+  assertEquals(graphIssues(state, graph), []);
+  assertEquals(graphRoute(graph), before);
+  for (const change of [
+    (g: AgentGraph) => g.orchestrator.model = "manual/a",
+    (g: AgentGraph) => g.orchestrator.providerId = "same-host",
+    (g: AgentGraph) => g.subagents[1].subsub!.model = "manual/b",
+    (g: AgentGraph) => g.subagents[0].agent = "another",
+  ]) {
+    const next = structuredClone(graph);
+    change(next);
+    assert(graphRoute(next) !== before);
+  }
+});
+
+Deno.test("destination comparison distinguishes accounts, retains complete model IDs and never displays key material", () => {
+  const state = initial("mixed"), graph = state.graphs[2];
+  const p = state.providers[0];
+  state.providers.push({ ...p, id: "second" });
+  graph.orchestrator.model = "vendor/Model-2025";
+  const next = graphDestination(state, graph, { id: p.id, label: "Lake", url: "http://example.test/v1", key: "hidden" });
+  assertEquals(next.model, "vendor/Model-2025");
+  assertEquals(next.provider, "Lake");
+  assertEquals(next.routes?.length, 4);
+  assert(next.recipients?.includes("codex (own login)"));
+  assert(!JSON.stringify(next).includes("hidden"));
+  const other = graphDestination(state, { ...graph, orchestrator: { ...graph.orchestrator, providerId: "second" } });
+  assert(other.account !== activeDestination(state)?.account);
+  state.held = true;
+  state.effectiveGraph = state.graphs[1];
+  assertEquals(activeDestination(state)?.graph, "Solo");
+});
+
+Deno.test("trial and custom provider statuses stay separate from selected graph", () => {
+  const [own, , trial] = initial("mixed").providers;
+  assertEquals(providerState(own).badge, "Connected");
+  assertEquals(providerState({ ...own, key: "missing" }).badge, "API key required");
+  assertEquals(providerState({ ...own, status: "changed" }).badge, "Review required");
+  assertEquals(providerState({ ...own, status: "unreachable" }).badge, "Connection failed");
+  assertEquals(providerState(trial).badge, "Io Trial");
+  assertEquals(providerState({ ...trial, trial: { by: "Test", tokens: 0 } }).badge, "Trial limit reached");
+  assertEquals(providerState({ ...trial, trial: { by: "Test", ends: 1 } }).badge, "Trial unavailable");
+  assert(providerState({ ...trial, trial: undefined }).issue);
 });

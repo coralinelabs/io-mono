@@ -143,7 +143,7 @@ function escapeHtmlText(s: string): string {
 }
 
 export function escapeAttrValue(s: string): string {
-  return escapeHtmlText(s).replaceAll('"', "&quot;");
+  return escapeHtmlText(s).replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
 interface TextNode {
@@ -746,6 +746,7 @@ export const SITE_HTML_SOURCES: readonly string[] = [
   "partials/guide.html",
   "partials/crossing.html",
   "partials/install.html",
+  "partials/setup-link.html",
   "partials/sums.html",
   "pages/open-source.html",
   "pages/cyber.html",

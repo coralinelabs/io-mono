@@ -8,6 +8,7 @@
 // The pairing's key moves on at every connection (SPEC §3): what the exchange makes of it is kept, in place of the one
 // the dial began under, before this device says anything on the new connection. One exchange runs at a time for a
 // pairing, across this browser's tabs, so each begins under the key the one before it left.
+import { t } from "./i18n.ts";
 import { BoxError, Client, type ClientEvents, type Heads, HistoryError, Read, RemovedError, RulesError } from "../../src/core/client.ts";
 import { type ChainMark, openSocket, type Pipe, RelayError, resumes, ResumeRefused, socketPipe } from "../../src/core/channel.ts";
 import { type BoxPublic, checkBox, fpOf, type Identity, idOf } from "../../src/core/keys.ts";
@@ -86,7 +87,9 @@ export type LinkEnd =
   | { why: "storage"; text: string }; // the browser would not keep how far this device has read
 
 /** What a connection needs of whoever owns it (session.ts). */
-export interface LinkHost extends Pick<ClientEvents, "delta" | "agents" | "screen" | "error" | "confirmed" | "standing" | "browse" | "browser" | "browsers" | "studio"> {
+export interface LinkHost extends Pick<ClientEvents, "agents" | "screen" | "error" | "confirmed" | "standing" | "browse" | "browser" | "browsers" | "studio"> {
+  delta?(agent: string, text: string, generation?: number, reset?: boolean): void;
+  approvedLocked?(): Promise<void>;
   /** The last entries this browser has verified, read anew before every dial. */
   seen(): Promise<Heads | undefined>;
   /** What is kept of the pairing, read anew before every dial as this device: another tab's connection moves its key on too. */
@@ -108,10 +111,10 @@ export interface LinkHost extends Pick<ClientEvents, "delta" | "agents" | "scree
 
 /** A box's keys as a relay gives them, taken only if they check out against the box's id by themselves. */
 export async function boxKeys(relay: string, boxId: string): Promise<BoxPublic> {
-  const res = await fetch(`${relay}/key/${boxId}`, { cache: "no-store" }).catch(() => undefined);
-  if (!res?.ok) throw new Error(res?.status === 404 ? "That workspace isn't online right now. Try again in a minute." : "The server in that link can't be reached right now.");
+  const res = await fetch(`${relay}/key/${boxId}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
+  if (!res?.ok) throw new Error(res?.status === 404 ? t("That workspace isn't online right now. Try again in a minute.") : t("The server in that link can't be reached right now."));
   const box = await res.json().catch(() => undefined);
-  if (!isBoxPublic(box) || !await checkBox(box) || await idOf(box.root) !== boxId) throw new Error("The server in that link answered for another workspace.");
+  if (!isBoxPublic(box) || !await checkBox(box) || await idOf(box.root) !== boxId) throw new Error(t("The server in that link answered for another workspace."));
   return box;
 }
 
@@ -187,7 +190,7 @@ export class Link {
           c = await Client.dial(reach, {
             me: this.me, box: { id: boxId, key: box.key }, name: this.name, seen, read, rootFp,
             slot: this.me.party.id, role, channelKey, doorKeyD, vaultSecretV, letTarget: letTarget(boxId),
-            deadline: 30_000, patience: this.joining && failed % 4 !== 3 ? NEWCOMER_PATIENCE_MS : undefined,
+            deadline: 30_000, patience: this.joining && Number.isFinite(this.expires) && failed % 4 !== 3 ? NEWCOMER_PATIENCE_MS : undefined,
             chain: {
               resume,
               step: async (next) => {
@@ -198,11 +201,17 @@ export class Link {
               },
             },
           }, {
+            // This authenticated event precedes history unlock, so it cannot wait for dial to resolve.
+            approvedLocked: async () => {
+              if (!this.joining || this.#stopped) return;
+              this.expires = Infinity;
+              await h.approvedLocked?.();
+            },
             entry: tell((log: LogName, e: Entry) => h.entry(c!, log, e)),
             delta: tell(h.delta), agents: tell(h.agents), screen: tell(h.screen), error: tell(h.error), confirmed: tell(h.confirmed), standing: tell(h.standing),
             browse: tell(h.browse), browser: tell(h.browser), browsers: tell(h.browsers), studio: tell(h.studio),
             closed: (why) => (bye = why, ended()),
-          });
+          } satisfies ClientEvents & { approvedLocked(): Promise<void> } as ClientEvents);
         } finally {
           channelKey.fill(0);
           doorKeyD?.fill(0);

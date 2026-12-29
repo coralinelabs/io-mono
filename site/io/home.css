@@ -94,11 +94,11 @@
 .reply:lang(ru) > p strong{white-space:nowrap}
 
 /* An address, an availability hint and a separate download. */
-.access{position:relative;display:flex;gap:10px;justify-content:center;align-items:center;margin:auto;width:min(100%,524px)}
+.access{position:relative;display:grid;min-width:0;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;justify-content:center;align-items:center;margin:auto;width:min(100%,524px)}
 .home .claim{margin:0;gap:6px;min-height:52px;padding:6px 6px 6px 22px;min-width:0;background:var(--sheet);box-shadow:var(--edge),var(--lift)}
 .home .claim[data-state="free"]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--ok) 65%,transparent),inset 0 1px 0 var(--shine),var(--lift)}
 .home .claim[data-state="taken"]{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--warn) 65%,transparent),inset 0 1px 0 var(--shine),var(--lift)}
-.home .claim-field{font-size:17px}
+.home .claim-field{font-size:17px;border-radius:10px;align-items:center}
 /* Give the name and the localized action their natural width before scrolling the field. */
 @media(min-width:761px){
   .home .access{width:max-content;min-width:min(100%,570px);max-width:100%}
@@ -107,7 +107,7 @@
 }
 .home .claim-name input{position:absolute;inset:0;height:100%}
 .home .claim-name input:focus-visible{outline:none}
-.home .claim:focus-within,.composer:focus-within{outline:2px solid var(--t2);outline-offset:2px}
+.home .claim-field:focus-within,.composer:focus-within{outline:2px solid var(--t2);outline-offset:2px;box-shadow:0 0 0 2px var(--inverse)}
 .home .round{display:grid;flex:none;place-items:center;border-radius:50%;width:40px;height:40px}
 .home .claim-go,.home .send,.home .download,.home .small-btn{color:var(--inverse);background:var(--emphasis)}
 .home .claim-go,.home .download{
@@ -123,7 +123,8 @@ html:not(.js) .claim-or{display:none}
 .home :is(.download,.claim-go:enabled,.small-btn,.send:enabled):active{transform:scale(.98)}
 .home .claim-go:disabled{cursor:wait;opacity:.72}
 .send svg{stroke-width:2;width:20px;height:20px}
-.home .hint{position:absolute;top:calc(100% + 6px);z-index:1;width:fit-content;max-width:100%;margin:0;line-height:1.3;
+.home .hint:empty{display:none}
+.home .hint{grid-column:1/-1;justify-self:center;min-width:0;overflow-wrap:anywhere;max-width:100%;margin:0;line-height:1.4;
   padding:5px 12px;border-radius:16px;background:var(--sheet);backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost)}
 /* The same six-pixel paper edge as the chat timeline. Leave room for a name check. */
 .tear{height:0;width:min(54%,324px);pointer-events:none;transition:opacity 1.2s ease}
@@ -156,12 +157,14 @@ html:not(.js) .claim-or{display:none}
 
 .thread{position:relative}
 .thread:not([tabindex]){flex:1 0 auto;overflow:visible;padding-bottom:10px}
-.conversation:has(.thread[tabindex]){height:var(--chat)}
+.thread[tabindex]{flex:1 0 clamp(174px,28svh,312px);scrollbar-width:thin}
+.thread[tabindex]::-webkit-scrollbar{display:block}
 .exchange+.exchange{margin-top:19px}
 .thread[tabindex] .message{overflow-wrap:anywhere;white-space:pre-wrap}
 .thread[tabindex] .reply{padding-block:13px}
 .reply a{display:block;width:fit-content;margin-top:7px;font-size:.9em;font-weight:520}
-.workspace [aria-disabled]{cursor:default}
+.workspace [data-sample]{text-decoration:none}
+.workspace [data-sample]:hover{box-shadow:inset 0 0 0 2px var(--t1)}
 .composer{container-type:inline-size;border-radius:26px;padding:12px 14px 13px;display:grid;gap:8px;background:var(--sheet)}
 .ask-heading,.tools,.ask-heading button{display:flex;align-items:center}
 .ask-heading{justify-content:space-between;padding-inline:6px;line-height:1.2;gap:4px;min-height:24px}
@@ -196,7 +199,7 @@ html:not(.js) .claim-or{display:none}
 .presence{gap:5px;margin-left:auto;padding-inline:8px}
 .presence i,.desk-foot i{display:inline-block;width:7px;height:7px;background:light-dark(#1934693d,#e2eeff4f);border-radius:50%}
 .presence i:nth-child(-n+2),.desk-foot i{background:var(--ok)}
-.island-head button,.profile button,.inspector-head button,.lab-caption button{width:33px;height:33px;display:grid;place-items:center;border-radius:50%}
+.inspector-head button,.lab-caption button{width:33px;height:33px;display:grid;place-items:center;border-radius:50%}
 .island-head .glyph{width:17px}
 .home .thumbnail{display:block;width:calc(100% - 24px);margin:4px auto 0;padding:8px;border-radius:19px;background:var(--fill);text-align:left}
 /* Let the cover and the sampler follow the chosen exposure, including manual changes. */
@@ -247,15 +250,15 @@ html:not(.js) .claim-or{display:none}
 .desktop-line span{font-weight:400;color:var(--t2)}
 .projects-head{font:440 23px/1.1 var(--serif);letter-spacing:-.025em;padding:18px 18px 9px}
 .projects{display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 13px 15px}
-.home .projects button{height:78px;font:510 clamp(12px,.9vw,13px)/1.2 var(--sans);display:flex;align-items:flex-start;justify-content:space-between;flex-direction:column;padding:10px;border-radius:15px;text-align:left;background:linear-gradient(165deg,var(--a),var(--b));box-shadow:var(--edge)}
-.projects button:first-child{--a:light-dark(#e9c5d2,#a76788);--b:light-dark(#bd8fa5,#653c5a)}
-.projects button:nth-child(2){--a:light-dark(#c2daca,#759e89);--b:light-dark(#92b2a2,#335353)}
-.projects button:nth-child(3){--a:light-dark(#c6d8f0,#5279b6);--b:light-dark(#92a9c9,#2e4372)}
-.projects button:last-child{--a:light-dark(#f2dfbc,#af9051);--b:light-dark(#cfb27d,#614932)}
+.home .projects > span{height:78px;font:510 clamp(12px,.9vw,13px)/1.2 var(--sans);display:flex;align-items:flex-start;justify-content:space-between;flex-direction:column;padding:10px;border-radius:15px;text-align:left;background:linear-gradient(165deg,var(--a),var(--b));box-shadow:var(--edge)}
+.projects > span:first-child{--a:light-dark(#e9c5d2,#794462);--b:light-dark(#bd8fa5,#653c5a)}
+.projects > span:nth-child(2){--a:light-dark(#c2daca,#3d6350);--b:light-dark(#92b2a2,#335353)}
+.projects > span:nth-child(3){--a:light-dark(#c6d8f0,#3d5887);--b:light-dark(#92a9c9,#2e4372)}
+.projects > span:last-child{--a:light-dark(#f2dfbc,#785a33);--b:light-dark(#cfb27d,#614932)}
 .profile{padding:11px 15px;gap:10px;font-weight:500;border-top:1px solid var(--line)}
 .profile bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
-.profile span{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#9fceb0,#437557);color:#fff}
-.profile button{flex:none;margin-left:auto}
+.profile span{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#32674a,#244736);color:#fff}
+
 
 .inspector-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 /* Share one uninterrupted backdrop from the last address field through the footer. */
@@ -277,7 +280,7 @@ html:not(.js) .claim-or{display:none}
   .opening{padding-block:8px 16px;gap:clamp(14px,2.25svh,23px)}
   .home h1{font-size:clamp(52px,min(5.45vw,8.8svh),76px)}
   .hero > p{font-size:18px;margin-block:12px 18px}
-  .home .projects button{height:66px}
+  .home .projects > span{height:66px}
   .projects-head{padding-block:13px 7px;font-size:21px}
   .profile{padding-block:7px}
 }
@@ -289,7 +292,7 @@ html:not(.js) .claim-or{display:none}
   .thread{padding-bottom:12px}
   .message{font-size:15px;line-height:1.44}
   .exchange{gap:12px}
-  .home .projects button{height:58px;padding:8px 10px}
+  .home .projects > span{height:58px;padding:8px 10px}
   .island-head{height:45px}
   .thumbnail .study{aspect-ratio:2.16}
   .thumbnail .fan{top:74%}
@@ -303,14 +306,14 @@ html:not(.js) .claim-or{display:none}
   .hero > p{margin:8px auto 14px;font-size:16px}
   .conversation{--chat:378px}
   .thumbnail .study{aspect-ratio:2.25}
-  .home .projects button{height:53px}
+  .home .projects > span{height:53px}
   .workspace{grid-template-columns:minmax(0,1fr) 266px;width:min(92%,874px)}
   .trace{min-height:35px;margin-bottom:7px}
   .home .attachment{margin-top:7px;min-height:30px}
 }
 @media(min-width:761px) and (max-width:953px){
   .workspace{gap:18px;width:94%;grid-template-columns:minmax(0,1fr) 244px}
-  .home .projects button{font-size:11px}
+  .home .projects > span{font-size:11px}
   .profile{gap:6px}
   .message{max-width:96%}
 }
@@ -333,7 +336,7 @@ html:not(.js) .claim-or{display:none}
   .opening{padding:10px 0 18px;gap:20px}
   .workspace{display:block;padding-top:58px;width:min(93%,535px)}
   .island{position:absolute;right:0;top:0;width:auto;max-width:100%}
-  .island-head button{display:none}
+
   .mobile-address{display:block;order:1;border-left:1px solid var(--line);font-size:13px;color:var(--t2);
     margin-inline:5px 8px;padding-left:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .presence,.identity{flex:none}
@@ -402,7 +405,7 @@ html:not(.js) .claim-or{display:none}
   .exchange:first-child .trace{display:none}
   .message.reply{padding-top:12px}
   .conversation{--chat:330px}
-  .home .projects button{height:45px;padding-block:6px}
+  .home .projects > span{height:45px;padding-block:6px}
   .composer{gap:3px;padding:8px 12px}
 }
 @media(max-height:650px) and (max-width:760px){
@@ -421,15 +424,13 @@ html:not(.js) .claim-or{display:none}
   .conversation{--chat:323px}
 }
 @media(max-width:570px) and (max-height:661px){
-  .home .attachment{display:none}
   .thread:not([tabindex]) .message{font-size:13px;line-height:1.35;padding:7px 12px;max-width:96%}
   .exchange{gap:7px}
   .conversation{--chat:253px}
   .hero > p{margin-block:4px 8px;line-height:1.32}
   .home{--nav:43px}
   .opening{gap:14px}
-  .hero .hint{top:calc(100% + 3px);padding:2px 10px}
-  .home #retention{font-size:11px}
+  .hero .hint{padding:4px 10px}
   .thread:not([tabindex]){padding-bottom:7px}
 }
 /* Three permission boundaries, each with a local example. */
@@ -522,7 +523,8 @@ html:not(.js) .claim-or{display:none}
 .sample-color{width:20px;height:20px;box-shadow:inset 0 0 0 1px #172b421a;border-radius:50%;background:var(--pick)}
 .palette-readout output{font:550 15px var(--sans);font-variant-numeric:tabular-nums;user-select:all}
 .palette-readout [data-source]{margin-right:auto;background:light-dark(#eae8df,#2b3545);color:inherit}
-.palette-readout button{white-space:nowrap}
+.palette-readout,.palette-head{flex-wrap:wrap}
+.palette-readout button{white-space:normal;overflow-wrap:anywhere}
 @container(max-width:390px){
   .palette-readout{gap:6px;flex-wrap:wrap}
   .palette-readout [data-source]{width:100%;margin:0 0 4px}
@@ -592,4 +594,16 @@ html:not(.js) .home :is(.lab-caption,.desk-foot){display:none}
 @media(max-width:380px){
   .desk-foot i{display:none}
   .desk-foot{font-size:11px}
+}
+
+/* The demo is interactive. Give its controls the same target size as app actions. */
+.home :is(.download,.claim-go,.claim-field,.send,.ask-heading button,.attachment,.small-btn,.palette-readout button,.light-switch button,.decisions button,.permission label){min-height:44px}
+.home :is(.send,.ask-heading button){min-width:44px}
+.home #retention{font-size:13px;line-height:1.4}
+.composer [data-sensitive]{margin:2px 6px;color:var(--warn);font-size:14px;line-height:1.4}
+.home :is(.download,.claim-go,.small-btn,.send):focus-visible{outline:3px solid var(--emphasis);outline-offset:3px;box-shadow:0 0 0 3px var(--inverse)}
+html:not(.js) .home .access{display:flex}
+@media(forced-colors:active){
+  .home :is(.download,.claim-go,.claim-field,.send,.small-btn){border:1px solid ButtonText}
+  .home :is(.download,.claim-go,.small-btn,.send):focus-visible{outline-color:Highlight}
 }

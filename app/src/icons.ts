@@ -47,9 +47,33 @@ export function fileIcon(name: string): string {
 
 // Each project gets its colour from its name, from a set chosen to sit well on the evening sky.
 export const PAIRS: [string, string][] = [
-  ["#b8674a", "#e3916f"], ["#3e6dac", "#73a0e2"], ["#a8873a", "#e3c06c"], ["#57866a", "#8ec29d"],
-  ["#7a5a9c", "#b296d6"], ["#2f7f86", "#6cc0c4"], ["#a65674", "#dd8fae"], ["#5d6578", "#8f98ab"],
+  ["#98482e", "#b35735"], ["#315990", "#3e6dac"], ["#d6ad53", "#f4d790"], ["#83b59a", "#b4dbb9"],
+  ["#69468b", "#82599f"], ["#6db7c0", "#9cdad9"], ["#983854", "#ac5073"], ["#50596c", "#646f87"],
 ];
+
+const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : undefined;
+export function avatarInitial(handle: string): string {
+  const text = handle.normalize("NFC");
+  if (graphemes) {
+    for (const { segment } of graphemes.segment(text)) {
+      if (/[\p{L}\p{N}]/u.test(segment)) return segment.toUpperCase();
+    }
+  }
+  return text.match(/[\p{L}\p{N}]/u)?.[0].toUpperCase() ?? "I";
+}
+
+export function luminance(hex: string): number {
+  const channel = (i: number) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+/** Both stops of each swatch are either dark enough for white or light enough for ink. */
+export const foreground = ([a, b]: [string, string]) =>
+  Math.max(luminance(a), luminance(b)) <= 1.05 / 4.5 - 0.05 ? "#ffffff" : "#101a2c";
+
 function colorIndex(name: string): number {
   let h = 0;
   for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;

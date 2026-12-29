@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { unb64, utf8 } from "../../src/core/bytes.ts";
 import { encodeTuple, makeWrapping, SIZE, u64be, unwrap, wrap } from "../../src/core/suite.ts";
 
@@ -17,7 +18,7 @@ export function useMemory(): void {
 
 function db(): Promise<IDBDatabase> {
   return opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    if (typeof indexedDB === "undefined") return reject(new Error("this browser has no storage Io can keep a key in"));
+    if (typeof indexedDB === "undefined") return reject(new Error(t("this browser has no storage Io can keep a key in")));
     const req = indexedDB.open("io-app", VERSION);
     let gaveUp = false;
     req.onupgradeneeded = () => {
@@ -32,8 +33,8 @@ function db(): Promise<IDBDatabase> {
       req.result.onversionchange = () => (req.result.close(), opened = undefined);
       resolve(req.result);
     };
-    req.onerror = () => reject(new Error(`this browser would not open Io's storage (${req.error?.message ?? "blocked"}); a private window does that`));
-    req.onblocked = () => (gaveUp = true, reject(new Error("an older Io is open in another tab: close it, then reload")));
+    req.onerror = () => reject(new Error(t("this browser could not open Io’s storage ({reason}). A private window can cause this.", { reason: req.error?.message ?? t("blocked") })));
+    req.onblocked = () => (gaveUp = true, reject(new Error(t("an older Io is open in another tab: close it, then reload"))));
   }).catch((e) => {
     opened = undefined; // asked again next time: a tab that was blocked a moment ago may not be now
     throw e;
@@ -46,7 +47,7 @@ export async function get<T>(key: string): Promise<T | undefined> {
   return await new Promise<T | undefined>((resolve, reject) => {
     const tx = d.transaction(STORE, "readonly"), req = tx.objectStore(STORE).get(key);
     req.onsuccess = () => resolve(req.result as T | undefined);
-    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error("the browser could not read what it kept"));
+    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error(t("the browser could not read what it kept")));
   });
 }
 
@@ -78,7 +79,7 @@ export async function update<T>(key: string, next: (was: T | undefined) => T | n
       }
     };
     tx.oncomplete = () => resolve(kept);
-    tx.onerror = tx.onabort = () => reject(thrown ?? tx.error ?? new Error("the browser did not keep that"));
+    tx.onerror = tx.onabort = () => reject(thrown ?? tx.error ?? new Error(t("the browser did not keep that")));
   });
 }
 
@@ -90,7 +91,7 @@ export async function forget(prefix: string): Promise<void> {
     const tx = d.transaction(STORE, "readwrite");
     tx.objectStore(STORE).delete(IDBKeyRange.bound(prefix, `${prefix}￿`));
     tx.oncomplete = () => resolve();
-    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error("the browser did not forget that"));
+    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error(t("the browser did not forget that")));
   });
 }
 

@@ -11,4 +11,4 @@ const RECOVERY = `(?<!${C})(?=(?:${S}*${C}){0,55}?${S}*\\d)(?=(?:${S}*${C}){0,55
 const REQUEST = `io-connect1\\.[^\\s"'<>]*(?:\\s+[A-Za-z0-9_-]{512}(?![A-Za-z0-9_-]))*(?:\\s+[A-Za-z0-9_-]{1,512}(?=\\s+IO_REQUEST))?`;
 
 /** Every code of Io's in a text (global: whoever runs it sets `lastIndex` first, as `replace` does). */
-export const IO_CODE = new RegExp(`io-claude(?::\\/\\/|%3A%2F%2F)[^\\s"'<>]*|#pair=[^\\s"'<>]*|io-let5\\.[^\\s"'<>]*|${REQUEST}|${RECOVERY}`, "gi");
+export const IO_CODE = new RegExp(`io-claude(?::\\/\\/|%3A%2F%2F)[^\\s"'<>]*|(?:#pair=|%23pair%3D)[^\\s"'<>]*|io-let5\\.[^\\s"'<>]*|${REQUEST}|${RECOVERY}`, "gi");

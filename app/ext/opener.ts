@@ -15,7 +15,7 @@
 // tab's history (a step back is then no second question).
 // A tab that was open at the address before the extension came is led too where the browser runs this script there
 // at once (Firefox does; Chromium runs it only at the next load of that tab).
-import { appAddress, type Site } from "./address.ts";
+import { appAddress, appLanguage, type Site } from "./address.ts";
 import { api } from "./browser.ts";
 
 /** Put before this script by the build. */
@@ -29,12 +29,39 @@ if (appAddress(location.href, __IO_OPENER__) !== undefined) {
   } catch {
     stop();
   }
+  // There is no acknowledgement from the background. If navigation did not happen,
+  // leave an accessible retry action without printing the address or any of its fields.
+  let waiting: ReturnType<typeof setTimeout>;
+  const fallback = () => {
+    const lang = appLanguage(location.href, __IO_OPENER__) ?? navigator.language.split("-")[0];
+    const [message, action] = lang === "ru" ? ["Не удалось открыть Io. Попробуйте ещё раз или перезапустите браузер.", "Повторить"] :
+      lang === "zh" ? ["未能打开 Io。请重试或重新启动浏览器。", "重试"] :
+      ["Io couldn’t open. Try again or restart your browser.", "Try again"];
+    document.documentElement.lang = lang === "zh" ? "zh-Hans" : lang === "ru" ? "ru" : "en";
+    document.title = "Io";
+    const main = document.createElement("main"), p = document.createElement("p"), retry = document.createElement("button");
+    p.setAttribute("role", "status");
+    p.textContent = message;
+    retry.textContent = action;
+    retry.addEventListener("click", () => location.reload());
+    main.append(p, retry);
+    const body = document.body ?? document.documentElement.appendChild(document.createElement("body"));
+    body.replaceChildren(main);
+  };
   const lead = () => {
+    clearTimeout(waiting);
+    waiting = setTimeout(fallback, 4000);
+    const clear = () => {
+      if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    };
     try {
       // (it says nothing: where it came from is the browser's to say, and nothing else is asked of it)
-      void api.runtime.sendMessage({}).catch(() => {}).finally(() => location.hash && history.replaceState(null, "", location.pathname + location.search));
-    } catch { /* the extension was removed or loaded anew while this page came */ }
+      void api.runtime.sendMessage({}).catch(() => {}).finally(clear);
+    } catch {
+      clear();
+    }
   };
+  addEventListener("pagehide", () => clearTimeout(waiting));
   lead();
   // (put on after the document was opened anew: opening it takes every listener of the page away)
   addEventListener("pageshow", (e) => e.persisted && lead());

@@ -73,13 +73,22 @@ export class Scripted implements Driver {
     api.tabs.onRemoved.addListener((tab) => void this.#held.delete(tab));
   }
 
-  /** Whether Firefox gave Io every site (asked by the view, in the press's own handler: lend.ts); waited for a minute. */
-  async granted(): Promise<boolean> {
-    const p = api.permissions!;
+  /** Only a new press can open a native prompt. A restored session must already have both kinds of consent. */
+  async granted(waitForPress = true): Promise<boolean> {
+    const p = api.permissions;
+    if (!p?.contains) return false;
+    const required = { origins: ALL, data_collection: ["websiteContent", "browsingActivity"] };
     for (const until = Date.now() + 60_000;; await wait(250)) {
-      if (await p.contains({ origins: ALL })) return true;
-      if (Date.now() > until) return false;
+      if (await p.contains(required)) return true;
+      if (!waitForPress || Date.now() >= until) return false;
     }
+  }
+
+  onRevoked(stop: () => void): void {
+    const p = api.permissions as { onRemoved?: { addListener(f: () => void): void } } | undefined;
+    p?.onRemoved?.addListener(() => {
+      void this.granted(false).then((ok) => { if (!ok) stop(); }, stop);
+    });
   }
 
   async #register(): Promise<void> {

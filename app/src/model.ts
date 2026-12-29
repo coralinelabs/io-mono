@@ -2,6 +2,8 @@
 // folded into turns; what became of a request and whether a window is open, by the rules the door uses
 // (src/core/log.ts: this file adds none) and in the door's time; what a removal takes along, in names; what a pairing link does
 // to the box this browser is on; and what to keep of how far it has read. Pure: the tests hold it without a browser.
+import { t } from "./i18n.ts";
+import { locationOf } from "./files.ts";
 import type { Heads } from "../../src/core/client.ts";
 import { APPROVAL_MINUTES, type Ask, type Author, type Chat, covers, type Decision, type Entry, type GrantLevel, type LogName, type Request, type Roster, STEPS } from "../../src/core/log.ts";
 import type { AgentInfo, PairLink } from "../../src/core/wire.ts";
@@ -143,7 +145,7 @@ export function stateOf(req: Request, logs: Logs, now: number, open: Win[] = win
   if (req.over) return { kind: "unrun", by: d?.run ? d.by : undefined, why: req.declined ?? "" };
   if (d && !d.run) return { kind: "refused", by: d.by };
   // (stopped before it began: withdrawn. It will not begin, whatever is decided: §5.4)
-  if (req.stopped) return { kind: "unrun", by: d?.run ? d.by : undefined, why: "It was stopped before it began.", withdrawn: true };
+  if (req.stopped) return { kind: "unrun", by: d?.run ? d.by : undefined, why: t("It was stopped before it began."), withdrawn: true };
   if (d) {
     if (!logs.roster.devices.has(d.by)) return { kind: "lapsed", by: d.by, why: "gone" };
     const until = d.at + APPROVAL_MINUTES * 60_000;
@@ -305,7 +307,7 @@ export class Conversation {
       const steps = this.turns[i].steps;
       for (let j = steps.length - 1; j >= 0 && out.length < limit; j--) {
         const p = steps[j].path;
-        if (p && opens(p) && !out.includes(p)) out.push(p);
+        if (p && !p.endsWith('/') && opens(p) && !out.includes(p)) out.push(p);
       }
     }
     return out;
@@ -318,7 +320,7 @@ const isLead = (by: Author) => by.kind === "agent" && by.name === "lead";
  * Whether the person's files can open a file of a step: one in /work or /shared, the folders the files service (the
  * person's own agent's user) shows. A file in an agent's own home is that agent's alone: it is words, not a file.
  */
-export const opens = (path: string): boolean => /^\/(work|shared)\//.test(path);
+export const opens = (path: string): boolean => !!locationOf("", path)?.segments.length;
 
 /**
  * Whether the lead still owes turn `t` its answer when your next words come (entry `e`): the turn began with your words,
@@ -367,7 +369,7 @@ export function working(agents: AgentInfo[], who?: string): boolean {
  * ends with them, and how many will be left.
  */
 export function removal(roster: Roster, me: string, id: string, by: { keep: string[]; leaving: Set<string> }) {
-  const name = (d: string) => roster.devices.get(d)?.name ?? "a device";
+  const name = (d: string) => roster.devices.get(d)?.name ?? t("a device");
   return {
     gone: [...by.leaving].filter((d) => d !== id).map(name), // what leaves with it
     alone: by.keep.filter((d) => d !== me).map(name), // what stays on its own
@@ -377,6 +379,13 @@ export function removal(roster: Roster, me: string, id: string, by: { keep: stri
     visits: [...roster.visits.values()].filter((v) => by.leaving.has(v.by)).map((v) => v.agent),
     left: roster.devices.size - by.leaving.size, // devices that will be in afterwards
   };
+}
+
+/** Unknown capabilities are deliberately inconclusive, especially with an older host. */
+export function unlockRisk(devices: readonly { id: string; canUnlock?: boolean }[], leaving: ReadonlySet<string>) {
+  if (devices.some((d) => d.canUnlock === true && !leaving.has(d.id))) return "safe";
+  if (!devices.length || devices.some((d) => d.canUnlock === undefined)) return "unknown";
+  return devices.some((d) => d.canUnlock && leaving.has(d.id)) ? "last" : "unknown";
 }
 
 /** What this browser is on, as far as a link is concerned (the kept record has these and more). */
@@ -425,11 +434,11 @@ export function mergeHeads(kept: Heads | undefined, mine: Heads, at: (log: LogNa
 /** The earlier work in a reply, summarized by the verb each step starts with. */
 export function summary(steps: Step[]): string {
   const kinds: [RegExp, (n: number) => string][] = [
-    [/^read\b/i, (n) => `read ${n === 1 ? "a file" : `${n} files`}`],
-    [/^(searched|looked up|found)\b/i, (n) => `searched ${n === 1 ? "once" : `${n} times`}`],
-    [/^(edited|wrote|changed|created|removed|deleted|moved)\b/i, (n) => `changed ${n === 1 ? "a file" : `${n} files`}`],
-    [/^(ran|executed)\b/i, (n) => `ran ${n === 1 ? "a command" : `${n} commands`}`],
-    [/^(opened|browsed|visited|clicked|typed|pressed|scrolled|looked at the page)\b/i, (n) => `used the browser ${n === 1 ? "once" : `${n} times`}`],
+    [/^read\b/i, (n) => n === 1 ? t("read a file") : t("read {count} files", { count: n })],
+    [/^(searched|looked up|found)\b/i, (n) => n === 1 ? t("searched once") : t("searched {count} times", { count: n })],
+    [/^(edited|wrote|changed|created|removed|deleted|moved)\b/i, (n) => n === 1 ? t("changed a file") : t("changed {count} files", { count: n })],
+    [/^(ran|executed)\b/i, (n) => n === 1 ? t("ran a command") : t("ran {count} commands", { count: n })],
+    [/^(opened|browsed|visited|clicked|typed|pressed|scrolled|looked at the page)\b/i, (n) => n === 1 ? t("used the browser once") : t("used the browser {count} times", { count: n })],
   ];
   const counts = new Map<number, number>();
   let other = 0;
@@ -439,11 +448,13 @@ export function summary(steps: Step[]): string {
     else counts.set(k, (counts.get(k) ?? 0) + 1);
   }
   const parts = [...counts.entries()].sort((a, b) => a[0] - b[0]).map(([k, n]) => kinds[k][1](n));
-  if (other) parts.push(`${other} ${parts.length ? "other " : ""}${other === 1 ? "step" : "steps"}`);
+  if (other) parts.push(parts.length
+    ? other === 1 ? t("1 other step") : t("{count} other steps", { count: other })
+    : other === 1 ? t("1 step") : t("{count} steps", { count: other }));
   // (and what did not go well, by what the records say of each step: a line of work is not all ticks)
   for (const how of ["failed", "stopped"] as const) {
     const n = steps.filter((s) => s.state === how).length;
-    if (n) parts.push(`${n} ${how}`);
+    if (n) parts.push(how === "failed" ? t("{count} failed", { count: n }) : t("{count} stopped", { count: n }));
   }
   const text = parts.join(", ");
   return text ? text[0].toUpperCase() + text.slice(1) : "";

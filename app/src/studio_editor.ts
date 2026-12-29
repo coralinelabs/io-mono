@@ -1,9 +1,13 @@
+import { composing } from "./ime.ts";
+import { t } from "./i18n.ts";
+import { reviewDestination, reviewRecipients } from "./destination.ts";
 import { ICON } from "./icons.ts";
 import { html } from "./page.ts";
 import { esc } from "./text.ts";
 import { onPress, type Press } from "./press.ts";
 import {
-  availableAgents, firstModel, graphIssueDetail, graphRecipients, modelLabel, newGraph, providerIssue, workerCount, workerLimit,
+  activeDestination, availableAgents, firstModel, graphDestination, type GraphIssue, graphIssues, graphRecipients, graphRoute,
+  newGraph, providerIssue, providerState, workerCount, workerLimit,
 } from "./studio_graph.ts";
 import { type Selection, StudioMap, plus, seatName } from "./studio_map.ts";
 import type { AgentGraph, ModelStudioState, StudioRPC } from "./studio_types.ts";
@@ -13,7 +17,7 @@ const bin = '<svg viewBox="0 0 18 18"><path d="M2.5 5h13M7 5V2.8h4V5M4.3 5l.6 10
 const option = (value: string, label: string, selected = false, disabled = false) =>
   `<option value="${esc(value)}"${selected ? " selected" : ""}${disabled ? " disabled" : ""}>${esc(label)}</option>`;
 const button = (attr: string, title: string, icon: string) =>
-  `<button type="button" class="gs-icon" ${attr} title="${esc(title)}" aria-label="${esc(title)}">${icon}</button>`;
+  `<button type="button" class="gs-icon" ${attr} title="${esc(title)}" aria-label="${esc(title)}">${icon}<span>${esc(title)}</span></button>`;
 const select = (id: string, title: string, choices: string) =>
   `<label class="gs-prop">${title}<select class="gs-field" id="gs-${id}">${choices}</select></label>`;
 
@@ -55,7 +59,7 @@ export class GraphEditor {
     this.#conflict = true;
     this.#notice = "";
     if (!this.#map) return;
-    this.host.querySelector<HTMLDialogElement>(".gs-prompt[open]")?.close();
+    this.host.querySelector<HTMLDialogElement>("dialog[open]")?.close();
     this.#footer();
   }
 
@@ -100,22 +104,44 @@ export class GraphEditor {
     const graphs = state.graphs.map((x) => option(x.id, x.id === g.id ? g.name : x.name, x.id === g.id)).join("");
     html(this.host, `<div class="gs-tools">
       <div class="gs-heading">
-        ${this.#rename ? `<input class="gs-field" id="graph-name" autocomplete="off" aria-label="Graph name" maxlength="64" value="${esc(g.name)}">
-          ${button("data-finish-name", "Done", ICON.check)}` :
-        `<label class="gs-select"><strong dir="auto">${esc(g.name) || "Untitled"}</strong>${ICON.next}
-          <select id="graph-select" aria-label="Choose a graph">${original ? "" : option(g.id, g.name, true)}${graphs}</select></label>
-        ${active ? '<span class="gs-active">Active</span>' : ""}
-        ${button("data-graph-rename", "Rename graph", pencil)}`}
-        ${button("data-graph-duplicate", "Duplicate graph", ICON.copy)}
-        ${original && !active ? button("data-graph-delete", "Delete graph", bin) : ""}
+        ${this.#rename ? `<input class="gs-field" id="graph-name" autocomplete="off" aria-label="${esc(t("Graph name"))}" maxlength="64" value="${esc(g.name)}">
+          ${button("data-finish-name", t("Done"), ICON.check)}` :
+        `<label class="gs-select"><strong dir="auto" title="${esc(g.name)}">${esc(g.name || t("Untitled"))}</strong>${ICON.next}
+          <select id="graph-select" aria-label="${esc(t("Choose a graph"))}">${original ? "" : option(g.id, g.name, true)}${graphs}</select></label>
+        ${active ? `<span class="gs-active" data-pending="${!!state.held}">${esc(state.held ? t("Pending") : t("Active"))}</span>` : ""}`}
       </div>
-      <button type="button" data-graph-new class="gs-btn quiet">${plus} New graph</button>
+      <button type="button" data-graph-new class="gs-btn quiet">${plus} ${esc(t("New graph"))}</button>
+      <div class="gs-operations">
+        <button class="gs-icon" data-more type="button" aria-expanded="false" aria-controls="gs-ops" aria-label="${esc(t("Graph actions"))}">•••</button>
+        <div id="gs-ops" role="group" aria-label="${esc(t("Graph actions"))}">
+          ${this.#rename ? "" : button("data-graph-rename", t("Rename graph"), pencil)}
+          ${button("data-graph-duplicate", t("Duplicate graph"), ICON.copy)}
+          ${original && !active ? button("data-graph-delete", t("Delete graph"), bin) : ""}
+        </div>
+      </div>
     </div>
     <div class="gs-work">
-      <div class="gs-summary"><span id="gs-total"></span><button type="button" class="gs-btn quiet" data-add-seat>${plus} Add subagent</button></div>
-      <div class="gs-stage" role="group" aria-label="Agent graph"></div>
-      <div class="gs-inspector" role="group" aria-label="Selected seat"></div>
-    </div><div class="gs-foot"><div class="gs-context"><span role="status" class="gs-error"></span><span class="gs-recipients"></span></div><div class="gs-actions"></div></div>`);
+      <div class="gs-summary"><span id="gs-total"></span><button type="button" class="gs-btn quiet" data-add-seat>${plus} ${esc(t("Add subagent"))}</button></div>
+      <div class="gs-stage" role="group" aria-label="${esc(t("Agent graph"))}"></div>
+      <div class="gs-inspector" role="group" aria-label="${esc(t("Selected seat"))}"></div>
+    </div><div class="gs-foot"><div class="gs-context"><span role="status" class="gs-error"></span><div class="gs-recipients"></div></div><div class="gs-actions"></div></div>`);
+    const ops = this.#get(".gs-operations"), more = this.#get("[data-more]");
+    const collapse = () => more.setAttribute("aria-expanded", "false");
+    more.onclick = () => {
+      const open = more.getAttribute("aria-expanded") !== "true";
+      more.setAttribute("aria-expanded", String(open));
+      if (open) this.#get("#gs-ops button").focus();
+    };
+    ops.addEventListener("focusout", (e) => {
+      if (!ops.contains(e.relatedTarget as Node | null)) collapse();
+    });
+    ops.onkeydown = (e) => {
+      if (e.key !== "Escape" || composing(e) || more.getAttribute("aria-expanded") !== "true") return;
+      e.preventDefault();
+      e.stopPropagation();
+      collapse();
+      more.focus();
+    };
     const graphSelect = this.#get<HTMLSelectElement>("#graph-select");
     if (graphSelect) graphSelect.onchange = () => {
       const next = graphSelect.value;
@@ -132,7 +158,7 @@ export class GraphEditor {
         this.#get("#graph-select").focus();
       };
       name.onkeydown = (e) => {
-        if (e.isComposing || e.keyCode === 229 || !["Enter", "Escape"].includes(e.key)) return;
+        if (composing(e) || !["Enter", "Escape"].includes(e.key)) return;
         e.preventDefault();
         done(e.key === "Escape");
       };
@@ -152,8 +178,12 @@ export class GraphEditor {
     // Duplicating preserves the draft in the new graph and leaves the saved graph untouched.
     this.#get("[data-graph-duplicate]").onclick = () => create(g);
     const del = this.#get("[data-graph-delete]");
-    if (del) del.onclick = () => this.#prompt(`Delete “${original!.name}”?`, "Delete", (p) =>
-      this.#write(() => this.rpc.deleteGraph(p!, g.id, state.n)));
+    if (del) del.onclick = () => {
+      if (more.offsetWidth) more.focus();
+      collapse();
+      this.#prompt(t("Delete “{name}”?", { name: original!.name }), "delete", (p) =>
+        this.#write(() => this.rpc.deleteGraph(p!, g.id, state.n)));
+    };
     this.#map = new StudioMap(this.#get(".gs-stage"));
     this.#lastRemoval = undefined;
     this.#get(".gs-work").onclick = (e) => {
@@ -178,15 +208,15 @@ export class GraphEditor {
 
   #draw(): void {
     const state = this.#state, g = this.#graph, n = g.subagents.length, workers = workerCount(g);
-    this.#map?.draw(state, g, this.#selection, graphIssueDetail(state, g)?.target);
-    this.#get("#gs-total").textContent = n ? `${n} subagent${n === 1 ? "" : "s"} · ${workers} worker${workers === 1 ? "" : "s"}` : "Solo";
+    this.#map?.draw(state, g, this.#selection, graphIssues(state, g));
+    this.#get("#gs-total").textContent = n ? `${n === 1 ? t("1 subagent") : t("{n} subagents", { n })} · ${workers === 1 ? t("1 worker") : t("{n} workers", { n: workers })}` : t("Solo");
     const add = this.#get<HTMLButtonElement>(".gs-summary [data-add-seat]");
     add.hidden = n === 0;
     add.disabled = n >= Math.min(8, state.limits.maxSubagents) || !availableAgents(state, g).length;
-    add.title = add.disabled ? "No more subagent seats available" : "";
+    add.title = add.disabled ? t("No more subagent seats available") : "";
     for (const b of this.host.querySelectorAll<HTMLButtonElement>(".gs-empty-pool")) {
       b.disabled = !state.limits.maxSubSubPerAgent || workers >= state.limits.maxTotalSubSub;
-      if (b.disabled) b.title = "Worker limit reached";
+      if (b.disabled) b.title = t("Worker limit reached");
     }
     this.#footer();
   }
@@ -222,31 +252,33 @@ export class GraphEditor {
     const target = pool ?? (agent ? agent.binding.kind === "provider" ? agent.binding : undefined : g.orchestrator);
     const provider = state.providers.find((p) => p.id === target?.providerId);
     const installed = state.installedAgents.find((a) => a.name === agent?.agent);
-    const options = state.providers.map((p) => option("p:" + p.id, p.label, p.id === target?.providerId,
+    const options = state.providers.map((p) => option("p:" + p.id, `${p.label} · ${providerState(p).badge}`, p.id === target?.providerId,
       !!providerIssue(p) || !!agent && !installed?.supportsManagedModel)).join("");
     const models = provider?.models ?? [];
     const manual = this.#manual || !models.length && provider?.kind !== "trial";
     const explicit = target && !models.some((m) => m.id === target.model);
     const limit = s && workerLimit(state, g, s);
     const sub = agent ? availableAgents(state, g, agent.id) : [];
-    const title = agent ? "Subagent" : pool ? `Workers for ${seatName(s!)}` : "Orchestrator";
+    const title = agent ? t("Subagent") : pool ? t("Workers for {name}", { name: seatName(s!) }) : t("Lead");
     const pane = this.#get(".gs-inspector");
     html(pane, `<div class="gs-inspector-head"><strong dir="auto">${esc(title)}</strong>
-        ${s ? `<button type="button" class="gs-remove" data-remove-seat>Remove ${pool ? "workers" : "subagent"}</button>` :
-          '<button type="button" class="gs-remove" data-manage>Manage providers</button>'}</div>
+        ${s ? `<button type="button" class="gs-remove" data-remove-seat>${esc(pool ? t("Remove workers") : t("Remove subagent"))}</button>` :
+          `<button type="button" class="gs-remove" data-manage>${esc(t("Manage providers"))}</button>`}</div>
       <div class="gs-props">
-      ${agent ? select("agent", "Agent", (sub.some((a) => a.name === agent.agent) ? "" : option("", agent.agent + " · Unavailable", true, true)) +
+      ${agent ? select("agent", t("Agent"), (sub.some((a) => a.name === agent.agent) ? "" : option("", agent.agent + " · " + t("Unavailable"), true, true)) +
         sub.map((a) => option(a.name, a.name, a.name === agent.agent)).join("")) +
-        `<label class="gs-prop">Role<input type="text" class="gs-field" id="gs-role" value="${esc(agent.label ?? "")}" placeholder="Optional" maxlength="40"></label>` : ""}
-      ${pool ? select("count", "Workers", Array.from({ length: Math.max(limit!, pool.count) + 1 }, (_, i) =>
-        option(String(i), i ? String(i) : "None", pool.count === i, i > limit!)).join("")) : ""}
-      ${select("provider", "Provider", (target && !provider ? option("", "Choose a provider", true, true) : "") + options +
-        (agent ? option("login", "Own login", !target) : ""))}
-      ${!target ? "" : manual ? `<label class="gs-prop">Model ID<input class="gs-field" id="gs-model" spellcheck="false" autocomplete="off" maxlength="200" value="${esc(target.model)}"></label>`
-        : select("model", "Model", (explicit ? option(target.model, modelLabel(target.model) || "Choose a model", true) : "") +
-        models.map((m) => option(m.id, m.id === "trial" ? "Trial model" : m.id, target.model === m.id)).join("") +
-        (provider?.kind === "trial" ? "" : option("", "Enter model ID…")))}
+        `<label class="gs-prop">${esc(t("Role"))}<input type="text" class="gs-field" id="gs-role" value="${esc(agent.label ?? "")}" placeholder="${esc(t("Optional"))}" maxlength="40"></label>` : ""}
+      ${pool ? select("count", t("Workers"), Array.from({ length: Math.max(limit!, pool.count) + 1 }, (_, i) =>
+        option(String(i), i ? String(i) : t("None"), pool.count === i, i > limit!)).join("")) +
+        `<label class="gs-prop">${esc(t("Worker role"))}<input class="gs-field" id="gs-worker-role" value="${esc(pool.label ?? "")}" placeholder="${esc(t("Optional"))}" maxlength="40"></label>` : ""}
+      ${select("provider", t("Provider"), (target && !provider ? option("", t("Choose a provider"), true, true) : "") + options +
+        (agent ? option("login", t("Own login"), !target) : ""))}
+      ${!target ? "" : manual ? `<label class="gs-prop">${esc(t("Model ID"))}<input class="gs-field" id="gs-model" spellcheck="false" autocomplete="off" maxlength="200" value="${esc(target.model)}"></label>`
+        : select("model", t("Model"), (explicit ? option(target.model, target.model || t("Choose a model"), true) : "") +
+        models.map((m) => option(m.id, m.id === "trial" && provider?.kind === "trial" ? t("Trial model") : m.id, target.model === m.id)).join("") +
+        (provider?.kind === "trial" ? "" : option("", t("Enter model ID…"))))}
       </div>`);
+    this.#markFields(graphIssues(state, g));
     const change = (key: string, apply: (value: string) => void) => {
       const field = this.#get<HTMLSelectElement>("#gs-" + key);
       if (!field) return;
@@ -304,7 +336,13 @@ export class GraphEditor {
         this.#lastRemoval = e.detail ? { timeStamp: e.timeStamp, clientX: e.clientX, clientY: e.clientY } : undefined;
         remove();
       };
-      if (pool) change("count", (value) => value === "0" ? remove() : pool.count = Number(value));
+      if (pool) {
+        change("count", (value) => value === "0" ? remove() : pool.count = Number(value));
+        type("worker-role", (v) => {
+          if (v.trim()) pool.label = v.trim();
+          else delete pool.label;
+        });
+      }
     } else this.#get("[data-manage]").onclick = (e) => { if (!this.#repeatRemoval(e)) this.providers(); };
   }
 
@@ -314,54 +352,112 @@ export class GraphEditor {
       Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) < 6);
   }
 
+  #markFields(issues: GraphIssue[]): void {
+    const selection = this.#selection;
+    for (const field of this.host.querySelectorAll(".gs-field")) {
+      const invalid = issues.some(({ target, field: key }) => {
+        if (key === "name") return field.id === "graph-name";
+        return field.id === "gs-" + key && target?.kind === selection.kind &&
+          (selection.kind === "lead" || target.kind !== "lead" && target.id === selection.id);
+      });
+      if (invalid) field.setAttribute("aria-invalid", "true");
+      else field.removeAttribute("aria-invalid");
+    }
+  }
+
+  #jump(issue: GraphIssue): void {
+    if (issue.target) {
+      this.#select(issue.target);
+      this.#get("#gs-" + issue.field)?.focus();
+    } else {
+      this.#rename = true;
+      this.#render();
+    }
+  }
+
+  #issueLabel(issue: GraphIssue): string {
+    const target = issue.target;
+    if (!target) return issue.message;
+    const s = target.kind === "lead" ? undefined : this.#graph.subagents.find((seat) => seat.id === target.id);
+    const name = !s ? t("Lead") : target.kind === "pool" ? t("Workers for {name}", { name: seatName(s) }) : seatName(s);
+    return `${name} · ${issue.message}`;
+  }
+
+  #listIssues(issues: GraphIssue[]): void {
+    const d = document.createElement("dialog");
+    d.className = "gs-prompt gs-issues";
+    d.setAttribute("aria-label", t("Graph issues"));
+    html(d, `<strong>${esc(t("Graph issues"))}</strong><ol>${issues.map((issue) =>
+      `<li><button type="button" class="gs-error-jump">${esc(this.#issueLabel(issue))}</button></li>`
+    ).join("")}</ol><button type="button" class="gs-btn">${esc(t("Close"))}</button>`);
+    this.host.append(d);
+    d.onclose = () => d.remove();
+    d.querySelector<HTMLButtonElement>(".gs-btn")!.onclick = () => d.close();
+    d.querySelectorAll<HTMLButtonElement>("li button").forEach((btn, i) => btn.onclick = () => {
+      d.close();
+      this.#jump(issues[i]);
+    });
+    d.showModal();
+  }
+
   #footer(): void {
     const g = this.#graph, state = this.#state, active = state.activeGraphId === g.id;
-    const detail = graphIssueDetail(state, g), issue = detail?.message, dirty = this.dirty, revision = ++this.#revision;
+    const issues = graphIssues(state, g), issue = issues[0], dirty = this.dirty, revision = ++this.#revision;
+    this.#markFields(issues);
     const foot = this.#get(".gs-foot");
     const status = this.#get(".gs-foot .gs-error");
     const recEl = this.#get(".gs-foot .gs-recipients");
     const actionsEl = this.#get(".gs-foot .gs-actions");
-    const recipients = graphRecipients(state, g);
-    const warning = this.#notice || (this.#conflict ? "Models changed on another device. Reload to review." : issue);
+    const warning = this.#notice || (this.#conflict ? t("Models changed on another device. Reload to review.") : "");
     const del = this.#get<HTMLButtonElement>("[data-graph-delete]");
     if (del) del.disabled = this.#conflict;
-    const jumpable = !this.#notice && !this.#conflict && detail?.target;
-    if (warning) {
-      status.hidden = false;
-      if (jumpable) {
-        html(status, `<button type="button" class="gs-error-jump">${esc(warning)}</button>`);
-        status.querySelector<HTMLButtonElement>(".gs-error-jump")!.onclick = () => this.#select(detail.target!);
-      } else {
-        status.textContent = warning;
-      }
-    } else {
-      status.hidden = true;
-      status.textContent = "";
+    status.hidden = !warning && !issue;
+    if (warning || !issue) status.textContent = warning;
+    else {
+      const count = issues.length === 1 ? t("1 issue to fix") : t("{n} issues to fix", { n: issues.length });
+      html(status, `<button type="button" class="gs-error-jump" data-show-issues>${esc(count)}</button>
+        <button type="button" class="gs-error-jump" data-first-issue>${esc(t("Show first"))}</button>
+        <span class="gs-first-issue">${esc(this.#issueLabel(issue))}</span>`);
+      this.#get("[data-show-issues]").onclick = () => this.#listIssues(issues);
+      this.#get("[data-first-issue]").onclick = () => this.#jump(issue);
     }
-    if (issue) {
-      recEl.hidden = true;
-      recEl.textContent = "";
-    } else {
-      recEl.hidden = false;
-      html(recEl, `Shares work with <b>${esc(recipients)}</b>`);
+    recEl.hidden = !!issue || !!warning;
+    if (!recEl.hidden) {
+      const current = state.effectiveGraph;
+      const pending = state.held && active ? t("Applies after this task") +
+        (current ? ` · ${t("Current")} · ${current.name} · ${current.orchestrator.model}` : "") : "";
+      html(recEl, `<span>${pending ? `<strong>${esc(pending)}</strong><br>` : ""}${esc(t("Configured recipients"))} · <b>${esc(graphRecipients(state, g))}</b></span>
+        <button type="button" class="gs-remove" data-recipients>${esc(t("Review all"))}</button>`);
+      this.#get("[data-recipients]").onclick = () => reviewRecipients(this.host, graphDestination(state, g));
     }
-    html(actionsEl, `${this.#conflict ? '<button type="button" class="gs-btn" data-reload>Reload</button>' : ""}
-      ${dirty ? '<button type="button" class="gs-btn quiet" data-reset>Revert</button>' : ""}
-      ${dirty || active ? `<button class="gs-btn${active ? " primary" : ""}" data-graph-save type="button"${issue || !dirty || this.#conflict ? " disabled" : ""}>${active ? "Apply changes" : "Save"}</button>` : ""}
-      ${active ? "" : `<button class="gs-btn primary" data-graph-activate type="button"${issue || this.#conflict ? " disabled" : ""}>${dirty ? "Save &amp; use" : "Use graph"}</button>`}`);
+    html(actionsEl, `${this.#conflict ? `<button type="button" class="gs-btn" data-reload>${esc(t("Reload"))}</button>` : ""}
+      ${dirty ? `<button type="button" class="gs-btn quiet" data-reset>${esc(t("Revert"))}</button>` : ""}
+      ${dirty || active ? `<button class="gs-btn${active ? " primary" : ""}" data-graph-save type="button"${issue || !dirty || this.#conflict ? " disabled" : ""}>${esc(active ? t("Apply changes") : t("Save"))}</button>` : ""}
+      ${active ? "" : `<button class="gs-btn primary" data-graph-activate type="button"${issue || this.#conflict ? " disabled" : ""}>${esc(dirty ? t("Save & use") : t("Use graph"))}</button>`}`);
     const reset = this.#get("[data-reset]");
     if (reset) reset.onclick = () => this.#guard(() => this.#load(g.id));
     const reload = this.#get("[data-reload]");
     if (reload) reload.onclick = () => this.#guard(() => this.#write(() => this.rpc.studio(), g.id));
     for (const btn of foot.querySelectorAll<HTMLButtonElement>("[data-graph-save],[data-graph-activate]")) {
       if (btn.disabled) continue;
-      const activate = btn.hasAttribute("data-graph-activate");
+      const activate = btn.hasAttribute("data-graph-activate") || active;
       const snapshot = structuredClone(g);
       snapshot.name = snapshot.name.trim();
+      const before = state.graphs.find((x) => x.id === state.activeGraphId);
+      const review = activate && (!before || graphRoute(before) !== graphRoute(snapshot));
+      const still = () => revision === this.#revision && !this.busy && btn.isConnected && !graphIssues(state, snapshot).length;
+      const commit = (p: Press, fresh = false) => this.#write(() => dirty ?
+        this.rpc.saveGraph(p, snapshot, { activate, shown: state.n, ...(fresh ? { fresh } : {}) }) :
+        this.rpc.activateGraph(p, g.id, state.n, fresh || undefined), g.id);
       onPress(btn, `graph:${state.n}:${g.id}:${revision}:${activate}`, {
-        still: () => revision === this.#revision && !this.busy && btn.isConnected,
-        act: (p) => this.#write(() => dirty ? this.rpc.saveGraph(p, snapshot, { activate: activate || active, shown: state.n })
-          : this.rpc.activateGraph(p, g.id, state.n), g.id),
+        still, stale: () => this.#footer(),
+        act: (p) => {
+          if (!review) return void commit(p);
+          reviewDestination({
+            current: activeDestination(state), next: graphDestination(state, snapshot), fresh: state.freshContext,
+            still, commit, stale: () => this.#footer(), parent: this.host,
+          });
+        },
       });
     }
   }
@@ -380,7 +476,7 @@ export class GraphEditor {
       this.#load(id);
     } catch (err) {
       if (epoch !== this.#epoch) return;
-      this.#notice = err instanceof Error ? err.message : "Couldn’t update the graph.";
+      this.#notice = err instanceof Error ? err.message : t("Couldn’t update the graph.");
       this.#conflict ||= (err as { code?: string })?.code === "conflict" || /stale|changed|another device|reload/i.test(this.#notice);
       this.#footer();
     } finally {
@@ -392,22 +488,22 @@ export class GraphEditor {
   }
 
   #guard(action: () => void): void {
-    if (this.dirty) this.#prompt("Discard unsaved changes?", "Discard", action);
+    if (this.dirty) this.#prompt(t("Discard unsaved changes?"), "discard", action);
     else action();
   }
 
-  #prompt(question: string, text: string, act: (p?: Press) => void): void {
+  #prompt(question: string, action: "discard" | "delete", act: (p?: Press) => void): void {
     const prompt = document.createElement("dialog");
     prompt.className = "gs-prompt";
     prompt.setAttribute("aria-label", question);
-    html(prompt, `<strong>${esc(question)}</strong><div><button type="button" class="gs-btn" autofocus>Cancel</button>
-      <button type="button" class="gs-btn danger" data-confirm ${text === "Discard" ? "data-graph-discard" : ""}>${esc(text)}</button></div>`);
+    html(prompt, `<strong>${esc(question)}</strong><div><button type="button" class="gs-btn" autofocus>${esc(t("Cancel"))}</button>
+      <button type="button" class="gs-btn danger" data-confirm ${action === "discard" ? "data-graph-discard" : ""}>${esc(action === "delete" ? t("Delete") : t("Discard"))}</button></div>`);
     this.host.append(prompt);
     prompt.onclose = () => prompt.remove();
     prompt.querySelector("button")!.onclick = () => prompt.close();
     const ok = prompt.querySelector<HTMLButtonElement>("[data-confirm]")!;
-    if (text === "Delete") {
-      onPress(ok, "delete-graph:" + this.#graph.id + ":" + this.#state.n, { act: (p) => { prompt.close(); act(p); } });
+    if (action === "delete") {
+      onPress(ok, "delete-graph:" + this.#graph.id + ":" + this.#state.n, { still: () => !this.#conflict && prompt.open, act: (p) => { prompt.close(); act(p); } });
     } else ok.onclick = () => { prompt.close(); act(); };
     prompt.showModal();
   }

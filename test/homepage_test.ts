@@ -1,7 +1,7 @@
 // In-memory edge and SQLite, a fake outbound socket and a disposable question store.
 import { DatabaseSync } from "node:sqlite";
 import { Homepage, welcome, type WelcomeEnv } from "../deploy/site-cf/welcome.ts";
-import { receiver } from "../deploy/welcome/origin.ts";
+import { receiver, respond } from "../deploy/welcome/origin.ts";
 import type { Page } from "../deploy/welcome/page.ts";
 import { expire, recordQuestion, startCleanup } from "../deploy/welcome/retention.ts";
 import guide from "../site/io/answers.json" with { type: "json" };
@@ -54,6 +54,9 @@ Deno.test("Homepage accepts only same-origin, bounded, single-question requests"
       "{",
       new Uint8Array([255]),
       JSON.stringify({ question: "?", model: "another" }),
+      ...[null, "RU", "ru/..", ["zh"]].map((lang) => JSON.stringify({ question: "?", lang })),
+      ...["io-let5.secret", "io-connect1.note", "#pair=note", ...["", " ", "-"].map((s) => Array(14).fill("ab50").join(s))]
+        .map((value) => JSON.stringify({ question: "My private note " + value })),
       ...[
         null,
         false,
@@ -79,6 +82,13 @@ Deno.test("Homepage accepts only same-origin, bounded, single-question requests"
   });
   assertEquals((await welcome(valid, bindings)).status, 200);
   assertEquals(forwarded, 1);
+});
+
+Deno.test("Homepage retrieves the browser guide in English, Russian and Chinese", async () => {
+  const post = () => Promise.resolve(Response.json({ choices: [{ finish_reason: "stop", message: { content: "ok" } }] }));
+  for (const question of ["How do I connect another browser?", "Как подключить второй браузер?", "怎样连接另一个浏览器？"]) {
+    assertEquals((await respond(question, undefined, post)).answer, "pair-browser", question);
+  }
 });
 
 Deno.test("Only authenticated upgrades reach the origin and the Worker strips the bearer key", async () => {
@@ -167,10 +177,10 @@ Deno.test("Homepage binds replies to the live socket and allows only published g
   const socket = { readyState: 1 } as WebSocket;
   const app = room(db, socket);
   const bindings = env((request) => app.fetch(request));
-  const send = async (source: string) => {
+  const send = async (source: string, lang?: string) => {
     const sent = Promise.withResolvers<{ id: string; question: string }>();
     socket.send = (data) => sent.resolve(JSON.parse(String(data)));
-    const result = welcome(ask(undefined, { "cf-connecting-ip": source }), bindings);
+    const result = welcome(ask(JSON.stringify({ question: prompt, lang }), { "cf-connecting-ip": source }), bindings);
     const packet = await Promise.race([sent.promise, result]);
     assert(!(packet instanceof Response), "expected a question on the socket");
     assertEquals(packet, { id: packet.id, question: prompt });
@@ -189,6 +199,11 @@ Deno.test("Homepage binds replies to the live socket and allows only published g
     const result = await first.result;
     assertEquals(result.headers.get("cache-control"), "no-store");
     assertEquals(await result.json(), { answer, href, label });
+    for (const lang of ["ru", "zh"] as const) {
+      const translated = await send("192.0.2.2", lang);
+      app.webSocketMessage(socket, JSON.stringify({ id: translated.id, text: "Hello", answer: id, label: "ignored" }));
+      assertEquals(await (await translated.result).json(), { answer: "Hello", href: "/" + lang + href, label: guide[0].labels[lang] });
+    }
     const text = "雪".repeat(800);
     const chat = await send(ip);
     app.webSocketMessage(

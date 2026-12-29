@@ -7,6 +7,7 @@
 // With the claim this browser makes the name's recovery key: its public half goes into the name's first entry, and
 // its code is shown to the person on the same screen, to keep. It is in no note and no request, and this browser
 // forgets it when the setup is over.
+import { guidePath, locale, t } from "./i18n.ts";
 import { b64, unb64, unutf8, utf8 } from "../../src/core/bytes.ts";
 import { boxIdOf, type BoxPublic, fpOf, HASH, type Identity } from "../../src/core/keys.ts";
 import {
@@ -116,7 +117,7 @@ let ahead = 0;
 
 class NamesUnavailable extends Error {
   constructor() {
-    super("Couldn't reach Io. Try again.");
+    super(t("Couldn't reach Io. Try again."));
   }
 }
 
@@ -165,10 +166,10 @@ function addressRecord(answer: Record<string, unknown>): NameHead | { state: "fr
  * device must independently match that workspace before admitting this browser.
  */
 export async function workspaceAddress(name: string): Promise<Address> {
-  if (typeof name !== "string" || !takes(name)) throw new Error("Enter a valid Io address.");
+  if (typeof name !== "string" || !takes(name)) throw new Error(t("Enter a valid Io address."));
   const signal = AbortSignal.timeout(12000); // one deadline for the head and all its events
-  const missing = new Error("No workspace found. Check the address.");
-  const invalid = new Error("Couldn't verify this workspace. Check the address and try again.");
+  const missing = new Error(t("No workspace found. Check the address."));
+  const invalid = new Error(t("Couldn't verify this workspace. Check the address and try again."));
   try {
     const res = await readName(`${RELAY}/names/${name}`, signal);
     if (res.status === 404) throw missing;
@@ -216,7 +217,7 @@ export async function availability(name: string): Promise<Availability> {
  * have kept, stays the name's.
  */
 export async function newClaim(me: Identity, name: string, deviceName: string, prior?: Pending["recovery"]): Promise<Pending> {
-  if (!NAME.test(name) || RESERVED.has(name)) throw new Error("Choose a different Io address.");
+  if (!NAME.test(name) || RESERVED.has(name)) throw new Error(t("Choose a different Io address."));
   await ask(name).catch(() => {});
   const clock = ahead, until = Date.now() + clock + CLAIM_HOURS * 3600_000 - 60_000;
   const note = { name, relay: RELAY, device: me.pub, deviceName, until };
@@ -244,14 +245,15 @@ export async function sendClaim(p: Pending): Promise<void> {
   const res = await fetch(`${p.relay}/names/${p.name}/claim`, {
     method: "POST",
     headers: { "content-type": "application/json" },
+    signal: AbortSignal.timeout(15_000),
     body: JSON.stringify(p.claim),
   }).catch(() => undefined);
   if (res?.ok) return;
   throw new Error(
-    !res ? "Couldn't reach Io just now. Try again."
-      : res.status === 409 ? "Someone just claimed that address or is setting it up."
-      : res.status === 429 ? "You’ve reached the daily limit for new Io addresses. Try again tomorrow."
-      : "That didn't work. Try again in a moment.",
+    !res ? t("Couldn't reach Io just now. Try again.")
+      : res.status === 409 ? t("Someone just claimed that address or is setting it up.")
+      : res.status === 429 ? t("You’ve reached the daily limit for new Io addresses. Try again tomorrow.")
+      : t("That didn't work. Try again in a moment."),
   );
 }
 
@@ -285,14 +287,14 @@ export async function giveUp(me: Identity, p: Pending): Promise<void> {
 export function handoff(p: SetupView): { link: string; text: string; line: string } {
   const link = p.link!, file = "~/.io-setup-link";
   const command = installLine(p.relay, `IO_LINK_FILE=${file}`), line = installLine(p.relay);
-  const until = new Date(p.until - p.ahead).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
-  const text = `Set up ${addressOf(p.name)} on this Linux computer.
+  const until = new Date(p.until - p.ahead).toLocaleString(locale, { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  const text = `${t("Set up {address} on this Linux computer.", { address: addressOf(p.name) })}
 
-Cora works in a separate Linux virtual machine on this computer. Only the user’s paired devices can connect to this workspace. The installer downloads about 330 MB for the virtual machine. Everything else goes in ~/.io under the current user. Io runs without root privileges.
+${t("Cora works in a separate Linux virtual machine on this computer. Only the user’s paired devices can connect to this workspace. The installer downloads about 330 MB for the virtual machine. Everything else goes in {folder} under the current user. Io runs without root privileges.", { folder: "~/.io" })}
 
-The computer running Io needs Linux on x86_64 or ARM64 with kernel 6.12 or newer, KVM, curl, bubblewrap, nftables and the ip command. Install any missing packages with the system package manager.
+${t("The computer running Io needs Linux on x86_64 or ARM64 with kernel 6.12 or newer, KVM, curl, bubblewrap, nftables and the ip command. Install any missing packages with the system package manager.")}
 
-Debian or Ubuntu
+${t("Debian or Ubuntu")}
 sudo apt install curl bubblewrap nftables iproute2
 
 Fedora
@@ -301,23 +303,23 @@ sudo dnf install curl bubblewrap nftables iproute
 Arch
 sudo pacman -S curl bubblewrap nftables iproute2
 
-If the installer reports that the current user lacks permission to start a virtual machine, run this command once. Then log out, log back in and repeat step 2.
+${t("If the installer reports that the current user lacks permission to start a virtual machine, run this command once. Then log out, log back in and repeat step 2.")}
 
 sudo usermod -aG kvm $(id -un)
 
-1. Save only the handoff below to ${file}. Write the file directly so only this user can read it (mode 600). For privacy, do not put the handoff on a command line.
+${t("1. Save only the handoff below to {file}. Write the file directly so only this user can read it (mode 600). For privacy, do not put the handoff on a command line.", { file })}
 
 ${link}
 
-2. Run the command below as the same user. Never run it as root. Show the user the installer’s final message word for word, including the six numbers they can check in Io.
+${t("2. Run the command below as the same user. Never run it as root. Show the user the installer’s final message word for word, including the six numbers they can check in Io.")}
 
 ${command}
 
-If installation fails, fix the problem the installer reports and repeat step 2. If the handoff expired, ask the user for a new one before retrying.
+${t("If installation fails, fix the problem the installer reports and repeat step 2. If the handoff expired, ask the user for a new one before retrying.")}
 
-If Cora has no model yet, stop here. The user can connect a model in the Io app's settings under Model. They can enter the address of a compatible provider API or a model server on this computer. If a key is required, the user should enter it only in Io’s settings.
+${t("If Cora has no model yet, stop here. The user can connect a model in the Io app's settings under Model. They can enter the address of a compatible provider API or a model server on this computer. If a key is required, the user should enter it only in Io’s settings.")}
 
-The handoff holds no secret key. It contains only the public half of a key pair created by the user’s browser. Keep it private because anyone who reads it can answer it from another computer. It expires at ${until} on the user’s clock.`;
+${t("The handoff holds no secret key. It contains only the public half of a key pair created by the user’s browser. Keep it private because anyone who reads it can answer it from another computer. It expires at {until} on the user’s clock.", { until })}`;
   return { link, text, line };
 }
 
@@ -334,32 +336,32 @@ export const recoverCommand = (name: string, relay: string): string => installLi
  * computer and nothing else of Io at hand.
  */
 export function recoveryNote(p: SetupView, day = new Date()): string {
-  const page = DOMAIN ? `https://${GUIDE_DOMAIN}/recover/` : "";
-  return `Recovery key for ${addressOf(p.name)}
+  const page = DOMAIN ? `https://${GUIDE_DOMAIN}${guidePath}/recover/` : "";
+  return `${t("Recovery key for {address}", { address: addressOf(p.name) })}
 
 ${p.recovery.code}
 
-Store this file somewhere private, separate from the computer running Io. Io does not keep a copy of this key. Anyone with it can take over your Io address.
+${t("Store this file somewhere private, separate from the computer running Io. Io does not keep a copy of this key. Anyone with it can take over your Io address.")}
 
-If that computer is lost, stolen or replaced, use this key to move your Io address to another computer. The key recovers the name only. It cannot unlock the vault or restore your conversations or files.
+${t("If that computer is lost, stolen or replaced, use this key to move your Io address to another computer. The key recovers the name only. It cannot unlock the vault or restore your conversations or files.")}
 
-Recover your Io address
+${t("Recover your Io address")}
 
-1. On the new Linux computer, open a terminal and run the command below yourself. It requests the installer from ${day.toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" })}. If that version is no longer available, the command stops without running an installer.${page ? ` Get the latest command at ${page}` : ""}
+${t("1. On the new Linux computer, open a terminal and run the command below yourself. It requests the installer from {date}. If that version is no longer available, the command stops without running an installer.", { date: day.toLocaleDateString(locale, { year: "numeric", month: "long", day: "numeric" }) })}${page ? " " + t("Get the latest command at {url}", { url: page }) : ""}
 
    ${recoverCommand(p.name, p.relay)}
 
-2. When the installer asks for the recovery code, enter the key at the top of this file. It stays hidden as you type.
+${t("2. When the installer asks for the recovery code, enter the key at the top of this file. It stays hidden as you type.")}
 
-3. Copy the pairing link from the terminal. If you closed it, run ~/.io/bin/io pair on the new computer.${DOMAIN ? ` If you need the Io extension, install it from https://${GUIDE_DOMAIN}/extension/` : ""}
+${t("3. Copy the pairing link from the terminal. If you closed it, run {command} on the new computer.", { command: "~/.io/bin/io pair" })}${DOMAIN ? " " + t("If you need the Io extension, install it from {url}", { url: `https://${GUIDE_DOMAIN}${guidePath}/extension/` }) : ""}
 
-4. In a new or signed-out browser, open Io from its toolbar button. Choose “Recover a workspace”, paste the link and select “Review link”. Continue only if you created the link in your terminal.
+${t("4. In a new or signed-out browser, open Io from its toolbar button. Choose “Recover a workspace”, paste the link and select “Review link”. Continue only if you created the link in your terminal.")}
 
-5. Copy the enrollment note into that terminal. Press Enter to approve this browser. Keep the note out of chats.
+${t("5. Copy the enrollment note into that terminal. Press Enter to approve this browser. Keep the note out of chats.")}
 
-For each additional browser, open Io there, enter ${addressOf(p.name)} and choose “Connect this browser”. Approve on the computer running Io.
+${t("For each additional browser, open Io there, enter {address} and choose “Connect this browser”. Approve on the computer running Io.", { address: addressOf(p.name) })}
 
-If someone else may have seen your key, replace it. Run this command on the computer running Io.
+${t("If someone else may have seen your key, replace it. Run this command on the computer running Io.")}
 
 ~/.io/bin/io name recovery ${p.name} --by code
 `;

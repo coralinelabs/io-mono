@@ -18,15 +18,23 @@ const style =
   "\nReply in 1-3 short sentences. Use a few steps if needed. No extra topics, filler, Markdown, links, em dashes or closing questions. For questions about the visible page, answer about this demo first.";
 
 const essentials = ["what-is-io", "home-privacy", "app-privacy", "other-agents", "home-brief", "home-model", "source"];
+// Segment Han text before matching the same vocabulary as the guide. Punctuation and words in
+// other scripts remain separate. Keep aliases out of the model prompt and its byte budget.
+const chinese = new Intl.Segmenter("zh", { granularity: "word" });
 const topics = guide.map((doc) => ({
   doc,
   fact: (doc.answer.startsWith("Yes.") ? doc.question + " " : "") + doc.answer + "\n",
-  words: new Set([...keywords(doc.question), ...(doc.linkTerms ?? [])]),
+  words: new Set([...keywords(doc.question), ...keywords(doc.aliases ?? ""), ...(doc.linkTerms ?? [])]),
   details: keywords(doc.answer),
 }));
 
 function keywords(text: string) {
-  const tokens = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const normalized = text.normalize("NFKC").toLowerCase().replaceAll("ё", "е");
+  const tokens = (normalized.match(/[\p{L}\p{N}]+/gu) ?? []).flatMap((part) =>
+    /\p{Script=Han}/u.test(part)
+      ? Array.from(chinese.segment(part)).filter((w) => w.isWordLike).map((w) => w.segment)
+      : [part]
+  );
   return new Set(
     tokens.filter((word) =>
       !/^(?:a|an|the|io|cora|is|are|and|or|it|my|do|does|i|on|in|can|how|to|what|from|for|of|where|why|who|you|your|if|this|which|there|when|at|that|she|her|with|be|about|use|me|so|would|could|will|should|did|its|have|has|get|s|t|as|give|they|tell|here|up|them)$/

@@ -4,11 +4,11 @@
 // or org/pages, wrapped here in its site's frame. Every link inside a site is relative, so the same build serves at
 // a draft path and at the root.
 //   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
-//       [--org URL] [--deployment FILE]
+//       [--org URL] [--deployment FILE] [--installer FILE]
 import { homepageFile, type Place, places } from "./places.ts";
 import { languagePicker } from "./i18n/picker.ts";
 import { appPath, DEFAULT_LOCALE, LOCALES, localePath, type LocaleSpec } from "./i18n/locales.ts";
-import { type ExtractedSegment, type LocaleCatalog, processHtml, renderMasked, type TagSpec, validateTranslation } from "./i18n/pipeline.ts";
+import { escapeAttrValue as esc, type ExtractedSegment, type LocaleCatalog, processHtml, renderMasked, type TagSpec, validateTranslation } from "./i18n/pipeline.ts";
 import { EN_STRINGS, type StringKey } from "./i18n/strings.en.ts";
 import { NEXT_VERSION, VERSION } from "../app/ext/manifest.ts";
 import { deployment } from "../deploy/deployment.ts";
@@ -16,22 +16,27 @@ import { installLine } from "../src/core/setup.ts";
 
 const here = new URL(".", import.meta.url).pathname;
 const next = Deno.args.includes("--next");
-const out = next ? new URL("../deploy/next-cf/dist", import.meta.url).pathname : `${here}dist`;
 const flag = (name: string, otherwise: string) => {
   const at = Deno.args.indexOf(`--${name}`);
   return at >= 0 && Deno.args[at + 1] ? Deno.args[at + 1] : otherwise;
 };
-const draft = next || Deno.args.includes("--draft"), legalDrafts = draft || Deno.args.includes("--legal-drafts");
-const OPENER = appPath(DEFAULT_LOCALE, next);
+// An explicit installer selects a local preview, including for Next. Keep it out of the deployment directory.
+const installerPath = flag("installer", "");
+if (Deno.args.includes("--installer") && (!installerPath || installerPath.startsWith("--"))) throw new Error("--installer takes a file");
+const out = next && !installerPath ? new URL("../deploy/next-cf/dist", import.meta.url).pathname : `${here}dist`;
+const draft = next || !!installerPath || Deno.args.includes("--draft"), legalDrafts = draft || Deno.args.includes("--legal-drafts");
+// Deployment scripts pass the bare opener path explicitly. It still needs the page's language.
+const OPENER = next ? "/open/" : "/app/";
 const APP = flag("app", OPENER);
 /** The service's domain: what a name's address ends in, where a page writes one. */
 const operator = await deployment(flag("deployment", "") || undefined);
 const DOMAIN = operator.domain, SITE = next ? `next.${DOMAIN}` : DOMAIN;
 const CLIENT = next ? "Io Next" : "Io";
 
-const INSTALLER = await Deno.readFile(`${here}../deploy/${next ? "next-cf/.host" : "relay-cf"}/install.sh`).then(
+const INSTALLER = await Deno.readFile(installerPath || `${here}../deploy/${next ? "next-cf/.host" : "relay-cf"}/install.sh`).then(
   async (f) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", f))].map((b) => b.toString(16).padStart(2, "0")).join(""),
   () => {
+    if (installerPath) throw new Error(`Cannot read installer for preview: ${installerPath}`);
     throw new Error("the installer is not built, and the page for recovering a name names it: sh deploy/relay-cf/build-package.sh" + (next ? " --next" : ""));
   },
 );
@@ -43,7 +48,6 @@ const sha256 = async (bytes: Uint8Array) => [...new Uint8Array(await crypto.subt
 const SUMS = { chromeSha: await sha256(await Deno.readFile(`${EXTENSION}/${PACKAGES.chrome}`)), firefoxSha: await sha256(await Deno.readFile(`${EXTENSION}/${PACKAGES.firefox}`)) };
 
 const read = (path: string) => Deno.readTextFile(`${here}${path}`);
-const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
 // The recovery page uses the same installer and command as the extension.
 const RELAY_HERE = `https://${DOMAIN}/relay`, A_NAME = "@NAME@";
@@ -126,10 +130,10 @@ function labelTables(htmlText: string): string {
     return table.replace(/<tbody\b[^>]*>[\s\S]*?<\/tbody>/, (tbody) =>
       tbody.replace(/<tr\b[^>]*>[\s\S]*?<\/tr>/g, (row) => {
         let col = 0;
-        return row.replace(/<td(\b[^>]*)>/g, (tag, attrs) => {
+        return row.replace(/<(td|th)(\b[^>]*)>/g, (tag, cell, attrs) => {
           const i = col++;
           if (i === 0 || i >= headers.length || /\bdata-label=/.test(attrs)) return tag;
-          return `<td${attrs} data-label="${esc(headers[i])}">`;
+          return `<${cell}${attrs} data-label="${esc(headers[i])}">`;
         });
       }));
   });
@@ -205,7 +209,7 @@ function head(
 <title>${esc(p.title)}</title>
 <meta name="description" content="${esc(p.description)}">
 ${draft || p.flags.has("noindex") ? '<meta name="robots" content="noindex">\n' : ""}<meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="${theme}">
+${css === "site.css" && theme === "#27406a" ? '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf6f1">\n' : ""}<meta name="theme-color" content="${theme}">
 <link rel="icon" href="${icon}">
 <link rel="preload" href="${assetRoot}fonts/inter${subset}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${assetRoot}fonts/serif${subset}.woff2" as="font" type="font/woff2" crossorigin>
@@ -264,7 +268,9 @@ async function io(): Promise<void> {
   }
   const hash = async (text: string) => (await sha256(new TextEncoder().encode(text))).slice(0, 10);
   const homeStyleHash = await hash(coastStyle);
-  const homeJsHash = await stamp("io/home.js");
+  // Ship the same sensitive-text guard as the app, before enabling the public composer.
+  const homeJs = (await read("../app/src/sensitive.js")) + "\n;\n" + (await read("io/home.js"));
+  const homeJsHash = await hash(homeJs);
   const filmJsHash = await hash(film);
 
   const players = (await read("io/partials/players.html")).trimEnd();
@@ -324,7 +330,7 @@ async function io(): Promise<void> {
         const val = str(key);
         if (val !== EN_STRINGS[key]) clientDict[key] = val;
       }
-      const dictJs = `window.__IO_I18N__=${JSON.stringify(clientDict)};\n`;
+      const dictJs = `globalThis.__IO_I18N__=${JSON.stringify(clientDict)};\n`;
       await Deno.mkdir(`${dest}/i18n`, { recursive: true });
       await Deno.writeTextFile(`${dest}/i18n/${loc.code}.js`, dictJs);
       const dictHash = await hash(dictJs);
@@ -351,13 +357,14 @@ async function io(): Promise<void> {
         root,
         downloadRoot,
         zipRoot,
+        setupLink: esc(`https://${SITE}${loc.prefix}/extension/`),
         mark: MARK,
         version: VERSION,
         client: CLIENT,
         buildVersion: next ? NEXT_VERSION : VERSION,
         zipPrefix: next ? "io-next" : "io",
-        app: APP === OPENER ? appPath(loc.code, next) : APP,
-        org: orgHref,
+        app: esc(APP === OPENER ? appPath(loc.code, next) : APP),
+        org: esc(orgHref),
         domain: DOMAIN,
         installer: INSTALLER,
         ...LINES,
@@ -371,7 +378,7 @@ async function io(): Promise<void> {
         : "";
       const view: Record<string, string> = place ? {
         view: place.slug,
-        viewName,
+        viewName: esc(viewName),
         studyTitle: esc(localizedPlaceName).replace("Mont-Saint-Michel", "Mont-<br>Saint-Michel"),
         paletteDay: await poster(landscape?.slug ?? "golden-gate", "day", assetRoot),
         paletteNight: await poster(landscape?.slug ?? "golden-gate", "night", assetRoot),
@@ -428,7 +435,7 @@ ${home ? "" : '<div class="backdrop" aria-hidden="true"><div class="sky"></div><
 ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
 </main>
 <footer class="foot wrap">
-  <span>© 2026 <a href="${orgHref}">coralinelabs</a></span>
+  <span>© 2026 <a href="${esc(orgHref)}">coralinelabs</a></span>
   <nav aria-label="${esc(str(home ? "chrome.footerAria.home" : "chrome.footerAria.inner"))}">
     <a href="${root}privacy/">${esc(str("chrome.footer.privacy"))}</a>
     <a href="${root}terms/">${esc(str("chrome.footer.terms"))}</a>
@@ -454,7 +461,8 @@ ${home ? homeScript : ""}${sceneScript}
   await Deno.writeTextFile(`${dest}/places.css`, views);
   await Deno.writeTextFile(`${dest}/home.css`, coastStyle);
   await Deno.writeTextFile(`${dest}/film.js`, film);
-  for (const f of ["site.css", "site.js", "home.js", "ambience.js"]) await Deno.copyFile(`${here}io/${f}`, `${dest}/${f}`);
+  await Deno.writeTextFile(`${dest}/home.js`, homeJs);
+  for (const f of ["site.css", "site.js", "ambience.js"]) await Deno.copyFile(`${here}io/${f}`, `${dest}/${f}`);
   await Deno.mkdir(`${dest}/old`, { recursive: true });
   for (const file of ["index.html", "old.css"]) await Deno.copyFile(`${here}io/old/${file}`, `${dest}/old/${file}`);
   for (const pkg of Object.values(PACKAGES)) await Deno.copyFile(`${EXTENSION}/${pkg}`, `${dest}/extension/${pkg}`);
@@ -477,7 +485,7 @@ ${home ? homeScript : ""}${sceneScript}
 
 // ---- the operator's own site: the lab ----
 async function org(): Promise<void> {
-  const dir = "org", dest = `${out}/org`, ioHref = flag("io", "../home/");
+  const dir = "org", dest = `${out}/org`, ioHref = esc(flag("io", "../home/"));
   const css = await stamp("org/org.css");
   const p = await page(dir, "index.html");
   const html = `${head(p, "./", "org.css", css, "#1b1918", ICON("2b2826"))}
@@ -490,7 +498,7 @@ async function org(): Promise<void> {
   <nav class="top-nav" aria-label="Main"><a class="pill" href="${ioHref}">Io</a></nav>
 </header>
 <main id="main">
-${await fill(dir, p.body, { io: ioHref, app: APP, mark: MARK, domain: DOMAIN })}
+${await fill(dir, p.body, { io: ioHref, app: esc(APP), mark: MARK, domain: DOMAIN })}
 </main>
 <footer class="foot wrap">
   <span>© 2026 coralinelabs</span>
@@ -513,4 +521,4 @@ ${await fill(dir, p.body, { io: ioHref, app: APP, mark: MARK, domain: DOMAIN })}
 await Deno.remove(out, { recursive: true }).catch(() => {});
 await io();
 if (!next) await org();
-console.log(next ? `deploy/next-cf/dist: preview (${SITE})` : `site/dist: home (${DOMAIN}) and org${draft ? ", as drafts" : ""}`);
+console.log(installerPath ? `site/dist: local preview (${SITE})` : next ? `deploy/next-cf/dist: preview (${SITE})` : `site/dist: home (${DOMAIN}) and org${draft ? ", as drafts" : ""}`);

@@ -2,7 +2,7 @@
 // the deployment's file says (deploy/deployment.ts; --deployment <file>: another than the one this repository
 // carries). The source names nobody: the build puts in the service's domain, which a name's address ends in.
 //
-//   deno run --allow-read --allow-write --allow-run --allow-env app/build.ts [--minify] [--out <folder>]
+//   deno run --allow-read --allow-write --allow-run --allow-env app/build.ts [--minify] [--out <folder>] [--installer <local install.sh>]
 // The page the lab serves, into app/dist: one bundled script (the app and the device core), the page, its styles and
 // fonts. (--out: another folder than app/dist, for a build that is only looked at: the tests' browser lab uses it)
 //
@@ -20,7 +20,7 @@
 //                        the opener runs there, and the background takes a tab from there and from nowhere else
 import { NAME } from "../src/core/setup.ts";
 import type { Site } from "./ext/address.ts";
-import { manifest } from "./ext/manifest.ts";
+import { manifest, manifestLocales } from "./ext/manifest.ts";
 import { zip } from "./ext/zip.ts";
 import { clientName } from "./src/client_name.ts";
 import { mapCredit, places as scenes } from "../site/places.ts";
@@ -85,7 +85,7 @@ await Deno.mkdir(`${out}/fonts`, { recursive: true });
 await bundle(`${here}src/main.ts`, `${out}/app.js`);
 // The installer this build vouches for: the hash of install.sh as it is now goes into the app, and the command the
 // app hands out checks the installer against it before running it (app/src/setup.ts).
-const installer = await Deno.readFile(`${here}../deploy/${next ? "next-cf/.host" : "relay-cf"}/install.sh`);
+const installer = await Deno.readFile(flag("installer") ?? `${here}../deploy/${next ? "next-cf/.host" : "relay-cf"}/install.sh`);
 const sha = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", installer)), (b) => b.toString(16).padStart(2, "0")).join("");
 await Deno.mkdir(`${out}/places`);
 for (const sky of ["dusk.webp", "morning.webp"]) await Deno.copyFile(`${here}${sky}`, `${out}/${sky}`);
@@ -111,6 +111,10 @@ await Deno.writeTextFile(`${out}/places/credits.html`, `<!doctype html>
 <link rel="stylesheet" href="../app.css">
 <body class="scene-notes"><main><h1>Scene credits</h1>${credits.join("\n")}</main></body></html>`);
 await Deno.copyFile(`${here}app.css`, `${out}/app.css`);
+for (const face of ["inter", "serif", "mono"]) {
+  const file = face + "-cyrillic.woff2";
+  await Deno.copyFile(`${here}../site/io/fonts/${file}`, `${out}/fonts/${file}`);
+}
 for await (const f of Deno.readDir(`${here}fonts`)) await Deno.copyFile(`${here}fonts/${f.name}`, `${out}/fonts/${f.name}`);
 const size = async () => Math.round((await Deno.stat(`${out}/app.js`)).size / 1024);
 
@@ -156,6 +160,10 @@ if (!extension) {
   for (const script of ["app", "background", "opener", "side"]) await placeless(`${out}/${script}.js`);
   await Deno.mkdir(`${out}/icons`);
   for (const n of [16, 32, 48, 128]) await Deno.copyFile(`${here}ext/icons/${n}.png`, `${out}/icons/${n}.png`);
+  for (const [lang, messages] of Object.entries(manifestLocales)) {
+    await Deno.mkdir(`${out}/_locales/${lang}`, {recursive:true});
+    await Deno.writeTextFile(`${out}/_locales/${lang}/messages.json`, JSON.stringify(messages, null, 2) + "\n");
+  }
   await Deno.writeTextFile(`${out}/manifest.json`, JSON.stringify(manifest({ home: service.domain, gecko: service.gecko, address, test, firefox, next }), null, 2) + "\n");
   // Include the complete notices even when bundling strips source comments.
   await Deno.copyFile(`${repo}LICENSE`, `${out}/LICENSE`);

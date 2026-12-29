@@ -51,10 +51,11 @@ Deno.test("both handoffs carry one identical request bounded for Terminal, chat 
 
 Deno.test("the agent gets a read-only first step and must wait for the person and the host’s check code", () => {
   const prompt = browserHandoff("io-connect1.example", "agent");
-  for (const words of ["without a TTY", "8 KB", "~/.io/bin/io connect --inspect", "empty stdin", "Run once",
+  for (const words of ["without a TTY", "8 KB", "complete heredoc", "Copy command in Terminal", "Run once",
     "timed script access", "workspace, browser and whole check code", "explicit confirmation", "same heredoc"]) {
     assert(prompt.includes(words), words);
   }
+  assert(!/--inspect|empty stdin/.test(prompt));
   assert(prompt.indexOf("explicit confirmation") < prompt.indexOf("approval flag"));
   assert(!/--approve|[0-9A-Z]{5}-[0-9A-Z]{5}|\bsudo\b/.test(prompt));
   // The agent must get the actual approval switch and code from the host's review.

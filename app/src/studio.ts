@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { ICON } from "./icons.ts";
 import { html } from "./page.ts";
 import { StudioProviders } from "./studio_providers.ts";
@@ -41,12 +42,12 @@ export class ModelStudio {
     if (d.open) return;
     this.#state = state;
     this.#origin = origin ?? (document.activeElement instanceof HTMLElement ? document.activeElement : undefined);
-    html(d, `<header class="gs-head"><h2 id="gs-title">Model Studio</h2>
-      <div class="gs-tabs" role="group" aria-label="Model Studio">
-        <button type="button" data-studio-tab="graphs">Graphs</button>
-        <button type="button" data-studio-tab="providers">Providers</button>
+    html(d, `<header class="gs-head"><h2 id="gs-title">${esc(t("Model Studio"))}</h2>
+      <div class="gs-tabs" role="group" aria-label="${esc(t("Model Studio"))}">
+        <button type="button" data-studio-tab="graphs">${esc(t("Graphs"))}</button>
+        <button type="button" data-studio-tab="providers">${esc(t("Providers"))}</button>
       </div>
-      <button type="button" data-close-studio class="gs-icon" aria-label="Close Model Studio">${ICON.x}</button>
+      <button type="button" data-close-studio class="gs-icon" aria-label="${esc(t("Close Model Studio"))}">${ICON.x}</button>
     </header><div class="gs-content" id="gs-content"></div>`);
     d.querySelector("[data-close-studio]")!.addEventListener("click", () => this.#close());
     for (const btn of d.querySelectorAll<HTMLButtonElement>("[data-studio-tab]")) {
@@ -60,19 +61,22 @@ export class ModelStudio {
   #navigation(): void {
     const btn = this.dialog.querySelector<HTMLButtonElement>('[data-studio-tab="graphs"]')!;
     btn.disabled = !this.#state!.providers.length && !this.#editor?.dirty && !this.#state!.graphs.length;
-    btn.title = btn.disabled ? "Add a provider first" : "";
+    btn.title = btn.disabled ? t("Add a provider first") : "";
   }
 
   // An external change must not replace a draft, a key field, or a press in progress.
   external(state: ModelStudioState): void {
-    if (!this.dialog.open || !this.#state || this.#state.n >= state.n) return;
+    if (!this.dialog.open || !this.#state || this.#state.n > state.n) return;
+    const same = this.#state.n === state.n;
+    if (same && JSON.stringify(this.#state) === JSON.stringify(state)) return;
     if (this.#editor?.busy || this.#providers?.busy) {
       if (!this.#pending || this.#pending.n < state.n) this.#pending = state;
       return;
     }
     this.#state = state;
     this.#navigation();
-    if (this.#tab === "graphs" || this.#editor?.dirty) this.#editor?.outdated();
+    if (this.#editor?.dirty) this.#editor.outdated();
+    else if (this.#tab === "graphs") this.#editor?.show(state);
     this.#providers?.outdated(state);
   }
 
@@ -111,7 +115,7 @@ export class ModelStudio {
         this.#editor.show(this.#state!, providerId);
       }
     };
-    if (this.#providers?.dirty) this.#ask("Discard changes to this provider?", enter);
+    if (this.#providers?.dirty) this.#ask(t("Discard changes to this provider?"), enter);
     else enter();
   }
 
@@ -120,8 +124,8 @@ export class ModelStudio {
     prompt.className = "gs-prompt";
     prompt.setAttribute("aria-labelledby", "gs-question");
     html(prompt, `<strong id="gs-question">${esc(title)}</strong>
-      <div><button type="button" class="gs-btn" autofocus>Keep editing</button>
-      <button type="button" class="gs-btn danger" data-graph-discard>Discard</button></div>`);
+      <div><button type="button" class="gs-btn" autofocus>${esc(t("Keep editing"))}</button>
+      <button type="button" class="gs-btn danger" data-graph-discard>${esc(t("Discard"))}</button></div>`);
     this.dialog.append(prompt);
     prompt.onclose = () => prompt.remove();
     prompt.querySelector("button")!.onclick = () => prompt.close();
@@ -131,7 +135,7 @@ export class ModelStudio {
 
   #close(): void {
     if (this.#editor?.busy || this.#providers?.busy) return;
-    if (this.#providers?.dirty || this.#editor?.dirty) this.#ask("Discard unsaved changes?", () => this.reset(true));
+    if (this.#providers?.dirty || this.#editor?.dirty) this.#ask(t("Discard unsaved changes?"), () => this.reset(true));
     else this.reset(true);
   }
 

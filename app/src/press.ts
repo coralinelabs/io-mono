@@ -7,6 +7,8 @@
 // control has had the focus, at rest, for that half second. What a press does is a closure made when the control was
 // drawn; nothing is read back from the page.
 
+import { t } from "./i18n.ts";
+
 /** How long a control must have been at rest where it is before a press on it counts. */
 export const REST_MS = 500;
 
@@ -75,7 +77,7 @@ function look(key: string, el: HTMLElement, now: number): void {
 /** A press that came before the control was at rest: said on the control for a moment ("Hold on"), and not counted. */
 const said = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
 function early(el: HTMLElement): void {
-  el.dataset.early = "";
+  el.dataset.early = t("Hold on a moment");
   clearTimeout(said.get(el));
   said.set(el, setTimeout(() => delete el.dataset.early, 1600));
 }

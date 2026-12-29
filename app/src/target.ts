@@ -9,6 +9,7 @@
 //   for one that this is done only in the page Io's own button opened.
 //   The lab's page reaches the relay at its own origin, and takes a pairing link from its address's fragment.
 // The source names nobody who runs a service: the build puts in the domain of the one it is for (SPEC §17).
+import { t } from "./i18n.ts";
 import { CLIENT_NAME, NEXT_CLIENT } from "./client_name.ts";
 import { NAME } from "../../src/core/setup.ts";
 
@@ -49,6 +50,6 @@ export function nameIn(search: string): string {
 
 /** Said, in the extension's page, where a pairing link is asked for and where this device's code is shown (§16). */
 export const OWN_PAGE = {
-  paste: `Paste here only if you opened ${CLIENT_NAME} from your browser’s toolbar.`,
-  code: `Check the code only in ${CLIENT_NAME} opened from your browser’s toolbar.`,
+  paste: t("Paste here only if you opened {app} from your browser’s toolbar.", {app:CLIENT_NAME}),
+  code: t("Check the code only in {app} opened from your browser’s toolbar.", {app:CLIENT_NAME}),
 };

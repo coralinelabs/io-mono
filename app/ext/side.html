@@ -11,8 +11,9 @@
 <script src="side.js" defer blocking="render"></script>
 </head>
 <body class="side">
-<header class="side-head"><img src="icons/32.png" alt="" width="20" height="20"><b>{{client}}</b><span id="where" class="side-where"></span></header>
-<nav class="side-nav"><button type="button" id="open">Open {{client}}</button><button type="button" id="side" class="side-beside" aria-label="Open side panel" title="Open side panel"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="4" width="14.4" height="12" rx="2.2"/><path d="M12.2 4v12"/></svg></button></nav>
+<header class="side-head"><img src="icons/32.png" alt="" width="20" height="20"><b>{{client}}</b><span id="where" class="side-where" role="status"></span></header>
+<nav class="side-nav"><button type="button" id="open">Open {{client}}</button><button type="button" id="side" class="side-beside" aria-label="Open side panel" title="Open side panel" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.8" y="4" width="14.4" height="12" rx="2.2"/><path d="M12.2 4v12"/></svg></button></nav>
+<p id="open-error" class="side-starting" role="status" hidden></p>
 <p id="starting" class="side-starting" role="status" hidden>{{client}} is taking longer to start. If you just updated {{client}}, restart your browser and open {{client}} again. Keep the extension installed to preserve your keys.</p>
 <section id="lend" class="lend" hidden></section>
 </body>

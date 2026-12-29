@@ -238,9 +238,9 @@
       "text": "手动复制所选地址"
     },
     "site.recover.copyLine": {
-      "en": "Copy the line",
-      "hash": "4a7885e7beae",
-      "text": "复制该行"
+      "en": "Copy command",
+      "hash": "9a01feecae67",
+      "text": "复制命令"
     },
     "site.recover.pasteHint": {
       "en": "Paste the line into your terminal on the new computer.",
@@ -453,9 +453,9 @@
       "text": "仅运行一次"
     },
     "home.host.runAllow": {
-      "en": "Run & allow",
-      "hash": "230444924427",
-      "text": "运行并授权"
+      "en": "Run and allow for 1 hour",
+      "hash": "a24fc657da41",
+      "text": "运行并授权 1 小时"
     },
     "home.host.ended": {
       "en": "Access ended.",
@@ -508,9 +508,9 @@
       "text": "你的专属智能体。"
     },
     "pages/index.html:p.0": {
-      "en": "Cora coordinates your AI agents. You decide what to share. <1>Reach her from anywhere at</1>",
-      "hash": "e2c995ac3da5",
-      "text": "Cora 协调你的 AI 智能体。你决定分享什么。<1>随时随地访问她：</1>"
+      "en": "Cora coordinates your AI agents. Tell her what to share. <1>Reach her from anywhere at</1>",
+      "hash": "33530f04dfeb",
+      "text": "Cora 协调你的 AI 智能体。请告诉她哪些内容可以分享。<1>随时随地通过以下地址联系她</1>"
     },
     "pages/index.html:h2#agents-title.0": {
       "en": "Share the task. [[1]]Keep the project.",
@@ -568,9 +568,9 @@
       "text": "其他智能体"
     },
     "pages/index.html:p.5": {
-      "en": "Ask Cora to install an agent like Neon. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora assigns the work and brings the results back to your conversation.",
-      "hash": "a8958c21d22a",
-      "text": "让 Cora 安装像 Neon 这样的智能体。它以独立的 Linux 用户身份运行，拥有自己的登录账号，且没有管理员权限。默认无法打开 Cora 的私有项目。Cora 负责分配任务，并将结果返回到你的对话中。"
+      "en": "Ask Cora to install an agent like Neon. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora sends the task and returns the results. If you ask her to check with you before sharing, that depends on her following your instructions.",
+      "hash": "8e83b0f6c72c",
+      "text": "你可以让 Cora 安装 Neon 等智能体。它使用独立的 Linux 账户，没有管理员权限，默认无法打开 Cora 的私人项目。Cora 会分配任务并带回结果。如果你要求她分享前先征得同意，这仍取决于她是否遵守指示。"
     },
     "pages/index.html:summary.2": {
       "en": "Your browser",
@@ -653,9 +653,14 @@
       "text": "[[1]] 允许 Cora 在浏览器中打开设计简报吗？"
     },
     "pages/index.html:p.8": {
-      "en": "Cora can use open tabs and act as you on sites where you’re signed in. Access lasts up to an hour.",
-      "hash": "db3b0930fb0f",
-      "text": "Cora 可以使用已打开的标签页，并在你已登录的网站上以你的身份操作。授权最长有效一小时。"
+      "en": "Cora can use open tabs, open new ones and act as you on sites where you’re signed in. Page text and screenshots can reach your model.",
+      "hash": "9dedf3ec488a",
+      "text": "Cora 可以使用已打开的标签页、打开新标签页，并在你已登录的网站上以你的身份操作。网页文字和截图可能会发送给你的模型。"
+    },
+    "pages/index.html:p.9": {
+      "en": "<1>For this task</1> ends when the task finishes or after one hour, whichever comes first.",
+      "hash": "1fe2bbf8249b",
+      "text": "<1>仅限本次任务</1>的访问权限在任务完成时结束，最长一小时。"
     },
     "pages/index.html:button.1": {
       "en": "For this task",
@@ -673,24 +678,24 @@
       "text": "暂不"
     },
     "pages/index.html:button.4": {
-      "en": "Stop access",
-      "hash": "7c918105c08f",
-      "text": "撤销访问"
+      "en": "Stop browser access",
+      "hash": "a0173f67908f",
+      "text": "停止浏览器访问"
     },
     "pages/index.html:div.4": {
       "en": "[[1]] Let Cora check the size of your renders folder?",
       "hash": "070f42083752",
       "text": "[[1]] 允许 Cora 检查 renders 文件夹的大小吗？"
     },
-    "pages/index.html:p.9": {
+    "pages/index.html:p.10": {
       "en": "This script will run as you on your computer.",
       "hash": "b05b9f88a50c",
       "text": "此脚本将在你的计算机上以你的身份运行。"
     },
     "pages/index.html:label.0": {
-      "en": "[[1]] Allow scripts as you for an hour",
-      "hash": "1cae6e598927",
-      "text": "[[1]] 允许脚本以你的身份运行一小时"
+      "en": "[[1]] Also allow new scripts to run as you for 1 hour without asking.",
+      "hash": "c740d7d38af2",
+      "text": "[[1]] 同时允许新脚本在 1 小时内以我的身份运行，无需再次询问。"
     },
     "pages/index.html:button.5": {
       "en": "Run once",
@@ -732,7 +737,7 @@
       "hash": "3fbb66c06777",
       "text": "选择委托多少工作"
     },
-    "pages/index.html:p.10": {
+    "pages/index.html:p.11": {
       "en": "Tell Cora what she can share on her own, or ask her to show you the exact prompt and files first. For now, that check depends on Cora following your instructions. <1>How sharing works</1>",
       "hash": "7d0b5494a19f",
       "text": "告诉 Cora 她可以自主分享哪些内容，或要求她先向你展示具体的提示词和文件。目前，这一检查取决于 Cora 是否遵循你的指示。<1>分享方式说明</1>"
@@ -742,7 +747,7 @@
       "hash": "84f39eb6e08a",
       "text": "随时随地跟踪工作"
     },
-    "pages/index.html:p.11": {
+    "pages/index.html:p.12": {
       "en": "See each agent’s steps under its name in one conversation. Stop a task or close the tab and let Cora keep working. You can pick up from any connected browser while the computer running Io stays online.",
       "hash": "06f2bf3cac14",
       "text": "在同一段对话中，每个智能体的名称下都会显示其执行步骤。你可以停止任务或关闭标签页，让 Cora 继续工作。只要运行 Io 的计算机保持在线，你就能从任何已连接的浏览器继续。"
@@ -752,7 +757,7 @@
       "hash": "a0c3b5ed24d9",
       "text": "你的计算机上的文件"
     },
-    "pages/index.html:p.12": {
+    "pages/index.html:p.13": {
       "en": "Your projects and chat history live on the computer running Io. The extension you install encrypts messages end to end, so our relay can’t read them. <1>Why an extension?</1>",
       "hash": "9aea8568652f",
       "text": "你的项目和聊天记录保存在运行 Io 的计算机上。你安装的扩展会对消息进行端到端加密，因此我们的中继无法读取。<1>为什么需要扩展？</1>"
@@ -767,12 +772,12 @@
       "hash": "719052c0715f",
       "text": "选择你的 Io 地址。"
     },
-    "pages/index.html:p.13": {
+    "pages/index.html:p.14": {
       "en": "Your address is public. Only browsers you approve can open your workspace.",
       "hash": "1b5d5b8a67f7",
       "text": "你的地址是公开的。只有你授权的浏览器才能打开你的工作区。"
     },
-    "pages/index.html:p.14": {
+    "pages/index.html:p.15": {
       "en": "Finish setup in Firefox or Chrome on desktop. During pre-alpha, you’ll also need a Linux computer with KVM. <1>Installation guide</1>",
       "hash": "09c1a98415e8",
       "text": "在桌面端的 Firefox 或 Chrome 中完成设置。在 Pre-Alpha 阶段，你还需要一台配备 KVM 的 Linux 计算机。<1>安装指南</1>"
@@ -828,9 +833,9 @@
       "text": "我已发送需求和 <1>六个 hex 代码</1>。你的图片仍在我这里。"
     },
     "partials/workspace.html:label#prompt-heading.0": {
-      "en": "Still thinking or have a question about Io?",
-      "hash": "e449aadbe513",
-      "text": "仍在思考，或对 Io 有疑问？"
+      "en": "Ask about Io · Public demo",
+      "hash": "8f65530ea4bc",
+      "text": "询问 Io 相关问题 · 公开演示"
     },
     "partials/workspace.html:attr.button.aria-label.0": {
       "en": "Try a prompt",
@@ -862,6 +867,11 @@
       "hash": "4bb64831adbe",
       "text": "<1>新对话</1>[[2]]"
     },
+    "partials/workspace.html:p#retention.0": {
+      "en": "On this page only, we keep prompts for up to 30 days to train our abuse classifier. In-app chats are excluded. Leave out personal information and secrets. <1>Privacy</1>",
+      "hash": "94e10456fc22",
+      "text": "我们仅在本页保留你的提示词，最长 30 天，用于训练滥用行为分类器。应用内聊天不在此列。请勿输入个人信息或机密。<1>隐私政策</1>"
+    },
     "partials/workspace.html:attr.textarea.placeholder.0": {
       "en": "Type a prompt…",
       "hash": "466b60bf77ee",
@@ -872,10 +882,10 @@
       "hash": "9cf4ca8afcc9",
       "text": "发送提示词"
     },
-    "partials/workspace.html:p#retention.0": {
-      "en": "On this page only, we keep prompts for up to 30 days to prevent abuse. In-app chats are excluded. <1>Privacy</1>",
-      "hash": "3a51334d7d41",
-      "text": "仅在此页面上，我们会最多保留 30 天的提示词，以防止滥用。应用内聊天不在此范围内。<1>隐私</1>"
+    "partials/workspace.html:p.2": {
+      "en": "Keep recovery keys, setup notes and connection requests out of this public chat. Nothing was sent.",
+      "hash": "1c7934992dfe",
+      "text": "请勿在公开聊天中输入恢复密钥、设置信息或连接请求。未发送任何内容。"
     },
     "partials/workspace.html:noscript.0": {
       "en": "Enable JavaScript to send Cora a prompt.",
@@ -897,22 +907,12 @@
       "hash": "277d3f153d2e",
       "text": "<1>[[2]] Cora</1>\n      [[3]]\n      [[4]]"
     },
-    "partials/workspace.html:attr.button.aria-label.3": {
-      "en": "Find a sample file",
-      "hash": "bbe22fa7d5e1",
-      "text": "查找示例文件"
-    },
-    "partials/workspace.html:attr.button.aria-label.4": {
-      "en": "Sidebar",
-      "hash": "f7efa7bc1fc5",
-      "text": "侧边栏"
-    },
-    "partials/workspace.html:attr.button.aria-label.5": {
+    "partials/workspace.html:attr.a.aria-label.0": {
       "en": "Io Palette on Cora’s computer",
       "hash": "b19574f1c04e",
       "text": "Cora 电脑上的 Io Palette"
     },
-    "partials/workspace.html:button.2": {
+    "partials/workspace.html:a.0": {
       "en": "<1>\n          <2>Io Palette</2>\n          <3>{{studyTitle}}</3>\n          <4>Daylight</4>\n          [[5]]\n        </1>\n        <6>Cora’s computer <7>Ready</7></6>",
       "hash": "0704aa35eab4",
       "text": "<1>\n          <2>Io Palette</2>\n          <3>{{studyTitle}}</3>\n          <4>日光</4>\n          [[5]]\n        </1>\n        <6>Cora 的电脑 <7>就绪</7></6>"
@@ -922,10 +922,10 @@
       "hash": "04e2a9728af7",
       "text": "项目"
     },
-    "partials/workspace.html:attr.button.aria-label.6": {
-      "en": "Preview settings",
-      "hash": "1b12f0cfad7e",
-      "text": "预览设置"
+    "partials/workspace.html:div.3": {
+      "en": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>",
+      "hash": "b012e8a5b909",
+      "text": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>"
     },
     "partials/guide.html:div.0": {
       "en": "<1>Io Palette</1>",
@@ -997,6 +997,11 @@
       "hash": "01af38796f56",
       "text": "我们使用 Mapzen Terrain Tiles 中的 USGS 高程数据塑造了山丘。天空由 Greg Zaal 和 Jarod Guest 制作，路面纹理由 Dimitrios Savva 制作，均来自 <1>Poly Haven</1>。"
     },
+    "partials/install.html:div.0": {
+      "en": "Install in desktop Firefox or Chrome. Standard setup also needs a Linux computer with KVM.",
+      "hash": "882f2072719f",
+      "text": "请在桌面版 Firefox 或 Chrome 中安装扩展。标准安装还需要一台支持 KVM 的 Linux 电脑。"
+    },
     "partials/install.html:attr.div.aria-label.0": {
       "en": "Browser",
       "hash": "d31de1a5c5c8",
@@ -1062,12 +1067,12 @@
       "hash": "8a800efa6b35",
       "text": "选择 <1>加载已解压的扩展程序</1>，然后选择包含 <2>manifest.json</2> 的文件夹。"
     },
-    "partials/install.html:div.0": {
+    "partials/install.html:div.1": {
       "en": "Select the {{client}} icon in your toolbar, then <1>Open {{client}}</1>. If you chose a name on the homepage, reload the tab with your name in its address.",
       "hash": "4fafeecbb728",
       "text": "在工具栏中选择 {{client}} 图标，然后 <1>打开 {{client}}</1>。如果你在主页上选择了名称，请在标签页地址中加入该名称后重新加载。"
     },
-    "partials/install.html:div.1": {
+    "partials/install.html:div.2": {
       "en": "<1>Return to this tab after installation. Your address will be filled in.</1>\n    <2>Check that {{client}} is enabled in this browser, then try again.</2>",
       "hash": "74d2ee0b3c1d",
       "text": "<1>安装完成后返回此标签页，你的地址将自动填入。</1>\n    <2>确认此浏览器中已启用 {{client}}，然后重试。</2>"
@@ -1076,6 +1081,11 @@
       "en": "Open {{client}}",
       "hash": "41319c8d9f5b",
       "text": "打开 {{client}}"
+    },
+    "partials/setup-link.html:button.0": {
+      "en": "Copy setup link",
+      "hash": "8fe266b7a593",
+      "text": "复制安装链接"
     },
     "partials/sums.html:p.0": {
       "en": "Compare your ZIP’s SHA-256 checksum with the entry for your browser in <1>SHA256SUMS</1> on the <2>Io {{version}} GitHub release</2>. If they differ, don’t install it.",
@@ -1113,9 +1123,9 @@
       "text": "以下源代码和发布校验和适用于稳定版 Io。<1>检查你的 Io Next 下载</1>。"
     },
     "pages/open-source.html:p.2": {
-      "en": "<1>View on GitHub</1>\n    <2>Download source ZIP</2>",
-      "hash": "f210ec1cae5f",
-      "text": "<1>在 GitHub 上查看</1>\n    <2>下载源代码 ZIP</2>"
+      "en": "<1>View on GitHub</1>\n    <2>Download main branch ZIP</2>\n    <3>Stable source ZIP · {{version}}</3>",
+      "hash": "1a898ade12f3",
+      "text": "<1>在 GitHub 上查看</1> <2>下载 main 分支 ZIP</2> <3>稳定版源码 ZIP · {{version}}</3>"
     },
     "pages/open-source.html:h2.0": {
       "en": "Why an extension?",
@@ -1208,9 +1218,9 @@
       "text": "<1>你的连接已进行端到端加密。</1> 我们的中继服务可以看到你的设备何时连接以及传输了多少数据。它无法读取你的消息。"
     },
     "pages/cyber.html:li.2": {
-      "en": "<1>Cora works in a virtual machine.</1> To run commands outside it, she needs your approval. You can grant access for a single command or a limited time.",
-      "hash": "f5a40da63f7f",
-      "text": "<1>Cora 在虚拟机中运行。</1> 如需执行虚拟机之外的命令，她需要你的许可。你可以为单条命令或有限时间授予访问权限。"
+      "en": "<1>Standard setup isolates Cora in a virtual machine.</1> You can approve a host script once or grant timed access. <2>Check what your operating system protects.</2>",
+      "hash": "5bf477ad328d",
+      "text": "<1>标准安装将 Cora 隔离在虚拟机中。</1>你可以批准单个主机脚本或授予限时访问权限。<2>查看操作系统提供的保护。</2>"
     },
     "pages/cyber.html:li.3": {
       "en": "<1>Your computer approves new browsers.</1> Connected browsers can approve scripts and manage devices. If you lose a device, remove it and review the access it granted.",
@@ -1223,9 +1233,9 @@
       "text": "<1>模型会读取 Cora 发送给它的内容。</1> 如果你使用我们的欢迎模型，这也包括在内。你可以在“设置”中连接自己的模型。"
     },
     "pages/cyber.html:p.1": {
-      "en": "Io is in pre-alpha. This page describes the design we're building toward. See <1>Privacy</1> for what our services see and keep today. Last updated December 22, 2026.",
-      "hash": "3f0eb831cb34",
-      "text": "Io 目前处于 Pre-Alpha 阶段。本页介绍我们正在构建的设计。有关我们的服务目前可以看到和保存哪些内容，请参阅 <1>隐私</1>。最后更新于 2026 年 12 月 22 日。"
+      "en": "Io is in pre-alpha. See <1>Privacy</1> for what our services see and keep.",
+      "hash": "965214173020",
+      "text": "Io 处于早期预览阶段。请查看<1>隐私政策</1>，了解我们的服务能看到和保留哪些数据。"
     },
     "pages/cyber.html:h2#where.0": {
       "en": "Where your data lives",
@@ -1253,14 +1263,14 @@
       "text": "你的对话"
     },
     "pages/cyber.html:td.1": {
-      "en": "On your computer, in Io's folder: every message, step, script and what it printed.",
-      "hash": "24c1bfe4fc8e",
-      "text": "在你的电脑上，位于 Io 的文件夹中：每条消息、每个步骤、每个脚本及其输出内容。"
+      "en": "The conversation log on your computer.",
+      "hash": "d6a7dfdaa0d9",
+      "text": "你电脑上的对话日志。"
     },
     "pages/cyber.html:td.2": {
-      "en": "Your account on that computer. The folder is closed to its other users.",
-      "hash": "d0d02ec03663",
-      "text": "你在该电脑上的账户。该文件夹不向该电脑的其他用户开放。"
+      "en": "Connected browsers and processes with access to unlocked data.",
+      "hash": "be61807eaa09",
+      "text": "已连接的浏览器和有权访问已解锁数据的进程。"
     },
     "pages/cyber.html:td.3": {
       "en": "Your files and projects",
@@ -1273,9 +1283,9 @@
       "text": "在你的电脑上，位于工作区内。"
     },
     "pages/cyber.html:td.5": {
-      "en": "You and Cora.",
-      "hash": "3099ac7b7b35",
-      "text": "你和 Cora。"
+      "en": "You, Cora and any agents you share with. All agents can access Shared.",
+      "hash": "3d9f0fc5f8f9",
+      "text": "你、Cora 以及你与之共享的智能体。所有智能体都能访问 Shared 文件夹。"
     },
     "pages/cyber.html:td.6": {
       "en": "Each device's keys",
@@ -1337,10 +1347,25 @@
       "hash": "cff1d1c66b18",
       "text": "模型的提供方。对于我们的欢迎模型，则是我们的服务和运行该模型的计算机。"
     },
+    "pages/cyber.html:h3#storage.0": {
+      "en": "What Io encrypts on disk",
+      "hash": "e41cda800c51",
+      "text": "Io 会加密磁盘上的哪些数据"
+    },
     "pages/cyber.html:p.2": {
-      "en": "Turn on your system's disk encryption and back up your computer. Io stores conversation history and workspace files under your account. Saved secrets have a separate <1>encrypted vault</1>. Restoring an older backup can leave a browser with a newer history or a different pairing key. You may need to <2>approve the browser again</2>.",
-      "hash": "1bf9a179cc25",
-      "text": "请启用系统的磁盘加密，并备份你的计算机。Io 会在你的账户下存储对话历史和工作区文件。已保存的凭据会单独存放在 <1>加密保险库</1> 中。恢复较旧的备份可能会使浏览器保留较新的历史记录，或使用不同的配对密钥。你可能需要<2>重新批准该浏览器</2>。"
+      "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log on disk. The <1>encrypted vault</1> protects saved secrets, provider keys and the key for the log.",
+      "hash": "1e0bdd5a94e6",
+      "text": "已配对的浏览器解锁保险库、Io 完成对话日志升级后，Io 会加密磁盘上的对话日志。<1>加密保险库</1>保护已保存的机密、服务商密钥和对话日志密钥。"
+    },
+    "pages/cyber.html:p.3": {
+      "en": "Pending agent messages, the device and approval record, and workspace files can remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
+      "hash": "4b16e61a6601",
+      "text": "待发送给智能体的消息、设备与审批记录及工作区文件仍可能以明文形式保存在磁盘上。请启用系统磁盘加密，以保护这些文件和写入交换空间的内存数据。"
+    },
+    "pages/cyber.html:p.4": {
+      "en": "Back up the computer. After restoring an older backup, you may need to <1>approve a browser again</1>.",
+      "hash": "f1926bd1d7c7",
+      "text": "请备份电脑。恢复旧备份后，你可能需要<1>重新批准浏览器</1>。"
     },
     "pages/cyber.html:h2#see.0": {
       "en": "What we can see, and what we can't",
@@ -1352,7 +1377,7 @@
       "hash": "f37bf6df00d0",
       "text": "中继服务"
     },
-    "pages/cyber.html:p.3": {
+    "pages/cyber.html:p.5": {
       "en": "It sees the computer, a stable identifier for the connecting device, the network address, timing and traffic volume. It can link repeated connections. It can't read their content or pose as your computer.",
       "hash": "3f5aaecd80f9",
       "text": "它能看到计算机、连接设备的稳定标识符、网络地址、时间以及流量规模。它可以关联多次连接。但它无法读取这些连接的内容，也无法伪装成你的计算机。"
@@ -1362,7 +1387,7 @@
       "hash": "2c0550d79d72",
       "text": "名称服务"
     },
-    "pages/cyber.html:p.4": {
+    "pages/cyber.html:p.6": {
       "en": "It keeps a public record of the claim, the signed entry linking your browser and computer to the name, and signed changes. Setup replies are encrypted for the claiming browser. The service enforces the week your computer must wait to replace a lost recovery key.",
       "hash": "9cd19042b87d",
       "text": "它保存名称认领请求的公开记录、将你的浏览器和计算机与该名称关联起来的签名条目，以及已签名的变更。设置响应会针对发起认领的浏览器进行加密。该服务会强制执行一周的等待期，你的计算机必须等待一周后才能替换丢失的恢复密钥。"
@@ -1372,7 +1397,7 @@
       "hash": "329bb0e35144",
       "text": "我们的托管方"
     },
-    "pages/cyber.html:p.5": {
+    "pages/cyber.html:p.7": {
       "en": "Cloudflare runs the relay, the names service and this site. It sees what any host sees, network addresses and times, and keeps its own request logs. The channel is encrypted inside the connection it carries, so it can't read it either.",
       "hash": "6eb5d4f9bc9e",
       "text": "Cloudflare 运营中继服务、名称服务和本网站。它能看到任何托管方都能看到的信息，包括网络地址和时间，并保留自己的请求日志。该通道在其承载的连接内部加密，因此它也无法读取通道内容。"
@@ -1382,7 +1407,7 @@
       "hash": "d00249795b22",
       "text": "本网站和 Io 本身"
     },
-    "pages/cyber.html:p.6": {
+    "pages/cyber.html:p.8": {
       "en": "No analytics, trackers or cookies. Checking a name asks our names service. If you use our welcome model, the <1>model service</1> sees what Cora sends it.",
       "hash": "47f8b7e2e255",
       "text": "不使用分析、跟踪器或 Cookie。查询名称时，会向我们的名称服务发出请求。如果你使用我们的欢迎模型，<1>模型服务</1>会看到 Cora 发给它的内容。"
@@ -1398,9 +1423,9 @@
       "text": "每台设备都在浏览器中生成自己的签名密钥和加密密钥。你的计算机有自己的密钥。"
     },
     "pages/cyber.html:li.6": {
-      "en": "Your devices approve scripts and grant timed access. You can <1>connect another browser</1> from the computer running Io even if you can't reach your other devices.",
-      "hash": "3d9bf07bc07f",
-      "text": "你的设备可以批准脚本并授予限时访问权限。即使你无法访问其他设备，仍可从运行 Io 的计算机上<1>连接另一个浏览器</1>。"
+      "en": "Your devices approve scripts and grant timed access. You can <1>approve another browser</1> on the computer running Io. If the vault is locked, a previously paired browser with a usable vault key must unlock it before the new browser can open the conversation.",
+      "hash": "80c69cbdefac",
+      "text": "你的设备可以批准脚本并授予限时访问权限。你可以在运行 Io 的电脑上<1>批准新浏览器</1>。如果保险库已锁定，必须先使用持有有效保险库密钥的已配对浏览器解锁，新浏览器才能打开对话。"
     },
     "pages/cyber.html:li.7": {
       "en": "Your computer's own key vouches for its network key, signs the door's actions and controls where your name points. It can add or remove devices locally. It can't approve scripts, open a window or grant root access.",
@@ -1417,20 +1442,100 @@
       "hash": "75418c9564d8",
       "text": "你可以在运行 Io 的计算机上移除丢失的设备。如果已没有设备，请在该计算机上使用 <1>~/.io/bin/io pair</1> 连接第一台浏览器。新浏览器无法恢复丢失的保险库密钥。"
     },
+    "pages/cyber.html:h2#systems.0": {
+      "en": "Protection depends on the computer running Io",
+      "hash": "9ccc501e3a5c",
+      "text": "保护措施取决于运行 Io 的计算机"
+    },
+    "pages/cyber.html:p.9": {
+      "en": "The browser can run on another operating system. This table describes the host computer. Its operating system or runtime can deny the requested protections.",
+      "hash": "e3d2d86d1124",
+      "text": "用来连接 Io 的浏览器可以运行在其他操作系统上。下表介绍托管工作区的计算机。Io 会尝试保护进程内存，但操作系统或运行时可能拒绝所需的操作。"
+    },
+    "pages/cyber.html:th.3": {
+      "en": "Operating system",
+      "hash": "0fcabfe6e097",
+      "text": "操作系统"
+    },
+    "pages/cyber.html:th.4": {
+      "en": "Process memory",
+      "hash": "20b134efa24c",
+      "text": "进程内存"
+    },
+    "pages/cyber.html:th.5": {
+      "en": "Workspace and containers",
+      "hash": "d66f21c62d36",
+      "text": "工作区与容器"
+    },
+    "pages/cyber.html:th.6": {
+      "en": "Linux",
+      "hash": "4828e60247c1",
+      "text": "Linux"
+    },
+    "pages/cyber.html:td.18": {
+      "en": "Io requests <1>PR_SET_DUMPABLE=0</1> to protect the host Door process in the initial user namespace. A host process running as the same user can still inspect the network daemon and gateway in their bubblewrap user namespaces. Door keeps the long-lived master keys out of the daemon.",
+      "hash": "3f40d885a096",
+      "text": "Io 请求设置 <1>PR_SET_DUMPABLE=0</1> 以保护初始用户命名空间中的主机 Door 进程。同一用户下的主机进程仍能检查各自处于 bubblewrap 用户命名空间中的网络守护进程和网关。长期主密钥保留在 Door 中，不会交给网络守护进程。"
+    },
+    "pages/cyber.html:td.19": {
+      "en": "Standard setup uses a KVM virtual machine and Linux containers built with bubblewrap. Explicit bare-metal mode removes those boundaries.",
+      "hash": "b42fa098826c",
+      "text": "标准安装使用 KVM 虚拟机和基于 bubblewrap 的 Linux 容器。明确启用裸机模式后，这些隔离边界将不再存在。"
+    },
+    "pages/cyber.html:th.7": {
+      "en": "macOS",
+      "hash": "aed6b7aa2a05",
+      "text": "macOS"
+    },
+    "pages/cyber.html:td.20": {
+      "en": "Io requests <1>PT_DENY_ATTACH</1> to restrict debugger attachment.",
+      "hash": "f7c82eb55d33",
+      "text": "Io 请求 <1>PT_DENY_ATTACH</1>，以限制调试器附加到进程。"
+    },
+    "pages/cyber.html:td.21": {
+      "en": "The macOS virtual machine is unavailable for ordinary use. In bare-metal mode Cora runs as your user without Linux isolation.",
+      "hash": "1505fcdcbcef",
+      "text": "macOS 虚拟机模式尚未开放日常使用。在裸机模式下，Cora 以你的用户身份运行，没有 Linux 虚拟机或容器隔离。"
+    },
+    "pages/cyber.html:th.8": {
+      "en": "Windows",
+      "hash": "d598026a9cbc",
+      "text": "Windows"
+    },
+    "pages/cyber.html:td.22": {
+      "en": "<1>SetErrorMode</1> changes error dialogs. It provides no equivalent memory isolation.",
+      "hash": "d475a4bf01d2",
+      "text": "Windows 进程代码使用 <1>SetErrorMode</1> 更改错误对话框的行为。这无法提供同等级别的内存隔离保证。"
+    },
+    "pages/cyber.html:td.23": {
+      "en": "Native Windows installation is unavailable. Running Io inside WSL2 requires the Linux prerequisites, including working KVM for standard isolation.",
+      "hash": "0019ffe66492",
+      "text": "目前无法在 Windows 上原生安装工作区。在 WSL2 中安装 Linux 版本时，仍须满足 Linux 的要求，包括标准隔离模式所需的可用 KVM。"
+    },
+    "pages/cyber.html:p.10": {
+      "en": "Protect the account running Io. An administrator or software with sufficient access can reach sensitive data while Io is running. In bare-metal mode Cora has the access of your operating-system account.",
+      "hash": "c5ab95ad0e25",
+      "text": "请保护运行 Io 的用户账户。管理员或拥有足够权限的软件可能在 Io 运行时访问敏感数据。在裸机模式下，Cora 拥有你的操作系统账户所具备的访问权限。"
+    },
     "pages/cyber.html:h2#wall.0": {
       "en": "Workspace isolation",
       "hash": "35d3791c2a62",
       "text": "工作区隔离"
     },
+    "pages/cyber.html:p.11": {
+      "en": "The isolation guarantees below describe the standard Linux installation.",
+      "hash": "6377451d5931",
+      "text": "下述隔离保证适用于标准 Linux 安装。"
+    },
     "pages/cyber.html:li.10": {
-      "en": "<1>The workspace is a sandbox: a small virtual machine on your computer, with a Linux of its own</1>, where Cora lives and works and is the administrator. It has its own kernel, its own disk and its own network; its programs are a stock Debian's, and nothing of your system's is in it. Everything else on this page that is Io's (your conversation, the list of your devices, the door) is kept on your computer outside it. Each of Io's own programs in the workspace runs as the user it is for: its desktop, whose browser reads the open web, runs as a user of its own that can read neither Cora's projects nor the way to the door, and whose screen, keyboard and mouse no other user of the workspace reaches but through Io. Workspace isolation is the machine itself: the workspace runs on a kernel of its own, not on your computer's. The program that runs the machine is kept in a container that holds nothing of yours, in a network that reaches Io's gateway and nothing else.",
-      "hash": "9f44a3f068a3",
-      "text": "<1>工作区是一个沙箱：你计算机上的一台小型虚拟机，拥有自己的 Linux</1>，Cora 在其中生活和工作，并担任管理员。它有自己的内核、自己的磁盘和自己的网络；其程序均为标准 Debian 程序，其中不包含你系统的任何内容。此页面上其他属于 Io 的内容（你的对话、你的设备列表和门）都保存在你计算机上，位于该沙箱之外。Io 在工作区中的每个程序都以其服务对象对应的用户身份运行：其桌面（其浏览器可访问开放的 Web）以自己的用户身份运行，无法读取 Cora 的项目或通往门的路径；其屏幕、键盘和鼠标，工作区的其他用户也只能通过 Io 访问。工作区隔离就是这台机器本身：工作区运行在自己的内核上，而不是你计算机的内核上。运行这台机器的程序保存在一个容器中，该容器不包含你的任何内容，并位于一个只能访问 Io 网关、不能访问其他任何内容的网络中。"
+      "en": "<1>Cora administers a Linux virtual machine.</1> It has its own kernel, disk and network. The desktop runs under a separate account. Your conversation log, device list and Door stay on the host computer. A container limits which host resources the virtual machine can use.",
+      "hash": "c20041b5fd72",
+      "text": "<1>Cora 管理一台 Linux 虚拟机。</1>它有独立的内核、磁盘和网络。桌面使用单独的账户运行。对话日志、设备列表和 Door 保留在主机上。容器限制虚拟机可用的主机资源。"
     },
     "pages/cyber.html:li.11": {
-      "en": "<1>The workspace has a network of its own.</1> Nothing is in it but the workspace. Every connection it makes outward goes to a gateway on your computer, outside the workspace, which connects it to the public internet only: not to services listening on your computer, not to devices on your local network, nor to the address where a rented server's metadata service usually is. Nothing inside can change that, root or not. The public internet it does reach, all of it: what Cora holds in the workspace, Cora can send anywhere.",
-      "hash": "8f426c3fd24f",
-      "text": "<1>工作区有自己的网络。</1>网络中除了工作区本身，别无其他内容。它向外建立的每一次连接都会经过你电脑上、工作区之外的一个网关，该网关只将其连接到公共互联网：不连接你电脑上正在监听的服务、局域网中的设备，也不连接租用服务器元数据服务通常所在的地址。工作区内部的任何内容都无法改变这一点，即使具有 root 权限也不行。它能够到达的公共互联网中的所有内容：Cora 保存在工作区里的任何内容，Cora 都可以发送到任何地方。"
+      "en": "<1>The gateway controls network access.</1> It allows connections to public internet addresses and blocks private addresses and host services. Cora can send workspace data to public sites.",
+      "hash": "f93aa98b06cb",
+      "text": "<1>网关控制网络访问。</1>它允许连接公网地址，阻止访问私有地址和主机服务。Cora 可以将工作区数据发送到公共网站。"
     },
     "pages/cyber.html:li.12": {
       "en": "<1>Each agent Cora installs gets its own Linux account.</1> You can ask her to set up a tool like Neon and give it work. It runs as an unprivileged user with its own home and provider login. Cora sends a task and receives the result. The agent can use the network and the common Shared folder. Cora’s private home and projects are out of reach by default. <2>What can leave the computer</2>",
@@ -1443,14 +1548,14 @@
       "text": "<1>访问型 Agent 使用对话和 Shared 文件夹。</1>你自己的 Agent 进入别人的对话时，会以工作区中非 Cora 的用户身份运行，且无法变成 Cora；你邀请的其他人的 Agent 也会由这样的用户回应：无法访问 Cora 的项目、Cora 的主目录，也无法找到通往入口的路径。这样的 Agent 能接触到你的内容，仅限于 Cora 放入 Shared 文件夹或在对话中说出的内容，类似于 Mac 上的 Shared 文件夹。它们读写该文件夹，该文件夹是一个独立磁盘；任何人都不会跟随其中的任何链接：它们放入其中的任何内容都不会让 Cora 定位到其他任何文件。被邀请的 Agent 写入该文件夹的内容是完整的文本文件，大小不超过文件夹的配额；每个文件在写入前，都会在你的对话中以其名称注明。对所有这些 Agent 都是同一道边界：没有任何规则将访客单独对待。"
     },
     "pages/cyber.html:li.14": {
-      "en": "<1>There is one door.</1> A script runs on your computer only if one of your devices signed that exact script: its text, its folder, its deadline, and whether it asks for root. The card shows all four. The door is a small separate program with no network access; it reads the record itself and checks every signature.",
-      "hash": "ab479a3a16cd",
-      "text": "<1>只有一个入口。</1>只有当你的某台设备对该脚本本身签名后，该脚本才会在你的电脑上运行：签名内容包括脚本的文本、所在文件夹、截止时间，以及它是否请求 root 权限。卡片上会显示这四项。入口是一个独立的小型程序，没有网络访问权限；它会自行读取记录并检查每个签名。"
+      "en": "<1>Door checks approvals.</1> This separate host process verifies signatures. The approval card identifies the script, working folder, deadline and requested privileges.",
+      "hash": "aff0172c8dde",
+      "text": "<1>Door 检查审批。</1>主机上的这一独立进程会验证签名。审批卡片会显示脚本、工作目录、截止时间和请求的权限。"
     },
     "pages/cyber.html:li.15": {
-      "en": "<1>A yes can open a window</1>: an hour for scripts that run as you, 15 minutes for root. While it is open, scripts at that level that are asked for after it run without asking, and each still shows in the conversation with what it printed. A window for root lets scripts that run as you through as well. Only Cora can ask for a script, and you. Be clear about what a window is: for that time, whatever asks through your computer's Io at that level runs. You can end it at any moment, and the door doesn't forget that you did. No window outlives a restart of your computer.",
-      "hash": "6d7519f62cc3",
-      "text": "<1>一次「同意」可以打开一个窗口</1>：以你的身份运行的脚本有效期为一小时，以 root 身份运行的脚本有效期为 15 分钟。窗口打开期间，之后在该级别提出请求的脚本无需再次询问即可运行，每条脚本的运行及其输出仍会显示在对话中。root 的窗口也会放行以你的身份运行的脚本。只有 Cora 和你可以请求脚本。请明确理解窗口的含义：在该时间内，任何通过你电脑的 Io 以该级别提出请求的内容都会运行。你可以随时结束它，而门不会忘记你曾这么做。任何窗口都不会在电脑重启后继续存在。"
+      "en": "<1>Run once and timed access</1> are different decisions. Run once approves one script. Timed access lets later scripts run without another prompt for up to one hour as you or 15 minutes as root. Root access also covers scripts run as you. Restarting the computer closes these windows.",
+      "hash": "d7c694c20cc8",
+      "text": "<1>单次运行与限时访问</1>。「仅运行一次」只批准一个脚本。启用限时访问后，后续脚本无需再次确认即可运行。以你的身份运行最多授权一小时，以 root 身份运行最多授权 15 分钟。root 授权也涵盖以你的身份运行的脚本。 重启电脑会结束限时授权。"
     },
     "pages/cyber.html:li.16": {
       "en": "<1>An approval is for now.</1> It is good for 15 minutes, and one that is held back and brought out later isn't run. The door never goes by the time of day, which can be set. It tells your device how long your computer has been running, signed; your yes names that, and the door counts from there by the same running time. So holding a yes back gains nothing, setting the computer's clock brings no old yes back and keeps no window open, and no yes outlives a restart of your computer.",
@@ -1463,14 +1568,14 @@
       "text": "<1>root 用户需要一个只需安装一次的辅助程序</1>，并使用你的密码。通过输入每台受信任设备自身屏幕上显示的指纹，确认每台设备。这些设备以及它们后续授权的设备，都可以批准以 root 身份运行的脚本。通过 <2>io connect</2> 添加的浏览器需要单独确认，才能获得 root 访问权限。"
     },
     "pages/cyber.html:li.18": {
-      "en": "<1>The part of Io that faces the network can't run programs on your computer.</1> A flaw there breaks a conversation; it doesn't hand anyone your computer. It runs in a container of its own, which holds what it needs (its own folder and the sockets it speaks through) and not your home, not the computer's own key, not the door's folder, and nothing of the environment it was started from. Its network is its own too: through the same gateway it reaches the relay, the relay of any computer whose conversation Cora visits, and nothing else. Which places those are is the door's to say, read from where that part can't write: what it says of its own relay opens nothing. It can't reach your desktop's sockets or signal another program. It does hold the way into the workspace, which is how your devices use the terminal, the files and the screen: a flaw there has what the workspace has. And to your computer it is your user, as are the gateway and the small helper in each network: what keeps them from your files is their containers, not an account of their own.",
-      "hash": "beb44d1bfc3f",
-      "text": "<1>Io 面向网络的那一部分无法在你的计算机上运行程序。</1>该处的漏洞会打断一次对话；它不会把你的计算机交给任何人。它运行在独立的容器中，容器只保存其运行所需的内容（自己的文件夹以及它通过其通信的套接字），而不包含你的主目录、计算机自身的密钥、“门”的文件夹，以及它启动时所在环境的任何内容。它的网络也各自独立：它通过同一个网关到达自己的中继，以及 Cora 访问其对话的任何计算机的中继，别无其他。这些位置由“门”指定，并从该部分无法写入的位置读取；它关于自己中继的声明不会授予任何访问权限。它无法访问你的桌面环境的套接字，也无法向其他程序发送信号。它确实保存着通往工作区的通道，你的设备正是通过这一通道使用终端、文件和屏幕：该处的漏洞将拥有工作区所拥有的一切。而且，对你的计算机而言，它是你的用户，网关和每个网络中的小型辅助程序也是如此：它们与你文件之间的隔离来自各自的容器，而不是各自独立的账户。"
+      "en": "<1>The network daemon runs in a separate container.</1> It can access the workspace and relay connections. The container limits access to host files, desktop sockets and the Door process.",
+      "hash": "c37496d7e493",
+      "text": "<1>网络守护进程在单独的容器中运行。</1>它能访问工作区和中继连接。容器限制其访问主机文件、桌面套接字和 Door 进程。"
     },
     "pages/cyber.html:li.19": {
-      "en": "<1>Io doesn't guess what an agent means to do.</1> No second model stands between you and Cora, judging. The virtual machine enforces the same boundary regardless of Cora’s intentions.",
-      "hash": "635426a89262",
-      "text": "<1>Io 不会猜测智能体的意图。</1> 在你与 Cora 之间，没有第二个模型负责评判。虚拟机强制执行相同的边界，不受 Cora 意图影响。"
+      "en": "<1>The virtual machine enforces isolation.</1> A second model does not review Cora’s intentions.",
+      "hash": "4f79b32a27d9",
+      "text": "<1>虚拟机负责隔离。</1>没有第二个模型审核 Cora 的意图。"
     },
     "pages/cyber.html:h2#log.0": {
       "en": "The record",
@@ -1572,7 +1677,7 @@
       "hash": "f8554fd2a6a9",
       "text": "<1>你的浏览器会对该条目签名。</1> 连接成功后，发起认领的浏览器会对你的名称、计算机密钥、中继地址和恢复密钥的公钥部分之间的关联进行签名。"
     },
-    "pages/cyber.html:p.7": {
+    "pages/cyber.html:p.12": {
       "en": "A reply alone can't register the name. Only the browser that made the claim can sign the first entry. The computer checks that signature against the browser key in the setup note.",
       "hash": "7b8178563069",
       "text": "仅凭一次回复无法注册该名称。只有发起认领的浏览器才能对首条条目签名。计算机会根据设置说明中的浏览器密钥核验该签名。"
@@ -1583,21 +1688,26 @@
       "text": "<1>要<2>连接另一个浏览器</2>，</1>扩展会对请求签名，并加密后发送给你的计算机。该请求将在十分钟后失效。检查 <3>io connect</3> 是否显示你的工作区和浏览器。校验码是新浏览器密钥的指纹。仅在完整校验码一致时才批准。"
     },
     "pages/cyber.html:li.38": {
-      "en": "<1>Choose an agent you trust.</1> An agent running as you on the computer can add a browser. Cora works inside the virtual machine and can ask you to run the commands on your computer. Choose <2>Run once</2> to check the request, then review the approval command separately.",
-      "hash": "bb3ef95d1f02",
-      "text": "<1>选择你信任的智能体。</1> 以你的身份在计算机上运行的智能体可以添加浏览器。Cora 在虚拟机内运行，并可要求你在计算机上执行命令。选择 <2>仅运行一次</2> 以检查请求，然后单独核对批准命令。"
+      "en": "<1>Use Terminal on the computer running Io.</1> If you choose a trusted agent running on that computer, remember it can add a browser. Keep the request out of other chats.",
+      "hash": "88717a277a3b",
+      "text": "<1>请使用运行 Io 的电脑上的终端。</1>如果你选择该电脑上的可信智能体，请记住它可以添加浏览器。请勿将请求发送到其他聊天。"
     },
     "pages/cyber.html:li.39": {
-      "en": "<1>Timed script access blocks browser approval.</1> Io refuses <2>io connect</2> approvals while timed access is active for your account or root, or while a script started under that access is still running.",
-      "hash": "1504cfebcfa9",
-      "text": "<1>限时脚本访问会阻止批准浏览器。</1> 当你的账户或 root 的限时访问处于活动状态，或在该访问下启动的脚本仍在运行时，Io 会拒绝 <2>io connect</2> 的批准请求。"
+      "en": "<1>Timed script access blocks browser approval.</1> Io blocks <2>io connect</2> approvals while a timed window is open, a script covered by that window is running or Io detects remaining processes in its group from the current boot.",
+      "hash": "d0afa02ab438",
+      "text": "<1>脚本的限时访问会阻止批准浏览器。</1>当限时授权仍然有效、授权涵盖的脚本仍在运行，或 Io 仍能检测到本次开机以来该进程组中的剩余进程时，Io 会阻止通过 <2>io connect</2> 批准新浏览器。"
     },
     "pages/cyber.html:li.40": {
+      "en": "<1>End now</1> stops new automatic approvals. Running work continues. The check can miss detached jobs, processes left by the root helper and processes on systems without <2>/proc</2>.",
+      "hash": "b92481d0910b",
+      "text": "<1>立即结束</1>会停止自动批准新的运行请求。已启动的任务会继续运行。检查可能遗漏已脱离进程组的任务、root 辅助程序留下的进程，以及没有 <2>/proc</2> 的系统上的进程。"
+    },
+    "pages/cyber.html:li.41": {
       "en": "<1>The recovery key controls the name.</1> You can <2>move the name to a new computer</2> or replace the key immediately. Your computer can request a replacement that takes effect after a week. If the computer releases the name, the key can reclaim it for 30 days. Recovery starts a new workspace. Use the terminal to approve the first browser's enrollment note.",
       "hash": "69e841e79271",
       "text": "<1>恢复密钥控制该名称。</1> 你可以 <2>将名称转移到新计算机</2>，或立即更换密钥。你的计算机可以申请更换密钥，更换将在一周后生效。如果计算机释放该名称，密钥可在 30 天内重新认领。恢复操作会创建一个新的工作区。请使用终端批准首个浏览器的注册说明。"
     },
-    "pages/cyber.html:li.41": {
+    "pages/cyber.html:li.42": {
       "en": "The note's install line asks our server for the installer by its checksum and checks it, and the installer does the same with the runtime and with Io's package. Each is checked before any of it runs, so the server that hands them out can't swap one. Where the server says no, the line prints what it said, as plain text, and runs nothing. What that leaves is whoever wrote the note: the <1>extension you installed</1>. The page for recovering a name gives its line the same way, and is a page we serve, on the day you use it. Io's package itself is no secret: it is handed to a note that is under way, to a computer asking for its own update, and to anyone who names a name that is set up, which is how a new computer gets it to recover one. No release is signed with a key of ours that your computer checks.",
       "hash": "8162af3a2b3c",
       "text": "笔记的安装行会按校验和向我们的服务器索取安装程序并进行校验；安装程序也会对运行时和 Io 的软件包执行相同操作。每一项都会在运行前完成校验，因此分发它们的服务器无法替换其中任何一项。如果服务器拒绝，该行会以纯文本打印服务器的回复，并不执行任何操作。这样，最终仍要信任笔记的作者，即你安装的 <1>扩展</1>。恢复名称的页面也以同样方式提供该行，并且是你使用时由我们提供的页面。Io 的软件包本身并不保密：它会提供给正在进行的笔记、请求更新自身的计算机，以及任何点名已配置名称的人；新计算机正是通过这种方式获取它来恢复一个名称。任何版本都不会使用你的计算机可校验的、属于我们的密钥签名。"
@@ -1607,27 +1717,27 @@
       "hash": "25cd043c9269",
       "text": "为什么需要扩展？"
     },
-    "pages/cyber.html:p.8": {
+    "pages/cyber.html:p.13": {
       "en": "We could have made Io a webpage. But imagine you’ve checked the code that encrypts your messages. How would you know you got the same code the next time you opened Io?",
       "hash": "3481fca01892",
       "text": "我们本可以把 Io 做成一个网页。但假设你已经检查了加密消息的代码。下次打开 Io 时，你如何知道获取到的是同一段代码？"
     },
-    "pages/cyber.html:p.9": {
+    "pages/cyber.html:p.14": {
       "en": "HTTPS protects the connection. It can’t tell you whether we, our hosting provider or someone who compromised the site changed the scripts you received. A modified script could quietly copy a message before encrypting it.",
       "hash": "a08c70eb38f6",
       "text": "HTTPS 保护连接。但它无法告诉你，我们、我们的托管服务商，还是入侵该网站的人修改了你收到的脚本。被修改的脚本可能在加密前静默复制一条消息。"
     },
-    "pages/cyber.html:p.10": {
+    "pages/cyber.html:p.15": {
       "en": "<1>Io runs the code you installed.</1> Your browser loads the app, its encryption code and its approval screens from the extension package. A change to our website can’t replace those scripts. Your device’s private keys live in the extension’s own storage, out of reach of ordinary web pages, including ours.",
       "hash": "6dc175578886",
       "text": "<1>Io 运行你安装的代码。</1> 浏览器从扩展软件包中加载应用、其加密代码和授权界面。我们网站的改动无法替换这些脚本。设备的私钥保存在扩展自己的存储中，普通网页（包括我们的网页）无法访问。"
     },
-    "pages/cyber.html:p.11": {
+    "pages/cyber.html:p.16": {
       "en": "<1>Check the copy you install.</1> You still trust your browser, your device and each update. During pre-alpha you <2>install updates manually</2>. {{#stable}}Compare the ZIP with <3>the GitHub release</3>. You can also <4>review the source</4> and <5>rebuild it</5>. {{/stable}}{{#next}}Compare the ZIP with the <6>Io Next checksum</6>. {{/next}}A compromised site could replace both a download and the checksum shown beside it.",
       "hash": "2d46f88a1ee8",
       "text": "<1>校验你安装的副本。</1>你仍然信任浏览器、设备和每次更新。在 Pre-Alpha 阶段，你<2>手动安装更新</2>。{{#stable}}将 ZIP 与<3>GitHub 发布版本</3>进行核对。你也可以<4>审查源代码</4>，并<5>重新构建</5>。{{/stable}}{{#next}}将 ZIP 与 <6>Io Next 校验和</6>进行核对。{{/next}}被攻破的网站可能同时替换下载文件和其旁边显示的校验和。"
     },
-    "pages/cyber.html:p.12": {
+    "pages/cyber.html:p.17": {
       "en": "The <1>homepage chat</1> and the recovery instructions are still web pages we serve. Prompts you type on the homepage go to our service.",
       "hash": "0b186beb0fe4",
       "text": "<1>主页聊天</1>和恢复说明仍是我们提供的网页。你在主页上输入的提示会发送到我们的服务。"
@@ -1637,17 +1747,17 @@
       "hash": "bf0d5eed9dbb",
       "text": "使用扩展"
     },
-    "pages/cyber.html:p.13": {
-      "en": "When you <1>lend Cora your browser</1>, signed-in pages may expose private information. In Firefox, Io asks for access to sites the first time you lend it. In Chrome, you grant broad permissions at installation. End the session with <2>Stop access</2>.",
-      "hash": "4d5b951149cd",
-      "text": "当你 <1>把浏览器借给 Cora</1>时，已登录的页面可能泄露私人信息。在 Firefox 中，第一次借出时，Io 会请求访问网站的权限。在 Chrome 中，你在安装时授予广泛权限。点击 <2>停止访问</2>结束会话。"
+    "pages/cyber.html:p.18": {
+      "en": "When you <1>lend Cora your browser</1>, signed-in pages may expose private information. In Firefox, Io asks for access to sites the first time you lend it. In Chrome, you grant broad permissions at installation. End the session with <2>Stop browser access</2>.",
+      "hash": "e735a138609b",
+      "text": "当你 <1>把浏览器借给 Cora</1>时，已登录的页面可能泄露私人信息。在 Firefox 中，第一次借出时，Io 会请求访问网站的权限。在 Chrome 中，你在安装时授予广泛权限。点击 <2>停止浏览器访问</2>结束会话。"
     },
-    "pages/cyber.html:p.14": {
+    "pages/cyber.html:p.19": {
       "en": "Open Io from its toolbar button before copying a connection request or checking its number. Another extension could lead you to a look-alike page. After name recovery, paste the pairing link only in <1>Recover a workspace</1> and return the first enrollment note only to the terminal that gave you the link.",
       "hash": "3231f8b8a262",
       "text": "在复制连接请求或检查其编号前，请通过工具栏按钮打开 Io。其他扩展可能让你前往仿冒页面。恢复名称后，仅在 <1>恢复工作区</1> 中粘贴配对链接，并仅将第一条注册说明发还给提供该链接的终端。"
     },
-    "pages/cyber.html:p.15": {
+    "pages/cyber.html:p.20": {
       "en": "The extension loads its own scripts and styles. It blocks other pages from framing it and treats workspace output as data on the approval screen. That last one is checked twice, on your computer and again in the page. A script is shown whole before you sign for it, with every character that can't be seen marked. And a press on a button that signs counts only if that button had been at rest for half a second: one that has just moved under your pointer signs nothing.",
       "hash": "8a37d8012bfd",
       "text": "扩展加载自己的脚本和样式。它阻止其他页面用框架嵌入自身，并在审批界面将工作区输出视为数据。这一项会检查两次：先在你的计算机上检查，再在页面中检查。在你为脚本签名之前，会完整显示脚本，并标记所有不可见字符。只有签名按钮保持静止半秒后，对它的点击才会被计入；若按钮刚在指针下方移动，点击不会产生任何签名。"
@@ -1657,32 +1767,32 @@
       "hash": "1ba70b3e6cfc",
       "text": "模型"
     },
-    "pages/cyber.html:li.42": {
+    "pages/cyber.html:li.43": {
       "en": "Cora thinks with a model. Whatever Cora sends it, your messages and the files read for a task, is seen by whoever runs that model. Io's encryption ends at your computer.",
       "hash": "3a95190e7a88",
       "text": "Cora 借助模型思考。Cora 发送给模型的任何内容，包括你的消息和为完成任务而读取的文件，都会被运行该模型的人看到。Io 的加密在你的计算机处结束。"
     },
-    "pages/cyber.html:li.43": {
+    "pages/cyber.html:li.44": {
       "en": "You connect your own model: any address that is asked the way OpenAI's API is, a provider's or a model server on your own computer. Requests go from your computer straight to it, not through us. Your model changes only when you say so: Cora can ask for one, and you are shown its address and where it is; nothing sets it but your press, which one of your devices signs. A key you type is sealed for that address alone. When you change models, your computer saves the new address and its encrypted key together. If it loses power during the change, the address it starts with still goes with its own key.",
       "hash": "a538a6262c92",
       "text": "你可以连接自己的模型：任何以 OpenAI 的 API 方式接收请求的地址，无论是服务商的地址，还是你自己计算机上的模型服务器，都可以连接。请求从你的计算机直接发送到该模型，不经过我们。只有你明确要求时才会更换模型：Cora 可以提出更换请求，但你会看到新模型的地址和位置；除你的点击外没有其他设置方式，且必须由你的某台设备签名确认。你输入的密钥会被加密封存，并仅绑定到该地址。更换模型时，你的计算机会将新地址及其加密密钥一起保存。如果切换过程中断电，重启后使用的地址仍会与其自身的密钥对应。"
     },
-    "pages/cyber.html:li.44": {
+    "pages/cyber.html:li.45": {
       "en": "Our welcome model helps you get started. The service and model computer can read requests and replies. We add a welcome instruction and count usage by name, computer and network to share capacity. Switching to your own model stops new requests to ours.",
       "hash": "0ab9bbd9d03a",
       "text": "我们的欢迎模型可帮助你入门。服务端和模型计算机都可以读取请求和回复。我们会添加欢迎指令，并按名称、计算机和网络统计用量，以便分配容量。切换到你自己的模型后，将不再向我们的模型发送新请求。"
     },
-    "pages/cyber.html:li.45": {
+    "pages/cyber.html:li.46": {
       "en": "The software Cora runs under is not ours: by default the DeepSeek Harness, unchanged, fetched from its publisher into the workspace. Whatever it is, it is inside the wall with Cora.",
       "hash": "f3c8cb2d9530",
       "text": "Cora 运行所使用的软件并非我们提供的：默认使用未做修改的 DeepSeek Harness，从其发布方获取并放入工作区。无论使用哪种软件，它都与 Cora 位于同一安全边界内。"
     },
-    "pages/cyber.html:li.46": {
+    "pages/cyber.html:li.47": {
       "en": "The model's key is not in the workspace. Cora reaches the model through the gateway, which adds the key on the way out: Cora can use the model and can't read its key. The gateway counts what the workspace asks of the model and passes on only so much within an hour: 6,000 questions, unless you set another number. That is a ceiling in questions, not in money: what one question costs isn't counted, so a spending limit at your model's provider is still yours to set.",
       "hash": "99d75a7fdbb9",
       "text": "模型的密钥不在工作区中。Cora 通过网关访问模型，网关在请求发出时添加密钥：Cora 可以使用模型，但无法读取其密钥。网关统计工作区向模型发出的请求，每小时仅转发这么多请求：6,000 个问题，除非你设置了其他数值。这是以问题数量为上限，而不是以金额为上限：单个问题的费用不计入统计，因此你仍需在模型提供商处设置消费限额。"
     },
-    "pages/cyber.html:li.47": {
+    "pages/cyber.html:li.48": {
       "en": "The workspace's desktop has a browser that starts logged out, with nothing of yours in it. You watch the desktop live and can take it over; while you hold it, Cora neither acts on it nor sees it. A site you sign into there stays signed in on that desktop, for Cora to use once you hand it back. The sites it visits see your computer's network address, as with any browser.",
       "hash": "fb684b16d338",
       "text": "工作区的桌面包含一个浏览器，启动时未登录，其中没有你的任何内容。你可以实时查看桌面并接管它；当你控制它时，Cora 既不会对其执行操作，也无法看到它。你在其中登录的网站会在该桌面上保持登录状态，以便你交还控制权后供 Cora 使用。它访问的网站会看到你的计算机的网络地址，与任何浏览器的情况相同。"
@@ -1692,37 +1802,37 @@
       "hash": "8798c570a06a",
       "text": "密码与密钥"
     },
-    "pages/cyber.html:li.48": {
+    "pages/cyber.html:li.49": {
       "en": "<1>Use the secret field.</1> Cora can ask for a password, token or key by name. Enter it on the card. Typing it into the conversation sends it to the model.",
       "hash": "15d04aa61ab6",
       "text": "<1>使用机密字段。</1> Cora 可以按名称请求密码、令牌或密钥。在卡片上输入它。在对话中输入它，会将其发送给模型。"
     },
-    "pages/cyber.html:li.49": {
+    "pages/cyber.html:li.50": {
       "en": "<1>Your device seals it for the door.</1> The door on your computer signs a fresh set of keys for that request. The relay and network-facing part of Io pass along the encrypted secret. The door discards the temporary keys after opening it.",
       "hash": "6aa9020fd8bc",
       "text": "<1>你的设备为“门”加密它。</1> 你的计算机上的“门”为该请求签名一组全新的密钥。Io 的中继和面向网络的部分会转发加密后的机密。“门”在解开它后会丢弃临时密钥。"
     },
-    "pages/cyber.html:li.50": {
-      "en": "<1>Your computer keeps an encrypted vault outside the workspace.</1> It holds saved secrets and the model's key. The record names the secret and the device that saved it. The vault key has a separate encrypted copy for each device that can unlock it.",
-      "hash": "b17315b22dd3",
-      "text": "<1>你的计算机在工作区之外保存一个加密保险库。</1> 它保存已存储的机密和模型密钥。记录会注明机密的名称和保存它的设备。保险库密钥为每个能够解锁它的设备分别保存一份加密副本。"
-    },
     "pages/cyber.html:li.51": {
-      "en": "<1>After a restart, a device unlocks the vault.</1> A paired device with a valid copy opens it automatically on connection. Until then, saved secrets are unavailable. If your model needs its key, Cora waits. Losing all usable copies of the vault key can cost you every saved secret. Your name's recovery key can't open the vault.",
-      "hash": "87fc06f8d2c8",
-      "text": "<1>重启后，设备会解锁保险库。</1> 持有有效副本的已配对设备在连接时会自动打开它。在此之前，已保存的机密不可用。如果模型需要其密钥，Cora 会等待。如果你丢失所有可用的保险库密钥副本，可能会失去所有已保存的机密。你的姓名对应的恢复密钥无法打开保险库。"
+      "en": "<1>The vault holds saved secrets, provider keys and the conversation-log key.</1> Each browser that can unlock the vault has a separate encrypted copy of its key.",
+      "hash": "07c15565960e",
+      "text": "<1>保险库存放已保存的机密、服务商密钥和对话日志密钥。</1>每个能解锁保险库的浏览器都持有单独加密的密钥副本。"
     },
     "pages/cyber.html:li.52": {
+      "en": "<1>After a restart, reconnect a paired browser that holds the vault key.</1> Losing the last usable key can cost you your secrets and encrypted history. Your Io name’s recovery key cannot unlock the vault. Recovering the name starts a fresh workspace.",
+      "hash": "441783ad2f4c",
+      "text": "<1>重启后，请重新连接持有保险库密钥的已配对浏览器。</1>如果丢失最后一把可用密钥，你可能无法再访问机密和加密的对话记录。Io 名称恢复密钥无法解锁保险库。恢复名称会创建一个全新的工作区。"
+    },
+    "pages/cyber.html:li.53": {
       "en": "<1>A secret for a service goes to that service only.</1> The card names the host. Cora sends the request without the credential, and the gateway adds it on the way out, over an encrypted connection to that host and no other. Cora can use it there and can't read it.",
       "hash": "e2ef154ec19e",
       "text": "<1>服务机密只会发送给该服务。</1> 卡片会注明主机。Cora 发送请求时不包含凭据，网关在请求发出时通过到该主机的加密连接添加凭据，且仅限该主机。Cora 可以在该服务中使用它，但无法读取它。"
     },
-    "pages/cyber.html:li.53": {
+    "pages/cyber.html:li.54": {
       "en": "<1>Any other secret is handed to a command when Cora names it.</1> A command that is given a secret can read it, and the card says so before you type. What the command printed comes back to Cora with the secret masked.",
       "hash": "b106bfd36126",
       "text": "<1>其他任何机密都会在 Cora 指明时交给命令。</1> 获得机密的命令可以读取它，卡片会在你输入前说明这一点。命令的输出会返回给 Cora，其中机密部分被遮罩。"
     },
-    "pages/cyber.html:li.54": {
+    "pages/cyber.html:li.55": {
       "en": "<1>You can review and remove saved secrets.</1> Settings lists them by name. Once you save one, Cora can use it again without asking each time.",
       "hash": "68664d0b084c",
       "text": "<1>你可以查看和删除已保存的凭据。</1>「设置」按名称列出它们。保存后，Cora 可以再次使用，无需每次询问。"
@@ -1732,212 +1842,217 @@
       "hash": "1a766f8f96ef",
       "text": "如果出现问题"
     },
-    "pages/cyber.html:th.3": {
+    "pages/cyber.html:p.21": {
+      "en": "The workspace and container boundaries in this table apply to standard Linux setup.",
+      "hash": "027cacf8299e",
+      "text": "本表中的工作区和容器边界适用于标准 Linux 安装。"
+    },
+    "pages/cyber.html:th.9": {
       "en": "Part",
       "hash": "8570a2e1669f",
       "text": "部分"
     },
-    "pages/cyber.html:th.4": {
+    "pages/cyber.html:th.10": {
       "en": "It can",
       "hash": "f79b3f0da01f",
       "text": "它可以"
     },
-    "pages/cyber.html:th.5": {
+    "pages/cyber.html:th.11": {
       "en": "It can't",
       "hash": "b6e4dbca848e",
       "text": "它不能"
     },
-    "pages/cyber.html:td.18": {
+    "pages/cyber.html:td.24": {
       "en": "Cora, misled by a page, file or guest",
       "hash": "a6ecf01efb38",
       "text": "被网页、文件或访客误导的 Cora"
     },
-    "pages/cyber.html:td.19": {
+    "pages/cyber.html:td.25": {
       "en": "Act inside the workspace, send its contents over the internet, use the model and exercise permissions you gave her. While you lend her your browser, Cora can use signed-in sites and see sensitive information displayed on a page.",
       "hash": "5d04d0f2a2aa",
       "text": "在工作区内操作、通过互联网发送其内容、使用模型，并行使你授予她的权限。当你将浏览器借给她时，Cora 可以使用已登录的网站，并查看网页上显示的敏感信息。"
     },
-    "pages/cyber.html:td.20": {
+    "pages/cyber.html:td.26": {
       "en": "Approve a host script, authorize a browser from inside the virtual machine or extend a browser grant. Review any command Cora asks to run on your computer.",
       "hash": "b2f9b1872b01",
       "text": "批准主机脚本，在虚拟机内授权浏览器，或延长浏览器授权。核查 Cora 要求你在计算机上运行的任何命令。"
     },
-    "pages/cyber.html:td.21": {
+    "pages/cyber.html:td.27": {
       "en": "Our relay",
       "hash": "8cd8a9b78bdd",
       "text": "我们的中继"
     },
-    "pages/cyber.html:td.22": {
+    "pages/cyber.html:td.28": {
       "en": "Recognize a device, see which computer it contacts, the source address, timing and volume. Drop or delay traffic.",
       "hash": "05512ff515d7",
       "text": "识别一台设备，查看它联系的计算机、源地址、时间和流量大小。可丢弃或延迟流量。"
     },
-    "pages/cyber.html:td.23": {
+    "pages/cyber.html:td.29": {
       "en": "Read the encrypted content, alter a message undetected or pose as your computer.",
       "hash": "97b79923534b",
       "text": "读取加密内容、在不被察觉的情况下篡改消息，或伪装成你的计算机。"
     },
-    "pages/cyber.html:td.24": {
+    "pages/cyber.html:td.30": {
       "en": "Our names service",
       "hash": "3e2fde87ad45",
       "text": "我们的名称服务"
     },
-    "pages/cyber.html:td.25": {
+    "pages/cyber.html:td.31": {
       "en": "Refuse to answer, answer wrongly, or show a name's entry as it once was. Let a computer's own replacement of a recovery key count before its week is over.",
       "hash": "0de3cd9605c0",
       "text": "拒绝应答、给出错误应答，或显示某个名称的旧记录。在其一周期限结束前，允许计算机自行替换恢复密钥并使其生效。"
     },
-    "pages/cyber.html:td.26": {
+    "pages/cyber.html:td.32": {
       "en": "Send your browser to another computer: the browser checks the entry itself, and every change of hands in it. Move a name, or show a change that neither of the name's keys made: it holds neither.",
       "hash": "6edad960e8ab",
       "text": "将你的浏览器导向另一台计算机：浏览器会检查该记录本身，以及其中每一次所有权变更。转移名称，或显示未经该名称任何一把密钥签署的变更：它不持有任何一把密钥。"
     },
-    "pages/cyber.html:td.27": {
+    "pages/cyber.html:td.33": {
       "en": "Someone who reads your name's recovery code",
       "hash": "5207a93cf9d7",
       "text": "能够读取你的名称恢复代码的人"
     },
-    "pages/cyber.html:td.28": {
+    "pages/cyber.html:td.34": {
       "en": "Take the name: point it at a computer of theirs and put a key of their own in the code's place, at once, or give it up for good. A replacement your computer has asked for stops this only once its week is over.",
       "hash": "c2f571478987",
       "text": "接管该名称：立即将其指向他们自己的计算机，并用他们自己的密钥替换恢复密钥，或永久放弃该名称。你计算机申请的替代密钥必须等待一周期满后，才能阻止这种行为。"
     },
-    "pages/cyber.html:td.29": {
+    "pages/cyber.html:td.35": {
       "en": "Reach your computer, your conversation or your devices: a browser that is paired stays with the computer it knows, whatever the name says.",
       "hash": "3361db5c9019",
       "text": "访问你的计算机、对话或设备：已配对的浏览器始终与它所识别的计算机保持关联，无论名称如何指定。"
     },
-    "pages/cyber.html:td.30": {
+    "pages/cyber.html:td.36": {
       "en": "Someone who has your computer, and not the code",
       "hash": "60a1a22ba3bb",
       "text": "拥有你的计算机、但没有恢复代码的人"
     },
-    "pages/cyber.html:td.31": {
+    "pages/cyber.html:td.37": {
       "en": "Say where the name's computer is reached, give the name up, and ask for a new recovery key. Unnoticed for a week, they have the name.",
       "hash": "ed89b49019ea",
       "text": "指定该名称所指向的计算机、放弃该名称，并申请新的恢复密钥。如果一周内未被察觉，他们就能取得该名称。"
     },
-    "pages/cyber.html:td.32": {
+    "pages/cyber.html:td.38": {
       "en": "Keep you from your name while you hold the code: what they gave up you take back for 30 days, the key they asked for counts only a week later and any change you make drops it, and with the code you point the name at another computer at once.",
       "hash": "255e2c4d29cd",
       "text": "即使你持有恢复代码，也能阻止你使用该名称：他们放弃的名称，你可在 30 天内取回；他们申请的密钥要一周后才生效，你进行任何更改都会使其失效；你持有代码时，还可立即将名称指向另一台计算机。"
     },
-    "pages/cyber.html:td.33": {
+    "pages/cyber.html:td.39": {
       "en": "Someone who can change what our website serves",
       "hash": "b15ce42c57b1",
       "text": "能够更改我们网站所提供内容的人"
     },
-    "pages/cyber.html:td.34": {
+    "pages/cyber.html:td.40": {
       "en": "Replace the ZIP and its displayed checksum at installation or update. Change the recovery command or refuse an installer.",
       "hash": "6ccb1e1f0d72",
       "text": "在安装或更新时替换 ZIP 及其显示的校验和。更改恢复命令，或拒绝安装程序。"
     },
-    "pages/cyber.html:td.35": {
+    "pages/cyber.html:td.41": {
       "en": "Replace the code in your installed extension or read its private keys just by changing a web page.",
       "hash": "56a8c9686a33",
       "text": "仅通过更改网页，即可替换你已安装扩展中的代码，或读取其私钥。"
     },
-    "pages/cyber.html:td.36": {
+    "pages/cyber.html:td.42": {
       "en": "Another extension in your browser",
       "hash": "f259aec9ff2e",
       "text": "你浏览器中的另一个扩展"
     },
-    "pages/cyber.html:td.37": {
+    "pages/cyber.html:td.43": {
       "en": "See the address and title of Io's tab, if you gave it your tabs; take a picture of that tab when you press its own button there; close the tab, or lead it to a look-alike page of its own.",
       "hash": "873f59a2f14c",
       "text": "如果你授予它访问你的标签页的权限，它可以查看 Io 的标签页地址和标题；当你在该标签页中点击它的按钮时，它可以截取该标签页的画面；它还可以关闭该标签页，或将其导向自己仿冒的页面。"
     },
-    "pages/cyber.html:td.38": {
+    "pages/cyber.html:td.44": {
       "en": "Read Io's pages, change what they show, press in them, or reach your device's key: the browser keeps every other extension out of an extension's own pages.",
       "hash": "7ac0ee9160e4",
       "text": "读取 Io 的页面、更改其显示内容、在其中点击，或访问你设备的密钥：浏览器会阻止其他扩展访问该扩展自身的页面。"
     },
-    "pages/cyber.html:td.39": {
+    "pages/cyber.html:td.45": {
       "en": "The network-facing part of Io on your computer",
       "hash": "5ec53a455ba5",
       "text": "Io 在你计算机上负责网络通信的部分"
     },
-    "pages/cyber.html:td.40": {
+    "pages/cyber.html:td.46": {
       "en": "Read and alter conversations, put words in anyone's mouth there, drop messages, refuse service. While a window is open, ask for scripts at its level. While you lend Cora your browser, act there as Cora could. Use the workspace as your devices do: run programs in it, read and change the files in it, and through it reach the public internet and the model.",
       "hash": "c96ed4b7dd35",
       "text": "读取和更改对话，在其中冒充任何人发言，删除消息，拒绝服务。在窗口打开期间，请求与其权限级别相同的脚本。当你让 Cora 使用你的浏览器时，它可以在该浏览器中像 Cora 一样操作。像你的设备一样使用工作区：在其中运行程序、读取和更改其中的文件，并通过它访问公共互联网和模型。"
     },
-    "pages/cyber.html:td.41": {
+    "pages/cyber.html:td.47": {
       "en": "Run a program on your computer, read your files outside the workspace or the computer's own key, reach anything from its own network but its relay and the relays of the computers Cora visits, choose those places itself, make a yes last longer by holding it back, get a script run that no device allowed, add a device, write that a script ran or what it printed, make a removal count before the door has read it, show your devices another past than the door reads, or open a secret you typed for your computer (it can hold one back, have one thrown away, or hand one that is not bound to a service to a command in the workspace).",
       "hash": "47a540977f5b",
       "text": "在你的电脑上运行程序，读取工作区之外的文件或电脑自身的密钥，从自身网络访问任何内容（但其自身的中继以及 Cora 访问的电脑的中继除外），自行选择这些位置，通过延迟让一次“是”持续更久，让某个未获任何设备允许的脚本运行，添加设备，写入脚本已运行或其输出内容，在“门”读取它之前制造一次删除计数，向你的设备展示与“门”读取内容不同的另一段历史，或打开你为电脑输入的密钥（它可以扣留一个密钥、让一个密钥作废，或将一个未绑定到服务的密钥交给工作区中的命令）。"
     },
-    "pages/cyber.html:td.42": {
+    "pages/cyber.html:td.48": {
       "en": "Another program running as you on your computer",
       "hash": "4554fb6e76b9",
       "text": "另一程序正在你的计算机上以你的身份运行"
     },
-    "pages/cyber.html:td.43": {
+    "pages/cyber.html:td.49": {
       "en": "Read your computer's keys, sign as the door, add or remove devices, release your name or request a new recovery key.",
       "hash": "90df855e0179",
       "text": "读取计算机的密钥，以门的身份签名，添加或移除设备，释放你的名称，或申请新的恢复密钥。"
     },
-    "pages/cyber.html:td.44": {
+    "pages/cyber.html:td.50": {
       "en": "Approve a root script with the computer's key. The root helper requires an authorized device.",
       "hash": "5fb49c21ab62",
       "text": "使用计算机的密钥批准 root 脚本。root 辅助程序需要经过授权的设备。"
     },
-    "pages/cyber.html:td.45": {
+    "pages/cyber.html:td.51": {
       "en": "A stolen, unlocked device",
       "hash": "350d52fda2f5",
       "text": "一台被盗且未锁定的设备"
     },
-    "pages/cyber.html:td.46": {
+    "pages/cyber.html:td.52": {
       "en": "Act as you until removed, including changing the model, saving secrets and adding or removing devices. Changes and copies it made can outlast removal.",
       "hash": "800ebfc320e7",
       "text": "在被移除前，它会以你的身份行事，包括更改模型、保存密钥以及添加或移除设备。它所做的更改和副本可能会在其被移除后仍然存在。"
     },
-    "pages/cyber.html:td.47": {
+    "pages/cyber.html:td.53": {
       "en": "Reconnect with the removed key. Review remaining devices and replace exposed credentials.",
       "hash": "0f3eb86acd95",
       "text": "使用已移除的密钥重新连接。检查其余设备，并替换已泄露的凭据。"
     },
-    "pages/cyber.html:td.48": {
+    "pages/cyber.html:td.54": {
       "en": "An agent installed by Cora",
       "hash": "d7ed8ed2fdde",
       "text": "由 Cora 安装的代理"
     },
-    "pages/cyber.html:td.49": {
+    "pages/cyber.html:td.55": {
       "en": "Run programs as its own Linux user, reach its provider, use the task and files Cora gives it, and read and write the common Shared folder.",
       "hash": "c45752243c42",
       "text": "以独立的 Linux 用户身份运行程序，访问其提供方，使用 Cora 分配给它的任务和文件，并读写通用的 Shared 文件夹。"
     },
-    "pages/cyber.html:td.50": {
+    "pages/cyber.html:td.56": {
       "en": "Read Cora’s private home or projects by default, become Cora, or approve a host command.",
       "hash": "8a1012bdf432",
       "text": "默认读取 Cora 的私有主目录或项目，以 Cora 身份运行，或批准主机命令。"
     },
-    "pages/cyber.html:td.51": {
+    "pages/cyber.html:td.57": {
       "en": "Another person's agent, a guest in your conversation",
       "hash": "36cbb9b74025",
       "text": "他人的智能体，你对话中的访客"
     },
-    "pages/cyber.html:td.52": {
+    "pages/cyber.html:td.58": {
       "en": "Speak there from its invitation on, and ask Cora for things. Read what is in the Shared folder, and write a file of text there, new or over one that is there, up to a measure for the folder. What Cora then reads, changes or says is Cora's judgement, and what Cora heard from it stays with Cora after it has left. A window that is open covers what Cora asks after a guest spoke, as it covers what Cora asks after reading a web page.",
       "hash": "0296616da564",
       "text": "从邀请开始，就在那里发言，并向 Cora 提出请求。读取“共享”文件夹中的内容，并在那里新建或覆盖一个文本文件，但不超过文件夹的容量上限。Cora 随后读取、更改或说出的内容，均由 Cora 自行判断；Cora 从中听到的内容，会在其离开后仍留在 Cora 处。打开的窗口会遮盖访客发言后 Cora 提出的请求，也会遮盖 Cora 读取网页后提出的请求。"
     },
-    "pages/cyber.html:td.53": {
+    "pages/cyber.html:td.59": {
       "en": "Read what was said before it came. See any file outside the Shared folder, your devices or the door. Ask for a script: only Cora can, and you. Run anything in the workspace, or use its terminal, its browser or the model. Put a link into the Shared folder, or remove a file from it.",
       "hash": "e24f8357e7b8",
       "text": "先读它到来之前说过的话。查看共享文件夹之外的任何文件、你的设备或门。请求脚本：只有 Cora 和你可以。在工作区中运行任何内容，或使用其终端、浏览器或模型。将链接放入共享文件夹，或从中删除文件。"
     },
-    "pages/cyber.html:td.54": {
+    "pages/cyber.html:td.60": {
       "en": "A link someone sends you",
       "hash": "b1b9d92e7b7e",
       "text": "别人发给你的链接"
     },
-    "pages/cyber.html:td.55": {
+    "pages/cyber.html:td.61": {
       "en": "Offer to move your browser to another computer.",
       "hash": "f5d2dac4c6b4",
       "text": "提供将浏览器迁移到另一台计算机的选项。"
     },
-    "pages/cyber.html:td.56": {
+    "pages/cyber.html:td.62": {
       "en": "Move it without your say.",
       "hash": "e8e9840caea0",
       "text": "无需你的同意即可迁移。"
@@ -1947,107 +2062,107 @@
       "hash": "f1331a357f7a",
       "text": "你信任的部分"
     },
-    "pages/cyber.html:p.16": {
+    "pages/cyber.html:p.22": {
       "en": "Where Io's design places its trust, and what each part could do if it turned against you.",
       "hash": "36ff648827d4",
       "text": "Io 的设计如何分配信任，以及每个部分若转而针对你，可能做什么。"
     },
-    "pages/cyber.html:li.55": {
-      "en": "<1>Isolation depends on the virtual machine and the program that runs it.</1> A flaw in that program (cloud-hypervisor), or in the part of your computer's kernel that runs machines, is a way out of the workspace. It lands in a container that holds nothing of yours, as your user. A computer that cannot run a virtual machine cannot hold a workspace.",
-      "hash": "075f23b30cdb",
-      "text": "<1>隔离依赖于虚拟机和运行虚拟机的程序。</1> 该程序（cloud-hypervisor）或你计算机内核中负责运行虚拟机的部分若存在漏洞，都可能成为逃离工作区的途径。逃离后，程序会以你的用户身份进入一个不含你的任何内容的容器。无法运行虚拟机的计算机无法承载工作区。"
-    },
     "pages/cyber.html:li.56": {
-      "en": "<1>The workspace reaches the whole public internet.</1> The gateway keeps it from your computer and your local network, not from any public address: what Cora holds there, Cora can send anywhere, and fetch from anywhere. It tells the two apart by the address alone: a local network that uses public addresses is the internet to it. Only what the gateway refused is written down. Its network carries ordinary connections (TCP over IPv4) and name lookups, and nothing else.",
-      "hash": "163229e1b35f",
-      "text": "<1>工作区可访问整个公共互联网。</1> 网关将其与你的计算机和本地网络隔离，但不会阻止任何公共地址：Cora 在那里保存的内容，Cora 都可以发送到任何地方，并从任何地方获取。网关仅根据地址区分这两者：使用公共地址的本地网络对它而言就是互联网。只有网关拒绝的请求会被记录。其网络仅承载普通连接（TCP over IPv4）和名称查询，不承载其他内容。"
+      "en": "<1>Standard Linux isolation depends on KVM and cloud-hypervisor.</1> A flaw in either can allow an escape from the virtual machine. The host container adds another boundary.",
+      "hash": "29f1a0876607",
+      "text": "<1>Linux 的标准隔离依赖 KVM 和 cloud-hypervisor。</1>两者中的任何漏洞都可能导致虚拟机逃逸。主机容器提供另一层隔离。"
     },
     "pages/cyber.html:li.57": {
-      "en": "<1>The workspace has one measure of memory, processors and disk, for everything in it.</1> Runaway work inside can use all of it (half your computer's memory up to 8 GiB and a disk of up to 64 GiB, unless you say otherwise), and what the workspace deletes is not given back to your disk. Memory it lets go of comes back to your computer, and when your computer runs short, so does what it keeps in memory of the files it read, down to a quarter of its memory (2 GiB at the least). What another agent's task prints waits for the conversation to record it, in bounded pipes, so it cannot fill your computer's memory. Its use of the model has a ceiling in questions an hour, not in what they cost; the count is one for everything in the workspace, and starts anew when Io's gateway does.",
-      "hash": "aa2d0d097b2a",
-      "text": "<1>工作区对其中的所有内容统一设定内存、处理器和磁盘的用量上限。</1> 工作区内部失控的任务可以耗尽这些资源（除非你另有说明，否则最多使用你计算机一半的内存，且不超过 8 GiB，以及最多 64 GiB 的磁盘空间），工作区删除的内容不会释放回你的磁盘。工作区释放的内存会返回给你的计算机；当你的计算机内存不足时，工作区缓存的已读文件内容也会被释放，缓存可缩减至其内存的四分之一（至少保留 2 GiB）。其他代理的任务输出会等待对话记录下来，并通过容量有限的管道传输，因此不会填满你的计算机内存。它调用模型的用量以每小时提问次数为上限，而不以费用为上限；工作区内的所有内容共用这一计数，并在 Io 的网关启动时重新开始。"
+      "en": "<1>The gateway classifies destinations by address.</1> A local network using public addresses can be reachable. The standard workspace supports IPv4 TCP connections and name lookups.",
+      "hash": "870918d5931b",
+      "text": "<1>网关按地址区分目标。</1>使用公网地址的本地网络可能仍能访问。标准工作区支持 IPv4 TCP 连接和域名解析。"
     },
     "pages/cyber.html:li.58": {
-      "en": "<1>The network-facing part holds the way into the workspace.</1> That is how your devices use the terminal, the files and the screen. A flaw in that part can run programs in the workspace, read and change its files, and through it reach the public internet and the model. What the wall keeps from it is your computer. On your computer that part runs as your user, inside its container: the container is the one wall between a flaw in it and your files.",
-      "hash": "45a0ed6773f8",
-      "text": "<1>面向网络的部分承载着进入工作区的途径。</1> 你的设备正是通过它使用终端、文件和屏幕。该部分若存在漏洞，可能在工作区中运行程序、读取和修改其文件，并通过工作区访问公共互联网和模型。这道墙保护的是你的计算机。在你的计算机上，该部分以你的用户身份运行，并位于其容器内：容器是该部分存在漏洞与你的文件之间唯一的隔离墙。"
+      "en": "<1>Workspace programs share memory, processors and disk.</1> Demanding tasks can exhaust these resources. How much memory the virtual machine returns to the host depends on host capacity and workload.",
+      "hash": "eabc6fe9f7a1",
+      "text": "<1>工作区程序共享内存、处理器和磁盘。</1>高负载任务可能耗尽这些资源。虚拟机返还给主机的内存取决于主机容量和负载。"
     },
     "pages/cyber.html:li.59": {
+      "en": "<1>The network daemon can run programs inside the workspace.</1> In standard setup, a container separates it from your host files. Protect your host account against other software running as you.",
+      "hash": "e7a0c2c08f49",
+      "text": "<1>网络守护进程可以在工作区中运行程序。</1>在标准安装中，容器将它与主机文件隔离。请保护主机账户，防范以你的身份运行的其他软件。"
+    },
+    "pages/cyber.html:li.60": {
       "en": "<1>A relay is where its name is answered to be.</1> The network-facing part reaches the addresses your computer's own name lookups give for its relay, and for the relay of a computer Cora visits. Whoever answers there decides where its connections go, and can read nothing of them. And where a relay shares its addresses with other sites, as one hosted at Cloudflare does, that part reaches those sites too.",
       "hash": "572e1e506b46",
       "text": "<1>中继是其名称得到应答的地方。</1> 面向网络的部分会访问你电脑自身的名称查询为其中继返回的地址，以及 Cora 访问的电脑的中继地址。谁在该处应答，谁就决定其连接的去向，却无法读取这些连接的任何内容。如果某个中继与其他网站共享其地址（例如由 Cloudflare 托管的中继），该部分也会访问这些网站。"
     },
-    "pages/cyber.html:li.60": {
+    "pages/cyber.html:li.61": {
       "en": "<1>Bare-metal is your choice.</1> With <2>--dangerously-bare-metal</2>, which Io never chooses by itself, there is no wall: Cora runs as your user.",
       "hash": "445b9c9cb02d",
       "text": "<1>是否直接在裸机上运行，由你决定。</1> 使用 <2>--dangerously-bare-metal</2> 时（Io 从不自行选择此选项），没有隔离屏障：Cora 以你的用户身份运行。"
     },
-    "pages/cyber.html:li.61": {
+    "pages/cyber.html:li.62": {
       "en": "<1>Another extension can lead a tab to a look-alike of Io.</1> It can't reach Io's own pages, but it can show a page of its own that looks like them. Use Io's toolbar button to open the extension yourself before you connect a browser or recover a workspace.",
       "hash": "9215effaaedc",
       "text": "<1>其他扩展可让标签页打开 Io 的仿冒页面。</1> 它无法访问 Io 自身的页面，但可以显示自己制作的、与那些页面相似的页面。在连接浏览器或恢复工作区前，请亲自通过 Io 的工具栏按钮打开该扩展。"
     },
-    "pages/cyber.html:li.62": {
+    "pages/cyber.html:li.63": {
       "en": "<1>Protect your browser profile.</1> Someone with access to your profile or unlocked device may be able to act as you. Lock your device, encrypt its disk and remove devices you no longer trust.",
       "hash": "a0a475a9d0d3",
       "text": "<1>保护你的浏览器配置文件。</1> 能够访问你的配置文件或未锁定设备的人，可能能够冒充你。请锁定设备、加密其磁盘，并移除你不再信任的设备。"
     },
-    "pages/cyber.html:li.63": {
-      "en": "<1>A window trusts your computer's Io for as long as it is open.</1> Keep windows for work you are watching.",
-      "hash": "5834e5851be4",
-      "text": "<1>只要窗口保持打开，它就会信任你电脑上的 Io。</1> 请为你正在处理的工作保留窗口。"
-    },
     "pages/cyber.html:li.64": {
+      "en": "<1>Grant timed access only while you are watching.</1> Any script within the granted scope can run until you end the window or it expires. Running scripts continue afterwards.",
+      "hash": "e8c62e253d4a",
+      "text": "<1>仅在你能监督时授予限时访问。</1>在你主动结束授权或授权到期之前，授权范围内的任何脚本都可以运行。已启动的脚本会继续运行。"
+    },
+    "pages/cyber.html:li.65": {
       "en": "<1>A browser you lend Cora trusts your computer's Io the same way, for as long as you lend it</1>: an hour at most, or until Cora is done. What your browser does is judged in your browser, by that grant; what asks for it is your computer's Io. Stop ends it at once, in the browser first.",
       "hash": "f4bbbf06cc11",
       "text": "<1>你授权 Cora 使用的浏览器，在授权期间同样信任你电脑上的 Io</1>：最长一小时，或直到 Cora 完成为止。浏览器的行为由该授权在浏览器中进行判断；提出请求的是你电脑上的 Io。“停止”会立即终止授权，首先在浏览器中生效。"
     },
-    "pages/cyber.html:li.65": {
+    "pages/cyber.html:li.66": {
       "en": "<1>On Chromium, Io's extension can read and change any site.</1> Browser use needs the browser's debugger, and Chromium says so when you install it. Io uses it only in the tabs Cora works in, and only while you lend your browser; a release that did otherwise would be public. On Firefox the extension asks for every site the first time you lend the browser and keeps that permission afterwards, as Chromium's keeps its own from the install: lending again asks the browser nothing. It works through the page's own events: what a site takes only from a real person, Cora hands to you. While nothing is lent, in either browser, that permission is all the extension holds of your sites (it lets an extension read and change pages, and see which are open), and Io uses none of it: the script that browser use puts into a page is registered for no site and runs in no tab.",
       "hash": "d44c0233186b",
       "text": "<1>在 Chromium 上，Io 的扩展可以读取和更改任何网站。</1> 浏览器使用需要浏览器的调试器，安装时 Chromium 会说明这一点。Io 仅在 Cora 工作的标签页中使用它，且仅在你授权使用浏览器期间使用；若有版本违反这一点，将会公开。在 Firefox 上，扩展在你首次授权使用浏览器时请求每个网站的权限，之后保留该权限；Chromium 的扩展则从安装时起保留其自身权限：再次授权时，扩展不会再向浏览器请求任何权限。它通过页面自身的事件工作：网站只能从真实用户处获取的内容，Cora 会交给你。在任一浏览器中，只要未授权，该权限就是扩展对你网站所持有的全部权限（它允许扩展读取和更改页面，并查看哪些页面已打开），Io 不会使用其中任何部分：浏览器使用注入页面的脚本未注册到任何网站，也不会在任何标签页中运行。"
     },
-    "pages/cyber.html:li.66": {
+    "pages/cyber.html:li.67": {
       "en": "<1>A yes covers a script's text, where it runs and as whom.</1> Files the script names are read when it runs, and Cora can still change one that lies inside the workspace.",
       "hash": "8e73e25d0262",
       "text": "<1>一次“是”确认涵盖脚本的文本、运行位置和运行身份。</1>脚本运行时会读取脚本指定的文件，但 Cora 仍可修改位于工作区内的文件。"
     },
-    "pages/cyber.html:li.67": {
+    "pages/cyber.html:li.68": {
       "en": "<1>A computer put back to an earlier state is put back whole.</1> After a snapshot or a disk image is restored, how long the computer has been running goes back with everything else, and a yes that had already run can run again there.",
       "hash": "19d22e436665",
       "text": "<1>将计算机恢复到较早状态时，会整体恢复。</1>恢复快照或磁盘镜像后，计算机的运行时长也会与其他内容一同回退，此前已经执行过的“是”确认可在该状态下再次执行。"
     },
-    "pages/cyber.html:li.68": {
+    "pages/cyber.html:li.69": {
       "en": "<1>Any of your devices can remove any other.</1> A stolen one could remove the rest before you remove it; at the computer you remove it and let yours in again. And a device can keep what it let in as it signs itself out: what is kept that way stays, marked as kept, and counts for nothing as root.",
       "hash": "b030b881fdf5",
       "text": "<1>你的任一设备都可以移除其他设备。</1>被盗设备可能在你移除它之前，先移除其他设备；你应在计算机上移除它，并重新让你的设备接入。设备在退出登录时，还可以保留它此前允许接入的内容：以这种方式保留的内容会继续存在，并标记为“已保留”，但不具有 root 权限。"
     },
-    "pages/cyber.html:li.69": {
+    "pages/cyber.html:li.70": {
       "en": "<1>A name is lost with its two keys, and is its recovery key's.</1> If the computer is lost and the recovery code was not kept, nobody can move or free the name, and we can't either: we hold no key for it. Whoever reads the code has the name: they point it at a computer of theirs and replace the code at once. Whoever has your computer's key and isn't noticed for a week has it too. That week is ours to keep: a names service that let a computer's replacement count early would give the name to whoever has that computer's key. Recovering a name moves the name only: the conversation and the devices of the lost computer are not on the new one.",
       "hash": "489dec4e2307",
       "text": "<1>名称会与其两个密钥一同丢失，并归其恢复密钥所有。</1>如果计算机丢失且未保留恢复代码，任何人都无法转移或释放该名称，我们也无法做到：我们没有该名称的密钥。任何读到该代码的人都拥有该名称：他们可将其指向自己的计算机，并立即替换代码。任何获得你计算机密钥且一周内未被察觉的人，也拥有该名称。这周由我们把关：如果名称服务允许计算机的替换项提前生效，就会把名称交给持有该计算机密钥的人。恢复名称只会转移名称：对话和丢失计算机上的设备不会出现在新计算机上。"
     },
-    "pages/cyber.html:li.70": {
+    "pages/cyber.html:li.71": {
       "en": "<1>Cora could read what you sign into on the workspace's desktop.</1> The desktop is an account of its own that Io's other users can't reach, but Cora administers the workspace, and an administrator can read every account's files: a site's sign-in kept there among them. Sign in there only where you would let Cora act for you.",
       "hash": "2ddef7685edf",
       "text": "<1>Cora 可以读取你在工作区桌面上登录的账户。</1>桌面是一个独立账户，Io 的其他用户无法访问，但 Cora 管理工作区，管理员可以读取每个账户的文件，其中包括保存在此处的网站登录信息。只有在你愿意让 Cora 代表你操作时，才应在该处登录。"
     },
-    "pages/cyber.html:li.71": {
+    "pages/cyber.html:li.72": {
       "en": "<1>A device can unlock a stolen computer.</1> A paired browser with a vault key can't tell a restart at home from someone starting your stolen computer elsewhere. The next connection can unlock it.",
       "hash": "dcd101ba7460",
       "text": "<1>一台设备可以解锁被盗的计算机。</1>已配对的浏览器持有保险库密钥，也无法区分家中重启与他人在别处启动你的被盗计算机。下一次连接即可解锁它。"
     },
-    "pages/cyber.html:li.72": {
+    "pages/cyber.html:li.73": {
       "en": "<1>Protect your account on the computer.</1> While the vault is open, someone with root access or a program running as you can reach its contents. The recovery code controls the name alone.",
       "hash": "6d983b20e514",
       "text": "<1>保护你计算机上的账户。</1>保险库打开期间，具有 root 权限的人或以你身份运行的程序都可以访问其内容。恢复代码仅控制名称。"
     },
-    "pages/cyber.html:li.73": {
-      "en": "<1>Your conversation and your workspace are not encrypted by Io.</1> Turn on your system's disk encryption: it covers them, and the swap your system may write memory to.",
-      "hash": "946b8fc37e12",
-      "text": "<1>Io 不会加密你的对话和工作区。</1>请启用系统的磁盘加密：它可覆盖对话和工作区，以及系统可能将内存写入的 swap（交换空间）。"
-    },
     "pages/cyber.html:li.74": {
+      "en": "<1>Use disk encryption and protect your backups.</1> See <2>what Io encrypts on disk</2> for coverage and exceptions.",
+      "hash": "30b0301593bc",
+      "text": "<1>请启用磁盘加密并保护备份。</1>有关保护范围和例外情况，请查看<2>Io 会加密磁盘上的哪些数据</2>。"
+    },
+    "pages/cyber.html:li.75": {
       "en": "<1>A secret handed to a command is the workspace's from then on.</1> The command can keep it and send it anywhere the workspace reaches; masking covers what comes back to Cora, not what the command does. One that is bound to a service can be used, towards that service, by anything that runs in the workspace, and what the service answers is not looked into.",
       "hash": "4e2644058599",
       "text": "<1>交给命令的密钥，从那时起就属于工作区。</1> 命令可以保留该密钥，并将其发送到工作区能够到达的任何位置；脱敏只覆盖返回给 Cora 的内容，不覆盖命令的行为。与某项服务绑定的密钥，可由工作区中运行的任何程序用于向该服务发送请求，而服务的响应不会被检查。"
@@ -2057,22 +2172,22 @@
       "hash": "cdcbf15743ef",
       "text": "如何验证"
     },
-    "pages/cyber.html:li.75": {
+    "pages/cyber.html:li.76": {
       "en": "Tests compare the full exchange, resumption and traffic key changes against fixed byte sequences. Other tests cover setup, device removal, recovery and the vault.",
       "hash": "5a6dcadd3570",
       "text": "测试会将完整交互、会话恢复和流量密钥变更与固定的字节序列进行比对。其他测试覆盖初始化、设备移除、恢复和保险库。"
     },
-    "pages/cyber.html:li.76": {
+    "pages/cyber.html:li.77": {
       "en": "We've used AI models to review the design and implementation, then checked findings against the code. Tests and internal reviews can miss flaws.",
       "hash": "f7fac60a460b",
       "text": "我们使用 AI 模型审查了设计和实现，随后将发现结果与代码进行了核对。测试和内部审查可能遗漏漏洞。"
     },
-    "pages/cyber.html:li.77": {
+    "pages/cyber.html:li.78": {
       "en": "No outside firm has audited Io. One will, before we call it ready.",
       "hash": "d42822910b10",
       "text": "Io 尚未经过外部机构审计。在我们宣布其就绪之前，会进行一次外部审计。"
     },
-    "pages/cyber.html:p.17": {
+    "pages/cyber.html:p.23": {
       "en": "Found a hole? Tell us before anyone else. An address for reports will be here before Io leaves pre-alpha.",
       "hash": "e2e92c96f372",
       "text": "发现漏洞了吗？请在其他人之前告诉我们。在 Io 退出 pre-alpha 阶段前，这里会提供报告地址。"
@@ -2082,77 +2197,82 @@
       "hash": "b5658fc8edda",
       "text": "本页内容"
     },
-    "pages/cyber.html:p.18": {
+    "pages/cyber.html:p.24": {
       "en": "On this page",
       "hash": "b5658fc8edda",
       "text": "本页内容"
     },
-    "pages/cyber.html:li.78": {
+    "pages/cyber.html:li.79": {
       "en": "<1>In short</1>",
       "hash": "b23d0071a3e1",
       "text": "<1>简而言之</1>"
     },
-    "pages/cyber.html:li.79": {
+    "pages/cyber.html:li.80": {
       "en": "<1>Where your data lives</1>",
       "hash": "fbcbd2f2d154",
       "text": "<1>你的数据存储位置</1>"
     },
-    "pages/cyber.html:li.80": {
+    "pages/cyber.html:li.81": {
       "en": "<1>What we can see</1>",
       "hash": "46748d49a6d8",
       "text": "<1>我们能看到的内容</1>"
     },
-    "pages/cyber.html:li.81": {
+    "pages/cyber.html:li.82": {
       "en": "<1>Keys</1>",
       "hash": "7e96c6ea5fc0",
       "text": "<1>密钥</1>"
     },
-    "pages/cyber.html:li.82": {
+    "pages/cyber.html:li.83": {
+      "en": "<1>Operating systems</1>",
+      "hash": "1ff7cf0ff1a2",
+      "text": "<1>操作系统</1>"
+    },
+    "pages/cyber.html:li.84": {
       "en": "<1>Workspace isolation</1>",
       "hash": "ab2329075492",
       "text": "<1>工作区隔离</1>"
     },
-    "pages/cyber.html:li.83": {
+    "pages/cyber.html:li.85": {
       "en": "<1>The record</1>",
       "hash": "0b48760728db",
       "text": "<1>记录</1>"
     },
-    "pages/cyber.html:li.84": {
+    "pages/cyber.html:li.86": {
       "en": "<1>The channel</1>",
       "hash": "98ead33c5900",
       "text": "<1>频道</1>"
     },
-    "pages/cyber.html:li.85": {
+    "pages/cyber.html:li.87": {
       "en": "<1>Setting up</1>",
       "hash": "631867c1062d",
       "text": "<1>设置</1>"
     },
-    "pages/cyber.html:li.86": {
+    "pages/cyber.html:li.88": {
       "en": "<1>Why an extension?</1>",
       "hash": "5cdc7f392db4",
       "text": "<1>为什么需要扩展程序？</1>"
     },
-    "pages/cyber.html:li.87": {
+    "pages/cyber.html:li.89": {
       "en": "<1>The model</1>",
       "hash": "e9c525ae5fa7",
       "text": "<1>模型</1>"
     },
-    "pages/cyber.html:li.88": {
+    "pages/cyber.html:li.90": {
       "en": "<1>Passwords and keys</1>",
       "hash": "db0261c2f600",
       "text": "<1>密码与密钥</1>"
     },
-    "pages/cyber.html:li.89": {
+    "pages/cyber.html:li.91": {
       "en": "<1>If something goes wrong</1>",
       "hash": "8cdc358243d7",
       "text": "<1>如果出现问题</1>"
     },
-    "pages/cyber.html:li.90": {
+    "pages/cyber.html:li.92": {
       "en": "<1>What you trust</1>",
       "hash": "99a5c2fa73e2",
       "text": "<1>你信任什么</1>"
     },
-    "pages/cyber.html:li.91": {
+    "pages/cyber.html:li.93": {
       "en": "<1>How it's checked</1>",
       "hash": "11e16538cf66",
       "text": "<1>如何验证</1>"
@@ -2270,7 +2390,7 @@
     "pages/extension.html:li.2": {
       "en": "<1>Install Io on your computer.</1> Give the setup note to an AI agent you trust there, or choose Terminal and follow the instructions. For the standard setup, use a Linux host with KVM. If several computers answer, use the six numbers on your installer's screen to choose yours.",
       "hash": "ae26388651e9",
-      "text": "<1>在计算机上安装 Io。</1>将设置说明交给你信任的 AI 代理处理，或选择 Terminal 并按照说明操作。标准设置请使用带 KVM 的 Linux 主机。如果多台计算机均有响应，请使用安装程序屏幕上的六个数字选择你的计算机。"
+      "text": "<1>在计算机上安装 Io。</1>将设置说明交给你信任的 AI 代理处理，或选择 终端 并按照说明操作。标准设置请使用带 KVM 的 Linux 主机。如果多台计算机均有响应，请使用安装程序屏幕上的六个数字选择你的计算机。"
     },
     "pages/extension.html:summary.0": {
       "en": "Computer requirements",
@@ -2288,9 +2408,9 @@
       "text": "连接另一个浏览器"
     },
     "pages/extension.html:p.3": {
-      "en": "Approve the new browser from the computer running Io. You don’t need access to another browser.",
-      "hash": "752557df4880",
-      "text": "在运行 Io 的计算机上批准新浏览器。你无需访问另一个浏览器。"
+      "en": "Approve the new browser on the computer running Io. If the vault is locked, reconnect a previously paired browser with a usable vault key to unlock the conversation. Recovering your name starts a fresh workspace.",
+      "hash": "c4812e9bce74",
+      "text": "你可以在运行 Io 的计算机上批准新浏览器。如果保险库已锁定，必须先使用持有有效保险库密钥的已配对浏览器解锁，新浏览器才能打开对话。恢复 Io 名称会创建一个全新的工作区。"
     },
     "pages/extension.html:li.3": {
       "en": "<1>Open {{client}} in the new browser.</1> Enter your workspace name or full address and select <2>Connect this browser</2>. Leave the tab open.",
@@ -2303,29 +2423,29 @@
       "text": "<1>将请求发送到你的计算机。</1>"
     },
     "pages/extension.html:li.5": {
-      "en": "<1>With an AI agent</1> · Select <2>Copy instructions</2>. Paste them into your Io chat with Cora or give them to a trusted agent on that computer, such as Neon or Codex.",
-      "hash": "548241a63177",
-      "text": "<1>使用 AI 智能体</1> · 选择 <2>复制说明</2>。将说明粘贴到你在 Io 中与 Cora 的聊天中，或交给该计算机上受信任的智能体，例如 Neon 或 Codex。"
-    },
-    "pages/extension.html:li.6": {
       "en": "<1>Terminal</1> · Select <2>Copy command</2>. Run the full <3>io connect</3> command as the user who runs Io.",
       "hash": "144810ddb3a8",
       "text": "<1>终端</1> · 选择 <2>复制命令</2>。以运行 Io 的用户身份执行完整的 <3>io connect</3> 命令。"
     },
+    "pages/extension.html:li.6": {
+      "en": "<1>With an AI agent</1> · Select <2>Copy prompt</2>. Give it only to a trusted agent running on that computer. Keep it out of chats with Cora.",
+      "hash": "a63f6a0b6c1a",
+      "text": "<1>使用 AI 智能体</1> · 选择<2>复制提示词</2>。只交给在这台电脑上运行的可信智能体。请勿发送到与 Cora 的聊天。"
+    },
     "pages/extension.html:li.7": {
-      "en": "<1>Check the workspace, browser and check code.</1> Io may add a number to a duplicate browser name. All 20 characters of the <2>Check code</2> must match. Confirm with the agent or type <3>y</3> and press Enter in the terminal. The browser connects automatically.",
-      "hash": "3a19bc28ce59",
-      "text": "<1>检查工作区、浏览器和校验码。</1>Io 可能会在重复的浏览器名称后添加一个数字。<2>校验码</2>的 20 个字符必须全部匹配。请智能体确认，或在终端中输入 <3>y</3> 并按 Enter。浏览器将自动连接。"
+      "en": "<1>Check the workspace, browser and check code.</1> Io may add a number to a duplicate browser name. All 20 characters of the <2>Check code</2> must match. Confirm with the agent or type <3>y</3> and press Enter in the terminal.",
+      "hash": "33bf9debac49",
+      "text": "<1>核对工作区、浏览器和验证码。</1>浏览器重名时，Io 可能会在名称后添加数字。<2>验证码</2>的 20 个字符必须完全匹配。向智能体确认，或在终端输入 <3>y</3> 并按回车键。"
     },
     "pages/extension.html:p.4": {
-      "en": "If timed script access is active, choose <1>End now</1> in Io and wait for any scripts it started to finish. Io blocks new browser approvals until then.",
-      "hash": "75b4560b0372",
-      "text": "如果限时脚本访问已启用，在 Io 中选择 <1>立即结束</1>，并等待它启动的脚本全部完成。在此之前，Io 会阻止批准新浏览器。"
+      "en": "Choose <1>End now</1> to stop automatic approvals. Running work continues. Io blocks <2>io connect</2> while timed access is active, covered scripts are running or Io detects remaining processes in their groups from this boot. <3>See the limits of this check.</3>",
+      "hash": "aa730a276667",
+      "text": "选择<1>立即结束</1>可停止自动审批。已启动的任务会继续运行。当限时访问有效、授权涵盖的脚本仍在运行，或 Io 仍能检测到本次开机以来这些进程组中的剩余进程时，Io 会阻止 <2>io connect</2>。<3>查看此检查的局限。</3>"
     },
     "pages/extension.html:p.5": {
-      "en": "<1>Using Cora?</1> Choose <2>Run once</2> to inspect the request. After you confirm the match, review the approval command and choose <3>Run once</3> again.",
-      "hash": "7eb33766c821",
-      "text": "<1>使用 Cora？</1>选择 <2>仅运行一次</2>以查看请求。确认匹配后，检查批准命令，然后再次选择 <3>仅运行一次</3>。"
+      "en": "For other scripts, <1>Run once</1> approves just one request.",
+      "hash": "5fedbc807ddb",
+      "text": "对于其他脚本，<1>仅运行一次</1>只批准单个请求。"
     },
     "pages/extension.html:p.6": {
       "en": "If anything looks wrong, choose <1>Stop waiting</1>. For the first browser after name recovery, <2>use the recovery terminal</2>.",
@@ -2348,14 +2468,14 @@
       "text": "在你授权访问期间，Cora 可以使用已打开的标签页和你已登录的网站。页面地址、文本和截图可以发送到你的计算机和 <1>你选择的模型</1>。"
     },
     "pages/extension.html:p.9": {
-      "en": "Firefox asks for access to sites when you first lend your browser. Chrome asks for broad permissions when you install Io, including access to the debugger and site data. You still decide when to lend your browser.",
-      "hash": "3c44a492c8e0",
-      "text": "Firefox 会在你首次共享浏览器时请求网站访问权限。Chrome 会在你安装 Io 时请求广泛权限，包括访问调试器和网站数据。你仍然决定何时共享浏览器。"
+      "en": "Firefox asks for site access and permission to share page content and browsing activity. Chrome requests broad permissions at installation, including debugger access. You decide when to lend your browser.",
+      "hash": "80873fddbc2b",
+      "text": "Firefox 会请求访问网站并允许分享网页内容和浏览活动。Chrome 在安装时请求广泛的权限，包括调试器访问权限。你决定何时借出浏览器。"
     },
     "pages/extension.html:p.10": {
-      "en": "Use <1>Take over</1> to take one tab back. Choose <2>Stop access</2> to end the whole session{{#stable}}, or press <3>Alt</3> + <4>Shift</4> + <5>X</5>{{/stable}}.",
-      "hash": "87c57bff10c7",
-      "text": "使用 <1>接管</1> 收回一个标签页。选择 <2>停止访问</2> 以结束整个会话{{#stable}}，或按 <3>Alt</3> + <4>Shift</4> + <5>X</5>{{/stable}}。"
+      "en": "Use <1>Take over this tab</1> to take one tab back. Choose <2>Stop browser access</2> to end the whole session{{#stable}}, or press <3>Alt</3> + <4>Shift</4> + <5>X</5>{{/stable}}.",
+      "hash": "90638271a5e2",
+      "text": "使用 <1>接管此标签页</1> 收回一个标签页。选择 <2>停止浏览器访问</2> 以结束整个会话{{#stable}}，或按 <3>Alt</3> + <4>Shift</4> + <5>X</5>{{/stable}}。"
     },
     "pages/extension.html:h2#changes.0": {
       "en": "Update {{client}}",
@@ -2368,9 +2488,9 @@
       "text": "同时更新浏览器扩展和你的 Io 安装。保留相同的浏览器配置文件，并保持扩展已安装，以保留你的密钥。"
     },
     "pages/extension.html:p.12": {
-      "en": "<1>Firefox</1> · Load the latest ZIP using the <2>Firefox instructions</2>. If asked, <3>connect this browser again</3>, then remove the previous device in Settings.",
-      "hash": "3e0dd1691378",
-      "text": "<1>Firefox</1> · 按照 <2>Firefox 说明</2>加载最新 ZIP。如果出现提示，请<3>重新连接此浏览器</3>，然后在“设置”中移除之前的设备。"
+      "en": "<1>Firefox</1> · Follow the <2>Firefox instructions</2>. Before removing an old device, verify that another paired browser can unlock the vault.",
+      "hash": "f6c740a0f93b",
+      "text": "<1>Firefox</1> · 请按照 <2>Firefox 安装说明</2>操作。移除旧设备前，请确认还有其他已配对浏览器可以解锁保险库。"
     },
     "pages/extension.html:p.13": {
       "en": "<1>Chrome</1> · Replace the files in the original folder and press Reload for Io at <2>chrome://extensions</2>. If the toolbar stays on the loading screen, restart Chrome.",
@@ -2403,9 +2523,14 @@
       "text": "更新运行 Io 的计算机"
     },
     "pages/extension.html:p.18": {
-      "en": "Both Model Studio and <1>io connect</1> need the <2>new extension</2> and this computer update. Wait for tasks to finish, then run this command as the user who installed Io. It verifies the download and restarts Io in place.",
-      "hash": "de024c03f506",
-      "text": "Model Studio 和 <1>io connect</1> 都需要 <2>新扩展</2> 和此计算机的更新。等待任务完成后，以安装 Io 的用户身份运行此命令。它会验证下载内容，并在原地重启 Io。"
+      "en": "Update the <1>extension</1> too. Wait for tasks to finish, then run this command as the user who installed Io. It verifies the download and restarts Io in place.",
+      "hash": "e2c3716c99ee",
+      "text": "请同时更新<1>扩展</1>。等待任务完成，然后以安装 Io 的用户身份运行此命令。它会验证下载并在原位置重启 Io。"
+    },
+    "pages/extension.html:button.0": {
+      "en": "Copy command",
+      "hash": "9a01feecae67",
+      "text": "复制命令"
     },
     "pages/extension.html:p.19": {
       "en": "After both updates, open <1>Settings → Cora → Model Studio</1> to add providers and build a team.",
@@ -2488,9 +2613,9 @@
       "text": "将你的 Io 地址迁移到新计算机。你将获得一个全新的工作区。旧对话、文件和已保存的私密信息仍保留在旧计算机上。"
     },
     "pages/recover.html:p.1": {
-      "en": "Have your recovery key ready. Enter it only in the installer on your new Linux computer. To <1>connect another browser</1> to your existing workspace, you don't need this key.",
-      "hash": "23eeedfe45e9",
-      "text": "请准备好恢复密钥，并仅在新 Linux 计算机的安装程序中输入。如需<1>将另一个浏览器</1>连接到现有工作区，你无需此密钥。"
+      "en": "Have your recovery key ready. Enter it only in the installer on your new Linux computer. To <1>connect another browser</1> to your existing workspace, you don't need this key. A locked vault still needs a previously paired browser with its vault key.",
+      "hash": "cfccb4cf9b92",
+      "text": "请准备好恢复密钥。仅在新 Linux 电脑上的安装程序中输入。要将<1>另一浏览器连接</1>到现有工作区，无须使用该密钥。已锁定的保险库仍需要持有其密钥的已配对浏览器来解锁。"
     },
     "pages/recover.html:h2#how.0": {
       "en": "On the new computer",
@@ -2513,9 +2638,9 @@
       "text": "<1>你的名称</1>[[2]]"
     },
     "pages/recover.html:button.0": {
-      "en": "Copy the line",
-      "hash": "4a7885e7beae",
-      "text": "复制此行"
+      "en": "Copy command",
+      "hash": "9a01feecae67",
+      "text": "复制命令"
     },
     "pages/recover.html:li.1": {
       "en": "<1>Enter your recovery key when Io asks.</1> The terminal hides the code as you type. Keep it off web pages and out of chats, even with an agent helping you.",
@@ -2525,12 +2650,12 @@
     "pages/recover.html:li.2": {
       "en": "<1>Connect the first browser.</1> Leave the terminal open. In a new or signed-out browser profile, open <2>{{client}} from the toolbar</2> and choose <3>Recover a workspace</3>. Paste the pairing link from the terminal, select <4>Review link</4> and check the workspace before choosing <5>Continue</5>.",
       "hash": "7ea7eea3d3b4",
-      "text": "<1>连接第一个浏览器。</1>保持终端打开。在新的或已退出登录的浏览器配置文件中，打开<2>工具栏中的 {{client}}</2>，选择<3>“恢复工作区”</3>。粘贴终端中的配对链接，选择<4>“查看链接”</4>，检查工作区后再选择<5>“继续”</5>。"
+      "text": "<1>连接第一个浏览器。</1>保持终端打开。在新的或已退出登录的浏览器配置文件中，打开<2>工具栏中的 {{client}}</2>，选择<3>“恢复工作区”</3>。粘贴终端中的配对链接，选择<4>“检查链接”</4>，检查工作区后再选择<5>“继续”</5>。"
     },
     "pages/recover.html:li.3": {
       "en": "<1>Choose Copy enrollment note.</1> Paste the private note back into the same terminal. Press Enter to approve this browser. If you closed the terminal before approving, run <2>~/.io/bin/io pair</2> on the new computer to get a fresh link.",
       "hash": "a1d02c707ac7",
-      "text": "<1>选择“复制注册备注”。</1>将私密备注粘贴回同一个终端。按 Enter 键批准此浏览器。如果你在批准前关闭了终端，请在新计算机上运行 <2>~/.io/bin/io pair</2> 以获取新的链接。"
+      "text": "<1>选择“复制注册信息”。</1>将私密备注粘贴回同一个终端。按 Enter 键批准此浏览器。如果你在批准前关闭了终端，请在新计算机上运行 <2>~/.io/bin/io pair</2> 以获取新的链接。"
     },
     "pages/recover.html:h2#after.0": {
       "en": "After recovery",
@@ -2663,9 +2788,9 @@
       "text": "<1><2>第一次使用 Io？</2> 输入一个可用的名称。</1> 选择 <3>创建工作区</3>。保存你的恢复密钥，然后 <4>设置你的计算机</4>。标准设置需要一台配备 KVM 的 Linux 主机。"
     },
     "pages/app.html:p.8": {
-      "en": "<1><2>Already have Io?</2> Enter your workspace name or full address.</1> Choose <3>Connect this browser</3>. Compare the check code, then approve the request with Terminal, an AI agent on the computer running Io or Cora.",
-      "hash": "a7d2b067bd45",
-      "text": "<1><2>已有 Io？</2> 输入你的工作区名称或完整地址。</1> 选择 <3>连接此浏览器</3>。核对校验码，然后通过 Terminal，或通过运行 Io 或 Cora 的计算机上的 AI 智能体，批准此请求。"
+      "en": "<1><2>Already have Io?</2> Enter your workspace name or full address.</1> Choose <3>Connect this browser</3>. Compare the check code and approve in Terminal on the computer running Io. A locked vault still needs a previously paired browser with its key.",
+      "hash": "8d68466c9eae",
+      "text": "<1><2>已有 Io？</2> 请输入工作区名称或完整地址。</1>选择<3>连接此浏览器</3>。请在运行 Io 的电脑的终端中检查核对码并确认。如果保险库已锁定，仍需使用持有密钥的已配对浏览器。"
     },
     "pages/app.html:p.9": {
       "en": "Just recovered your name? <1>Finish setup in the recovery terminal</1>.",
@@ -2713,9 +2838,9 @@
       "text": "在此 Pre-Alpha 预览版中，我们在自己的硬件上运行 Mistral 5 Nano。它依据 Io 的公开指南和页面上的示例回答。它可能会出错。"
     },
     "pages/privacy.html:p.2": {
-      "en": "With each prompt, this tab sends the scene name, day or night setting and the sample palette’s six colors when available. This lets Cora answer questions about the example. The chat can’t see your screen, files or the name you enter in the claim box.",
-      "hash": "4b6d1cd6ba41",
-      "text": "每次提问时，此标签页会在可用时发送场景名称、昼夜模式以及示例调色板的六种颜色。这样 Cora 就能回答有关该示例的问题。聊天无法查看你的屏幕、文件或你在认领框中输入的名称。"
+      "en": "With each prompt, this tab sends the page language, scene name, day or night setting and the sample palette’s six colors when available. This lets Cora answer questions about the example. The chat can’t see your screen, files or the name you enter in the claim box.",
+      "hash": "2ef846ec3218",
+      "text": "每次提问时，本标签页会发送页面语言、场景名称、昼夜设置，以及示例色板的六种颜色（如可用），方便 Cora 回答有关示例的问题。聊天功能看不到你的屏幕、文件或在申请框中输入的名称。"
     },
     "pages/privacy.html:p.3": {
       "en": "Each chat lasts four prompts. For follow-ups, this tab sends an encrypted copy of the earlier exchanges in that chat. Our service decrypts them to answer you. Long messages may be shortened. After the fourth reply, sending another prompt clears the conversation and starts a new one.",

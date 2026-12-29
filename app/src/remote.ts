@@ -22,6 +22,8 @@ export const PORT = "io-view";
 export interface Door {
   confirmed: { box: number; chat: number };
   standing: Standing;
+  unlockingDevices?: readonly string[];
+  freshContext?: boolean;
   ahead: number;
 }
 
@@ -57,7 +59,7 @@ export type ToView =
   | { t: "records"; log: LogName; raws: string[] }
   | { t: "opened" }
   | { t: "entry"; log: LogName; raw: string }
-  | { t: "delta"; agent: string; text: string }
+  | { t: "delta"; agent: string; text: string; generation?: number; reset?: boolean }
   | { t: "agents"; list: AgentInfo[] }
   | { t: "screen"; frame: ScreenFrame }
   | { t: "door"; door: Door }
@@ -181,6 +183,8 @@ function listen(port: Port, heard: (m: ToView) => void, gone: () => void): void 
 class Mirror implements Shown {
   readonly entries: Record<LogName, Entry[]> = { box: [], chat: [] };
   agents: AgentInfo[] = [];
+  unlockingDevices?: readonly string[];
+  freshContext?: boolean;
   standing: Standing = "unconfirmed";
   confirmed = { box: -1, chat: -1 };
   private constructor(readonly me: { id: string; pub: Public }, readonly boxId: string, readonly roster: Roster, readonly chat: Chat, private ask: (call: Call, args: unknown[]) => Promise<unknown>) {}
@@ -206,6 +210,8 @@ class Mirror implements Shown {
   door(d: Door): void {
     this.confirmed = d.confirmed;
     this.standing = d.standing;
+    this.unlockingDevices = d.unlockingDevices;
+    this.freshContext = d.freshContext;
   }
   removal(id: string): { keep: string[]; leaving: Set<string> } {
     return removalOf(this.roster, this.me.id, id);
@@ -225,8 +231,8 @@ class Mirror implements Shown {
   watchScreen(on = true): Promise<void> {
     return this.ask("watchScreen", [on]) as Promise<void>;
   }
-  screenInput(input: ScreenInput): Promise<void> {
-    return this.ask("screenInput", [input]) as Promise<void>;
+  screenInput(input: ScreenInput): ReturnType<Shown["screenInput"]> {
+    return this.ask("screenInput", [input]) as ReturnType<Shown["screenInput"]>;
   }
 }
 
@@ -325,7 +331,7 @@ export class RemoteSession implements SessionLike {
         }).catch((e) => console.error("io: a record did not fold", e));
         return;
       case "delta":
-        return this.ev.delta(m.agent, m.text);
+        return this.ev.delta(m.agent, m.text, m.generation, m.reset);
       case "agents":
         if (this.#mirror) this.#mirror.agents = m.list;
         return this.ev.agents(m.list);
@@ -419,7 +425,7 @@ export class RemoteSession implements SessionLike {
     } catch {
       return this.ev.said("That isn't a pairing link.");
     }
-    if (["loading", "cannot", "moved", "asked", "connecting"].includes(this.stage.at)) return;
+    if (["loading", "cannot", "moved", "asked", "connecting", "approvedLocked"].includes(this.stage.at)) return;
     const belongs = this.#belongs;
     const does = whatLinkDoes(this.stage.at === "failed" && belongs ? { ...belongs, joining: undefined } : belongs, link);
     if (does === "in") return this.ev.said("This browser is already connected to that workspace.");
@@ -477,8 +483,8 @@ export class RemoteSession implements SessionLike {
   }
   // (the box's model, SPEC §18: asked of the background's session, which seals a key typed here for the door)
   // (with what the page showed as in effect, by its number: the background signs only if that is still so)
-  model(p: Press, q: ModelPress, shown?: number): Promise<ModelAnswer> {
-    return this.#pressed("model", p, q, shown) as Promise<ModelAnswer>;
+  model(p: Press, q: ModelPress, shown?: number, fresh?: boolean): Promise<ModelAnswer> {
+    return this.#pressed("model", p, q, shown, ...(fresh ? [true] : [])) as Promise<ModelAnswer>;
   }
   lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer> {
     return this.#call("lookModel", [q]) as Promise<ModelAnswer>;
@@ -486,17 +492,17 @@ export class RemoteSession implements SessionLike {
   studio(): Promise<ModelStudioState> {
     return this.#call("studio", []) as Promise<ModelStudioState>;
   }
-  saveProvider(p: Press, input: ProviderInput, shown: number): Promise<ModelStudioState> {
-    return this.#pressed("saveProvider", p, input, shown) as Promise<ModelStudioState>;
+  saveProvider(p: Press, input: ProviderInput, shown: number, fresh?: boolean): Promise<ModelStudioState> {
+    return this.#pressed("saveProvider", p, input, shown, ...(fresh ? [true] : [])) as Promise<ModelStudioState>;
   }
   removeProvider(p: Press, providerId: string, shown: number): Promise<ModelStudioState> {
     return this.#pressed("removeProvider", p, providerId, shown) as Promise<ModelStudioState>;
   }
-  saveGraph(p: Press, graph: AgentGraph, opts: { activate?: boolean; shown: number }): Promise<ModelStudioState> {
+  saveGraph(p: Press, graph: AgentGraph, opts: { activate?: boolean; shown: number; fresh?: boolean }): Promise<ModelStudioState> {
     return this.#pressed("saveGraph", p, graph, opts) as Promise<ModelStudioState>;
   }
-  activateGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState> {
-    return this.#pressed("activateGraph", p, graphId, shown) as Promise<ModelStudioState>;
+  activateGraph(p: Press, graphId: string, shown: number, fresh?: boolean): Promise<ModelStudioState> {
+    return this.#pressed("activateGraph", p, graphId, shown, ...(fresh ? [true] : [])) as Promise<ModelStudioState>;
   }
   deleteGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState> {
     return this.#pressed("deleteGraph", p, graphId, shown) as Promise<ModelStudioState>;

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 635,
+  "count": 660,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -240,8 +240,8 @@
     },
     "site.recover.copyLine": {
       "source": "strings.en.ts",
-      "en": "Copy the line",
-      "hash": "4a7885e7beae"
+      "en": "Copy command",
+      "hash": "9a01feecae67"
     },
     "site.recover.pasteHint": {
       "source": "strings.en.ts",
@@ -455,8 +455,8 @@
     },
     "home.host.runAllow": {
       "source": "strings.en.ts",
-      "en": "Run & allow",
-      "hash": "230444924427"
+      "en": "Run and allow for 1 hour",
+      "hash": "a24fc657da41"
     },
     "home.host.ended": {
       "source": "strings.en.ts",
@@ -510,8 +510,8 @@
     },
     "pages/index.html:p.0": {
       "source": "pages/index.html",
-      "en": "Cora coordinates your AI agents. You decide what to share. <1>Reach her from anywhere at</1>",
-      "hash": "e2c995ac3da5"
+      "en": "Cora coordinates your AI agents. Tell her what to share. <1>Reach her from anywhere at</1>",
+      "hash": "33530f04dfeb"
     },
     "pages/index.html:h2#agents-title.0": {
       "source": "pages/index.html",
@@ -570,8 +570,8 @@
     },
     "pages/index.html:p.5": {
       "source": "pages/index.html",
-      "en": "Ask Cora to install an agent like Neon. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora assigns the work and brings the results back to your conversation.",
-      "hash": "a8958c21d22a"
+      "en": "Ask Cora to install an agent like Neon. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora sends the task and returns the results. If you ask her to check with you before sharing, that depends on her following your instructions.",
+      "hash": "8e83b0f6c72c"
     },
     "pages/index.html:summary.2": {
       "source": "pages/index.html",
@@ -655,8 +655,13 @@
     },
     "pages/index.html:p.8": {
       "source": "pages/index.html",
-      "en": "Cora can use open tabs and act as you on sites where you’re signed in. Access lasts up to an hour.",
-      "hash": "db3b0930fb0f"
+      "en": "Cora can use open tabs, open new ones and act as you on sites where you’re signed in. Page text and screenshots can reach your model.",
+      "hash": "9dedf3ec488a"
+    },
+    "pages/index.html:p.9": {
+      "source": "pages/index.html",
+      "en": "<1>For this task</1> ends when the task finishes or after one hour, whichever comes first.",
+      "hash": "1fe2bbf8249b"
     },
     "pages/index.html:button.1": {
       "source": "pages/index.html",
@@ -675,23 +680,23 @@
     },
     "pages/index.html:button.4": {
       "source": "pages/index.html",
-      "en": "Stop access",
-      "hash": "7c918105c08f"
+      "en": "Stop browser access",
+      "hash": "a0173f67908f"
     },
     "pages/index.html:div.4": {
       "source": "pages/index.html",
       "en": "[[1]] Let Cora check the size of your renders folder?",
       "hash": "070f42083752"
     },
-    "pages/index.html:p.9": {
+    "pages/index.html:p.10": {
       "source": "pages/index.html",
       "en": "This script will run as you on your computer.",
       "hash": "b05b9f88a50c"
     },
     "pages/index.html:label.0": {
       "source": "pages/index.html",
-      "en": "[[1]] Allow scripts as you for an hour",
-      "hash": "1cae6e598927"
+      "en": "[[1]] Also allow new scripts to run as you for 1 hour without asking.",
+      "hash": "c740d7d38af2"
     },
     "pages/index.html:button.5": {
       "source": "pages/index.html",
@@ -733,7 +738,7 @@
       "en": "Choose how much to delegate",
       "hash": "3fbb66c06777"
     },
-    "pages/index.html:p.10": {
+    "pages/index.html:p.11": {
       "source": "pages/index.html",
       "en": "Tell Cora what she can share on her own, or ask her to show you the exact prompt and files first. For now, that check depends on Cora following your instructions. <1>How sharing works</1>",
       "hash": "7d0b5494a19f"
@@ -743,7 +748,7 @@
       "en": "Follow the work from anywhere",
       "hash": "84f39eb6e08a"
     },
-    "pages/index.html:p.11": {
+    "pages/index.html:p.12": {
       "source": "pages/index.html",
       "en": "See each agent’s steps under its name in one conversation. Stop a task or close the tab and let Cora keep working. You can pick up from any connected browser while the computer running Io stays online.",
       "hash": "06f2bf3cac14"
@@ -753,7 +758,7 @@
       "en": "Files on your machine",
       "hash": "a0c3b5ed24d9"
     },
-    "pages/index.html:p.12": {
+    "pages/index.html:p.13": {
       "source": "pages/index.html",
       "en": "Your projects and chat history live on the computer running Io. The extension you install encrypts messages end to end, so our relay can’t read them. <1>Why an extension?</1>",
       "hash": "9aea8568652f"
@@ -768,12 +773,12 @@
       "en": "Choose your Io address.",
       "hash": "719052c0715f"
     },
-    "pages/index.html:p.13": {
+    "pages/index.html:p.14": {
       "source": "pages/index.html",
       "en": "Your address is public. Only browsers you approve can open your workspace.",
       "hash": "1b5d5b8a67f7"
     },
-    "pages/index.html:p.14": {
+    "pages/index.html:p.15": {
       "source": "pages/index.html",
       "en": "Finish setup in Firefox or Chrome on desktop. During pre-alpha, you’ll also need a Linux computer with KVM. <1>Installation guide</1>",
       "hash": "09c1a98415e8"
@@ -830,8 +835,8 @@
     },
     "partials/workspace.html:label#prompt-heading.0": {
       "source": "partials/workspace.html",
-      "en": "Still thinking or have a question about Io?",
-      "hash": "e449aadbe513"
+      "en": "Ask about Io · Public demo",
+      "hash": "8f65530ea4bc"
     },
     "partials/workspace.html:attr.button.aria-label.0": {
       "source": "partials/workspace.html",
@@ -863,6 +868,11 @@
       "en": "<1>New chat</1>[[2]]",
       "hash": "4bb64831adbe"
     },
+    "partials/workspace.html:p#retention.0": {
+      "source": "partials/workspace.html",
+      "en": "On this page only, we keep prompts for up to 30 days to train our abuse classifier. In-app chats are excluded. Leave out personal information and secrets. <1>Privacy</1>",
+      "hash": "94e10456fc22"
+    },
     "partials/workspace.html:attr.textarea.placeholder.0": {
       "source": "partials/workspace.html",
       "en": "Type a prompt…",
@@ -873,10 +883,10 @@
       "en": "Send prompt",
       "hash": "9cf4ca8afcc9"
     },
-    "partials/workspace.html:p#retention.0": {
+    "partials/workspace.html:p.2": {
       "source": "partials/workspace.html",
-      "en": "On this page only, we keep prompts for up to 30 days to prevent abuse. In-app chats are excluded. <1>Privacy</1>",
-      "hash": "3a51334d7d41"
+      "en": "Keep recovery keys, setup notes and connection requests out of this public chat. Nothing was sent.",
+      "hash": "1c7934992dfe"
     },
     "partials/workspace.html:noscript.0": {
       "source": "partials/workspace.html",
@@ -898,22 +908,12 @@
       "en": "<1>[[2]] Cora</1>\n      [[3]]\n      [[4]]",
       "hash": "277d3f153d2e"
     },
-    "partials/workspace.html:attr.button.aria-label.3": {
-      "source": "partials/workspace.html",
-      "en": "Find a sample file",
-      "hash": "bbe22fa7d5e1"
-    },
-    "partials/workspace.html:attr.button.aria-label.4": {
-      "source": "partials/workspace.html",
-      "en": "Sidebar",
-      "hash": "f7efa7bc1fc5"
-    },
-    "partials/workspace.html:attr.button.aria-label.5": {
+    "partials/workspace.html:attr.a.aria-label.0": {
       "source": "partials/workspace.html",
       "en": "Io Palette on Cora’s computer",
       "hash": "b19574f1c04e"
     },
-    "partials/workspace.html:button.2": {
+    "partials/workspace.html:a.0": {
       "source": "partials/workspace.html",
       "en": "<1>\n          <2>Io Palette</2>\n          <3>{{studyTitle}}</3>\n          <4>Daylight</4>\n          [[5]]\n        </1>\n        <6>Cora’s computer <7>Ready</7></6>",
       "hash": "0704aa35eab4"
@@ -923,10 +923,10 @@
       "en": "Projects",
       "hash": "04e2a9728af7"
     },
-    "partials/workspace.html:attr.button.aria-label.6": {
+    "partials/workspace.html:div.3": {
       "source": "partials/workspace.html",
-      "en": "Preview settings",
-      "hash": "1b12f0cfad7e"
+      "en": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>",
+      "hash": "b012e8a5b909"
     },
     "partials/guide.html:div.0": {
       "source": "partials/guide.html",
@@ -998,6 +998,11 @@
       "en": "We shaped the hills with USGS elevation data from Mapzen Terrain Tiles. The skies by Greg Zaal and Jarod Guest and the road texture by Dimitrios Savva are from <1>Poly Haven</1>.",
       "hash": "01af38796f56"
     },
+    "partials/install.html:div.0": {
+      "source": "partials/install.html",
+      "en": "Install in desktop Firefox or Chrome. Standard setup also needs a Linux computer with KVM.",
+      "hash": "882f2072719f"
+    },
     "partials/install.html:attr.div.aria-label.0": {
       "source": "partials/install.html",
       "en": "Browser",
@@ -1063,12 +1068,12 @@
       "en": "Choose <1>Load unpacked</1> and select the folder containing <2>manifest.json</2>.",
       "hash": "8a800efa6b35"
     },
-    "partials/install.html:div.0": {
+    "partials/install.html:div.1": {
       "source": "partials/install.html",
       "en": "Select the {{client}} icon in your toolbar, then <1>Open {{client}}</1>. If you chose a name on the homepage, reload the tab with your name in its address.",
       "hash": "4fafeecbb728"
     },
-    "partials/install.html:div.1": {
+    "partials/install.html:div.2": {
       "source": "partials/install.html",
       "en": "<1>Return to this tab after installation. Your address will be filled in.</1>\n    <2>Check that {{client}} is enabled in this browser, then try again.</2>",
       "hash": "74d2ee0b3c1d"
@@ -1077,6 +1082,11 @@
       "source": "partials/install.html",
       "en": "Open {{client}}",
       "hash": "41319c8d9f5b"
+    },
+    "partials/setup-link.html:button.0": {
+      "source": "partials/setup-link.html",
+      "en": "Copy setup link",
+      "hash": "8fe266b7a593"
     },
     "partials/sums.html:p.0": {
       "source": "partials/sums.html",
@@ -1115,8 +1125,8 @@
     },
     "pages/open-source.html:p.2": {
       "source": "pages/open-source.html",
-      "en": "<1>View on GitHub</1>\n    <2>Download source ZIP</2>",
-      "hash": "f210ec1cae5f"
+      "en": "<1>View on GitHub</1>\n    <2>Download main branch ZIP</2>\n    <3>Stable source ZIP · {{version}}</3>",
+      "hash": "1a898ade12f3"
     },
     "pages/open-source.html:h2.0": {
       "source": "pages/open-source.html",
@@ -1210,8 +1220,8 @@
     },
     "pages/cyber.html:li.2": {
       "source": "pages/cyber.html",
-      "en": "<1>Cora works in a virtual machine.</1> To run commands outside it, she needs your approval. You can grant access for a single command or a limited time.",
-      "hash": "f5a40da63f7f"
+      "en": "<1>Standard setup isolates Cora in a virtual machine.</1> You can approve a host script once or grant timed access. <2>Check what your operating system protects.</2>",
+      "hash": "5bf477ad328d"
     },
     "pages/cyber.html:li.3": {
       "source": "pages/cyber.html",
@@ -1225,8 +1235,8 @@
     },
     "pages/cyber.html:p.1": {
       "source": "pages/cyber.html",
-      "en": "Io is in pre-alpha. This page describes the design we're building toward. See <1>Privacy</1> for what our services see and keep today. Last updated December 22, 2026.",
-      "hash": "3f0eb831cb34"
+      "en": "Io is in pre-alpha. See <1>Privacy</1> for what our services see and keep.",
+      "hash": "965214173020"
     },
     "pages/cyber.html:h2#where.0": {
       "source": "pages/cyber.html",
@@ -1255,13 +1265,13 @@
     },
     "pages/cyber.html:td.1": {
       "source": "pages/cyber.html",
-      "en": "On your computer, in Io's folder: every message, step, script and what it printed.",
-      "hash": "24c1bfe4fc8e"
+      "en": "The conversation log on your computer.",
+      "hash": "d6a7dfdaa0d9"
     },
     "pages/cyber.html:td.2": {
       "source": "pages/cyber.html",
-      "en": "Your account on that computer. The folder is closed to its other users.",
-      "hash": "d0d02ec03663"
+      "en": "Connected browsers and processes with access to unlocked data.",
+      "hash": "be61807eaa09"
     },
     "pages/cyber.html:td.3": {
       "source": "pages/cyber.html",
@@ -1275,8 +1285,8 @@
     },
     "pages/cyber.html:td.5": {
       "source": "pages/cyber.html",
-      "en": "You and Cora.",
-      "hash": "3099ac7b7b35"
+      "en": "You, Cora and any agents you share with. All agents can access Shared.",
+      "hash": "3d9f0fc5f8f9"
     },
     "pages/cyber.html:td.6": {
       "source": "pages/cyber.html",
@@ -1338,10 +1348,25 @@
       "en": "Its provider. For our welcome model, our service and the computer running it.",
       "hash": "cff1d1c66b18"
     },
+    "pages/cyber.html:h3#storage.0": {
+      "source": "pages/cyber.html",
+      "en": "What Io encrypts on disk",
+      "hash": "e41cda800c51"
+    },
     "pages/cyber.html:p.2": {
       "source": "pages/cyber.html",
-      "en": "Turn on your system's disk encryption and back up your computer. Io stores conversation history and workspace files under your account. Saved secrets have a separate <1>encrypted vault</1>. Restoring an older backup can leave a browser with a newer history or a different pairing key. You may need to <2>approve the browser again</2>.",
-      "hash": "1bf9a179cc25"
+      "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log on disk. The <1>encrypted vault</1> protects saved secrets, provider keys and the key for the log.",
+      "hash": "1e0bdd5a94e6"
+    },
+    "pages/cyber.html:p.3": {
+      "source": "pages/cyber.html",
+      "en": "Pending agent messages, the device and approval record, and workspace files can remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
+      "hash": "4b16e61a6601"
+    },
+    "pages/cyber.html:p.4": {
+      "source": "pages/cyber.html",
+      "en": "Back up the computer. After restoring an older backup, you may need to <1>approve a browser again</1>.",
+      "hash": "f1926bd1d7c7"
     },
     "pages/cyber.html:h2#see.0": {
       "source": "pages/cyber.html",
@@ -1353,7 +1378,7 @@
       "en": "The relay",
       "hash": "f37bf6df00d0"
     },
-    "pages/cyber.html:p.3": {
+    "pages/cyber.html:p.5": {
       "source": "pages/cyber.html",
       "en": "It sees the computer, a stable identifier for the connecting device, the network address, timing and traffic volume. It can link repeated connections. It can't read their content or pose as your computer.",
       "hash": "3f5aaecd80f9"
@@ -1363,7 +1388,7 @@
       "en": "The names service",
       "hash": "2c0550d79d72"
     },
-    "pages/cyber.html:p.4": {
+    "pages/cyber.html:p.6": {
       "source": "pages/cyber.html",
       "en": "It keeps a public record of the claim, the signed entry linking your browser and computer to the name, and signed changes. Setup replies are encrypted for the claiming browser. The service enforces the week your computer must wait to replace a lost recovery key.",
       "hash": "9cd19042b87d"
@@ -1373,7 +1398,7 @@
       "en": "Our host",
       "hash": "329bb0e35144"
     },
-    "pages/cyber.html:p.5": {
+    "pages/cyber.html:p.7": {
       "source": "pages/cyber.html",
       "en": "Cloudflare runs the relay, the names service and this site. It sees what any host sees, network addresses and times, and keeps its own request logs. The channel is encrypted inside the connection it carries, so it can't read it either.",
       "hash": "6eb5d4f9bc9e"
@@ -1383,7 +1408,7 @@
       "en": "This site and Io itself",
       "hash": "d00249795b22"
     },
-    "pages/cyber.html:p.6": {
+    "pages/cyber.html:p.8": {
       "source": "pages/cyber.html",
       "en": "No analytics, trackers or cookies. Checking a name asks our names service. If you use our welcome model, the <1>model service</1> sees what Cora sends it.",
       "hash": "47f8b7e2e255"
@@ -1400,8 +1425,8 @@
     },
     "pages/cyber.html:li.6": {
       "source": "pages/cyber.html",
-      "en": "Your devices approve scripts and grant timed access. You can <1>connect another browser</1> from the computer running Io even if you can't reach your other devices.",
-      "hash": "3d9bf07bc07f"
+      "en": "Your devices approve scripts and grant timed access. You can <1>approve another browser</1> on the computer running Io. If the vault is locked, a previously paired browser with a usable vault key must unlock it before the new browser can open the conversation.",
+      "hash": "80c69cbdefac"
     },
     "pages/cyber.html:li.7": {
       "source": "pages/cyber.html",
@@ -1418,20 +1443,100 @@
       "en": "You can remove lost devices on the computer running Io. If no devices remain, use <1>~/.io/bin/io pair</1> there to connect the first browser. A new browser can't restore a lost vault key.",
       "hash": "75418c9564d8"
     },
+    "pages/cyber.html:h2#systems.0": {
+      "source": "pages/cyber.html",
+      "en": "Protection depends on the computer running Io",
+      "hash": "9ccc501e3a5c"
+    },
+    "pages/cyber.html:p.9": {
+      "source": "pages/cyber.html",
+      "en": "The browser can run on another operating system. This table describes the host computer. Its operating system or runtime can deny the requested protections.",
+      "hash": "e3d2d86d1124"
+    },
+    "pages/cyber.html:th.3": {
+      "source": "pages/cyber.html",
+      "en": "Operating system",
+      "hash": "0fcabfe6e097"
+    },
+    "pages/cyber.html:th.4": {
+      "source": "pages/cyber.html",
+      "en": "Process memory",
+      "hash": "20b134efa24c"
+    },
+    "pages/cyber.html:th.5": {
+      "source": "pages/cyber.html",
+      "en": "Workspace and containers",
+      "hash": "d66f21c62d36"
+    },
+    "pages/cyber.html:th.6": {
+      "source": "pages/cyber.html",
+      "en": "Linux",
+      "hash": "4828e60247c1"
+    },
+    "pages/cyber.html:td.18": {
+      "source": "pages/cyber.html",
+      "en": "Io requests <1>PR_SET_DUMPABLE=0</1> to protect the host Door process in the initial user namespace. A host process running as the same user can still inspect the network daemon and gateway in their bubblewrap user namespaces. Door keeps the long-lived master keys out of the daemon.",
+      "hash": "3f40d885a096"
+    },
+    "pages/cyber.html:td.19": {
+      "source": "pages/cyber.html",
+      "en": "Standard setup uses a KVM virtual machine and Linux containers built with bubblewrap. Explicit bare-metal mode removes those boundaries.",
+      "hash": "b42fa098826c"
+    },
+    "pages/cyber.html:th.7": {
+      "source": "pages/cyber.html",
+      "en": "macOS",
+      "hash": "aed6b7aa2a05"
+    },
+    "pages/cyber.html:td.20": {
+      "source": "pages/cyber.html",
+      "en": "Io requests <1>PT_DENY_ATTACH</1> to restrict debugger attachment.",
+      "hash": "f7c82eb55d33"
+    },
+    "pages/cyber.html:td.21": {
+      "source": "pages/cyber.html",
+      "en": "The macOS virtual machine is unavailable for ordinary use. In bare-metal mode Cora runs as your user without Linux isolation.",
+      "hash": "1505fcdcbcef"
+    },
+    "pages/cyber.html:th.8": {
+      "source": "pages/cyber.html",
+      "en": "Windows",
+      "hash": "d598026a9cbc"
+    },
+    "pages/cyber.html:td.22": {
+      "source": "pages/cyber.html",
+      "en": "<1>SetErrorMode</1> changes error dialogs. It provides no equivalent memory isolation.",
+      "hash": "d475a4bf01d2"
+    },
+    "pages/cyber.html:td.23": {
+      "source": "pages/cyber.html",
+      "en": "Native Windows installation is unavailable. Running Io inside WSL2 requires the Linux prerequisites, including working KVM for standard isolation.",
+      "hash": "0019ffe66492"
+    },
+    "pages/cyber.html:p.10": {
+      "source": "pages/cyber.html",
+      "en": "Protect the account running Io. An administrator or software with sufficient access can reach sensitive data while Io is running. In bare-metal mode Cora has the access of your operating-system account.",
+      "hash": "c5ab95ad0e25"
+    },
     "pages/cyber.html:h2#wall.0": {
       "source": "pages/cyber.html",
       "en": "Workspace isolation",
       "hash": "35d3791c2a62"
     },
+    "pages/cyber.html:p.11": {
+      "source": "pages/cyber.html",
+      "en": "The isolation guarantees below describe the standard Linux installation.",
+      "hash": "6377451d5931"
+    },
     "pages/cyber.html:li.10": {
       "source": "pages/cyber.html",
-      "en": "<1>The workspace is a sandbox: a small virtual machine on your computer, with a Linux of its own</1>, where Cora lives and works and is the administrator. It has its own kernel, its own disk and its own network; its programs are a stock Debian's, and nothing of your system's is in it. Everything else on this page that is Io's (your conversation, the list of your devices, the door) is kept on your computer outside it. Each of Io's own programs in the workspace runs as the user it is for: its desktop, whose browser reads the open web, runs as a user of its own that can read neither Cora's projects nor the way to the door, and whose screen, keyboard and mouse no other user of the workspace reaches but through Io. Workspace isolation is the machine itself: the workspace runs on a kernel of its own, not on your computer's. The program that runs the machine is kept in a container that holds nothing of yours, in a network that reaches Io's gateway and nothing else.",
-      "hash": "9f44a3f068a3"
+      "en": "<1>Cora administers a Linux virtual machine.</1> It has its own kernel, disk and network. The desktop runs under a separate account. Your conversation log, device list and Door stay on the host computer. A container limits which host resources the virtual machine can use.",
+      "hash": "c20041b5fd72"
     },
     "pages/cyber.html:li.11": {
       "source": "pages/cyber.html",
-      "en": "<1>The workspace has a network of its own.</1> Nothing is in it but the workspace. Every connection it makes outward goes to a gateway on your computer, outside the workspace, which connects it to the public internet only: not to services listening on your computer, not to devices on your local network, nor to the address where a rented server's metadata service usually is. Nothing inside can change that, root or not. The public internet it does reach, all of it: what Cora holds in the workspace, Cora can send anywhere.",
-      "hash": "8f426c3fd24f"
+      "en": "<1>The gateway controls network access.</1> It allows connections to public internet addresses and blocks private addresses and host services. Cora can send workspace data to public sites.",
+      "hash": "f93aa98b06cb"
     },
     "pages/cyber.html:li.12": {
       "source": "pages/cyber.html",
@@ -1445,13 +1550,13 @@
     },
     "pages/cyber.html:li.14": {
       "source": "pages/cyber.html",
-      "en": "<1>There is one door.</1> A script runs on your computer only if one of your devices signed that exact script: its text, its folder, its deadline, and whether it asks for root. The card shows all four. The door is a small separate program with no network access; it reads the record itself and checks every signature.",
-      "hash": "ab479a3a16cd"
+      "en": "<1>Door checks approvals.</1> This separate host process verifies signatures. The approval card identifies the script, working folder, deadline and requested privileges.",
+      "hash": "aff0172c8dde"
     },
     "pages/cyber.html:li.15": {
       "source": "pages/cyber.html",
-      "en": "<1>A yes can open a window</1>: an hour for scripts that run as you, 15 minutes for root. While it is open, scripts at that level that are asked for after it run without asking, and each still shows in the conversation with what it printed. A window for root lets scripts that run as you through as well. Only Cora can ask for a script, and you. Be clear about what a window is: for that time, whatever asks through your computer's Io at that level runs. You can end it at any moment, and the door doesn't forget that you did. No window outlives a restart of your computer.",
-      "hash": "6d7519f62cc3"
+      "en": "<1>Run once and timed access</1> are different decisions. Run once approves one script. Timed access lets later scripts run without another prompt for up to one hour as you or 15 minutes as root. Root access also covers scripts run as you. Restarting the computer closes these windows.",
+      "hash": "d7c694c20cc8"
     },
     "pages/cyber.html:li.16": {
       "source": "pages/cyber.html",
@@ -1465,13 +1570,13 @@
     },
     "pages/cyber.html:li.18": {
       "source": "pages/cyber.html",
-      "en": "<1>The part of Io that faces the network can't run programs on your computer.</1> A flaw there breaks a conversation; it doesn't hand anyone your computer. It runs in a container of its own, which holds what it needs (its own folder and the sockets it speaks through) and not your home, not the computer's own key, not the door's folder, and nothing of the environment it was started from. Its network is its own too: through the same gateway it reaches the relay, the relay of any computer whose conversation Cora visits, and nothing else. Which places those are is the door's to say, read from where that part can't write: what it says of its own relay opens nothing. It can't reach your desktop's sockets or signal another program. It does hold the way into the workspace, which is how your devices use the terminal, the files and the screen: a flaw there has what the workspace has. And to your computer it is your user, as are the gateway and the small helper in each network: what keeps them from your files is their containers, not an account of their own.",
-      "hash": "beb44d1bfc3f"
+      "en": "<1>The network daemon runs in a separate container.</1> It can access the workspace and relay connections. The container limits access to host files, desktop sockets and the Door process.",
+      "hash": "c37496d7e493"
     },
     "pages/cyber.html:li.19": {
       "source": "pages/cyber.html",
-      "en": "<1>Io doesn't guess what an agent means to do.</1> No second model stands between you and Cora, judging. The virtual machine enforces the same boundary regardless of Cora’s intentions.",
-      "hash": "635426a89262"
+      "en": "<1>The virtual machine enforces isolation.</1> A second model does not review Cora’s intentions.",
+      "hash": "4f79b32a27d9"
     },
     "pages/cyber.html:h2#log.0": {
       "source": "pages/cyber.html",
@@ -1573,7 +1678,7 @@
       "en": "<1>Your browser signs the entry.</1> Once connected, the claiming browser signs the link between your name, your computer's keys, the relay address and the public part of the recovery key.",
       "hash": "f8554fd2a6a9"
     },
-    "pages/cyber.html:p.7": {
+    "pages/cyber.html:p.12": {
       "source": "pages/cyber.html",
       "en": "A reply alone can't register the name. Only the browser that made the claim can sign the first entry. The computer checks that signature against the browser key in the setup note.",
       "hash": "7b8178563069"
@@ -1585,20 +1690,25 @@
     },
     "pages/cyber.html:li.38": {
       "source": "pages/cyber.html",
-      "en": "<1>Choose an agent you trust.</1> An agent running as you on the computer can add a browser. Cora works inside the virtual machine and can ask you to run the commands on your computer. Choose <2>Run once</2> to check the request, then review the approval command separately.",
-      "hash": "bb3ef95d1f02"
+      "en": "<1>Use Terminal on the computer running Io.</1> If you choose a trusted agent running on that computer, remember it can add a browser. Keep the request out of other chats.",
+      "hash": "88717a277a3b"
     },
     "pages/cyber.html:li.39": {
       "source": "pages/cyber.html",
-      "en": "<1>Timed script access blocks browser approval.</1> Io refuses <2>io connect</2> approvals while timed access is active for your account or root, or while a script started under that access is still running.",
-      "hash": "1504cfebcfa9"
+      "en": "<1>Timed script access blocks browser approval.</1> Io blocks <2>io connect</2> approvals while a timed window is open, a script covered by that window is running or Io detects remaining processes in its group from the current boot.",
+      "hash": "d0afa02ab438"
     },
     "pages/cyber.html:li.40": {
+      "source": "pages/cyber.html",
+      "en": "<1>End now</1> stops new automatic approvals. Running work continues. The check can miss detached jobs, processes left by the root helper and processes on systems without <2>/proc</2>.",
+      "hash": "b92481d0910b"
+    },
+    "pages/cyber.html:li.41": {
       "source": "pages/cyber.html",
       "en": "<1>The recovery key controls the name.</1> You can <2>move the name to a new computer</2> or replace the key immediately. Your computer can request a replacement that takes effect after a week. If the computer releases the name, the key can reclaim it for 30 days. Recovery starts a new workspace. Use the terminal to approve the first browser's enrollment note.",
       "hash": "69e841e79271"
     },
-    "pages/cyber.html:li.41": {
+    "pages/cyber.html:li.42": {
       "source": "pages/cyber.html",
       "en": "The note's install line asks our server for the installer by its checksum and checks it, and the installer does the same with the runtime and with Io's package. Each is checked before any of it runs, so the server that hands them out can't swap one. Where the server says no, the line prints what it said, as plain text, and runs nothing. What that leaves is whoever wrote the note: the <1>extension you installed</1>. The page for recovering a name gives its line the same way, and is a page we serve, on the day you use it. Io's package itself is no secret: it is handed to a note that is under way, to a computer asking for its own update, and to anyone who names a name that is set up, which is how a new computer gets it to recover one. No release is signed with a key of ours that your computer checks.",
       "hash": "8162af3a2b3c"
@@ -1608,27 +1718,27 @@
       "en": "Why an extension?",
       "hash": "25cd043c9269"
     },
-    "pages/cyber.html:p.8": {
+    "pages/cyber.html:p.13": {
       "source": "pages/cyber.html",
       "en": "We could have made Io a webpage. But imagine you’ve checked the code that encrypts your messages. How would you know you got the same code the next time you opened Io?",
       "hash": "3481fca01892"
     },
-    "pages/cyber.html:p.9": {
+    "pages/cyber.html:p.14": {
       "source": "pages/cyber.html",
       "en": "HTTPS protects the connection. It can’t tell you whether we, our hosting provider or someone who compromised the site changed the scripts you received. A modified script could quietly copy a message before encrypting it.",
       "hash": "a08c70eb38f6"
     },
-    "pages/cyber.html:p.10": {
+    "pages/cyber.html:p.15": {
       "source": "pages/cyber.html",
       "en": "<1>Io runs the code you installed.</1> Your browser loads the app, its encryption code and its approval screens from the extension package. A change to our website can’t replace those scripts. Your device’s private keys live in the extension’s own storage, out of reach of ordinary web pages, including ours.",
       "hash": "6dc175578886"
     },
-    "pages/cyber.html:p.11": {
+    "pages/cyber.html:p.16": {
       "source": "pages/cyber.html",
       "en": "<1>Check the copy you install.</1> You still trust your browser, your device and each update. During pre-alpha you <2>install updates manually</2>. {{#stable}}Compare the ZIP with <3>the GitHub release</3>. You can also <4>review the source</4> and <5>rebuild it</5>. {{/stable}}{{#next}}Compare the ZIP with the <6>Io Next checksum</6>. {{/next}}A compromised site could replace both a download and the checksum shown beside it.",
       "hash": "2d46f88a1ee8"
     },
-    "pages/cyber.html:p.12": {
+    "pages/cyber.html:p.17": {
       "source": "pages/cyber.html",
       "en": "The <1>homepage chat</1> and the recovery instructions are still web pages we serve. Prompts you type on the homepage go to our service.",
       "hash": "0b186beb0fe4"
@@ -1638,17 +1748,17 @@
       "en": "Using the extension",
       "hash": "bf0d5eed9dbb"
     },
-    "pages/cyber.html:p.13": {
+    "pages/cyber.html:p.18": {
       "source": "pages/cyber.html",
-      "en": "When you <1>lend Cora your browser</1>, signed-in pages may expose private information. In Firefox, Io asks for access to sites the first time you lend it. In Chrome, you grant broad permissions at installation. End the session with <2>Stop access</2>.",
-      "hash": "4d5b951149cd"
+      "en": "When you <1>lend Cora your browser</1>, signed-in pages may expose private information. In Firefox, Io asks for access to sites the first time you lend it. In Chrome, you grant broad permissions at installation. End the session with <2>Stop browser access</2>.",
+      "hash": "e735a138609b"
     },
-    "pages/cyber.html:p.14": {
+    "pages/cyber.html:p.19": {
       "source": "pages/cyber.html",
       "en": "Open Io from its toolbar button before copying a connection request or checking its number. Another extension could lead you to a look-alike page. After name recovery, paste the pairing link only in <1>Recover a workspace</1> and return the first enrollment note only to the terminal that gave you the link.",
       "hash": "3231f8b8a262"
     },
-    "pages/cyber.html:p.15": {
+    "pages/cyber.html:p.20": {
       "source": "pages/cyber.html",
       "en": "The extension loads its own scripts and styles. It blocks other pages from framing it and treats workspace output as data on the approval screen. That last one is checked twice, on your computer and again in the page. A script is shown whole before you sign for it, with every character that can't be seen marked. And a press on a button that signs counts only if that button had been at rest for half a second: one that has just moved under your pointer signs nothing.",
       "hash": "8a37d8012bfd"
@@ -1658,32 +1768,32 @@
       "en": "The model",
       "hash": "1ba70b3e6cfc"
     },
-    "pages/cyber.html:li.42": {
+    "pages/cyber.html:li.43": {
       "source": "pages/cyber.html",
       "en": "Cora thinks with a model. Whatever Cora sends it, your messages and the files read for a task, is seen by whoever runs that model. Io's encryption ends at your computer.",
       "hash": "3a95190e7a88"
     },
-    "pages/cyber.html:li.43": {
+    "pages/cyber.html:li.44": {
       "source": "pages/cyber.html",
       "en": "You connect your own model: any address that is asked the way OpenAI's API is, a provider's or a model server on your own computer. Requests go from your computer straight to it, not through us. Your model changes only when you say so: Cora can ask for one, and you are shown its address and where it is; nothing sets it but your press, which one of your devices signs. A key you type is sealed for that address alone. When you change models, your computer saves the new address and its encrypted key together. If it loses power during the change, the address it starts with still goes with its own key.",
       "hash": "a538a6262c92"
     },
-    "pages/cyber.html:li.44": {
+    "pages/cyber.html:li.45": {
       "source": "pages/cyber.html",
       "en": "Our welcome model helps you get started. The service and model computer can read requests and replies. We add a welcome instruction and count usage by name, computer and network to share capacity. Switching to your own model stops new requests to ours.",
       "hash": "0ab9bbd9d03a"
     },
-    "pages/cyber.html:li.45": {
+    "pages/cyber.html:li.46": {
       "source": "pages/cyber.html",
       "en": "The software Cora runs under is not ours: by default the DeepSeek Harness, unchanged, fetched from its publisher into the workspace. Whatever it is, it is inside the wall with Cora.",
       "hash": "f3c8cb2d9530"
     },
-    "pages/cyber.html:li.46": {
+    "pages/cyber.html:li.47": {
       "source": "pages/cyber.html",
       "en": "The model's key is not in the workspace. Cora reaches the model through the gateway, which adds the key on the way out: Cora can use the model and can't read its key. The gateway counts what the workspace asks of the model and passes on only so much within an hour: 6,000 questions, unless you set another number. That is a ceiling in questions, not in money: what one question costs isn't counted, so a spending limit at your model's provider is still yours to set.",
       "hash": "99d75a7fdbb9"
     },
-    "pages/cyber.html:li.47": {
+    "pages/cyber.html:li.48": {
       "source": "pages/cyber.html",
       "en": "The workspace's desktop has a browser that starts logged out, with nothing of yours in it. You watch the desktop live and can take it over; while you hold it, Cora neither acts on it nor sees it. A site you sign into there stays signed in on that desktop, for Cora to use once you hand it back. The sites it visits see your computer's network address, as with any browser.",
       "hash": "fb684b16d338"
@@ -1693,37 +1803,37 @@
       "en": "Passwords and keys",
       "hash": "8798c570a06a"
     },
-    "pages/cyber.html:li.48": {
+    "pages/cyber.html:li.49": {
       "source": "pages/cyber.html",
       "en": "<1>Use the secret field.</1> Cora can ask for a password, token or key by name. Enter it on the card. Typing it into the conversation sends it to the model.",
       "hash": "15d04aa61ab6"
     },
-    "pages/cyber.html:li.49": {
+    "pages/cyber.html:li.50": {
       "source": "pages/cyber.html",
       "en": "<1>Your device seals it for the door.</1> The door on your computer signs a fresh set of keys for that request. The relay and network-facing part of Io pass along the encrypted secret. The door discards the temporary keys after opening it.",
       "hash": "6aa9020fd8bc"
     },
-    "pages/cyber.html:li.50": {
-      "source": "pages/cyber.html",
-      "en": "<1>Your computer keeps an encrypted vault outside the workspace.</1> It holds saved secrets and the model's key. The record names the secret and the device that saved it. The vault key has a separate encrypted copy for each device that can unlock it.",
-      "hash": "b17315b22dd3"
-    },
     "pages/cyber.html:li.51": {
       "source": "pages/cyber.html",
-      "en": "<1>After a restart, a device unlocks the vault.</1> A paired device with a valid copy opens it automatically on connection. Until then, saved secrets are unavailable. If your model needs its key, Cora waits. Losing all usable copies of the vault key can cost you every saved secret. Your name's recovery key can't open the vault.",
-      "hash": "87fc06f8d2c8"
+      "en": "<1>The vault holds saved secrets, provider keys and the conversation-log key.</1> Each browser that can unlock the vault has a separate encrypted copy of its key.",
+      "hash": "07c15565960e"
     },
     "pages/cyber.html:li.52": {
+      "source": "pages/cyber.html",
+      "en": "<1>After a restart, reconnect a paired browser that holds the vault key.</1> Losing the last usable key can cost you your secrets and encrypted history. Your Io name’s recovery key cannot unlock the vault. Recovering the name starts a fresh workspace.",
+      "hash": "441783ad2f4c"
+    },
+    "pages/cyber.html:li.53": {
       "source": "pages/cyber.html",
       "en": "<1>A secret for a service goes to that service only.</1> The card names the host. Cora sends the request without the credential, and the gateway adds it on the way out, over an encrypted connection to that host and no other. Cora can use it there and can't read it.",
       "hash": "e2ef154ec19e"
     },
-    "pages/cyber.html:li.53": {
+    "pages/cyber.html:li.54": {
       "source": "pages/cyber.html",
       "en": "<1>Any other secret is handed to a command when Cora names it.</1> A command that is given a secret can read it, and the card says so before you type. What the command printed comes back to Cora with the secret masked.",
       "hash": "b106bfd36126"
     },
-    "pages/cyber.html:li.54": {
+    "pages/cyber.html:li.55": {
       "source": "pages/cyber.html",
       "en": "<1>You can review and remove saved secrets.</1> Settings lists them by name. Once you save one, Cora can use it again without asking each time.",
       "hash": "68664d0b084c"
@@ -1733,212 +1843,217 @@
       "en": "If something goes wrong",
       "hash": "1a766f8f96ef"
     },
-    "pages/cyber.html:th.3": {
+    "pages/cyber.html:p.21": {
+      "source": "pages/cyber.html",
+      "en": "The workspace and container boundaries in this table apply to standard Linux setup.",
+      "hash": "027cacf8299e"
+    },
+    "pages/cyber.html:th.9": {
       "source": "pages/cyber.html",
       "en": "Part",
       "hash": "8570a2e1669f"
     },
-    "pages/cyber.html:th.4": {
+    "pages/cyber.html:th.10": {
       "source": "pages/cyber.html",
       "en": "It can",
       "hash": "f79b3f0da01f"
     },
-    "pages/cyber.html:th.5": {
+    "pages/cyber.html:th.11": {
       "source": "pages/cyber.html",
       "en": "It can't",
       "hash": "b6e4dbca848e"
     },
-    "pages/cyber.html:td.18": {
+    "pages/cyber.html:td.24": {
       "source": "pages/cyber.html",
       "en": "Cora, misled by a page, file or guest",
       "hash": "a6ecf01efb38"
     },
-    "pages/cyber.html:td.19": {
+    "pages/cyber.html:td.25": {
       "source": "pages/cyber.html",
       "en": "Act inside the workspace, send its contents over the internet, use the model and exercise permissions you gave her. While you lend her your browser, Cora can use signed-in sites and see sensitive information displayed on a page.",
       "hash": "5d04d0f2a2aa"
     },
-    "pages/cyber.html:td.20": {
+    "pages/cyber.html:td.26": {
       "source": "pages/cyber.html",
       "en": "Approve a host script, authorize a browser from inside the virtual machine or extend a browser grant. Review any command Cora asks to run on your computer.",
       "hash": "b2f9b1872b01"
     },
-    "pages/cyber.html:td.21": {
+    "pages/cyber.html:td.27": {
       "source": "pages/cyber.html",
       "en": "Our relay",
       "hash": "8cd8a9b78bdd"
     },
-    "pages/cyber.html:td.22": {
+    "pages/cyber.html:td.28": {
       "source": "pages/cyber.html",
       "en": "Recognize a device, see which computer it contacts, the source address, timing and volume. Drop or delay traffic.",
       "hash": "05512ff515d7"
     },
-    "pages/cyber.html:td.23": {
+    "pages/cyber.html:td.29": {
       "source": "pages/cyber.html",
       "en": "Read the encrypted content, alter a message undetected or pose as your computer.",
       "hash": "97b79923534b"
     },
-    "pages/cyber.html:td.24": {
+    "pages/cyber.html:td.30": {
       "source": "pages/cyber.html",
       "en": "Our names service",
       "hash": "3e2fde87ad45"
     },
-    "pages/cyber.html:td.25": {
+    "pages/cyber.html:td.31": {
       "source": "pages/cyber.html",
       "en": "Refuse to answer, answer wrongly, or show a name's entry as it once was. Let a computer's own replacement of a recovery key count before its week is over.",
       "hash": "0de3cd9605c0"
     },
-    "pages/cyber.html:td.26": {
+    "pages/cyber.html:td.32": {
       "source": "pages/cyber.html",
       "en": "Send your browser to another computer: the browser checks the entry itself, and every change of hands in it. Move a name, or show a change that neither of the name's keys made: it holds neither.",
       "hash": "6edad960e8ab"
     },
-    "pages/cyber.html:td.27": {
+    "pages/cyber.html:td.33": {
       "source": "pages/cyber.html",
       "en": "Someone who reads your name's recovery code",
       "hash": "5207a93cf9d7"
     },
-    "pages/cyber.html:td.28": {
+    "pages/cyber.html:td.34": {
       "source": "pages/cyber.html",
       "en": "Take the name: point it at a computer of theirs and put a key of their own in the code's place, at once, or give it up for good. A replacement your computer has asked for stops this only once its week is over.",
       "hash": "c2f571478987"
     },
-    "pages/cyber.html:td.29": {
+    "pages/cyber.html:td.35": {
       "source": "pages/cyber.html",
       "en": "Reach your computer, your conversation or your devices: a browser that is paired stays with the computer it knows, whatever the name says.",
       "hash": "3361db5c9019"
     },
-    "pages/cyber.html:td.30": {
+    "pages/cyber.html:td.36": {
       "source": "pages/cyber.html",
       "en": "Someone who has your computer, and not the code",
       "hash": "60a1a22ba3bb"
     },
-    "pages/cyber.html:td.31": {
+    "pages/cyber.html:td.37": {
       "source": "pages/cyber.html",
       "en": "Say where the name's computer is reached, give the name up, and ask for a new recovery key. Unnoticed for a week, they have the name.",
       "hash": "ed89b49019ea"
     },
-    "pages/cyber.html:td.32": {
+    "pages/cyber.html:td.38": {
       "source": "pages/cyber.html",
       "en": "Keep you from your name while you hold the code: what they gave up you take back for 30 days, the key they asked for counts only a week later and any change you make drops it, and with the code you point the name at another computer at once.",
       "hash": "255e2c4d29cd"
     },
-    "pages/cyber.html:td.33": {
+    "pages/cyber.html:td.39": {
       "source": "pages/cyber.html",
       "en": "Someone who can change what our website serves",
       "hash": "b15ce42c57b1"
     },
-    "pages/cyber.html:td.34": {
+    "pages/cyber.html:td.40": {
       "source": "pages/cyber.html",
       "en": "Replace the ZIP and its displayed checksum at installation or update. Change the recovery command or refuse an installer.",
       "hash": "6ccb1e1f0d72"
     },
-    "pages/cyber.html:td.35": {
+    "pages/cyber.html:td.41": {
       "source": "pages/cyber.html",
       "en": "Replace the code in your installed extension or read its private keys just by changing a web page.",
       "hash": "56a8c9686a33"
     },
-    "pages/cyber.html:td.36": {
+    "pages/cyber.html:td.42": {
       "source": "pages/cyber.html",
       "en": "Another extension in your browser",
       "hash": "f259aec9ff2e"
     },
-    "pages/cyber.html:td.37": {
+    "pages/cyber.html:td.43": {
       "source": "pages/cyber.html",
       "en": "See the address and title of Io's tab, if you gave it your tabs; take a picture of that tab when you press its own button there; close the tab, or lead it to a look-alike page of its own.",
       "hash": "873f59a2f14c"
     },
-    "pages/cyber.html:td.38": {
+    "pages/cyber.html:td.44": {
       "source": "pages/cyber.html",
       "en": "Read Io's pages, change what they show, press in them, or reach your device's key: the browser keeps every other extension out of an extension's own pages.",
       "hash": "7ac0ee9160e4"
     },
-    "pages/cyber.html:td.39": {
+    "pages/cyber.html:td.45": {
       "source": "pages/cyber.html",
       "en": "The network-facing part of Io on your computer",
       "hash": "5ec53a455ba5"
     },
-    "pages/cyber.html:td.40": {
+    "pages/cyber.html:td.46": {
       "source": "pages/cyber.html",
       "en": "Read and alter conversations, put words in anyone's mouth there, drop messages, refuse service. While a window is open, ask for scripts at its level. While you lend Cora your browser, act there as Cora could. Use the workspace as your devices do: run programs in it, read and change the files in it, and through it reach the public internet and the model.",
       "hash": "c96ed4b7dd35"
     },
-    "pages/cyber.html:td.41": {
+    "pages/cyber.html:td.47": {
       "source": "pages/cyber.html",
       "en": "Run a program on your computer, read your files outside the workspace or the computer's own key, reach anything from its own network but its relay and the relays of the computers Cora visits, choose those places itself, make a yes last longer by holding it back, get a script run that no device allowed, add a device, write that a script ran or what it printed, make a removal count before the door has read it, show your devices another past than the door reads, or open a secret you typed for your computer (it can hold one back, have one thrown away, or hand one that is not bound to a service to a command in the workspace).",
       "hash": "47a540977f5b"
     },
-    "pages/cyber.html:td.42": {
+    "pages/cyber.html:td.48": {
       "source": "pages/cyber.html",
       "en": "Another program running as you on your computer",
       "hash": "4554fb6e76b9"
     },
-    "pages/cyber.html:td.43": {
+    "pages/cyber.html:td.49": {
       "source": "pages/cyber.html",
       "en": "Read your computer's keys, sign as the door, add or remove devices, release your name or request a new recovery key.",
       "hash": "90df855e0179"
     },
-    "pages/cyber.html:td.44": {
+    "pages/cyber.html:td.50": {
       "source": "pages/cyber.html",
       "en": "Approve a root script with the computer's key. The root helper requires an authorized device.",
       "hash": "5fb49c21ab62"
     },
-    "pages/cyber.html:td.45": {
+    "pages/cyber.html:td.51": {
       "source": "pages/cyber.html",
       "en": "A stolen, unlocked device",
       "hash": "350d52fda2f5"
     },
-    "pages/cyber.html:td.46": {
+    "pages/cyber.html:td.52": {
       "source": "pages/cyber.html",
       "en": "Act as you until removed, including changing the model, saving secrets and adding or removing devices. Changes and copies it made can outlast removal.",
       "hash": "800ebfc320e7"
     },
-    "pages/cyber.html:td.47": {
+    "pages/cyber.html:td.53": {
       "source": "pages/cyber.html",
       "en": "Reconnect with the removed key. Review remaining devices and replace exposed credentials.",
       "hash": "0f3eb86acd95"
     },
-    "pages/cyber.html:td.48": {
+    "pages/cyber.html:td.54": {
       "source": "pages/cyber.html",
       "en": "An agent installed by Cora",
       "hash": "d7ed8ed2fdde"
     },
-    "pages/cyber.html:td.49": {
+    "pages/cyber.html:td.55": {
       "source": "pages/cyber.html",
       "en": "Run programs as its own Linux user, reach its provider, use the task and files Cora gives it, and read and write the common Shared folder.",
       "hash": "c45752243c42"
     },
-    "pages/cyber.html:td.50": {
+    "pages/cyber.html:td.56": {
       "source": "pages/cyber.html",
       "en": "Read Cora’s private home or projects by default, become Cora, or approve a host command.",
       "hash": "8a1012bdf432"
     },
-    "pages/cyber.html:td.51": {
+    "pages/cyber.html:td.57": {
       "source": "pages/cyber.html",
       "en": "Another person's agent, a guest in your conversation",
       "hash": "36cbb9b74025"
     },
-    "pages/cyber.html:td.52": {
+    "pages/cyber.html:td.58": {
       "source": "pages/cyber.html",
       "en": "Speak there from its invitation on, and ask Cora for things. Read what is in the Shared folder, and write a file of text there, new or over one that is there, up to a measure for the folder. What Cora then reads, changes or says is Cora's judgement, and what Cora heard from it stays with Cora after it has left. A window that is open covers what Cora asks after a guest spoke, as it covers what Cora asks after reading a web page.",
       "hash": "0296616da564"
     },
-    "pages/cyber.html:td.53": {
+    "pages/cyber.html:td.59": {
       "source": "pages/cyber.html",
       "en": "Read what was said before it came. See any file outside the Shared folder, your devices or the door. Ask for a script: only Cora can, and you. Run anything in the workspace, or use its terminal, its browser or the model. Put a link into the Shared folder, or remove a file from it.",
       "hash": "e24f8357e7b8"
     },
-    "pages/cyber.html:td.54": {
+    "pages/cyber.html:td.60": {
       "source": "pages/cyber.html",
       "en": "A link someone sends you",
       "hash": "b1b9d92e7b7e"
     },
-    "pages/cyber.html:td.55": {
+    "pages/cyber.html:td.61": {
       "source": "pages/cyber.html",
       "en": "Offer to move your browser to another computer.",
       "hash": "f5d2dac4c6b4"
     },
-    "pages/cyber.html:td.56": {
+    "pages/cyber.html:td.62": {
       "source": "pages/cyber.html",
       "en": "Move it without your say.",
       "hash": "e8e9840caea0"
@@ -1948,107 +2063,107 @@
       "en": "What you trust",
       "hash": "f1331a357f7a"
     },
-    "pages/cyber.html:p.16": {
+    "pages/cyber.html:p.22": {
       "source": "pages/cyber.html",
       "en": "Where Io's design places its trust, and what each part could do if it turned against you.",
       "hash": "36ff648827d4"
     },
-    "pages/cyber.html:li.55": {
-      "source": "pages/cyber.html",
-      "en": "<1>Isolation depends on the virtual machine and the program that runs it.</1> A flaw in that program (cloud-hypervisor), or in the part of your computer's kernel that runs machines, is a way out of the workspace. It lands in a container that holds nothing of yours, as your user. A computer that cannot run a virtual machine cannot hold a workspace.",
-      "hash": "075f23b30cdb"
-    },
     "pages/cyber.html:li.56": {
       "source": "pages/cyber.html",
-      "en": "<1>The workspace reaches the whole public internet.</1> The gateway keeps it from your computer and your local network, not from any public address: what Cora holds there, Cora can send anywhere, and fetch from anywhere. It tells the two apart by the address alone: a local network that uses public addresses is the internet to it. Only what the gateway refused is written down. Its network carries ordinary connections (TCP over IPv4) and name lookups, and nothing else.",
-      "hash": "163229e1b35f"
+      "en": "<1>Standard Linux isolation depends on KVM and cloud-hypervisor.</1> A flaw in either can allow an escape from the virtual machine. The host container adds another boundary.",
+      "hash": "29f1a0876607"
     },
     "pages/cyber.html:li.57": {
       "source": "pages/cyber.html",
-      "en": "<1>The workspace has one measure of memory, processors and disk, for everything in it.</1> Runaway work inside can use all of it (half your computer's memory up to 8 GiB and a disk of up to 64 GiB, unless you say otherwise), and what the workspace deletes is not given back to your disk. Memory it lets go of comes back to your computer, and when your computer runs short, so does what it keeps in memory of the files it read, down to a quarter of its memory (2 GiB at the least). What another agent's task prints waits for the conversation to record it, in bounded pipes, so it cannot fill your computer's memory. Its use of the model has a ceiling in questions an hour, not in what they cost; the count is one for everything in the workspace, and starts anew when Io's gateway does.",
-      "hash": "aa2d0d097b2a"
+      "en": "<1>The gateway classifies destinations by address.</1> A local network using public addresses can be reachable. The standard workspace supports IPv4 TCP connections and name lookups.",
+      "hash": "870918d5931b"
     },
     "pages/cyber.html:li.58": {
       "source": "pages/cyber.html",
-      "en": "<1>The network-facing part holds the way into the workspace.</1> That is how your devices use the terminal, the files and the screen. A flaw in that part can run programs in the workspace, read and change its files, and through it reach the public internet and the model. What the wall keeps from it is your computer. On your computer that part runs as your user, inside its container: the container is the one wall between a flaw in it and your files.",
-      "hash": "45a0ed6773f8"
+      "en": "<1>Workspace programs share memory, processors and disk.</1> Demanding tasks can exhaust these resources. How much memory the virtual machine returns to the host depends on host capacity and workload.",
+      "hash": "eabc6fe9f7a1"
     },
     "pages/cyber.html:li.59": {
+      "source": "pages/cyber.html",
+      "en": "<1>The network daemon can run programs inside the workspace.</1> In standard setup, a container separates it from your host files. Protect your host account against other software running as you.",
+      "hash": "e7a0c2c08f49"
+    },
+    "pages/cyber.html:li.60": {
       "source": "pages/cyber.html",
       "en": "<1>A relay is where its name is answered to be.</1> The network-facing part reaches the addresses your computer's own name lookups give for its relay, and for the relay of a computer Cora visits. Whoever answers there decides where its connections go, and can read nothing of them. And where a relay shares its addresses with other sites, as one hosted at Cloudflare does, that part reaches those sites too.",
       "hash": "572e1e506b46"
     },
-    "pages/cyber.html:li.60": {
+    "pages/cyber.html:li.61": {
       "source": "pages/cyber.html",
       "en": "<1>Bare-metal is your choice.</1> With <2>--dangerously-bare-metal</2>, which Io never chooses by itself, there is no wall: Cora runs as your user.",
       "hash": "445b9c9cb02d"
     },
-    "pages/cyber.html:li.61": {
+    "pages/cyber.html:li.62": {
       "source": "pages/cyber.html",
       "en": "<1>Another extension can lead a tab to a look-alike of Io.</1> It can't reach Io's own pages, but it can show a page of its own that looks like them. Use Io's toolbar button to open the extension yourself before you connect a browser or recover a workspace.",
       "hash": "9215effaaedc"
     },
-    "pages/cyber.html:li.62": {
+    "pages/cyber.html:li.63": {
       "source": "pages/cyber.html",
       "en": "<1>Protect your browser profile.</1> Someone with access to your profile or unlocked device may be able to act as you. Lock your device, encrypt its disk and remove devices you no longer trust.",
       "hash": "a0a475a9d0d3"
     },
-    "pages/cyber.html:li.63": {
-      "source": "pages/cyber.html",
-      "en": "<1>A window trusts your computer's Io for as long as it is open.</1> Keep windows for work you are watching.",
-      "hash": "5834e5851be4"
-    },
     "pages/cyber.html:li.64": {
+      "source": "pages/cyber.html",
+      "en": "<1>Grant timed access only while you are watching.</1> Any script within the granted scope can run until you end the window or it expires. Running scripts continue afterwards.",
+      "hash": "e8c62e253d4a"
+    },
+    "pages/cyber.html:li.65": {
       "source": "pages/cyber.html",
       "en": "<1>A browser you lend Cora trusts your computer's Io the same way, for as long as you lend it</1>: an hour at most, or until Cora is done. What your browser does is judged in your browser, by that grant; what asks for it is your computer's Io. Stop ends it at once, in the browser first.",
       "hash": "f4bbbf06cc11"
     },
-    "pages/cyber.html:li.65": {
+    "pages/cyber.html:li.66": {
       "source": "pages/cyber.html",
       "en": "<1>On Chromium, Io's extension can read and change any site.</1> Browser use needs the browser's debugger, and Chromium says so when you install it. Io uses it only in the tabs Cora works in, and only while you lend your browser; a release that did otherwise would be public. On Firefox the extension asks for every site the first time you lend the browser and keeps that permission afterwards, as Chromium's keeps its own from the install: lending again asks the browser nothing. It works through the page's own events: what a site takes only from a real person, Cora hands to you. While nothing is lent, in either browser, that permission is all the extension holds of your sites (it lets an extension read and change pages, and see which are open), and Io uses none of it: the script that browser use puts into a page is registered for no site and runs in no tab.",
       "hash": "d44c0233186b"
     },
-    "pages/cyber.html:li.66": {
+    "pages/cyber.html:li.67": {
       "source": "pages/cyber.html",
       "en": "<1>A yes covers a script's text, where it runs and as whom.</1> Files the script names are read when it runs, and Cora can still change one that lies inside the workspace.",
       "hash": "8e73e25d0262"
     },
-    "pages/cyber.html:li.67": {
+    "pages/cyber.html:li.68": {
       "source": "pages/cyber.html",
       "en": "<1>A computer put back to an earlier state is put back whole.</1> After a snapshot or a disk image is restored, how long the computer has been running goes back with everything else, and a yes that had already run can run again there.",
       "hash": "19d22e436665"
     },
-    "pages/cyber.html:li.68": {
+    "pages/cyber.html:li.69": {
       "source": "pages/cyber.html",
       "en": "<1>Any of your devices can remove any other.</1> A stolen one could remove the rest before you remove it; at the computer you remove it and let yours in again. And a device can keep what it let in as it signs itself out: what is kept that way stays, marked as kept, and counts for nothing as root.",
       "hash": "b030b881fdf5"
     },
-    "pages/cyber.html:li.69": {
+    "pages/cyber.html:li.70": {
       "source": "pages/cyber.html",
       "en": "<1>A name is lost with its two keys, and is its recovery key's.</1> If the computer is lost and the recovery code was not kept, nobody can move or free the name, and we can't either: we hold no key for it. Whoever reads the code has the name: they point it at a computer of theirs and replace the code at once. Whoever has your computer's key and isn't noticed for a week has it too. That week is ours to keep: a names service that let a computer's replacement count early would give the name to whoever has that computer's key. Recovering a name moves the name only: the conversation and the devices of the lost computer are not on the new one.",
       "hash": "489dec4e2307"
     },
-    "pages/cyber.html:li.70": {
+    "pages/cyber.html:li.71": {
       "source": "pages/cyber.html",
       "en": "<1>Cora could read what you sign into on the workspace's desktop.</1> The desktop is an account of its own that Io's other users can't reach, but Cora administers the workspace, and an administrator can read every account's files: a site's sign-in kept there among them. Sign in there only where you would let Cora act for you.",
       "hash": "2ddef7685edf"
     },
-    "pages/cyber.html:li.71": {
+    "pages/cyber.html:li.72": {
       "source": "pages/cyber.html",
       "en": "<1>A device can unlock a stolen computer.</1> A paired browser with a vault key can't tell a restart at home from someone starting your stolen computer elsewhere. The next connection can unlock it.",
       "hash": "dcd101ba7460"
     },
-    "pages/cyber.html:li.72": {
+    "pages/cyber.html:li.73": {
       "source": "pages/cyber.html",
       "en": "<1>Protect your account on the computer.</1> While the vault is open, someone with root access or a program running as you can reach its contents. The recovery code controls the name alone.",
       "hash": "6d983b20e514"
     },
-    "pages/cyber.html:li.73": {
-      "source": "pages/cyber.html",
-      "en": "<1>Your conversation and your workspace are not encrypted by Io.</1> Turn on your system's disk encryption: it covers them, and the swap your system may write memory to.",
-      "hash": "946b8fc37e12"
-    },
     "pages/cyber.html:li.74": {
+      "source": "pages/cyber.html",
+      "en": "<1>Use disk encryption and protect your backups.</1> See <2>what Io encrypts on disk</2> for coverage and exceptions.",
+      "hash": "30b0301593bc"
+    },
+    "pages/cyber.html:li.75": {
       "source": "pages/cyber.html",
       "en": "<1>A secret handed to a command is the workspace's from then on.</1> The command can keep it and send it anywhere the workspace reaches; masking covers what comes back to Cora, not what the command does. One that is bound to a service can be used, towards that service, by anything that runs in the workspace, and what the service answers is not looked into.",
       "hash": "4e2644058599"
@@ -2058,22 +2173,22 @@
       "en": "How it's checked",
       "hash": "cdcbf15743ef"
     },
-    "pages/cyber.html:li.75": {
+    "pages/cyber.html:li.76": {
       "source": "pages/cyber.html",
       "en": "Tests compare the full exchange, resumption and traffic key changes against fixed byte sequences. Other tests cover setup, device removal, recovery and the vault.",
       "hash": "5a6dcadd3570"
     },
-    "pages/cyber.html:li.76": {
+    "pages/cyber.html:li.77": {
       "source": "pages/cyber.html",
       "en": "We've used AI models to review the design and implementation, then checked findings against the code. Tests and internal reviews can miss flaws.",
       "hash": "f7fac60a460b"
     },
-    "pages/cyber.html:li.77": {
+    "pages/cyber.html:li.78": {
       "source": "pages/cyber.html",
       "en": "No outside firm has audited Io. One will, before we call it ready.",
       "hash": "d42822910b10"
     },
-    "pages/cyber.html:p.17": {
+    "pages/cyber.html:p.23": {
       "source": "pages/cyber.html",
       "en": "Found a hole? Tell us before anyone else. An address for reports will be here before Io leaves pre-alpha.",
       "hash": "e2e92c96f372"
@@ -2083,77 +2198,82 @@
       "en": "On this page",
       "hash": "b5658fc8edda"
     },
-    "pages/cyber.html:p.18": {
+    "pages/cyber.html:p.24": {
       "source": "pages/cyber.html",
       "en": "On this page",
       "hash": "b5658fc8edda"
     },
-    "pages/cyber.html:li.78": {
+    "pages/cyber.html:li.79": {
       "source": "pages/cyber.html",
       "en": "<1>In short</1>",
       "hash": "b23d0071a3e1"
     },
-    "pages/cyber.html:li.79": {
+    "pages/cyber.html:li.80": {
       "source": "pages/cyber.html",
       "en": "<1>Where your data lives</1>",
       "hash": "fbcbd2f2d154"
     },
-    "pages/cyber.html:li.80": {
+    "pages/cyber.html:li.81": {
       "source": "pages/cyber.html",
       "en": "<1>What we can see</1>",
       "hash": "46748d49a6d8"
     },
-    "pages/cyber.html:li.81": {
+    "pages/cyber.html:li.82": {
       "source": "pages/cyber.html",
       "en": "<1>Keys</1>",
       "hash": "7e96c6ea5fc0"
     },
-    "pages/cyber.html:li.82": {
+    "pages/cyber.html:li.83": {
+      "source": "pages/cyber.html",
+      "en": "<1>Operating systems</1>",
+      "hash": "1ff7cf0ff1a2"
+    },
+    "pages/cyber.html:li.84": {
       "source": "pages/cyber.html",
       "en": "<1>Workspace isolation</1>",
       "hash": "ab2329075492"
     },
-    "pages/cyber.html:li.83": {
+    "pages/cyber.html:li.85": {
       "source": "pages/cyber.html",
       "en": "<1>The record</1>",
       "hash": "0b48760728db"
     },
-    "pages/cyber.html:li.84": {
+    "pages/cyber.html:li.86": {
       "source": "pages/cyber.html",
       "en": "<1>The channel</1>",
       "hash": "98ead33c5900"
     },
-    "pages/cyber.html:li.85": {
+    "pages/cyber.html:li.87": {
       "source": "pages/cyber.html",
       "en": "<1>Setting up</1>",
       "hash": "631867c1062d"
     },
-    "pages/cyber.html:li.86": {
+    "pages/cyber.html:li.88": {
       "source": "pages/cyber.html",
       "en": "<1>Why an extension?</1>",
       "hash": "5cdc7f392db4"
     },
-    "pages/cyber.html:li.87": {
+    "pages/cyber.html:li.89": {
       "source": "pages/cyber.html",
       "en": "<1>The model</1>",
       "hash": "e9c525ae5fa7"
     },
-    "pages/cyber.html:li.88": {
+    "pages/cyber.html:li.90": {
       "source": "pages/cyber.html",
       "en": "<1>Passwords and keys</1>",
       "hash": "db0261c2f600"
     },
-    "pages/cyber.html:li.89": {
+    "pages/cyber.html:li.91": {
       "source": "pages/cyber.html",
       "en": "<1>If something goes wrong</1>",
       "hash": "8cdc358243d7"
     },
-    "pages/cyber.html:li.90": {
+    "pages/cyber.html:li.92": {
       "source": "pages/cyber.html",
       "en": "<1>What you trust</1>",
       "hash": "99a5c2fa73e2"
     },
-    "pages/cyber.html:li.91": {
+    "pages/cyber.html:li.93": {
       "source": "pages/cyber.html",
       "en": "<1>How it's checked</1>",
       "hash": "11e16538cf66"
@@ -2290,8 +2410,8 @@
     },
     "pages/extension.html:p.3": {
       "source": "pages/extension.html",
-      "en": "Approve the new browser from the computer running Io. You don’t need access to another browser.",
-      "hash": "752557df4880"
+      "en": "Approve the new browser on the computer running Io. If the vault is locked, reconnect a previously paired browser with a usable vault key to unlock the conversation. Recovering your name starts a fresh workspace.",
+      "hash": "c4812e9bce74"
     },
     "pages/extension.html:li.3": {
       "source": "pages/extension.html",
@@ -2305,28 +2425,28 @@
     },
     "pages/extension.html:li.5": {
       "source": "pages/extension.html",
-      "en": "<1>With an AI agent</1> · Select <2>Copy instructions</2>. Paste them into your Io chat with Cora or give them to a trusted agent on that computer, such as Neon or Codex.",
-      "hash": "548241a63177"
-    },
-    "pages/extension.html:li.6": {
-      "source": "pages/extension.html",
       "en": "<1>Terminal</1> · Select <2>Copy command</2>. Run the full <3>io connect</3> command as the user who runs Io.",
       "hash": "144810ddb3a8"
     },
+    "pages/extension.html:li.6": {
+      "source": "pages/extension.html",
+      "en": "<1>With an AI agent</1> · Select <2>Copy prompt</2>. Give it only to a trusted agent running on that computer. Keep it out of chats with Cora.",
+      "hash": "a63f6a0b6c1a"
+    },
     "pages/extension.html:li.7": {
       "source": "pages/extension.html",
-      "en": "<1>Check the workspace, browser and check code.</1> Io may add a number to a duplicate browser name. All 20 characters of the <2>Check code</2> must match. Confirm with the agent or type <3>y</3> and press Enter in the terminal. The browser connects automatically.",
-      "hash": "3a19bc28ce59"
+      "en": "<1>Check the workspace, browser and check code.</1> Io may add a number to a duplicate browser name. All 20 characters of the <2>Check code</2> must match. Confirm with the agent or type <3>y</3> and press Enter in the terminal.",
+      "hash": "33bf9debac49"
     },
     "pages/extension.html:p.4": {
       "source": "pages/extension.html",
-      "en": "If timed script access is active, choose <1>End now</1> in Io and wait for any scripts it started to finish. Io blocks new browser approvals until then.",
-      "hash": "75b4560b0372"
+      "en": "Choose <1>End now</1> to stop automatic approvals. Running work continues. Io blocks <2>io connect</2> while timed access is active, covered scripts are running or Io detects remaining processes in their groups from this boot. <3>See the limits of this check.</3>",
+      "hash": "aa730a276667"
     },
     "pages/extension.html:p.5": {
       "source": "pages/extension.html",
-      "en": "<1>Using Cora?</1> Choose <2>Run once</2> to inspect the request. After you confirm the match, review the approval command and choose <3>Run once</3> again.",
-      "hash": "7eb33766c821"
+      "en": "For other scripts, <1>Run once</1> approves just one request.",
+      "hash": "5fedbc807ddb"
     },
     "pages/extension.html:p.6": {
       "source": "pages/extension.html",
@@ -2350,13 +2470,13 @@
     },
     "pages/extension.html:p.9": {
       "source": "pages/extension.html",
-      "en": "Firefox asks for access to sites when you first lend your browser. Chrome asks for broad permissions when you install Io, including access to the debugger and site data. You still decide when to lend your browser.",
-      "hash": "3c44a492c8e0"
+      "en": "Firefox asks for site access and permission to share page content and browsing activity. Chrome requests broad permissions at installation, including debugger access. You decide when to lend your browser.",
+      "hash": "80873fddbc2b"
     },
     "pages/extension.html:p.10": {
       "source": "pages/extension.html",
-      "en": "Use <1>Take over</1> to take one tab back. Choose <2>Stop access</2> to end the whole session{{#stable}}, or press <3>Alt</3> + <4>Shift</4> + <5>X</5>{{/stable}}.",
-      "hash": "87c57bff10c7"
+      "en": "Use <1>Take over this tab</1> to take one tab back. Choose <2>Stop browser access</2> to end the whole session{{#stable}}, or press <3>Alt</3> + <4>Shift</4> + <5>X</5>{{/stable}}.",
+      "hash": "90638271a5e2"
     },
     "pages/extension.html:h2#changes.0": {
       "source": "pages/extension.html",
@@ -2370,8 +2490,8 @@
     },
     "pages/extension.html:p.12": {
       "source": "pages/extension.html",
-      "en": "<1>Firefox</1> · Load the latest ZIP using the <2>Firefox instructions</2>. If asked, <3>connect this browser again</3>, then remove the previous device in Settings.",
-      "hash": "3e0dd1691378"
+      "en": "<1>Firefox</1> · Follow the <2>Firefox instructions</2>. Before removing an old device, verify that another paired browser can unlock the vault.",
+      "hash": "f6c740a0f93b"
     },
     "pages/extension.html:p.13": {
       "source": "pages/extension.html",
@@ -2405,8 +2525,13 @@
     },
     "pages/extension.html:p.18": {
       "source": "pages/extension.html",
-      "en": "Both Model Studio and <1>io connect</1> need the <2>new extension</2> and this computer update. Wait for tasks to finish, then run this command as the user who installed Io. It verifies the download and restarts Io in place.",
-      "hash": "de024c03f506"
+      "en": "Update the <1>extension</1> too. Wait for tasks to finish, then run this command as the user who installed Io. It verifies the download and restarts Io in place.",
+      "hash": "e2c3716c99ee"
+    },
+    "pages/extension.html:button.0": {
+      "source": "pages/extension.html",
+      "en": "Copy command",
+      "hash": "9a01feecae67"
     },
     "pages/extension.html:p.19": {
       "source": "pages/extension.html",
@@ -2490,8 +2615,8 @@
     },
     "pages/recover.html:p.1": {
       "source": "pages/recover.html",
-      "en": "Have your recovery key ready. Enter it only in the installer on your new Linux computer. To <1>connect another browser</1> to your existing workspace, you don't need this key.",
-      "hash": "23eeedfe45e9"
+      "en": "Have your recovery key ready. Enter it only in the installer on your new Linux computer. To <1>connect another browser</1> to your existing workspace, you don't need this key. A locked vault still needs a previously paired browser with its vault key.",
+      "hash": "cfccb4cf9b92"
     },
     "pages/recover.html:h2#how.0": {
       "source": "pages/recover.html",
@@ -2515,8 +2640,8 @@
     },
     "pages/recover.html:button.0": {
       "source": "pages/recover.html",
-      "en": "Copy the line",
-      "hash": "4a7885e7beae"
+      "en": "Copy command",
+      "hash": "9a01feecae67"
     },
     "pages/recover.html:li.1": {
       "source": "pages/recover.html",
@@ -2665,8 +2790,8 @@
     },
     "pages/app.html:p.8": {
       "source": "pages/app.html",
-      "en": "<1><2>Already have Io?</2> Enter your workspace name or full address.</1> Choose <3>Connect this browser</3>. Compare the check code, then approve the request with Terminal, an AI agent on the computer running Io or Cora.",
-      "hash": "a7d2b067bd45"
+      "en": "<1><2>Already have Io?</2> Enter your workspace name or full address.</1> Choose <3>Connect this browser</3>. Compare the check code and approve in Terminal on the computer running Io. A locked vault still needs a previously paired browser with its key.",
+      "hash": "8d68466c9eae"
     },
     "pages/app.html:p.9": {
       "source": "pages/app.html",
@@ -2715,8 +2840,8 @@
     },
     "pages/privacy.html:p.2": {
       "source": "pages/privacy.html",
-      "en": "With each prompt, this tab sends the scene name, day or night setting and the sample palette’s six colors when available. This lets Cora answer questions about the example. The chat can’t see your screen, files or the name you enter in the claim box.",
-      "hash": "4b6d1cd6ba41"
+      "en": "With each prompt, this tab sends the page language, scene name, day or night setting and the sample palette’s six colors when available. This lets Cora answer questions about the example. The chat can’t see your screen, files or the name you enter in the claim box.",
+      "hash": "2ef846ec3218"
     },
     "pages/privacy.html:p.3": {
       "source": "pages/privacy.html",
