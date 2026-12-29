@@ -21,6 +21,23 @@ const button = (attr: string, title: string, icon: string) =>
 const select = (id: string, title: string, choices: string) =>
   `<label class="gs-prop">${title}<select class="gs-field" id="gs-${id}">${choices}</select></label>`;
 
+/** A different graph or helper may receive history even when the lead keeps the very same model. */
+export function graphAction(
+  rpc: Pick<StudioRPC, "saveGraph" | "activateGraph">,
+  state: ModelStudioState,
+  graph: AgentGraph,
+  { dirty, activate }: { dirty: boolean; activate: boolean },
+) {
+  const before = state.graphs.find((x) => x.id === state.activeGraphId);
+  const shown = state.n;
+  return {
+    review: activate && (!before || graphRoute(before) !== graphRoute(graph)),
+    commit: (press: Press, fresh: boolean) => dirty
+      ? rpc.saveGraph(press, graph, { activate, shown, ...(fresh ? { fresh } : {}) })
+      : rpc.activateGraph(press, graph.id, shown, fresh || undefined),
+  };
+}
+
 export class GraphEditor {
   #state!: ModelStudioState;
   #graph!: AgentGraph;
@@ -443,16 +460,13 @@ export class GraphEditor {
       const activate = btn.hasAttribute("data-graph-activate") || active;
       const snapshot = structuredClone(g);
       snapshot.name = snapshot.name.trim();
-      const before = state.graphs.find((x) => x.id === state.activeGraphId);
-      const review = activate && (!before || graphRoute(before) !== graphRoute(snapshot));
+      const action = graphAction(this.rpc, state, snapshot, { dirty, activate });
       const still = () => revision === this.#revision && !this.busy && btn.isConnected && !graphIssues(state, snapshot).length;
-      const commit = (p: Press, fresh = false) => this.#write(() => dirty ?
-        this.rpc.saveGraph(p, snapshot, { activate, shown: state.n, ...(fresh ? { fresh } : {}) }) :
-        this.rpc.activateGraph(p, g.id, state.n, fresh || undefined), g.id);
+      const commit = (p: Press, fresh: boolean) => this.#write(() => action.commit(p, fresh), snapshot.id);
       onPress(btn, `graph:${state.n}:${g.id}:${revision}:${activate}`, {
         still, stale: () => this.#footer(),
         act: (p) => {
-          if (!review) return void commit(p);
+          if (!action.review) return void commit(p, false);
           reviewDestination({
             current: activeDestination(state), next: graphDestination(state, snapshot), fresh: this.rpc.freshContext?.() ?? state.freshContext,
             still, commit, stale: () => this.#footer(), parent: this.host,

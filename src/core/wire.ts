@@ -132,6 +132,8 @@ export type ToBox =
   | { t: "browser"; stop: true }
   // the answer to a `browse`: what was done, as text, and a picture where one was asked for; or why not
   | { t: "browsed"; id: number; text?: string; image?: BrowserImage; error?: string }
+  // capability acknowledgement sent only in reply to a box's `caps` message (never sent to a v0.3.7 box)
+  | { t: "caps"; v: 2 }
   // every connection's first message, under the session's keys: proves the caller holds its key
   | { t: "ready" };
 
@@ -211,8 +213,10 @@ export const SCREEN_DOWN = /^(install|start)$/;
 
 export type FromBox =
   // `member`: one of the box's devices (or the computer's own key). `removed`: this key was a device and was removed:
-  // it may still read the box log, where the removal is, signed
-  | { t: "hello"; you: string; member: boolean; removed?: boolean; studio?: true; freshContext?: true }
+  // it may still read the box log, where the removal is, signed. Exact v0.3.7 shape so older clients never reject hello.
+  | { t: "hello"; you: string; member: boolean; removed?: boolean }
+  // Separate optional capabilities frame sent right after `hello`: older clients drop unknown message types safely.
+  | { t: "caps"; studio?: true; freshContext?: true; stopBoot?: true; agents2?: true; modelSig?: true; filesPage?: true }
   // the box's last word before it closes the connection, said inside the channel (whoever carries the connection
   // cannot say it): why. Another reason than these is a plain close.
   | { t: "bye"; why: "replaced" | "removed" | "uninvited" | "behind" | "refused" }
@@ -356,7 +360,7 @@ function isOffer(offer: unknown, purpose: SealPurpose): boolean {
 const opt = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
 
 const FROM_FIELDS: Record<string, string> = {
-  hello: "t you member removed studio freshContext", bye: "t why", entries: "t log from records more prev", done: "t id hash",
+  hello: "t you member removed", caps: "t studio freshContext stopBoot agents2 modelSig filesPage", bye: "t why", entries: "t log from records more prev", done: "t id hash",
   error: "t id message size limit", checkpoint: "t box chat at nonce sig time locked", pong: "t",
   delta: "t agent text", agents: "t agents",
   files: "t id result error", term: "t id data closed", screen: "t n jpeg w h url title down",
@@ -375,7 +379,7 @@ const TO_FIELDS: Record<string, string> = {
   let: "t id request requestId purpose envelope grant", secrets: "t id nonce forget", vaultkey: "t id",
   unlock: "t id envelope", model: "t id look set sealed grant fresh", studio: "t id op input providerId graph activate graphId shown sealed secretRequest grant fresh",
   rules: "t id", modelkey: "t id",
-  browser: "t can grant no stop", browsed: "t id text image error", ready: "t",
+  browser: "t can grant no stop", browsed: "t id text image error", caps: "t v", ready: "t",
 };
 
 /**
@@ -394,7 +398,11 @@ export function fromBox(m: unknown): FromBox | null {
   let ok = false;
   switch (x.t) {
     case "hello":
-      ok = identity(x.you) && typeof x.member === "boolean" && opt(x.removed, (v) => typeof v === "boolean") && opt(x.studio, (v) => v === true) && opt(x.freshContext, (v) => v === true);
+      ok = identity(x.you) && typeof x.member === "boolean" && opt(x.removed, (v) => typeof v === "boolean");
+      break;
+    case "caps":
+      ok = opt(x.studio, (v) => v === true) && opt(x.freshContext, (v) => v === true) && opt(x.stopBoot, (v) => v === true) &&
+        opt(x.agents2, (v) => v === true) && opt(x.modelSig, (v) => v === true) && opt(x.filesPage, (v) => v === true);
       break;
     case "bye":
       ok = ["replaced", "removed", "uninvited", "behind", "refused"].includes(x.why as string);
@@ -556,6 +564,8 @@ export function toBox(m: unknown): ToBox | null {
           ? str(x.text, 3 << 20) && opt(x.rev, (v) => str(v, 64)) && opt(x.offset, (v) => int(v, 0, BIG)) && x.len === undefined
           : x.op === "chunk"
           ? x.text === undefined && opt(x.rev, (v) => str(v, 64)) && opt(x.offset, (v) => int(v, 0, BIG)) && opt(x.len, (v) => int(v, 1, 2 << 20))
+          : x.op === "list"
+          ? x.text === undefined && x.rev === undefined && opt(x.offset, (v) => int(v, 0, BIG)) && opt(x.len, (v) => int(v, 1, 5000))
           : x.text === undefined && x.rev === undefined && x.offset === undefined && x.len === undefined);
       break;
     case "term":
@@ -638,6 +648,9 @@ export function toBox(m: unknown): ToBox | null {
           const i = v as Record<string, unknown>;
           return fields(i, "jpeg w h") && str(i.jpeg, 3 << 20) && B64.test(i.jpeg) && int(i.w, 1, 16384) && int(i.h, 1, 16384);
         });
+      break;
+    case "caps":
+      ok = x.v === 2;
       break;
     case "ready":
       ok = true;

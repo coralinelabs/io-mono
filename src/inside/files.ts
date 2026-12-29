@@ -124,7 +124,8 @@ async function putChunk(
     }
     if (inside(work, target)) await Deno.mkdir(dirname(target), { recursive: true });
     const id = crypto.randomUUID().replaceAll("-", "");
-    const tmp = `${target}.io-up-${id.slice(0, 12)}.tmp`;
+    // The destination name can already take all 255 bytes of a directory entry.
+    const tmp = join(dirname(target), `.io-up-${crypto.randomUUID()}.tmp`);
     try {
       await Deno.writeFile(tmp, raw, { createNew: true, mode: 0o644 });
     } catch (e) {
@@ -151,14 +152,21 @@ async function putChunk(
     throw new Refused("file is too large to upload (100 MB limit)", 413);
   }
   u.expires = Date.now() + ZIP_TTL_MS;
-  if (raw.length > 0) {
+  try {
     const f = await Deno.open(u.tmp, { write: true, append: true });
     try {
+      // A partial append must never be repeated or published, even on an empty final chunk.
+      if ((await f.stat()).size !== offset) throw new Refused("upload offset mismatch", 409);
       await writeAll(f, raw);
+      if ((await f.stat()).size !== offset + raw.length) throw new Refused("upload offset mismatch", 409);
     } finally {
       f.close();
     }
     u.offset += raw.length;
+  } catch (e) {
+    uploads.delete(id);
+    await Deno.remove(u.tmp).catch(() => {});
+    throw e;
   }
   if (isFinal) {
     uploads.delete(id);
@@ -179,7 +187,11 @@ function dosTime(mtime: Date | null): { time: number; date: number } {
 
 async function writeAll(f: Deno.FsFile, data: Uint8Array): Promise<void> {
   let off = 0;
-  while (off < data.length) off += await f.write(data.subarray(off));
+  while (off < data.length) {
+    const written = await f.write(data.subarray(off));
+    if (!written) throw new Error("file write made no progress");
+    off += written;
+  }
 }
 
 async function deflateRaw(data: Uint8Array): Promise<Uint8Array> {
@@ -228,7 +240,11 @@ async function buildZip(dir: string): Promise<{ zip: string; name: string; size:
   const id = crypto.randomUUID().replaceAll("-", "");
   const outPath = `${zipDir}/${id}.zip`;
   const rawBase = basename(dir) || "archive";
-  const folder = [...rawBase].map((c) => (c === "/" || c === "\\" || c.charCodeAt(0) < 0x20 ? "_" : c)).join("") || "archive";
+  const safeZipSegment = (seg: string): string => {
+    const clean = [...seg].map((c) => (c === "/" || c === "\\" || c.charCodeAt(0) < 0x20 || c === "\x7f" ? "_" : c)).join("");
+    return !clean || clean === "." || clean === ".." ? "_" : clean;
+  };
+  const folder = safeZipSegment(rawBase);
   const enc = new TextEncoder();
   const central: Uint8Array[] = [];
   let offset = 0, count = 0;
@@ -245,8 +261,31 @@ async function buildZip(dir: string): Promise<{ zip: string; name: string; size:
     const mode = (((info.mode ?? 0o644) & 0o777) | 0o100000) << 16;
     const localOffset = offset;
     let method = 0, crc = 0, compSize = 0, rawSize = 0;
+    const sameFile = (st: Deno.FileInfo) => st.isFile && (info.ino === null || (st.ino === info.ino && st.dev === info.dev));
     if (tryDeflate) {
-      const raw = await Deno.readFile(fullPath);
+      // Read through a single opened descriptor, checking fstat identity and capping memory at ZIP_DEFLATE_MAX
+      // so a concurrently growing file or symlink swap cannot exhaust memory or escape the directory.
+      const src = await Deno.open(fullPath, { read: true });
+      let raw: Uint8Array;
+      try {
+        const st = await src.stat();
+        if (!sameFile(st)) throw new Refused("file changed while zipping", 409);
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        const buf = new Uint8Array(64 << 10);
+        for (;;) {
+          const n = await src.read(buf);
+          if (n === null) break;
+          total += n;
+          if (total > ZIP_DEFLATE_MAX) throw new Refused("file grew while zipping", 409);
+          chunks.push(buf.slice(0, n));
+        }
+        raw = new Uint8Array(total);
+        let at = 0;
+        for (const c of chunks) (raw.set(c, at), at += c.length);
+      } finally {
+        src.close();
+      }
       rawSize = raw.length;
       crc = (crcUpdate(0xffffffff, raw) ^ 0xffffffff) >>> 0;
       const deflated = await deflateRaw(raw);
@@ -286,6 +325,8 @@ async function buildZip(dir: string): Promise<{ zip: string; name: string; size:
       let running = 0xffffffff;
       const buf = new Uint8Array(256 << 10);
       try {
+        const st = await src.stat();
+        if (!sameFile(st)) throw new Refused("file changed while zipping", 409);
         for (;;) {
           const n = await src.read(buf);
           if (n === null) break;
@@ -335,13 +376,29 @@ async function buildZip(dir: string): Promise<{ zip: string; name: string; size:
     const names: string[] = [];
     for await (const e of Deno.readDir(cur)) names.push(e.name);
     names.sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+    const used = new Set<string>();
+    const uniqueName = (raw: string): string => {
+      const base = safeZipSegment(raw);
+      if (!used.has(base)) {
+        used.add(base);
+        return base;
+      }
+      for (let i = 1;; i++) {
+        const cand = `${base}_${i}`;
+        if (!used.has(cand)) {
+          used.add(cand);
+          return cand;
+        }
+      }
+    };
     for (const name of names) {
       const full = join(cur, name);
       if (zipDir && full === zipDir) continue;
       const info = await Deno.lstat(full).catch(() => undefined);
       if (!info || info.isSymlink) continue;
-      if (info.isDirectory) await walk(full, `${rel}/${name}`, depth + 1);
-      else if (info.isFile) await addEntry(`${rel}/${name}`, full, info);
+      const safe = uniqueName(name);
+      if (info.isDirectory) await walk(full, `${rel}/${safe}`, depth + 1);
+      else if (info.isFile) await addEntry(`${rel}/${safe}`, full, info);
     }
   };
   try {
@@ -605,6 +662,18 @@ export function filesHandler(token: string, options: { work: string; shared?: st
     try {
       // (a path far down is none of the one folder's, said before any of its steps is looked at)
       if (ROOT && path.split(/[\\/]/).length > ROOT.split(/[\\/]/).length + DEEP) throw new Refused(`that is too far down in the shared folder: ${DEEP} steps at most`, 400);
+      if (url.pathname === "/put" && req.method === "POST") {
+        if (ROOT) throw new Refused("not available for the shared folder", 403);
+        const offset = Number(url.searchParams.get("offset") ?? "0");
+        const revParam = url.searchParams.get("rev") ?? "";
+        const bytes = await upTo(req.body);
+        // Resolve the parent, keeping the last entry itself (even a link) as a collision.
+        const name = basename(path);
+        if (!name || name === "." || name === "..") throw new Refused("invalid upload destination", 400);
+        const target = join(await real(dirname(path)), name);
+        check(target);
+        return Response.json(await oneAtATime(target, () => putChunk(WORK, target, offset, revParam, bytes)));
+      }
       // For one folder only: what is asked about is in it, by the name its links lead to, or it is not this
       // service's; and it is that name which is then read, so that a link changed in between leads nowhere else.
       // A path far down is none either.
@@ -627,18 +696,6 @@ export function filesHandler(token: string, options: { work: string; shared?: st
         const len = Number(url.searchParams.get("len") ?? String(CHUNK_DEFAULT));
         const wantRev = url.searchParams.get("rev") || undefined;
         return Response.json(await readChunk(raw, at, offset, len, wantRev));
-      }
-      if (url.pathname === "/put" && req.method === "POST") {
-        if (ROOT) throw new Refused("not available for the shared folder", 403);
-        const offset = Number(url.searchParams.get("offset") ?? "0");
-        const revParam = url.searchParams.get("rev") ?? "";
-        const bytes = await upTo(req.body);
-        // Resolve the parent, keeping the last entry itself (even a link) as a collision.
-        const name = basename(path);
-        if (!name || name === "." || name === "..") throw new Refused("invalid upload destination", 400);
-        const target = join(await real(dirname(path)), name);
-        check(target);
-        return Response.json(await oneAtATime(target, () => putChunk(WORK, target, offset, revParam, bytes)));
       }
       if (url.pathname === "/write" && req.method === "POST") {
         // (for the one folder, a few writes wait and no more: one more is told so before its text is even taken.
@@ -665,7 +722,7 @@ export function filesHandler(token: string, options: { work: string; shared?: st
           // beside it under a name of its own (never over a file that is there), with the old file's permissions,
           // then moved into place whole
           const mode = before ? (await Deno.stat(target)).mode : undefined;
-          const tmp = `${target}.io-${crypto.randomUUID().slice(0, 8)}.tmp`;
+          const tmp = join(dirname(target), `.io-${crypto.randomUUID()}.tmp`);
           try {
             await Deno.writeFile(tmp, bytes, { createNew: true, mode: mode === null || mode === undefined ? 0o644 : mode & 0o777 });
             if (mode !== null && mode !== undefined) await Deno.chmod(tmp, mode & 0o777);

@@ -3,8 +3,7 @@ import type { AgentGraph, ModelStudioState as Snapshot, ProviderInfo as Provider
 import type { Press } from "./press.ts";
 
 export type {
-  AgentGraph, AgentInfoGraphExt, InstalledAgent, ModelMeta, ProviderInput,
-  SeatBinding, SubAgentSeat, SubSubPool,
+  AgentGraph, AgentInfoGraphExt, ModelMeta, ProviderInput, SubAgentSeat,
 } from "../../src/core/studio.ts";
 
 // Older hosts omit these fields. In particular, never promise an isolated context

@@ -11,6 +11,7 @@
 //   {"agent": task}                -> {"line": text} for each line an agent's runner prints, then {"exit", "said"?, "timeout"?} | {"refused": why}
 // Asking never waits for a script to end and never for a sandbox program to come up, so nothing that runs or stalls
 // can keep the person from stopping it: every request is answered at once, and only so many may stay.
+import { readJournalHeader } from "../box/journal.ts";
 import { b64, unb64, utf8 } from "../core/bytes.ts";
 import { isSealed, sealHash } from "../core/seal.ts";
 import type { OwnerConsole } from "../core/owner_enrollment.ts";
@@ -353,7 +354,9 @@ export function serveDoor(
       if (u !== undefined) return await secrets.keeper.unlock(u?.device, { envelope: u?.envelope }).then(() => ({ opened: true }), refused);
       if (m.forgethistory !== undefined) {
         return await secrets.keeper.forgetHistory(m.forgethistory?.epoch, m.forgethistory?.sig).then(async () => {
-          await door.resetChatHistory();
+          await door.review().catch(() => {});
+          // Never write to $M/box from Door (demo/box.sh excludes $M/box from Door's --allow-write); Box/CLI archives chat.log via history.reset.
+          await door.resetChatHistory({ archiveFile: false });
           opts?.onHistoryReset?.();
           return { forgot: true };
         }, refused);
@@ -361,6 +364,13 @@ export function serveDoor(
       return await secrets.keeper.forgetVault(m.vaultforget?.vault, m.vaultforget?.sig).then(() => ({ forgot: true }), refused);
     }
     if (m.journalencrypted === true) {
+      if (secrets && !secrets.keeper.journalEncrypted) {
+        const hdr = await readJournalHeader(`${door.logsDir}/chat.log`).catch(() => undefined);
+        if (hdr && (hdr.version === 6 || hdr.version === 7)) {
+          await secrets.keeper.markChatEncrypted().catch(() => {});
+          return { encrypted: true };
+        }
+      }
       return { encrypted: secrets ? secrets.keeper.journalEncrypted : false };
     }
     if (m.journalkey === true) {
@@ -548,7 +558,8 @@ export function doorClient(path: string, opts?: { authToken?: string }): DoorLin
     } catch (e) {
       // (a program that may not connect there is told so: that is no word on whether the door runs)
       if (e instanceof Deno.errors.NotCapable || e instanceof Deno.errors.PermissionDenied) throw new Error(`this program may not reach the door's socket (${(e as Error).message})`);
-      throw new DoorAway(`the door is not running (${(e as Error).message})`);
+      const notRunning = e instanceof Deno.errors.NotFound || e instanceof Deno.errors.ConnectionRefused;
+      throw new DoorAway(`the door is not running (${(e as Error).message})`, notRunning);
     }
   };
   /**
@@ -643,7 +654,8 @@ export function doorClient(path: string, opts?: { authToken?: string }): DoorLin
     },
     journalEncrypted: async () => {
       const r = await ask({ journalencrypted: true });
-      return r?.encrypted === true;
+      if (typeof r?.encrypted === "boolean") return r.encrypted;
+      throw new Error(typeof r?.refused === "string" ? r.refused : "the door did not confirm chat encryption state");
     },
     journalFileKey: async (salt: string, version: 6 | 7 = 7) => {
       const r = await ask({ journalkey: true, salt, version });

@@ -15,7 +15,7 @@
 #   demo/box.sh name D …                     at the computer: the box's name (io name)
 #   demo/box.sh unlock D --forget             at the computer: the vault given up (io unlock)
 #   demo/box.sh console D pair|connect|devices|name|unlock …  the same in this terminal, as the installed `io` command runs them
-#   demo/box.sh door D | box D               one of the two in the foreground, as started (for a service unit)
+#   demo/box.sh door D [--supervise-box]     the door in the foreground (with --supervise-box for a service unit; see deploy/io-door.service)
 #   demo/box.sh inside D program [args]      a program in the daemon's container (test/container_test.ts looks around there)
 # A harness is no part of Io: it is a recipe, a shell script the door runs in the sandbox, which says in a line of its
 # own which protocol the daemon speaks to what it starts (harness/README.md). `harness` is the name of one that came
@@ -216,7 +216,7 @@ door() {
   if [ -n "${SUPERVISE_BOX:-}" ]; then
     sup_write=",$D/box.pid,$D/box.log,$D/box.log.1"
   fi
-  exec "$@" "$DENO" run --quiet --allow-read --allow-ffi --allow-write="$M/door,$M/run,$M/models,$M/net,$M/sandbox,$M/abroad,$M/gateway,$M/agents/host.sock,$M/agents/delegate.sock,$D/env,$D/env.door$sup_write" --allow-net="$net_allow" \
+  exec "$@" "$DENO" run --quiet --no-prompt --allow-read --allow-ffi --allow-write="$M/door,$M/run,$M/models,$M/net,$M/sandbox,$M/abroad,$M/gateway,$M/agents/host.sock,$M/agents/delegate.sock,$D/env,$D/env.door$sup_write" --allow-net="$net_allow" \
     --allow-run --allow-env --allow-sys=osUptime,uid,systemMemoryInfo src/main.ts door --dir "$M" --env "$D/env" --harness "$recipe" --vm "${IO_VM:-$APP/vm}" \
     ${bare_flag:+"$bare_flag"} ${vrecipe:+--visit-harness "$vrecipe"} \
     ${SUPERVISE_BOX:+--supervise-box --box-home "$D" --box-script "$APP/demo/box.sh" --box-log "$D/box.log" --box-pid "$D/box.pid"}
@@ -274,7 +274,7 @@ contained() {
   if bare_metal || [ "$(uname -s)" != Linux ]; then
     # Explicit --dangerously-bare-metal (or non-Linux host without bwrap/nft): runs directly under Deno's own narrow
     # read/write/env flags, with no bubblewrap or network namespace wall. Door token arrives on stdin, never in env.
-    exec $BEFORE env -i HOME="$M/box" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 "$@"
+    exec $BEFORE env -i HOME="$M/box" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 DENO_NO_PROMPT=1 "$@"
   fi
   # (of the runtime's cache it is shown that library's own folder, which holds it and the two it stands on, and
   # nothing else the person has ever fetched)
@@ -282,8 +282,8 @@ contained() {
   # ends them, or with the service that started it)
   # Always run bwrap with --clearenv; when Door supervises the daemon, the per-boot token flows over stdin only.
   BWRAP=$(command -v bwrap || echo /usr/bin/bwrap)
-  exec $BEFORE env -i HOME="$HOME" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 \
-    "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-run --allow-ffi \
+  exec $BEFORE env -i HOME="$HOME" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 DENO_NO_PROMPT=1 \
+    "$DENO" run --quiet --no-prompt --cached-only --frozen --config "$APP/deno.json" --allow-run --allow-ffi \
     --allow-read="/usr,/bin,/sbin,$M/net/daemon,$APP/tools" --allow-write="$M/net/daemon" \
     "$APP/src/main.ts" net --dir "$M" --name daemon ${NET_TOKEN_STDIN:+--door-token-stdin} -- \
     "$BWRAP" --die-with-parent --unshare-user --disable-userns --uid "$(id -u)" --gid "$(id -g)" --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup \
@@ -294,7 +294,7 @@ contained() {
     --ro-bind "$APP/deno.lock" "$APP/deno.lock" --ro-bind "$APP/tools/io-scope" "$APP/tools/io-scope" \
     --bind "$M/box" "$M/box" --bind "$M/agents" "$M/agents" --bind "$M/abroad" "$M/abroad" --ro-bind "$M/run" "$M/run" \
     --ro-bind "$cache/npm/registry.npmjs.org/@noble" "$M/box/.deno/npm/registry.npmjs.org/@noble" \
-    --clearenv --setenv HOME "$M/box" --setenv DENO_DIR "$M/box/.deno" --setenv DENO_NO_UPDATE_CHECK 1 --setenv PATH /usr/bin:/bin \
+    --clearenv --setenv HOME "$M/box" --setenv DENO_DIR "$M/box/.deno" --setenv DENO_NO_UPDATE_CHECK 1 --setenv DENO_NO_PROMPT 1 --setenv PATH /usr/bin:/bin \
     --chdir "$APP" \
     "$APP/tools/io-scope" "$@"
 }
@@ -313,7 +313,7 @@ box() {
   if bare_metal; then bare_flag="--dangerously-bare-metal"; fi
   token_flag=
   if [ -n "${BOX_TOKEN_STDIN:-}" ]; then token_flag="--door-token-stdin"; fi
-  contained "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-net --allow-ffi \
+  contained "$DENO" run --quiet --no-prompt --cached-only --frozen --config "$APP/deno.json" --allow-net --allow-ffi \
     --allow-read="$M/box,$M/run,$M/agents,$M/abroad" --allow-write="$M/box,$M/agents,$M/abroad,$M/run/door.sock,$M/run/reach" --allow-env=HOME,HTTP_PROXY,HTTPS_PROXY,ALL_PROXY,http_proxy,https_proxy,all_proxy \
     src/main.ts box --dir "$M" --harness "$protocol" ${vprotocol:+--visit-harness "$vprotocol"} ${bare_flag:+"$bare_flag"} ${token_flag:+"$token_flag"}
 }
@@ -590,12 +590,12 @@ named() {
   done
   run --allow-read="$M" --allow-write="$M${into:+,$into}" --allow-net --allow-env=HOME "$@"
 }
-# (`io unlock` asks the door through its socket, which it may write to: a socket is connected to so.)
-unlocking() { run --allow-read="$M" --allow-write="$M/run/door.sock,$M/door" --allow-net --allow-env=HOME src/main.ts "$@" --dir "$M"; }
-# (`io model` without arguments reads at the console; with an address it loads ~/.io-device/device.json and talks over the relay.)
+# (`io unlock` reaches the box console for history resets and the door through its socket, or $M/box when offline.)
+unlocking() { run --allow-read="$M" --allow-write="$M/run/door.sock,$M/door,$M/box" --allow-net=unix:"$M/box/console.sock",unix:"$M/run/door.sock" --allow-env=HOME src/main.ts "$@" --dir "$M"; }
+# (`io model` without arguments reads at the console; with an address it loads ~/.io/device/device.json and talks over the relay.)
 modeling() {
   if [ "$#" -gt 1 ]; then
-    run --allow-read="$M,$HOME/.io-device" --allow-write="$M,$HOME/.io-device" --allow-net --allow-env=HOME src/main.ts "$@" --dir "$M"
+    run --allow-read="$M,$HOME/.io/device" --allow-write="$M,$HOME/.io/device" --allow-net --allow-env=HOME src/main.ts "$@" --dir "$M"
   else
     console src/main.ts "$@" --dir "$M"
   fi
@@ -636,11 +636,9 @@ door)
   door
   ;;
 box)
-  shift 2
-  start_args "$@"
-  needs_deno
-  settings "$s1"
-  box
+  echo "demo/box.sh box can no longer run standalone because the door authenticates the daemon over an anonymous pipe." >&2
+  echo "Use 'demo/box.sh start D [harness] [relay]' (background) or 'demo/box.sh door D --supervise-box' (foreground / service unit, see deploy/io-door.service)." >&2
+  exit 2
   ;;
 box-child)
   shift 2
@@ -713,7 +711,7 @@ autostart) # on | off: Io started by itself after a restart of the computer, or 
 uninstall) # Io stopped, and started by itself no more: what is left, and how it goes, is said
   stop
   autostart off
-  name=$(sed -n 's/.*"name": *"\([a-z0-9-]*\)".*/\1/p' "$M/setup.json" 2> /dev/null)
+  name=$(sed -n 's/.*"name": *"\([a-z0-9-]*\)".*/\1/p' "$M/setup.json" 2> /dev/null || true)
   echo "Io is stopped, and does not start by itself any more. What is left is yours, and stays until you remove it:"
   echo "  the workspace in $D (its files, the records of the conversation, the computer's keys): rm -rf '$D' removes it"
   [ -z "$name" ] || echo "  the name $name, still yours (its recovery code points it at another computer): $D/bin/io name release $name gives it up"

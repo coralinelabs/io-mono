@@ -396,6 +396,10 @@ export class Session implements SessionLike {
       browser: (m) => this.ev.browser?.(m),
       browsers: (l) => this.ev.browsers?.(l),
       studio: (n) => this.ev.studio?.(n),
+      reset: () => {
+        const c = this.client;
+        if (c) void this.#keep(c).then(() => this.client === c && this.ev.open(c)).catch((e) => this.#lost(e));
+      },
       confirmed: () => this.#door(true),
       standing: () => this.#door(false),
       ended: (end) => void (this.#link === link && this.#ended(end)),

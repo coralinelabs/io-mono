@@ -4,6 +4,8 @@
 import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { generate } from "../src/core/keys.ts";
 import { memoryBox } from "./boxworld.ts";
+import { filesHandler } from "../src/inside/files.ts";
+import { CHUNK_SIZE, uploadFile, uploadName } from "../app/src/files.ts";
 
 async function serviceUrl(svc: Deno.ChildProcess): Promise<string> {
   const reader = svc.stdout.pipeThrough(new TextDecoderStream()).getReader();
@@ -316,4 +318,121 @@ Deno.test({
     await svc.status;
     await Deno.remove(work, { recursive: true }).catch(() => {});
   },
+});
+
+/** Exercise the real app and service together without a listening socket. */
+function uploader(work: string) {
+  const handle = filesHandler("test", { work, map: true });
+  return async (op: "put", path: string, body: string, rev: string, _as: undefined, offset: number) => {
+    const q = new URLSearchParams({ path, rev, offset: String(offset) });
+    const res = await handle(new Request(`http://files.invalid/${op}?${q}`, {
+      method: "POST", body, headers: { authorization: "Bearer test" },
+    }));
+    if (!res.ok) throw new Error(await res.text());
+    return await res.json();
+  };
+}
+
+Deno.test("uploads: a full-length name fits staging and a collision preserves both files", async () => {
+  const dir = await Deno.makeTempDir(), work = await Deno.realPath(dir);
+  try {
+    const name = "文".repeat(83) + "ab.csv";
+    assertEquals(new TextEncoder().encode(name).length, 255);
+    const bytes = Uint8Array.of(0, 255, 9), chip = { name, bytes, size: bytes.length };
+    const options = { files: uploader(work), active: () => true, progress: () => {} };
+    assertEquals(await uploadFile("/work", chip, options), "/work/" + name);
+    const second = await uploadFile("/work", new File([], name), options);
+    assert(/-[0-9a-f]{6}\.csv$/.test(second));
+    assert(new TextEncoder().encode(second.slice(6)).length <= 255);
+    assertEquals((await Deno.stat(work + second.slice(5))).size, 0);
+    assertEquals(await Deno.readFile(`${work}/${name}`), bytes);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("uploads: a race at publication restarts the entire upload under a new name", async () => {
+  const dir = await Deno.makeTempDir(), work = await Deno.realPath(dir);
+  try {
+    const files = uploader(work);
+    const long = "🌊".repeat(100) + ".bin", original = uploadName(long);
+    const sent: number[] = [], bytes = Uint8Array.of(255, 0, 7);
+    const incoming = new File([new Uint8Array(CHUNK_SIZE), bytes], long);
+    const path = await uploadFile("/work", incoming, {
+      active: () => true, progress: () => {},
+      files: async (...args) => {
+        const [, target, , , , offset] = args;
+        sent.push(offset);
+        if (offset && target === "/work/" + original) await Deno.writeTextFile(`${work}/${original}`, "winner");
+        return await files(...args);
+      },
+    });
+    assertEquals(sent, [0, CHUNK_SIZE, 0, CHUNK_SIZE]);
+    assert(path.isWellFormed() && /-[0-9a-f]{6}\.bin$/.test(path));
+    assertEquals(await Deno.readTextFile(`${work}/${original}`), "winner");
+    const saved = await Deno.readFile(work + path.slice(5));
+    assertEquals(saved.length, incoming.size);
+    assertEquals(saved.slice(CHUNK_SIZE), bytes);
+    assertEquals((await Array.fromAsync(Deno.readDir(work))).length, 2);
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("uploads: a partially appended or truncated stage cannot be retried or published", async () => {
+  const dir = await Deno.makeTempDir(), work = await Deno.realPath(dir);
+  try {
+    const files = uploader(work);
+    for (const length of [1, 5]) {
+      const { rev } = await files("put", "/work/a", btoa("abc"), "", undefined, 0);
+      const [stage] = await Array.fromAsync(Deno.readDir(work));
+      assert(stage.name.endsWith(".tmp"));
+      await Deno.truncate(`${work}/${stage.name}`, length);
+      const finish = () => files("put", "/work/a", length === 1 ? "" : btoa("def"), rev + ":final", undefined, 3);
+      await assertRejects(finish, "offset mismatch");
+      await assertRejects(finish, "session expired");
+      assertEquals(await Array.fromAsync(Deno.readDir(work)), []);
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("uploads: retry only collisions, bound attempts and stop immediately when the workspace changes", async () => {
+  const file = new File(["x"], "a.txt");
+  let calls = 0;
+  const attempt = (why: string, active = () => true) => uploadFile("/work", file, {
+    active, progress: () => {},
+    files: () => {
+      calls++;
+      return Promise.reject(new Error(why));
+    },
+  });
+  await assertRejects(() => attempt("upload offset mismatch"), "offset mismatch");
+  assertEquals(calls, 1);
+  calls = 0;
+  await assertRejects(() => attempt("upload destination already exists"), "already exists");
+  assertEquals(calls, 4);
+  calls = 0;
+  await assertRejects(() => attempt("upload destination already exists", () => !calls), "Workspace changed.");
+  assertEquals(calls, 1);
+});
+
+Deno.test("uploads: a dangling destination link is a collision while the parent must stay in the workspace", {
+  ignore: Deno.build.os === "windows",
+}, async () => {
+  const dir = await Deno.realPath(await Deno.makeTempDir()), work = dir + "/work";
+  try {
+    await Deno.mkdir(work);
+    await Deno.symlink("missing", work + "/report.csv");
+    await Deno.symlink(dir, work + "/outside");
+    const options = { files: uploader(work), active: () => true, progress: () => {} };
+    const file = new File(["new"], "report.csv");
+    const saved = await uploadFile("/work", file, options);
+    assert(/^\/work\/report-[0-9a-f]{6}\.csv$/.test(saved));
+    assertEquals(await Deno.readLink(work + "/report.csv"), "missing");
+    await assertRejects(() => uploadFile("/work/outside", file, options), "outside workspace folder");
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
 });

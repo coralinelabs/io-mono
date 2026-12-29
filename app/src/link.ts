@@ -87,7 +87,7 @@ export type LinkEnd =
   | { why: "storage"; text: string }; // the browser would not keep how far this device has read
 
 /** What a connection needs of whoever owns it (session.ts). */
-export interface LinkHost extends Pick<ClientEvents, "agents" | "screen" | "error" | "confirmed" | "standing" | "browse" | "browser" | "browsers" | "studio"> {
+export interface LinkHost extends Pick<ClientEvents, "agents" | "screen" | "error" | "confirmed" | "standing" | "browse" | "browser" | "browsers" | "studio" | "reset"> {
   delta?(agent: string, text: string, generation?: number, reset?: boolean): void;
   approvedLocked?(): Promise<void>;
   /** The last entries this browser has verified, read anew before every dial. */
@@ -209,7 +209,7 @@ export class Link {
             },
             entry: tell((log: LogName, e: Entry) => h.entry(c!, log, e)),
             delta: tell(h.delta), agents: tell(h.agents), screen: tell(h.screen), error: tell(h.error), confirmed: tell(h.confirmed), standing: tell(h.standing),
-            browse: tell(h.browse), browser: tell(h.browser), browsers: tell(h.browsers), studio: tell(h.studio),
+            browse: tell(h.browse), browser: tell(h.browser), browsers: tell(h.browsers), studio: tell(h.studio), reset: tell(h.reset),
             closed: (why) => (bye = why, ended()),
           } satisfies ClientEvents & { approvedLocked(): Promise<void> } as ClientEvents);
         } finally {

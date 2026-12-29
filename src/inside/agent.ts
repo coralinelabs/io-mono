@@ -64,10 +64,15 @@ function runtimeTokens() {
   return tokens;
 }
 
+// Match src/core/bytes.ts CONTROL (C0/DEL/C1 + all 12 Unicode bidi controls and line/paragraph separators).
+// deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
+const CTRL = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/;
+// deno-lint-ignore no-control-regex -- global form for stripping
+const CTRL_G = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]+/g;
+
 const line = (v: unknown, most = WORDS) => {
-  // deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
-  const t = str(v).replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
-  return t.length > most ? `${t.slice(0, most - 1)}…` : t;
+  const t = str(v).replace(CTRL_G, " ").replace(/\s+/g, " ").trim();
+  return (t.length > most ? `${t.slice(0, most - 1)}…` : t).toWellFormed();
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -163,8 +168,7 @@ const parsed = (text: string): any => {
     return undefined;
   }
 };
-// deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
-const absolute = (p: unknown) => typeof p === "string" && /^\/[^\n\t]{0,1023}$/.test(p) && !/[\u0000-\u001f]/.test(p) ? p : undefined;
+const absolute = (p: unknown) => typeof p === "string" && /^\/[^\n\t]{0,1023}$/.test(p) && !CTRL.test(p) ? p.toWellFormed() : undefined;
 
 /** The steps begun, and of them those not ended: each is begun once and ended once (bounded: the oldest are let go). */
 class Open {
@@ -174,6 +178,7 @@ class Open {
     if (this.#seen.has(id)) return false;
     this.#seen.add(id), this.#open.add(id);
     if (this.#seen.size > 4096) this.#seen.delete(this.#seen.values().next().value!);
+    if (this.#open.size > 4096) this.#open.delete(this.#open.values().next().value!);
     return true;
   }
   end(id: string): boolean {
@@ -397,11 +402,32 @@ export function delegationServers(env: Record<string, string>) {
   }];
 }
 
+class AcpRpcError extends Error {
+  readonly code?: number;
+  constructor(message: string, code?: number) {
+    super(message);
+    this.code = code;
+  }
+}
+
+function isUnsupportedRestore(e: unknown): boolean {
+  if (e instanceof AcpRpcError && e.code === -32601) return true;
+  return /\bmethod not found\b|\bnot offered\b|\bnot supported\b|\bunsupported\b/i.test(String((e as Error)?.message ?? e));
+}
+
+function isMissingSession(e: unknown): boolean {
+  const msg = String((e as Error)?.message ?? e);
+  if (e instanceof AcpRpcError && e.code === -32002) return true;
+  if (e instanceof AcpRpcError && e.code === -32602 && /\bsession\b/i.test(msg)) return true;
+  return /\bsession[\s/_-]*not[\s/_-]*found\b|\bno such session\b|\bunknown session\b|\bnot resumable\b|\bsession\b.*\b(missing|expired|invalid|deleted|not found)\b/i
+    .test(msg);
+}
+
 /**
  * `acp`: the Agent Client Protocol on the program's input and output, one JSON-RPC message a line, as Io's bridge for
  * the person's own agent frames it (src/inside/acp.ts). Io is the client: it offers no files and no terminal of its
  * own (the agent's user is its wall), makes a session in the task's folder with no server of Io's in it, or takes up
- * the one it had where it says it can (`session/load`, for `continue: true`: what it says while it loads is the past,
+ * the one it had where it says it can (`session/resume` or `session/load` for `continue: true`: what it says while it loads is the past,
  * and not taken as new), and prompts it with the task. Its tool calls are its steps; what it says after its last step
  * that holds words is its answer. What it asks to be allowed is allowed, and said as its step, so that the person sees
  * what was asked. A stop tells it to cancel, and it is ended a moment later; once its task is over it is let go of,
@@ -455,8 +481,9 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
       const c = typeof m.id === "number" ? calls.get(m.id) : undefined;
       if (!c) return;
       calls.delete(m.id), clearTimeout(c.timer);
-      if (m.error !== undefined) c.reject(new Error(line(m.error?.message, 300) || "it answered with an error"));
-      else c.resolve(m.result);
+      if (m.error !== undefined) {
+        c.reject(new AcpRpcError(line(m.error?.message, 300) || "it answered with an error", typeof m.error?.code === "number" ? m.error.code : undefined));
+      } else c.resolve(m.result);
     } else if (m.method === "session/update") {
       if (prompting && m.params?.sessionId === sid) update(m.params?.update);
     } else if (m.method === "session/request_permission" && m.id !== undefined) {
@@ -493,9 +520,27 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
   const subMcp = delegationServers(r.env);
   try {
     const hello = await until(call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false } }, r.env.IO_TIER === "2" ? 600_000 : patience.start));
-    if (hello !== "stopped" && r.session && hello?.agentCapabilities?.loadSession === true) {
-      const loaded = await until(call("session/load", { sessionId: r.session, cwd: r.cwd, mcpServers: subMcp }, patience.call).then(() => true, () => false));
-      if (loaded === true) sid = r.session; // (else a new one: it says so, `anew`)
+    const caps = hello?.agentCapabilities;
+    // Prefer resume without history replay (dsh 0.4). Older agents advertise only loadSession.
+    const restoreMethods: ("session/resume" | "session/load")[] = [];
+    if (caps?.sessionCapabilities?.resume) restoreMethods.push("session/resume");
+    if (caps?.loadSession === true) restoreMethods.push("session/load");
+    if (restoreMethods.length && r.session && !r.stop.aborted) {
+      stage = "it could not restore the session";
+      for (let i = 0; i < restoreMethods.length && !sid && !r.stop.aborted; i++) {
+        try {
+          const loaded = await until(call(restoreMethods[i], { sessionId: r.session, cwd: r.cwd, mcpServers: subMcp }, patience.call));
+          if (loaded === "stopped") break;
+          sid = r.session;
+        } catch (e) {
+          if (isUnsupportedRestore(e)) {
+            if (i + 1 < restoreMethods.length) continue;
+            break; // fall through to session/new
+          }
+          if (isMissingSession(e)) break; // confirmed missing: fall through to session/new (`anew`)
+          throw e; // transient error: fail without overwriting the saved session
+        }
+      }
     }
     if (hello !== "stopped" && !r.stop.aborted && !sid) {
       stage = "it made no session (an agent that must be logged in first is logged in as its user: io-agent run)";
@@ -606,7 +651,12 @@ export interface Sized {
 const MODEL_ID = /^[A-Za-z0-9/][A-Za-z0-9._:/@+-]{0,199}$/;
 /** What a server's answer is read up to (a list of hundreds of models, as OpenRouter's, is well below it). */
 const LISTED = 8 << 20;
-const windowOf = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 1_024 && (v as number) <= 100_000_000 ? v as number : undefined;
+function tokensOf(v: unknown, min: number): number | undefined {
+  const n = typeof v === "string" && /^\d+$/.test(v.trim()) ? Number(v) : v;
+  return typeof n === "number" && Number.isSafeInteger(n) && n >= min && n <= 100_000_000 ? n : undefined;
+}
+const windowOf = (v: unknown) => tokensOf(v, 1_024);
+const outputOf = (v: unknown) => tokensOf(v, 256);
 const least = (...v: (number | undefined)[]) => {
   const said = v.filter((n): n is number => n !== undefined);
   return said.length ? Math.min(...said) : undefined;
@@ -673,13 +723,13 @@ export async function modelAt(url: string, key: string | undefined, ask: typeof 
     windowOf(first.loaded_context_length) ?? windowOf(first.max_context_length) ??
     windowOf(first.max_input_tokens) ??
     windowOf(first.meta?.n_ctx);
-  let output = least(windowOf(first.top_provider?.max_completion_tokens), windowOf(first.max_completion_tokens), windowOf(first.max_output_tokens));
+  let output = least(outputOf(first.top_provider?.max_completion_tokens), outputOf(first.max_completion_tokens), outputOf(first.max_output_tokens));
   if (window === undefined) {
     const [props, ps, info] = await Promise.all([get(`${at.root}/props`), get(`${at.root}/api/ps`), get(`${at.api}/model/info`)]);
     const loaded = (Array.isArray(ps?.models) ? ps.models : []).find((m: any) => m?.name === id || m?.model === id);
     const litellm = (Array.isArray(info?.data) ? info.data : []).find((m: any) => m?.model_name === id)?.model_info;
     window = windowOf(props?.default_generation_settings?.n_ctx) ?? windowOf(loaded?.context_length) ?? windowOf(litellm?.max_input_tokens);
-    output = least(output, windowOf(litellm?.max_output_tokens));
+    output = least(output, outputOf(litellm?.max_output_tokens));
   }
   // (llama.cpp says what a model takes in its list's `models`, beside `data`)
   const alike = (Array.isArray(list?.models) ? list.models : []).find((m: any) => m?.model === id || m?.name === id);
@@ -699,13 +749,16 @@ export function sized(window: number, said?: number): Sized {
   return { output, headroom, compact: Math.floor(Math.min(window * 0.8, window - output - headroom)) };
 }
 
-/** What `agent.ts model` prints: a line for each of what it found (`id`, `window`, `output`, `headroom`, `compact`, `input`). */
+/** What `agent.ts model` prints: one line per field, including both absolute and fractional pressure triggers. */
 export function modelLines(m: ModelAt | undefined): string {
   if (!m) return "";
   const lines = [`id ${m.id}`];
   if (m.window !== undefined) {
     const s = sized(m.window, m.output);
     lines.push(`window ${m.window}`, `output ${s.output}`, `headroom ${s.headroom}`, `compact ${s.compact}`);
+    // Round down to preserve the full output and headroom reservations even for odd window sizes.
+    const ratio = Math.min(0.8, Math.floor((m.window - s.output - s.headroom) * 10_000 / m.window) / 10_000);
+    lines.push(`compact_ratio ${ratio}`, `summary_max ${Math.min(s.headroom, s.output)}`);
   }
   lines.push(`input ${m.images ? "text image" : "text"}`);
   return lines.join("\n");
@@ -852,21 +905,31 @@ async function remove(name: string): Promise<void> {
   said(`${name} is removed: its programs, its user, its home and its runs. What it put into /shared is still there, root's now.`);
 }
 
-/**
- * How a task is handed to that agent: the protocol its program speaks and the command that starts it, run as the
- * agent, in the task's folder. Said into its entry, which only this command writes.
- */
-async function set(name: string, args: string[]): Promise<void> {
-  const u = await agentOf(name);
+/** Parse Io's options only up to the command. The helper may use the same flag names. */
+export function wayToSet(name: string, args: string[]): Way {
   let managedModel: boolean | undefined;
-  while (args[0] === "--own-login" || args[0] === "--managed-model") {
-    managedModel = args[0] === "--managed-model";
-    args = args.slice(1);
+  let protocol: Protocol | undefined;
+  while (args[0]?.startsWith("-") && args[0] !== "--") {
+    if (args[0] === "--own-login" || args[0] === "--managed-model") {
+      const managed = args[0] === "--managed-model";
+      if (managedModel !== undefined && managed !== managedModel) throw new Error("choose either --own-login or --managed-model");
+      managedModel = managed;
+      args = args.slice(1);
+    } else if (args[0] === "--protocol" && !protocol) {
+      protocol = PROTOCOLS.find((p) => p === args[1]);
+      if (!protocol) break;
+      args = args.slice(2);
+    } else throw new Error("unknown or repeated io-agent set option (io-agent --help lists the options)");
   }
-  const protocol = args[0] === "--protocol" ? PROTOCOLS.find((p) => p === args[1]) : undefined;
-  if (!protocol) throw new Error(`io-agent set ${name} [--own-login|--managed-model] --protocol acp|events|text -- COMMAND… (io-agent alone says what each is)`);
-  const words = commandOf(args[2] === "--" ? args.slice(3) : args.slice(2));
-  await entry(u, { protocol, command: words, ...(managedModel !== undefined ? { managedModel } : {}) });
+  if (!protocol) throw new Error(`io-agent set ${name} --protocol acp|events|text -- COMMAND… (io-agent --help explains the options)`);
+  const command = commandOf(args[0] === "--" ? args.slice(1) : args);
+  return { protocol, command, ...(managedModel !== undefined ? { managedModel } : {}) };
+}
+
+/** Write the helper's entry, then check for its program as that user. */
+async function set(name: string, way: Way): Promise<void> {
+  const u = await agentOf(name), { protocol, command: words } = way;
+  await entry(u, way);
   // (whether the agent finds its program, as it will when it is handed a task: said, and set either way)
   const found = await as(u, ["/bin/sh", "-c", 'command -v -- "$1"', "sh", words[0]], { io: "piped" }).output();
   const where = dec.decode(found.stdout).trim().split("\n")[0];
@@ -905,11 +968,11 @@ async function list(asJson = false): Promise<void> {
 
 /** Ensures pre-provisioned reusable Tier 2 worker pool users (`sub01..sub32`, UIDs 3000..3031) exist. */
 async function ensurePool(count = 32): Promise<void> {
-  const n = Math.max(1, Math.min(count, SUB_LAST - SUB_FIRST + 1));
+  if (!Number.isInteger(count) || count < 1 || count > SUB_LAST - SUB_FIRST + 1) throw new Error("ensure-pool takes a count from 1 to 32");
   const known = await users(), byName = new Set(known.map((u) => u.name));
   await noSetuid();
   await run("/usr/bin/install", ["-d", "-m", "0755", RUNS, ENTRIES]);
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < count; i++) {
     const id = SUB_FIRST + i, name = `sub${String(i + 1).padStart(2, "0")}`;
     if (!byName.has(name)) {
       await run("/usr/sbin/groupadd", ["--gid", String(id), name]).catch(() => {});
@@ -947,7 +1010,8 @@ async function runAs(name: string, args: string[]): Promise<number> {
     else break;
   }
   if (args[0] === "--") args = args.slice(1);
-  if (!args.length) throw new Error("io-agent run NAME [--cwd DIR] [--env VAR]... -- COMMAND…");
+  else if (args[0]?.startsWith("-")) throw new Error("unknown io-agent run option");
+  if (!args[0]) throw new Error("io-agent run NAME [--cwd DIR] [--env VAR]... -- COMMAND…");
   if (cwd !== undefined && !cwd.startsWith("/")) throw new Error("--cwd is an absolute path");
   // (each, as /opt/io/io-agent carried it from the caller under a name of Io's own, so that nothing sudo set is taken)
   const env = forwarded(names, (n) => Deno.env.get(`IO_ENV_${n}`));
@@ -961,14 +1025,15 @@ function usage(): string {
     "io-agent run NAME [--cwd DIR] [--env VAR]... -- COMMAND…",
     "                            a command as that helper, in its own environment: to install its program and log it in.",
     "                            --env VAR gives it that variable of yours (as one run_with_secret gave you), or pipe it in",
-    "io-agent set NAME --protocol acp|events|text -- COMMAND…",
+    "io-agent set NAME [--own-login|--managed-model] --protocol acp|events|text -- COMMAND…",
+    "                            --own-login requires its own provider login. --managed-model allows a Model Studio binding.",
     "                            how the delegate tool hands it a task: COMMAND is run as it, in the task's folder, and",
     `                              acp     ${PROTOCOL_WORDS.acp} (an agent's own ACP mode, or an adapter)`,
     `                              events  ${PROTOCOL_WORDS.events}:`,
     '                                      {"step":ID,"text":…,"path":…}  {"ended":ID,"how":"done"|"failed","note":…}',
     '                                      {"answer":…}  {"session":…}  {"failed":…}   (any other line is a step\'s words)',
     `                              text    ${PROTOCOL_WORDS.text}`,
-    "io-agent list               the helpers, how each is handed a task, and whether it is busy",
+    "io-agent list [--json]      the helpers, how each is handed a task, and whether it is busy",
     "io-agent remove NAME        ends its programs, removes it and its home",
   ].join("\n");
 }
@@ -1163,7 +1228,7 @@ if (import.meta.main) {
   const [op, ...rest] = Deno.args;
   try {
     // (any user's: the model a harness's recipe is to size its program by, from the model's two names in its environment)
-    if (op === "model") {
+    if (op === "model" && !rest.length) {
       const url = Deno.env.get("IO_MODEL_URL");
       // (the model the person chose, where the address serves several: read where the recipe lets it be, SPEC §18)
       let name: string | undefined;
@@ -1174,15 +1239,27 @@ if (import.meta.main) {
       if (lines) said(lines);
       Deno.exit(0);
     }
-    if (op === "exec") Deno.exit(await exec());
+    if (op === "exec" && !rest.length) Deno.exit(await exec());
+    if ((op === "--help" || op === "-h") && !rest.length) {
+      said(usage());
+      Deno.exit(0);
+    }
+    let action: () => Promise<void | number>;
+    if (op === "add" && rest[0] && rest.length === 1) action = () => add(rest[0]);
+    else if (op === "set" && rest[0]) {
+      const way = wayToSet(rest[0], rest.slice(1));
+      action = () => set(rest[0], way);
+    } else if (op === "remove" && rest[0] && rest.length === 1) action = () => remove(rest[0]);
+    else if (op === "list" && (!rest.length || (rest.length === 1 && rest[0] === "--json"))) action = () => list(!!rest.length);
+    else if (op === "ensure-pool" && rest.length <= 1) action = () => ensurePool(rest.length ? Number(rest[0]) : 32);
+    else if (op === "run" && rest[0] && rest.length > 1) action = () => runAs(rest[0], rest.slice(1));
+    else {
+      console.error(usage());
+      Deno.exit(2);
+    }
     if (Deno.uid() !== 0) throw new Error("io-agent is run as root (/opt/io/io-agent asks sudo for that)");
-    if (op === "add" && rest[0] && rest.length === 1) await add(rest[0]);
-    else if (op === "set" && rest[0]) await set(rest[0], rest.slice(1));
-    else if (op === "remove" && rest[0]) await remove(rest[0]);
-    else if (op === "list") await list(rest.includes("--json"));
-    else if (op === "ensure-pool") await ensurePool(rest[0] ? +rest[0] : 32);
-    else if (op === "run" && rest[0]) Deno.exit(await runAs(rest[0], rest.slice(1)));
-    else said(usage());
+    const code = await action();
+    if (typeof code === "number") Deno.exit(code);
   } catch (e) {
     console.error(`io-agent: ${redactor(runtimeTokens())((e as Error).message)}`);
     Deno.exit(1);

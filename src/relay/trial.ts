@@ -250,7 +250,7 @@ function withSteer(api: Api, o: Record<string, unknown>, text: string): void {
  * reply, and answers it while it is asked.
  */
 export function contain(api: Api, bytes: Uint8Array, s: TrialSettings): Contained | { status: 400 | 413; why: string } {
-  if (bytes.length > BODY) return { status: 413, why: `The request is larger than the trial takes (${BODY >> 20} MiB).` };
+  if (bytes.length > BODY) return { status: 413, why: WORDS.big };
   let v: unknown;
   try {
     v = JSON.parse(unutf8.decode(bytes));
@@ -272,7 +272,9 @@ export function contain(api: Api, bytes: Uint8Array, s: TrialSettings): Containe
     else delete o.stream_options;
   }
   if (s.steer) withSteer(api, o, welcome(s));
-  return { body: utf8.encode(JSON.stringify(o)), stream, bound };
+  const body = utf8.encode(JSON.stringify(o));
+  if (body.length > BODY) return { status: 413, why: WORDS.big };
+  return { body, stream, bound };
 }
 
 // ---- refusals, in the API's own shape ----
@@ -295,6 +297,7 @@ const SHAPES: Record<Why, { status: number; anthropic: string; openai: [string, 
 
 /** The words a person reads where the turn failed. */
 export const WORDS = {
+  big: `The request is larger than the trial takes (${BODY >> 20} MiB).`,
   key: "This trial key is not known here (it was replaced, given up, or is a day old): Io asks for a new one by itself.",
   day: "The trial's limit for today is reached; it renews at 00:00 UTC. Connect your own model in Preferences to go on.",
   ipDay: "Today's welcome allowance from this network is reached; it renews at 00:00 UTC. Connect your own model in Preferences to go on.",
@@ -541,6 +544,7 @@ export class Trial<S extends Sock> {
   #line: Req<S>[] = [];
   /** What each origin has under way, by its socket (found anew after a sleep: then nothing was under way). */
   #mem = new Map<S, { load: number; reqs: Map<number, Req<S>> }>();
+  #proving = new WeakSet<S>();
   #next = 1;
 
   constructor(o: TrialOptions<S>) {
@@ -756,7 +760,15 @@ export class Trial<S extends Sock> {
   async message(s: S, data: string | ArrayBuffer): Promise<void> {
     const n = this.#o.sockets.note(s);
     if (!n) return s.close(4400, "not an origin's socket");
-    if (!n.key) return await this.#prove(s, n, data);
+    if (!n.key) {
+      if (this.#proving.has(s)) return s.close(4400, "duplicate proof");
+      this.#proving.add(s);
+      try {
+        return await this.#prove(s, n, data);
+      } finally {
+        this.#proving.delete(s);
+      }
+    }
     if (typeof data !== "string") return this.#bytes(s, new Uint8Array(data));
     if (data === "ping") return s.send("pong"); // (where the runtime does not answer it itself)
     if (data.length > TEXT) return s.close(4413, "a message too large");

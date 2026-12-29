@@ -683,6 +683,38 @@ export class Journal {
 
   #writing: Promise<unknown> = Promise.resolve();
 
+  async #encodeFrame(record: string, seq: number): Promise<Uint8Array> {
+    // (text that has bytes of its own: half of a surrogate pair would be written as another character)
+    if (!record.isWellFormed()) throw new Error("journal: not text");
+    const plain = utf8.encode(record);
+    let payload: Uint8Array = plain;
+    if (this.#crypto) {
+      if (this.#crypto.version !== 7) {
+        plain.fill(0);
+        throw new Error("journal: legacy io journal 6 is read-only; migrate to io journal 7 before appending");
+      }
+      if (plain.length + SIZE.secret + SIZE.tags > MAX_RECORD) {
+        plain.fill(0);
+        throw new Error("journal: record too large");
+      }
+      const recSalt = random(SIZE.secret);
+      const recKey = await deriveRecordKey7(this.#crypto.fileKey, this.#crypto.salt, seq, recSalt);
+      try {
+        const ct = await aead2Seal(recKey, 0n, recordAd7(this.#crypto.salt, seq, recSalt), plain);
+        payload = concat(recSalt, ct);
+      } finally {
+        plain.fill(0);
+        recKey.fill(0);
+      }
+    } else if (payload.length > MAX_RECORD) {
+      throw new Error("journal: record too large");
+    }
+    const head = new Uint8Array(8);
+    new DataView(head.buffer).setUint32(0, payload.length);
+    new DataView(head.buffer).setUint32(4, ~payload.length >>> 0);
+    return concat(head, await hash2(payload), payload);
+  }
+
   /**
    * Appends are serialized: two callers can never write at the same offset. A write that fails leaves the journal
    * closed to further writes (what reached the disk is not known; opening it again finds out). The record of a
@@ -691,36 +723,7 @@ export class Journal {
   append(record: string): Promise<void> {
     const job = this.#writing.then(async () => {
       if (this.#broken) throw this.#broken;
-      // (text that has bytes of its own: half of a surrogate pair would be written as another character)
-      if (!record.isWellFormed()) throw new Error("journal: not text");
-      const plain = utf8.encode(record);
-      let payload: Uint8Array = plain;
-      if (this.#crypto) {
-        if (this.#crypto.version !== 7) {
-          plain.fill(0);
-          throw new Error("journal: legacy io journal 6 is read-only; migrate to io journal 7 before appending");
-        }
-        if (plain.length + SIZE.secret + SIZE.tags > MAX_RECORD) {
-          plain.fill(0);
-          throw new Error("journal: record too large");
-        }
-        const seq = this.records.length;
-        const recSalt = random(SIZE.secret);
-        const recKey = await deriveRecordKey7(this.#crypto.fileKey, this.#crypto.salt, seq, recSalt);
-        try {
-          const ct = await aead2Seal(recKey, 0n, recordAd7(this.#crypto.salt, seq, recSalt), plain);
-          payload = concat(recSalt, ct);
-        } finally {
-          plain.fill(0);
-          recKey.fill(0);
-        }
-      } else if (payload.length > MAX_RECORD) {
-        throw new Error("journal: record too large");
-      }
-      const head = new Uint8Array(8);
-      new DataView(head.buffer).setUint32(0, payload.length);
-      new DataView(head.buffer).setUint32(4, ~payload.length >>> 0);
-      const bytes = concat(head, await hash2(payload), payload);
+      const bytes = await this.#encodeFrame(record, this.records.length);
       let whole = false;
       try {
         await this.#file.seek(this.#size, Deno.SeekMode.Start);
@@ -738,6 +741,36 @@ export class Journal {
       }
       this.#size += bytes.length;
       this.records.push(record);
+    });
+    this.#writing = job.catch(() => {});
+    return job;
+  }
+
+  /**
+   * Appends a batch of records to a staging journal (such as a v5/v6 -> v7 migration temp file) and issues a single
+   * `syncData()` at the end, avoiding O(N) per-record fsync latency during large history migrations.
+   */
+  appendBatch(records: readonly string[]): Promise<void> {
+    const job = this.#writing.then(async () => {
+      if (this.#broken) throw this.#broken;
+      if (!records.length) return;
+      await this.#file.seek(this.#size, Deno.SeekMode.Start);
+      let written = 0;
+      const baseSeq = this.records.length;
+      try {
+        for (let i = 0; i < records.length; i++) {
+          const bytes = await this.#encodeFrame(records[i], baseSeq + i);
+          for (let at = 0; at < bytes.length;) at += await this.#file.write(bytes.subarray(at));
+          written += bytes.length;
+        }
+        await this.#file.syncData();
+      } catch (e) {
+        this.#broken = new Error(`journal: a batch write failed (${(e as Error).message}); it takes no more until it is opened again`);
+        await this.#file.truncate(this.#size).catch(() => {});
+        throw this.#broken;
+      }
+      this.#size += written;
+      for (const r of records) this.records.push(r);
     });
     this.#writing = job.catch(() => {});
     return job;

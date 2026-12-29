@@ -812,6 +812,47 @@ for (const shell of shells) {
     }
   });
 
+  Deno.test(`installer (${sh}): a directory, symlink, exposed note or another user's file is rejected before anything moves`, async () => {
+    const w = await world(true), file = `${w.dir}/home/note`;
+    try {
+      await write(`${w.fake}/bin/mv`, '#!/bin/sh\necho moved >> "$FAKE/moves"\nexec /bin/mv "$@"\n', 0o755);
+      await Deno.mkdir(file);
+      await write(`${file}/mine`, "keep me");
+      await Deno.symlink(`${file}/mine`, `${file}/symlink`);
+      await write(`${file}/open`, "keep me too", 0o644);
+      for (const path of [file, `${file}/symlink`, `${file}/open`]) {
+        const r = await w.install(shell, { IO_LINK_FILE: path });
+        assert(r.code !== 0 && r.out.includes("is not a file of yours"), r.out);
+      }
+      // Simulate a different owner without needing privileges to change the real file's uid.
+      await write(`${w.fake}/bin/id`, `#!/bin/sh\necho ${(await Deno.stat(file)).uid! + 1}\n`, 0o755);
+      const foreign = await w.install(shell, { IO_LINK_FILE: `${file}/mine` });
+      assert(foreign.code !== 0 && foreign.out.includes("is not a file of yours"), foreign.out);
+      assertEquals(await Deno.readTextFile(`${file}/mine`), "keep me");
+      assertEquals(await w.log("moves"), []);
+      assert(!await there(w.home));
+    } finally {
+      await Deno.remove(w.dir, { recursive: true });
+    }
+  });
+
+  Deno.test(`installer (${sh}): if restoring the original note fails, even the next run keeps it`, async () => {
+    const w = await world(true), file = `${w.dir}/home/note`;
+    try {
+      await write(file, "malformed input");
+      await write(`${w.fake}/bin/ln`, "#!/bin/sh\nexit 1\n", 0o755);
+      const failed = await w.install(shell, { IO_LINK_FILE: file });
+      const kept = failed.out.match(/the original setup note is kept in (.+)/)?.[1];
+      assert(failed.code !== 0 && kept, failed.out);
+      assertEquals(await Deno.readTextFile(kept), "malformed input");
+      const next = await w.install(shell, { IO_LINK: await aLink() });
+      assertEquals(next.code, 0, next.out);
+      assertEquals(await Deno.readTextFile(kept), "malformed input");
+    } finally {
+      await Deno.remove(w.dir, { recursive: true });
+    }
+  });
+
   Deno.test(`installer (${sh}): the link's file is taken before it is read, removed when it has done its work, and given back when the run fails; a link saved anew meanwhile is the person's`, async () => {
     const w = await world(true), file = `${w.dir}/home/.io-setup-link`, link = await aLink();
     try {
@@ -835,26 +876,30 @@ for (const shell of shells) {
       assert(failed.code !== 0 && failed.out.includes(`the setup note is back in ${file}`), failed.out);
       assertEquals([await Deno.readTextFile(file), (await Deno.stat(file)).mode! & 0o777], [link, 0o600]);
       // ...unless something has been put under its name since
+      await w.mark("curl-waiting", false);
       await w.mark("curl-wait");
       const late = w.start(shell, { IO_LINK_FILE: file });
       await waitFor(`${w.fake}/curl-waiting`);
       await write(file, "a link saved anew\n");
       await w.mark("curl-wait", false);
-      assert((await late.output()).code !== 0, "it failed");
+      const later = await late.output();
+      const kept = new TextDecoder().decode(later.stdout).match(/the original setup note is kept in (.+)/)?.[1];
+      assert(later.code !== 0 && kept, "it failed and kept the original note");
+      assertEquals(await Deno.readTextFile(kept), link);
       assertEquals(await Deno.readTextFile(file), "a link saved anew\n");
       await w.mark("setup-late-fails", false);
-      // a file others can read is no place for it: refused, and given back as it was
+      // a file others can read is no place for it: refused and left in place
       await write(file, link, 0o644);
       const open = await w.install(shell, { IO_LINK_FILE: file });
       assert(open.code !== 0 && open.out.includes("is not a file of yours that only you can read"), open.out);
       assertEquals([await Deno.readTextFile(file), (await Deno.stat(file)).mode! & 0o777], [link, 0o644]);
-      // nor a link to one: the link is what is taken, and refused
+      // nor a link to one
       await Deno.remove(file);
       await write(`${w.dir}/elsewhere`, link);
       await Deno.symlink(`${w.dir}/elsewhere`, file);
       const linked = await w.install(shell, { IO_LINK_FILE: file });
       assert(linked.code !== 0 && linked.out.includes("is not a file of yours"), linked.out);
-      assert((await Deno.lstat(file)).isSymlink, "given back as it was");
+      assert((await Deno.lstat(file)).isSymlink, "left as it was");
     } finally {
       await Deno.remove(w.dir, { recursive: true });
     }

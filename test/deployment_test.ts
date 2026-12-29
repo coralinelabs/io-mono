@@ -173,7 +173,8 @@ Deno.test("deployment: what a harness's recipe calls things is the recipe's to k
   assert(given.size > 0, "the recipes Io comes with give their harness variables of its own");
   // The installer used to store two settings under their original names. Only the migration
   // in the runbook and the tests of that migration may use them outside a recipe.
-  const its = (file: string) => file.startsWith("harness/") || file.endsWith(".md");
+  // tools/cyber-audit.ts is an explicit standalone dsh CI runner outside Io's core runtime.
+  const its = (file: string) => file.startsWith("harness/") || file === "tools/cyber-audit.ts" || file.endsWith(".md");
   const carried = (file: string, name: string) => ["demo/box.sh", "test/runbook_test.ts", "test/deployment_test.ts"].includes(file) && ["DEEPSEEK_BASE_URL", "DEEPSEEK_API_KEY"].includes(name);
   const names: string[] = [];
   for (const file of (await tracked()).filter((f) => !its(f))) {

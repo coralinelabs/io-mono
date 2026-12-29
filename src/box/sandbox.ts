@@ -11,6 +11,7 @@ import { concat, gather, random, readCapped, unutf8, utf8 } from "../core/bytes.
 
 /** Calls under way at once to one program, and sockets open to it. One more is refused at once, in words. */
 const CALLS = 16, SOCKETS = 64;
+const CALL_TIMEOUT_MS = 30_000;
 /**
  * What may wait to be written to a socket whose other side is not reading: each write as it goes out (its frame's
  * head with it), and `WAITS` more for what holds it in line. No write is free: an empty message is not, nor the
@@ -37,7 +38,7 @@ export function whole(text: string, at: number): number {
 /** What a sandbox program says is of any size: it is cut to what is taken, visibly, never dropped. */
 export function clip(text: unknown, max: number): string {
   const t = String(text ?? "");
-  return t.length > max ? `${t.slice(0, whole(t, max - 40))}… [cut: too long]` : t;
+  return (t.length > max ? `${t.slice(0, whole(t, max - 40))}… [cut: too long]` : t).toWellFormed();
 }
 
 /** A sandbox program as a sentence names it (by the name the door knows it by). */
@@ -105,7 +106,7 @@ export class Attachment {
         headers: o.headers,
         body: o.body,
         redirect: "manual",
-        signal: AbortSignal.any([this.ended, AbortSignal.timeout(o.ms ?? 30_000)]),
+        signal: AbortSignal.any([this.ended, AbortSignal.timeout(o.ms ?? CALL_TIMEOUT_MS)]),
       });
       return { status: r.status, headers: r.headers, body: await readCapped(r.body, o.max ?? 8 << 20) };
     } catch (e) {
@@ -138,7 +139,7 @@ export class Attachment {
         });
         res.on("error", (e: Error) => (over(), reject(e)));
       });
-      const late = setTimeout(() => req.destroy(Object.assign(new Error("too slow"), { name: "TimeoutError" })), o.ms ?? 30_000);
+      const late = setTimeout(() => req.destroy(Object.assign(new Error("too slow"), { name: "TimeoutError" })), o.ms ?? CALL_TIMEOUT_MS);
       const gone = () => req.destroy(new Error("ended"));
       const over = () => (clearTimeout(late), this.ended.removeEventListener("abort", gone));
       this.ended.addEventListener("abort", gone);

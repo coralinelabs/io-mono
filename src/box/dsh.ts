@@ -13,10 +13,22 @@
 //   job/registered {jobId, toolCall?: {rootCallId}}   job/settled {jobId, status, detail?: "exit code: 1"}
 //     (every command of its bash tool runs as a job; one that goes on in the background outlives its call)
 //   assistant/message {message, interrupted?}   user/message {source: {kind}}   turn/end {reason: {kind, error?}}
+import { CONTROL } from "../core/bytes.ts";
 import type { Ended } from "../core/log.ts";
 import type { AgentInfo } from "../core/wire.ts";
 import { type Ending, type Harness, type HarnessEvents, isLengthRefusal, type Kept, lengthRefusal, remindersLine, Said, unreadLine } from "./harness.ts";
 import { Attachment, type Socket } from "./sandbox.ts";
+
+type Mux = Pick<Socket, "next" | "send">;
+type Connection = Pick<Attachment, "token" | "call" | "end"> & {
+  socket(...args: Parameters<Attachment["socket"]>): Promise<Mux>;
+};
+
+class RpcError extends Error {
+  constructor(method: string, readonly code: unknown, message: unknown) {
+    super(`dsh ${method}: ${code ?? "failed"} ${message ?? ""}`);
+  }
+}
 
 interface Child {
   id: string;
@@ -48,16 +60,16 @@ const REMINDERS = 100; // reminders a stop deletes
 
 export class DshHarness implements Harness {
   readonly name = "dsh";
-  #at: Attachment;
+  #at: Connection;
   #cwd?: string;
   #visits: boolean;
   #cookie = "";
-  #sock?: Socket;
+  #sock?: Mux;
   #ev?: HarnessEvents;
   #lead = "";
   #children = new Map<string, Child>(); // by the name dsh's workers have here ("lead/tests")
   #conversations = new Map<string, Promise<string>>(); // other conversations (visits) -> their own dsh session
-  #streams = new Map<string, (item: any) => unknown>();
+  #streams = new Map<string, { item: (item: any) => unknown; follower?: string }>();
   #working = new Set<string>(); // who has a prompt under way
   #n = 0;
   #reading = false; // the workers are being read
@@ -71,6 +83,8 @@ export class DshHarness implements Harness {
   #answered = new Set<string>(); // the agents whose sessions have answered something: one that has not cannot be too long
   #leadStreams: string[] = []; // what follows the lead's session (its events, its jobs, its workers): let go at a /clear
   #clearing?: Promise<void>; // a /clear under way: what comes for the lead meanwhile is for the session it makes
+  #sessionEpoch = ""; // chat epoch active when `#lead` was attached/created (guards late writes after history.reset)
+  #emitChain: Promise<unknown> = Promise.resolve(); // serializes lead say/failed vs command [ended, say] pairs so replies never interleave
   /** After `start`: whether the lead has the session it had before (see `Harness`). */
   knows?: "all" | "nothing";
 
@@ -78,15 +92,17 @@ export class DshHarness implements Harness {
    * `url` is what `dsh web` prints at startup: http://<sandbox ip>:<port>/?token=…; `visits`: the account our agent
    * visits from; `kept`: where the session of this box's own conversation is remembered.
    */
-  constructor(url: string, opts: { cwd?: string; visits?: boolean; kept?: Kept } = {}) {
+  constructor(url: string | Connection, opts: { cwd?: string; visits?: boolean; kept?: Kept } = {}) {
     this.#visits = !!opts.visits;
-    this.#at = new Attachment(this.#visits ? "visit-harness" : "harness", url);
+    this.#at = typeof url === "string" ? new Attachment(this.#visits ? "visit-harness" : "harness", url) : url;
     this.#cwd = opts.cwd;
     this.#kept = opts.kept;
   }
 
   async start(events: HarnessEvents, o: { stopped?: boolean } = {}): Promise<void> {
     this.#ev = events;
+    // The recipe disables dsh's user-questions service, including native plan reviews.
+    // Only Io's ask cards can wait for the person. A mode change requires /plan off.
     const r = await this.#at.call(`/connect?token=${encodeURIComponent(this.#at.token)}&interactions=none`);
     this.#cookie = (r.headers.get("set-cookie") ?? "").split(";")[0].slice(0, 4096);
     if (r.status !== 302 || !this.#cookie) throw new Error(`dsh refused the token (${r.status})`);
@@ -94,14 +110,30 @@ export class DshHarness implements Harness {
     void this.#read(sock);
     if (this.#visits) return; // the visits account: a session per visit, made as each begins
     // The session the lead had before, if dsh still has it: dsh keeps its sessions, and prompts one on where it
-    // was. Then the agent knows what it knew. Any other answer (dsh was installed anew, the session is gone) means a
-    // new session, which Io tells what was said.
+    // was. Only a confirmed missing session permits replacing it. Leave the saved id alone on transport,
+    // authorization, persistence or gateway errors so the next attachment can recover the same conversation.
     // (A session counts as one that knows only once it has taken a message: one that was made and never given
     // anything, by a daemon that stopped first, is told the conversation like a new one.)
-    const had = this.#kept?.read();
-    const still = had === undefined ? undefined : await this.#call("session/state", { request: { sessionId: had.session } }).then(() => had, () => undefined);
+    const epoch = this.#kept?.currentEpoch?.() ?? "";
+    let still = this.#kept?.read();
+    if (still) {
+      try {
+        await this.#call("session/state", { request: { sessionId: still.session } });
+      } catch (error) {
+        if (!(error instanceof RpcError && error.code === "session/not-found")) {
+          this.#at.end();
+          throw error;
+        }
+        still = undefined;
+      }
+    }
     const sessionId = still?.session ?? String((await this.#call("session/create", { request: this.#cwd ? { cwd: this.#cwd } : {} })).sessionId);
-    if (still === undefined) this.#kept?.write(sessionId, false);
+    if ((this.#kept?.currentEpoch?.() ?? "") !== epoch) {
+      this.#at.end();
+      throw new Error("chat history was reset while attaching");
+    }
+    this.#sessionEpoch = epoch;
+    if (still === undefined) this.#kept?.write(sessionId, false, false, this.#sessionEpoch);
     this.#told = still?.told === true;
     // (a session it had before, which had answered something then: not one that only took a message, and was refused)
     if (still?.answered) this.#answered.add("lead");
@@ -135,13 +167,29 @@ export class DshHarness implements Harness {
   }
 
   /** What dsh streams, one item at a time: the next is not taken before what the last one stores is stored. */
-  async #read(sock: Socket): Promise<void> {
+  async #read(sock: Mux): Promise<void> {
     try {
       for (let text = await sock.next(MAX_ITEM); text !== null; text = await sock.next(MAX_ITEM)) {
         try { // dsh lives in the sandbox: what it sends is untrusted, and a bad frame must not take the box down
           const f = JSON.parse(text);
-          if (f?.type === "item") await this.#streams.get(f.streamId)?.(f.value);
-          else if (f?.type === "error") await this.#ev?.failed("lead", "Io lost part of what the agent's software reports: some of what the agent does may not show here.", String(f.error?.message ?? ""));
+          const stream = this.#streams.get(f?.streamId);
+          if (!stream) continue; // includes late frames after /clear
+          if (f.type === "item") await stream.item(f.value);
+          else if (f.type === "end" || f.type === "error") {
+            this.#streams.delete(f.streamId);
+            // A root session cannot take another prompt without its output stream. Reattach.
+            const name = stream.follower;
+            if (name === "lead" || name?.startsWith("visit:")) break;
+            if (name) {
+              const child = this.#children.get(name);
+              if (child) child.stream = undefined; // follow again at the next catalog update
+              this.#cancel(`${f.streamId}j`);
+              this.#running.delete(name);
+              this.#busy(name, false);
+              await this.#retire(name, "lost");
+            }
+            if (f.type === "error") await this.#ev?.failed("lead", "Io lost part of what the agent's software reports: some of what the agent does may not show here.", String(f.error?.message ?? ""));
+          }
         } catch { /* not a frame of the protocol: the next one may be */ }
       }
     } catch { /* a frame larger than any: the connection is over */ }
@@ -149,7 +197,13 @@ export class DshHarness implements Harness {
     this.#ev?.gone("the connection to dsh closed");
   }
 
-  async send(to: string, text: string, before?: string): Promise<void> {
+  consumesReplay(to: string, text: string): boolean {
+    if (to !== "lead") return true;
+    const cmd = commandOf(text);
+    return cmd === undefined || cmd === "clear";
+  }
+
+  async send(to: string, text: string, before?: string): Promise<void | "unused"> {
     // The person's commands to the lead (their message, as the records keep it): /clear starts a new session of
     // dsh's; /compact and /goal are dsh's own commands, run as dsh's composer runs them, never sent to the model.
     const command = to === "lead" ? commandOf(text) : undefined;
@@ -164,13 +218,20 @@ export class DshHarness implements Harness {
     }
     // (what comes for the lead while a /clear makes its new session waits for that session: it is said after the clear)
     if (to === "lead") await this.#clearing;
-    if (command) return await this.#command(command, text.trim());
+    if (command) {
+      await this.#command(command, text.trim());
+      return "unused";
+    }
     // (`before`: the conversation so far, for a session that has not seen it: ahead of the message, in the same prompt)
     const content = [{ type: "text", text: before === undefined ? text : `${before}\n\n${text}` }];
     const requestId = crypto.randomUUID();
     if (to === "lead") {
-      await this.#call("session/prompt", { request: { requestId, sessionId: this.#lead, mode: "queue", content } });
-      if (!this.#told) (this.#told = true, this.#kept?.write(this.#lead, true, this.#answered.has("lead")));
+      const sid = this.#lead, ep = this.#sessionEpoch;
+      await this.#call("session/prompt", { request: { requestId, sessionId: sid, mode: "queue", content } });
+      if (this.#lead === sid && this.#sessionEpoch === ep && !this.#told) {
+        this.#told = true;
+        this.#kept?.write(sid, true, this.#answered.has("lead"), ep);
+      }
     } else if (to.startsWith("visit:")) {
       // a conversation in another box gets a session of its own, so the two never mix
       if (!this.#conversations.has(to)) {
@@ -186,12 +247,22 @@ export class DshHarness implements Harness {
     } else {
       const child = this.#children.get(to);
       if (!child) throw new Error(`no worker named ${to}`);
+      this.#followChild(to, child);
       // straight to the engineer, at its next step; the lead keeps working
       await this.#call("subagents/prompt", {
         request: { requestId, childSessionId: child.id, delivery: "steer", content },
       });
     }
     this.#busy(to, true);
+  }
+
+  resetHistory(): Promise<void> {
+    if (this.#visits || !this.#sock) return Promise.resolve();
+    const fresh = (this.#clearing ?? Promise.resolve()).then(() => this.#fresh(true));
+    const mine: Promise<void> = this.#clearing = fresh.catch(() => {}).finally(() => {
+      if (this.#clearing === mine) this.#clearing = undefined;
+    });
+    return fresh.catch(() => {});
   }
 
   /**
@@ -201,29 +272,34 @@ export class DshHarness implements Harness {
    * its queue emptied, and it is no longer followed; its steps that were running are said to be stopped. What came of
    * it is a step of the lead's, which the conversation shows as the line under which Cora started fresh.
    */
-  async #fresh(): Promise<void> {
-    const step = crypto.randomUUID();
-    await this.#ev?.activity("lead", "Started fresh", undefined, step);
+  async #fresh(silent = false): Promise<void> {
+    const step = silent ? undefined : crypto.randomUUID();
+    if (step) await this.#ev?.activity("lead", "Started fresh", undefined, step);
+    const epoch = this.#kept?.currentEpoch?.() ?? "";
     let made: string;
     try {
       made = String((await this.#call("session/create", { request: this.#cwd ? { cwd: this.#cwd } : {} })).sessionId);
     } catch (e) {
-      await this.#ev?.ended("lead", step, "failed", "a new session could not be made");
+      if (step) await this.#ev?.ended("lead", step, "failed", "a new session could not be made");
+      // On silent history.reset, never leave the pre-reset lead session live: drop the attachment to reattach fresh.
+      if (silent) this.#at.end();
       throw new Said(String((e as Error).message));
     }
     await this.#call("commands/execute", { agentId: this.#lead, line: "/goal clear", submittedAttachments: [] }).catch(() => {/* it had none */});
     await this.#call("session/cancel", { request: { sessionId: this.#lead } }).catch(() => {/* nothing was under way */});
     await this.#dropQueue().catch(() => 0);
-    for (const s of this.#leadStreams) if (this.#streams.delete(s)) this.#say({ type: "cancel", streamId: s });
-    for (const [id, call] of [...this.#calls]) if (call.name === "lead") (call.done ??= { how: "stopped" }, call.jobs.clear(), await this.#end(id, call));
+    for (const s of this.#leadStreams) this.#cancel(s);
+    await this.#retire("lead", "stopped");
     this.#lead = made;
-    this.#told = true;
+    this.#sessionEpoch = epoch;
+    this.#told = !silent;
+    this.knows = silent ? "nothing" : "all";
     this.#answered.delete("lead");
-    this.#kept?.write(made, true, false);
+    this.#kept?.write(made, !silent, false, epoch);
     this.#busy("lead", false);
     this.#followLead(made);
     await this.#readWorkers().catch(() => {/* read again at its next change */});
-    await this.#ev?.ended("lead", step, "done");
+    if (step) await this.#ev?.ended("lead", step, "done");
   }
 
   /**
@@ -233,25 +309,40 @@ export class DshHarness implements Harness {
    * the agent works is refused so). A goal, once set, starts the lead's turns by itself until it is reached.
    */
   async #command(name: "compact" | "goal" | "plan", line: string): Promise<void> {
-    const step = crypto.randomUUID();
+    const step = crypto.randomUUID(), session = this.#lead, epoch = this.#sessionEpoch;
     const arg = line.slice(name.length + 1).trim();
-    const label = name === "compact" ? "Summarized the conversation"
-      : name === "goal" ? "Set the goal"
-      : arg === "off" ? "Left plan mode" : "Entered plan mode";
+    const goal = name === "goal" ? goalAction(arg) : undefined;
+    const label = name === "compact" ? "Requested conversation compaction"
+      : goal ? goalLabel(goal)
+      : arg.toLowerCase() === "off" ? "Left plan mode" : "Entered plan mode";
     await this.#ev?.activity("lead", label, undefined, step);
     let r: any;
     try {
-      r = await this.#call("commands/execute", { agentId: this.#lead, line, submittedAttachments: [] });
+      r = await this.#call("commands/execute", { agentId: session, line, submittedAttachments: [] }, name === "compact" ? 300_000 : undefined);
     } catch (e) {
       await this.#ev?.ended("lead", step, "failed", "it did not run");
       throw new Said(String((e as Error).message));
     }
     const result = r?.result;
-    if (!result) await this.#ev?.ended("lead", step, "failed", "not known here");
-    else if (result.kind === "error") await this.#ev?.ended("lead", step, "failed", String(result.text || "it did not run").split("\n")[0].trim().slice(0, 120));
-    else await this.#ev?.ended("lead", step, "done");
-    // (a goal or /plan with a task gives the session work: from then on it has taken something)
-    if ((name === "goal" || (name === "plan" && arg && arg !== "off")) && result?.kind === "success" && !this.#told) (this.#told = true, this.#kept?.write(this.#lead, true, this.#answered.has("lead")));
+    const text = typeof result?.text === "string" ? result.text.trim() : "";
+    const note = firstLine(text);
+    if (result?.kind !== "success") {
+      return await this.#ev?.ended("lead", step, "failed", result ? note || "it did not run" : "not known here");
+    }
+    const isStatusReply = goal === "show" || goal === "pause" || goal === "clear";
+    await this.#emit(async () => {
+      const hasReply = isStatusReply && !!text && session === this.#lead;
+      const endNote = name === "goal" ? (isStatusReply && !hasReply ? "Done" : undefined) : note || undefined;
+      await this.#ev?.ended("lead", step, "done", endNote);
+      if (session !== this.#lead) return; // /clear overtook this command
+      // Status is a multi-line reply. Emit immediately after `ended` inside `#emit` so no active model turn can interleave.
+      if (hasReply) await this.#ev?.say("lead", goal === "show" ? text : note);
+    });
+    if (session !== this.#lead || isStatusReply) return;
+    if ((goal || (name === "plan" && arg && arg.toLowerCase() !== "off")) && !this.#told && this.#sessionEpoch === epoch) {
+      this.#told = true;
+      this.#kept?.write(session, true, this.#answered.has("lead"), epoch);
+    }
   }
 
   /**
@@ -312,7 +403,9 @@ export class DshHarness implements Harness {
 
   /** Who the lead's workers are now. One that left is forgotten, and its stream ended. */
   async #readWorkers(): Promise<void> {
-    const p = await this.#call("session/projections", { request: { sessionId: this.#lead } });
+    const sessionId = this.#lead;
+    const p = await this.#call("session/projections", { request: { sessionId } });
+    if (sessionId !== this.#lead) return;
     const catalog = (Array.isArray(p?.values?.subagentCatalog) ? p.values.subagentCatalog : []) as { id: string; name?: string; label?: string; mode: string }[];
     const now = new Map<string, Child>();
     // The catalog grows oldest first. Pick the newest child of each name before opening any streams.
@@ -325,15 +418,22 @@ export class DshHarness implements Harness {
       this.#working.delete(name);
       this.#answered.delete(name);
       this.#running.delete(name);
-      for (const stream of [c.stream, c.stream && `${c.stream}j`]) if (stream && this.#streams.delete(stream)) this.#say({ type: "cancel", streamId: stream });
+      if (c.stream) {
+        this.#cancel(c.stream);
+        this.#cancel(`${c.stream}j`);
+        await this.#retire(name, "lost");
+      }
     }
     // Retire the old job list first, since its replacement is tracked under the same name.
-    for (const [name, c] of now) {
-      if (c.stream || c.mode === "external") continue;
-      c.stream = this.#follow(name, { kind: "subagent", parentSessionId: this.#lead, childSessionId: c.id, mode: c.mode });
-    }
+    if (sessionId !== this.#lead) return;
+    for (const [name, c] of now) this.#followChild(name, c);
     this.#children = now;
     this.#list();
+  }
+
+  #followChild(name: string, child: Child): void {
+    if (child.stream || child.mode === "external") return;
+    child.stream = this.#follow(name, { kind: "subagent", parentSessionId: this.#lead, childSessionId: child.id, mode: child.mode });
   }
 
   /** Who is there, and who has a prompt under way. */
@@ -353,7 +453,7 @@ export class DshHarness implements Harness {
   #answers(name: string): void {
     if (this.#answered.has(name)) return;
     this.#answered.add(name);
-    if (name === "lead" && this.#lead) this.#kept?.write(this.#lead, this.#told, true);
+    if (name === "lead" && this.#lead) this.#kept?.write(this.#lead, this.#told, true, this.#sessionEpoch);
   }
 
   #busy(name: string, working: boolean): void {
@@ -368,7 +468,12 @@ export class DshHarness implements Harness {
    */
   #follow(name: string, address: Record<string, unknown>): string {
     let last = -1; // the newest event already seen: events come in order, so one number is enough
-    let attempt: string | undefined, writing = false;
+    let attempt: string | undefined, writing = false, retired = false;
+    const reset = () => {
+      if (writing) this.#ev?.reset?.(name);
+      writing = false;
+    };
+    let selection: { id: string; command: string } | undefined, goalTool: string | undefined;
     const session = String(address.childSessionId ?? address.sessionId);
     const stream = this.#open("session/follow", { request: { address, assistantStream: true } }, async (item) => {
       if (item?.type === "snapshot") {
@@ -382,11 +487,13 @@ export class DshHarness implements Harness {
         // failure, but discard it as soon as a replacement starts, before its first delta.
         if (frame?.type === "start" || frame?.reset === true || ct === "start" || ct === "message-start" || ct === "response-start") {
           attempt = typeof frame.attemptId === "string" && frame.attemptId.length <= 200 ? frame.attemptId : undefined;
-          if (writing) this.#ev?.reset?.(name);
-          writing = false;
+          retired = false;
+          reset();
         }
+        if (attempt !== undefined && frame?.attemptId !== undefined && frame.attemptId !== attempt) return;
+        if (frame?.type === "end") retired = true;
         if (ct === "text-delta") {
-          if (attempt !== undefined && frame.attemptId !== undefined && frame.attemptId !== attempt) return;
+          if (retired) return;
           writing = true;
           this.#busy(name, true);
           this.#answers(name);
@@ -397,19 +504,55 @@ export class DshHarness implements Harness {
       if (item?.type !== "event" || !Number.isSafeInteger(seq) || seq <= last) return;
       last = seq;
       if (e.type === "turn/start") this.#busy(name, true);
-      else if (e.type === "assistant/message") {
+      else if (e.type === "command/run" && (d?.name === "plan" || d?.name === "goal")) {
+        selection = { id: String(d.commandId).slice(0, 200), command: d.name };
+      } else if (e.type === "command/done" && selection?.id === d?.commandId) {
+        selection = undefined;
+      } else if (e.type === "plan/mode" && typeof d?.active === "boolean") {
+        // Changes inside a command or tool already have a step. Queued transitions can commit later.
+        if (selection?.command !== "plan") await this.#ev?.activity(name, d.active ? "Entered plan mode" : "Left plan mode");
+      } else if (e.type === "goal/change" && typeof d?.operation === "string") {
+        if (selection?.command !== "goal" && !goalTool) await this.#ev?.activity(name, goalLabel(d.operation));
+      } else if (e.type === "compaction/start" || e.type === "compaction/end") {
+        // A standalone /compact has its own commands/execute step and a human-readable result.
+        if (d?.sourceCommandId != null || d?.turn === null || typeof d?.compactionId !== "string") return;
+        const id = `${stream}/compact/${d.compactionId.slice(0, 160)}`;
+        if (e.type === "compaction/start") {
+          await this.#progress(name, id, "Summarizing earlier messages");
+        } else {
+          const call = this.#calls.get(id);
+          if (!call) return;
+          call.done = typeof d.error === "string" ? { how: "failed", note: firstLine(d.error) } : { how: "done" };
+          await this.#end(id, call);
+        }
+      } else if ((e.type === "llm/retry" || e.type === "llm/retry-started") && typeof d?.retryId === "string") {
+        const id = `${stream}/retry/${d.retryId.slice(0, 160)}`;
+        if (e.type === "llm/retry") {
+          const delay = Number.isSafeInteger(d.delayMs) && d.delayMs > 0 ? ` in ${Math.ceil(d.delayMs / 1000)}s` : "";
+          const count = Number.isSafeInteger(d.retry) ? ` ${d.retry}` : "";
+          const max = Number.isSafeInteger(d.maxRetries) ? ` of ${d.maxRetries}` : "";
+          await this.#progress(name, id, `Waiting for model retry${count}${max}${delay}`);
+        } else {
+          reset();
+          const call = this.#calls.get(id);
+          if (!call) return;
+          call.done = { how: "done", note: "Retry started" };
+          await this.#end(id, call);
+        }
+      } else if (e.type === "assistant/message") {
         const parts = Array.isArray(d?.message?.content) ? d.message.content : [];
         const text = parts.filter((b: any) => b?.type === "text").map((b: any) => String(b.text ?? "")).join("");
         if (!text.trim()) return;
         writing = false;
         this.#answers(name);
         // (dsh ends a cancelled turn with what the model had said so far, marked: a message that was cut off)
-        await this.#ev?.say(name, text, d?.interrupted === true ? "stopped" : undefined);
+        await this.#emit(() => this.#ev?.say(name, text, d?.interrupted === true ? "stopped" : undefined));
       } else if (e.type === "tool/call") {
         const step = stepOf(String(d?.name ?? "a tool"), d?.arguments), id = typeof d?.callId === "string" ? d.callId.slice(0, 200) : "";
         this.#answers(name);
         if (!step) return;
         const followed = !!id && !this.#calls.has(id) && this.#calls.size < CALLS;
+        if (followed && (d?.name === "create_goal" || d?.name === "update_goal")) goalTool = id;
         if (followed) this.#calls.set(id, { name, jobs: new Set() });
         await this.#ev?.activity(name, step.text, step.path, followed ? id : undefined);
       } else if (e.type === "job/registered") {
@@ -425,6 +568,7 @@ export class DshHarness implements Harness {
         if (call.done && !call.jobs.size) await this.#end(id!, call);
       } else if (e.type === "tool/result") {
         const id = String(d?.message?.toolCallId ?? "").slice(0, 200), call = this.#calls.get(id);
+        if (id === goalTool) goalTool = undefined;
         if (!call) return;
         // (a call that dsh ended because its turn was stopped says so: its error is an abort, before it ran or after)
         call.done = d?.message?.isError ? { how: String(d?.error?.code).startsWith("ABORTED") ? "stopped" : "failed" } : { how: "done" };
@@ -432,6 +576,7 @@ export class DshHarness implements Harness {
         if (!call.jobs.size) await this.#end(id, call);
       } else if (e.type === "turn/end") {
         writing = false;
+        goalTool = undefined;
         const kind = String(d?.reason?.kind), how: Ended = kind === "completed" ? "done" : kind === "aborted" ? "stopped" : "failed";
         // a failed turn is said before the agent is idle, so that what it was writing is stored cut off, not let go
         const err = d?.reason?.error;
@@ -443,10 +588,10 @@ export class DshHarness implements Harness {
         if (kind === "error") {
           const length = String(err?.code) === "CONTEXT_WINDOW_EXCEEDED" || isLengthRefusal(said);
           const text = length ? lengthRefusal(said, this.#answered.has(name)) : failure(err?.code, err?.status);
-          await this.#ev?.failed(name, text, said, true);
+          await this.#emit(() => this.#ev?.failed(name, text, said, true));
         }
-        else if (kind === "max-tokens") await this.#ev?.failed(name, "An answer was cut short: the model reached its limit for one answer.", undefined, true);
-        else if (kind === "blocked") await this.#ev?.failed(name, "The agent's software did not let this turn go on, so this was not answered.", undefined, true);
+        else if (kind === "max-tokens") await this.#emit(() => this.#ev?.failed(name, "An answer was cut short: the model reached its limit for one answer.", undefined, true));
+        else if (kind === "blocked") await this.#emit(() => this.#ev?.failed(name, "The agent's software did not let this turn go on, so this was not answered.", undefined, true));
         this.#busy(name, false);
         // a call of this turn whose result never came ends as the turn did: now, or when the last of its jobs ends
         for (const [id, call] of [...this.#calls]) {
@@ -455,15 +600,28 @@ export class DshHarness implements Harness {
           if (!call.jobs.size) await this.#end(id, call);
         }
       }
-    });
+    }, { follower: name });
     // (the jobs that session has running now, as dsh lists them whole at every change: their labels, for a stop's line)
     this.#running.set(name, { session, listed: [] });
     this.#open("job/list", { request: { sessionId: session } }, (item) => {
       const r = this.#running.get(name);
       if (!r || r.session !== session || item?.type !== "rows" || !Array.isArray(item.jobs)) return;
       r.listed = item.jobs.filter((j: any) => j?.owner === session && j?.status === "running").slice(0, JOBS).map((j: any) => String(j?.label ?? j?.id ?? "a command").slice(0, 120));
-    }, `${stream}j`);
+    }, { id: `${stream}j` });
     return stream;
+  }
+
+  #emit(fn: () => Promise<void> | void): Promise<void> {
+    const run = this.#emitChain.then(() => fn());
+    this.#emitChain = run.catch(() => {});
+    return run;
+  }
+
+  /** Follow automatic work like a tool step so cancellation and /clear also close it. */
+  async #progress(name: string, id: string, text: string): Promise<void> {
+    if (this.#calls.has(id) || this.#calls.size >= CALLS) return;
+    this.#calls.set(id, { name, jobs: new Set() });
+    await this.#ev?.activity(name, text, undefined, id);
   }
 
   /** A call is over: what its result said; or, where that was no error, how the command it ran ended. */
@@ -474,9 +632,23 @@ export class DshHarness implements Harness {
     await this.#ev?.ended(call.name, id, end.how, end.note);
   }
 
-  #open(endpoint: string, args: unknown, onItem: (item: any) => unknown, id?: string): string {
-    const streamId = id ?? `io-${++this.#n}`;
-    this.#streams.set(streamId, onItem);
+  /** No more results or job events can arrive for a retired session. */
+  async #retire(name: string, how: Ended): Promise<void> {
+    for (const [id, call] of [...this.#calls]) {
+      if (call.name !== name) continue;
+      for (const job of call.jobs) this.#jobs.delete(job);
+      this.#calls.delete(id);
+      await this.#ev?.ended(name, id, how);
+    }
+  }
+
+  #cancel(streamId: string): void {
+    if (this.#streams.delete(streamId)) this.#say({ type: "cancel", streamId });
+  }
+
+  #open(endpoint: string, args: unknown, item: (value: any) => unknown, opts: { id?: string; follower?: string } = {}): string {
+    const streamId = opts.id ?? `io-${++this.#n}`;
+    this.#streams.set(streamId, { item, follower: opts.follower });
     this.#say({ type: "open", streamId, endpoint, payload: { args } });
     return streamId;
   }
@@ -486,16 +658,18 @@ export class DshHarness implements Harness {
     this.#sock?.send(JSON.stringify(frame)).catch(() => {});
   }
 
-  /** One unary call: answered within half a minute or not at all, its answer bounded, and never sent on elsewhere. */
-  async #call(method: string, args: unknown): Promise<any> {
+  /** A bounded unary call. Manual compaction can take a full model request. */
+  async #call(method: string, args: unknown, timeoutMs?: number): Promise<any> {
     const r = await this.#at.call(`/api/${method}`, {
       method: "POST",
+      ms: timeoutMs,
       headers: { "content-type": "application/json", cookie: this.#cookie },
       body: JSON.stringify({ type: "client-request", rpcId: crypto.randomUUID(), method, payload: { args } }),
     });
     if (r.status !== 200) throw new Error(`dsh ${method}: HTTP ${r.status}`);
     const { result } = JSON.parse(new TextDecoder().decode(r.body));
-    if (!result?.ok) throw new Error(`dsh ${method}: ${result?.error?.code ?? "failed"} ${result?.error?.message ?? ""}`);
+    if (result?.ok === false) throw new RpcError(method, result.error?.code, result.error?.message);
+    if (result?.ok !== true) throw new Error(`dsh ${method}: invalid response`);
     return result.value;
   }
 }
@@ -505,9 +679,34 @@ export function commandOf(text: string): "clear" | "compact" | "goal" | "plan" |
   const m = /^\/(clear|compact|goal|plan)(?:\s+([\s\S]*))?$/.exec(text.trim());
   if (!m) return undefined;
   const has = !!m[2]?.trim();
-  if (m[1] === "goal" && !has) return undefined;
   if ((m[1] === "clear" || m[1] === "compact") && has) return undefined;
   return m[1] as "clear" | "compact" | "goal" | "plan";
+}
+
+const CONTROL_G = new RegExp(CONTROL.source, "g");
+
+function firstLine(text: string): string {
+  return text.split(/[\r\n]/, 1)[0].replace(CONTROL_G, " ").trim().slice(0, 200).toWellFormed();
+}
+
+/** Match dsh-command-goal: "pause deployment" is an objective, "pause" is a control. */
+function goalAction(arg: string): string {
+  if (!arg || /^status$/i.test(arg)) return "show";
+  if (/^(pause|resume|clear)$/i.test(arg)) return arg.toLowerCase();
+  return /^edit(?:\s|$)/i.test(arg) ? "edit" : "create";
+}
+
+function goalLabel(action: string): string {
+  switch (action) {
+    case "show": return "Looked at the goal";
+    case "create": return "Set the goal";
+    case "pause": return "Paused the goal";
+    case "resume": return "Resumed the goal";
+    case "clear": return "Cleared the goal";
+    case "complete": return "Marked the goal done";
+    case "block": case "blocked": return "Said the goal is blocked";
+    default: return "Changed the goal";
+  }
 }
 
 /** How a job of dsh's ended, as a step says it: a command's exit code, or that it was killed. */
@@ -544,10 +743,10 @@ export function stepOf(tool: string, argsJson: unknown): { text: string; path?: 
   } catch { /* not JSON: the tool's name alone */ }
   const str = (k: string) => typeof a[k] === "string" ? (a[k] as string).trim() : "";
   const short = (t: string, n = 64) => {
-    const line = t.split("\n")[0].trim();
-    return line.length > n || t.includes("\n") ? `${line.slice(0, n).trimEnd()}…` : line;
+    const line = t.split("\n")[0].replace(CONTROL_G, " ").trim();
+    return (line.length > n || t.includes("\n") ? `${line.slice(0, n).trimEnd()}…` : line).toWellFormed();
   };
-  const abs = (p: string) => !p ? undefined : (p.startsWith("/") ? p : `/work/${p.replace(/^\.\//, "")}`).slice(0, 1024);
+  const abs = (p: string) => !p ? undefined : (p.startsWith("/") ? p : `/work/${p.replace(/^\.\//, "")}`).slice(0, 1024).toWellFormed();
   const base = (p: string) => p.split("/").filter(Boolean).pop() ?? p;
   const host = (u: string) => {
     try {
@@ -620,11 +819,8 @@ export function stepOf(tool: string, argsJson: unknown): { text: string; path?: 
       return { text: "Updated the plan" };
     case "create_goal":
       return { text: "Set the goal" };
-    case "update_goal": {
-      // (dsh-tool-goal's actions: edit, pause, resume, complete, blocked)
-      const act = str("action");
-      return { text: act === "complete" ? "Marked the goal done" : act === "blocked" ? "Said the goal is blocked" : act === "pause" ? "Paused the goal" : act === "resume" ? "Resumed the goal" : "Changed the goal" };
-    }
+    case "update_goal":
+      return { text: goalLabel(str("action")) };
     case "get_goal":
       return { text: "Looked at the goal" };
     case "stagehand_navigate":

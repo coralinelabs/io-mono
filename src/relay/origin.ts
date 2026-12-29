@@ -152,6 +152,7 @@ export function startOrigin(o: OriginOptions): Origin {
       const fine = m.method === "POST" && Object.values(PATHS).includes(path as string) && h && typeof h === "object" &&
         Object.entries(h).every(([k, v]) => (HEADERS as readonly string[]).includes(k) && typeof v === "string" && v.length <= 200);
       if (!fine || stopping) return send({ t: "end", id, error: stopping ? "this origin is stopping" : "not a request this origin takes" });
+      if (asked.size >= most) return send({ t: "end", id, error: "origin at capacity" });
       let body!: ReadableStreamDefaultController<Uint8Array>;
       const stream = new ReadableStream<Uint8Array>({ start: (c) => void (body = c) });
       const one: Asked = { id, path: path as string, body, size: 0, gone: new AbortController(), credit: CREDIT, since: Date.now() };

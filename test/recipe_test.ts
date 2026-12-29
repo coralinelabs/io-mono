@@ -134,8 +134,9 @@ Deno.test("recipe: both dsh recipes give dsh's model the entry it brings, withou
       await Deno.mkdir(home);
       await runIn(home, name);
       const patch = await Deno.readTextFile(`${home}/.dsh/cordis.patch.yml`);
+      const flash = name === "dsh.sh" ? "deepseek-flash, name: DeepSeek-V4.1-Flash" : "deepseek-v4-flash, name: DeepSeek-V4-Flash";
       const entry = "- id: llm-deepseek\n  name: '@deepseek-ai/dsh-llm-deepseek-api-key'\n  config:\n    models:\n" +
-        "      - { id: deepseek-flash, name: DeepSeek-V4.1-Flash, contextWindow: 1048576, inputModalities: [text, image] }\n" +
+        `      - { id: ${flash}, contextWindow: 1048576, inputModalities: [text, image] }\n` +
         "      - { id: deepseek-v4-pro, name: DeepSeek-V4-Pro, contextWindow: 1048576 }\n";
       assert(patch.includes(entry), `${name}:\n${patch}`);
       assert(!/toolUpdate|systemPromptUpdate/.test(patch), name);
@@ -343,12 +344,104 @@ Deno.test("model: what a program is sized to for a window (an answer a quarter o
     const s = sized(w);
     assert(s.output > 0 && s.headroom > 0 && s.compact > 0 && s.compact + s.output + s.headroom <= w, `${w}: ${JSON.stringify(s)}`);
   }
-  assertEquals(modelLines({ id: "m", window: 32768, images: false }), "id m\nwindow 32768\noutput 8192\nheadroom 4096\ncompact 20480\ninput text");
+  assertEquals(modelLines({ id: "m", window: 32768, images: false }), "id m\nwindow 32768\noutput 8192\nheadroom 4096\ncompact 20480\ncompact_ratio 0.625\nsummary_max 4096\ninput text");
   assertEquals(modelLines({ id: "m", images: true }), "id m\ninput text image");
   assertEquals(modelLines(undefined), "");
 });
 
-Deno.test("recipe: dsh's presets are stated again without dsh's own question tool, and, where the address told the model's window, with the headroom for it in each one's compaction", async () => {
+// A data URL supplies the model listing to the real runner offline. The appended /v1/models goes into its fragment.
+const listing = (model: Record<string, unknown>) => `data:application/json,${encodeURIComponent(JSON.stringify({ data: [model] }))}#`;
+
+Deno.test("model: output caps below 1K and decimal strings are honored without lowering the window minimum", async () => {
+  const read = (context_length: unknown, max_output_tokens: unknown) =>
+    modelAt(listing({ id: "m", context_length, max_output_tokens }), undefined);
+  assertEquals(await read("32768", 256), { id: "m", window: 32768, output: 256, images: false });
+  assertEquals(await read("512", "512"), { id: "m", output: 512, images: false });
+  for (const invalid of [255, "512K", "1.5", "0x100", "1024\nauto: false", true]) {
+    assertEquals(await read(32768, invalid), { id: "m", window: 32768, images: false });
+  }
+});
+
+Deno.test("recipe: global and per-preset compaction satisfy dsh 0.4 pressure validation from 32K to 1M", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "io-r-" });
+  try {
+    for (const [window, output, ratio, headroom] of [
+      [32_768, 8192, 0.625, 4096],
+      [131_072, 32768, 0.625, 16384],
+      [262_144, 65536, 0.625, 32768],
+      [1_048_576, 65536, 0.8, 65536],
+      [1_048_576, 8192, 0.8, 65536],
+      [32_768, 256, 0.8, 4096],
+    ]) {
+      const url = listing({ id: "fixture", context_length: String(window), max_output_tokens: String(output) });
+      for (const name of ["dsh.sh", "dsh-acp.sh"]) {
+        const home = `${dir}/${name}-${window}-${output}`, presets = `${home}/runtime/node_modules/@deepseek-ai/dsh-web-app/presets`;
+        await Deno.mkdir(presets, { recursive: true });
+        for (const id of ["standard", "chat"]) {
+          await Deno.writeTextFile(`${presets}/${id}.patch.yml`,
+            `- insert:\n    - id: preset-${id}\n      name: '@deepseek-ai/dsh-agent-preset'\n      config:\n        id: ${id}\n        plugins:\n` +
+            "          - id: compaction-basic\n            name: '@deepseek-ai/dsh-compaction-basic'\n" +
+            (id === "chat" ? "            config:\n              auto: false\n              thresholdRatio: 0.99\n" : ""));
+        }
+        await runIn(home, name, { IO_MODEL_URL: url });
+        const patch = await Deno.readTextFile(`${home}/.dsh/cordis.patch.yml`);
+        assert(patch.includes(`defaultContextWindow: ${window}\n    maxTokens: ${output}\n`), patch);
+        const rows = [...patch.matchAll(/^( *)- id: compaction-basic\n\1 {2}name: '@deepseek-ai\/dsh-compaction-basic'\n\1 {2}config:\n((?:\1 {4}.+\n)+)/gm)];
+        assertEquals(rows.map((r) => r[1].length), name === "dsh.sh" ? [0, 6, 6] : [0], patch);
+        for (const row of rows) {
+          const values = row[2].trim().split("\n").map((line) => line.trim().split(": "));
+          assertEquals(values, [["auto", "true"], ["thresholdRatio", String(ratio)], ["headroomTokens", String(headroom)], ["maxTokens", String(Math.min(headroom, output))]]);
+          // dsh-compaction-basic resolveCompactSpec and fittedOutputCap leave a margin for estimation error.
+          const { thresholdRatio, headroomTokens, maxTokens } = Object.fromEntries(values);
+          const threshold = Math.floor(Math.min(window * +thresholdRatio, window - +headroomTokens));
+          const room = window - threshold;
+          const fitted = Math.min(+maxTokens, Math.floor(room - Math.min(32768, room / 4)));
+          assert(threshold > 0 && room >= output + +headroomTokens && fitted >= Math.min(16384, +maxTokens), patch);
+        }
+      }
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("recipe: Web plan mode keeps /plan off and routes approval through Io even without a model listing", async () => {
+  const home = await Deno.makeTempDir({ prefix: "io-r-" });
+  try {
+    const presets = `${home}/runtime/node_modules/@deepseek-ai/dsh-web-app/presets`;
+    await Deno.mkdir(presets, { recursive: true });
+    await Deno.writeTextFile(`${presets}/standard.patch.yml`, `- insert:
+    - id: preset-standard
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: standard
+        plugins:
+          - id: planning
+            name: cordis:group
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    Always call exit_plan_mode.
+
+                    Never reply in chat.
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+`);
+    await runIn(home, "dsh.sh");
+    const patch = await Deno.readTextFile(`${home}/.dsh/cordis.patch.yml`);
+    assert(patch.includes("- id: user-questions\n  disabled: true\n"), patch);
+    assert(patch.includes("name: '@deepseek-ai/dsh-plan-mode'\n            config:\n              section: |\n                Plan mode is read-only."), patch);
+    assert(patch.includes("complete plan in chat") && patch.includes("mcp__io__ask") && patch.includes("/plan off"), patch);
+    assert(!/Always call|Never reply/.test(patch) && patch.includes("      - id: command-goal\n"), patch);
+  } finally {
+    await Deno.remove(home, { recursive: true });
+    await Deno.remove(home + ".opt", { recursive: true });
+  }
+});
+
+Deno.test("recipe: dsh's presets are stated again without dsh's own question tool, and with a single compaction policy for the served window", async () => {
   const s = serving(SERVERS);
   const dir = await Deno.makeTempDir({ prefix: "io-r-" });
   try {
@@ -365,9 +458,10 @@ Deno.test("recipe: dsh's presets are stated again without dsh's own question too
       "# Agent preset standard\n- id: preset-standard\n  name: '@deepseek-ai/dsh-agent-preset'\n  config:\n    id: standard\n    plugins:\n" +
       "      - id: compaction\n        name: cordis:group\n        group: true\n        config:\n          - id: compaction-basic\n" +
       `            name: '@deepseek-ai/dsh-compaction-basic'\n${rows}          - id: command-compact\n            name: '@deepseek-ai/dsh-command-compact'\n`;
+    const policy = stated("            config:\n              auto: true\n              thresholdRatio: 0.625\n              headroomTokens: 4096\n              maxTokens: 4096\n");
     const cases = [
-      ["sized", preset, `${s.url}/vllm`, stated("            config:\n              headroomTokens: 4096\n")],
-      ["its-own", configured, `${s.url}/vllm`, stated("            config:\n              headroomTokens: 4096\n              thresholdRatio: 0.7\n")],
+      ["sized", preset, `${s.url}/vllm`, policy],
+      ["its-own", configured, `${s.url}/vllm`, policy],
       ["silent", preset, `${s.url}/none`, stated("")],
     ] as const;
     for (const [name, text, url, expected] of cases) {
@@ -402,7 +496,7 @@ Deno.test("recipe: each of the two sizes its program by the model its address se
       const rows = "- id: llm-deepseek\n  name: '@deepseek-ai/dsh-llm-deepseek-api-key'\n  config:\n    defaultContextWindow: 32768\n    maxTokens: 8192\n    models:\n" +
         '      - { id: "Qwen/Qwen3-32B", name: "Qwen/Qwen3-32B", contextWindow: 32768, maxTokens: 8192, inputModalities: [text] }\n' +
         sessions + '    model: "Qwen/Qwen3-32B"\n' +
-        "- id: compaction-basic\n  name: '@deepseek-ai/dsh-compaction-basic'\n  config:\n    headroomTokens: 4096\n";
+        "- id: compaction-basic\n  name: '@deepseek-ai/dsh-compaction-basic'\n  config:\n    auto: true\n    thresholdRatio: 0.625\n    headroomTokens: 4096\n    maxTokens: 4096\n";
       assert(patch.includes(rows), `${name}:\n${patch}`);
       assert(!/deepseek-flash|toolUpdate|systemPromptUpdate/.test(patch) && (name === "dsh.sh" || !patch.includes("agent-default-model")), name);
       assert(patch.includes("- id: session-title-llm\n  disabled: true\n"), name);
@@ -425,7 +519,8 @@ Deno.test("recipe: each of the two sizes its program by the model its address se
       await Deno.mkdir(home);
       await runIn(home, name, at("/none"));
       const p = await Deno.readTextFile(`${home}/.dsh/cordis.patch.yml`);
-      assert(p.includes("      - { id: deepseek-flash, name: DeepSeek-V4.1-Flash, contextWindow: 1048576, inputModalities: [text, image] }\n") && !/agent-default-model|compaction-basic|- id: acp\n/.test(p), p);
+      const flash = name === "dsh.sh" ? "deepseek-flash" : "deepseek-v4-flash";
+      assert(p.includes(`      - { id: ${flash},`) && !/agent-default-model|compaction-basic|- id: acp\n/.test(p), p);
     }
   } finally {
     await s.close();

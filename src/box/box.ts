@@ -167,7 +167,7 @@ export class BoxServer {
         await this.#runs.unlock(device, { envelope: m.envelope }).catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
         });
-        await this.#syncChatKey().catch(() => {});
+        await this.#syncChatKey().catch((e) => console.error(`io-box: chat unlock sync failed: ${why(e)}`));
       },
       // The box's model, as the person sets it in the settings (§18): asked of the door as that device asks it (a key
       // typed there comes sealed for the door, and is handed over as it came), and said in the chat under its name
@@ -237,7 +237,7 @@ export class BoxServer {
       screen: (port, m) => this.inside.screen(port, m),
       browser: (device, port, m) => this.#browse.heard(device, port, m),
     });
-    this.#runs = new Runs(logs, door, (name, url) => this.inside.at(name, url), () => void this.#syncChatKey().catch(() => {}));
+    this.#runs = new Runs(logs, door, (name, url) => this.inside.at(name, url), () => void this.#syncChatKey().catch((e) => console.error(`io-box: chat unlock sync failed: ${why(e)}`)));
     // (who lends a browser goes to every device; a device's name is the list's)
     this.#browse = new Browse({ tell: (list) => this.#gate.browsers(list), name: (d) => logs.roster.devices.get(d)?.name ?? "a browser", most: () => this.#agents.callTime() });
     // the agents' list goes to the devices; and where the person's own agent's task has ended (none of it is at work
@@ -277,7 +277,15 @@ export class BoxServer {
     this.#agents.waits = () => this.whyNoAgent();
     this.#agents.abroad = this.#visits = new Visits(me, logs, this.#agents, o.reach ?? (() => Promise.reject(new Error("no way to reach other boxes"))));
     // the door reads on after every statement, and says how far it has come: whoever signed learns that the door has it
-    logs.listen((log) => log === "box" && this.#attest());
+    logs.listen((log, e) => {
+      if (log !== "box") return;
+      if (e.body.type === "history.reset") {
+        this.#forgetSession?.();
+        this.#agents.resetHistory();
+        this.#runs.resetChat();
+      }
+      this.#attest();
+    });
     // records that cannot be written: the devices are told why, in the box's own words, and its owner ends it
     void logs.failed.then((reason) => {
       this.#gate.say(`${reason.message}: Io has stopped on your computer until that is put right.`);

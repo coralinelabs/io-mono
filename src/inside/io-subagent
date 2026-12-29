@@ -9,31 +9,49 @@ exec "${IO_OPT:-/opt/io}/deno" run --quiet --no-config \
   - "$@" <<'EOF'
 const sock = Deno.env.get("IO_DELEGATE_SOCK") ?? "/run/io-delegate/delegate.sock";
 const token = Deno.env.get("IO_DELEGATE_TOKEN") ?? "";
-if (!token) {
-  console.error("io-subagent: no subsubagents are assigned to this run");
-  Deno.exit(1);
+function usage(): never {
+  console.error("Usage: io-subagent spawn [--cwd DIR] [--wait SEC] [--] TASK | wait HANDLE [--wait SEC] | status [HANDLE] | stop [HANDLE]");
+  Deno.exit(2);
+}
+function waitSeconds(value?: string): number {
+  const n = Number(value);
+  if (!value || !/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < 1) usage();
+  return Math.min(45, n);
 }
 const [op, ...rest] = Deno.args;
 const req: Record<string, unknown> = { token, op };
 if (op === "spawn") {
-  let cwd: string | undefined, wait = 30;
   const parts: string[] = [];
   for (let i = 0; i < rest.length; i++) {
-    if (rest[i] === "--cwd" && rest[i + 1]) cwd = rest[++i];
-    else if (rest[i] === "--wait" && rest[i + 1]) wait = Math.max(1, Math.min(45, +rest[++i] || 30));
-    else parts.push(rest[i]);
+    const arg = rest[i];
+    if (arg === "--") {
+      parts.push(...rest.slice(i + 1));
+      break;
+    }
+    if (arg === "--cwd" && req.cwd === undefined) {
+      const cwd = rest[++i];
+      if (!cwd || cwd.startsWith("-")) usage();
+      req.cwd = cwd;
+    } else if (arg === "--wait" && req.wait === undefined) req.wait = waitSeconds(rest[++i]);
+    else if (arg.startsWith("-")) usage();
+    else parts.push(arg);
   }
-  req.task = parts.join(" ");
-  if (cwd) req.cwd = cwd;
-  req.wait = wait;
+  const task = parts.join(" ");
+  if (!task.trim()) usage();
+  req.task = task;
+  req.wait ??= 30;
 } else if (op === "wait") {
-  req.handle = rest[0] ?? "";
-  if (rest[1] === "--wait" && rest[2]) req.wait = Math.max(1, Math.min(45, +rest[2] || 30));
+  if (!rest[0] || rest[0].startsWith("-")) usage();
+  req.handle = rest[0];
+  if (rest.length === 3 && rest[1] === "--wait") req.wait = waitSeconds(rest[2]);
+  else if (rest.length !== 1) usage();
 } else if (op === "status" || op === "stop") {
+  if (rest.length > 1 || (rest.length && (!rest[0] || rest[0].startsWith("-")))) usage();
   if (rest[0]) req.handle = rest[0];
-} else {
-  console.error("Usage: io-subagent spawn [--cwd DIR] [--wait SEC] TASK | wait HANDLE [--wait SEC] | status [HANDLE] | stop [HANDLE]");
-  Deno.exit(2);
+} else usage();
+if (!token) {
+  console.error("io-subagent: no subsubagents are assigned to this run");
+  Deno.exit(1);
 }
 const conn = await Deno.connect({ transport: "unix", path: sock });
 try {

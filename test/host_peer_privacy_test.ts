@@ -84,7 +84,13 @@ Deno.test({
       `import { hardenProcess, takeEnvSecret } from "${repo}/src/core/harden.ts";
        const r = hardenProcess();
        const tok = takeEnvSecret("IO_PEER_SECRET");
-       console.log(JSON.stringify({ r, got: tok === "top-secret-peer-token", after: Deno.env.get("IO_PEER_SECRET") ?? null }));
+       let ffiRevoked = false;
+       try {
+         Deno.dlopen("libc.so.6", { getpid: { parameters: [], result: "i32" } }).close();
+       } catch (e) {
+         ffiRevoked = e instanceof Deno.errors.NotCapable;
+       }
+       console.log(JSON.stringify({ r, ffiRevoked, got: tok === "top-secret-peer-token", after: Deno.env.get("IO_PEER_SECRET") ?? null }));
        await new Promise((res) => setTimeout(res, 30_000));\n`,
     );
     await Deno.writeTextFile(
@@ -93,11 +99,12 @@ Deno.test({
     );
     const spawnChild = (script: string) =>
       new Deno.Command(Deno.execPath(), {
-        args: ["run", "--quiet", `--allow-read=${repo},${dir}`, "--allow-ffi", "--allow-env", script],
+        args: ["run", "--quiet", "--no-prompt", `--allow-read=${repo},${dir}`, "--allow-ffi", "--allow-env", script],
         cwd: repo,
         env: {
           ...(Deno.env.get("DENO_DIR") ? { DENO_DIR: Deno.env.get("DENO_DIR")! } : {}),
           PATH: "/usr/bin:/bin",
+          DENO_NO_PROMPT: "1",
           IO_PEER_SECRET: "top-secret-peer-token",
         },
         clearEnv: true,
@@ -128,9 +135,10 @@ Deno.test({
     const child = spawnChild(hardenedScript);
     try {
       assertEquals(await readFirstLine(control), "ready");
-      const parsed = JSON.parse(await readFirstLine(child)) as { r: { ok: boolean; mechanism: string }; got: boolean; after: string | null };
+      const parsed = JSON.parse(await readFirstLine(child)) as { r: { ok: boolean; mechanism: string }; ffiRevoked: boolean; got: boolean; after: string | null };
       assertEquals(parsed.r.ok, true);
       assertEquals(parsed.r.mechanism, "prctl(PR_SET_DUMPABLE=0)");
+      assertEquals(parsed.ffiRevoked, true, "hardenProcess must revoke FFI permission immediately after prctl");
       assertEquals(parsed.got, true);
       assertEquals(parsed.after, null);
 

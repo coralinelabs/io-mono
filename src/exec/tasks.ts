@@ -1,11 +1,11 @@
 // The door's part in a task the person's own agent hands an agent beside it (SPEC §13): the task as it is asked,
 // checked; Io's runner started in the workspace as that agent's user and as no other; what the runner prints passed
 // on line by line, as it comes, and then how it ended. The door decides nothing about the task itself. What it holds
-// to: the run is that agent's (a user of the agents' numbers, never one of Io's own); its environment is the task and
-// the run's id, and nothing of the person's own agent's: no model of hers, no word of the gateway's (an agent beside
-// her uses a model of its own, as it was logged in); nothing is on a command line; and a run ends when whoever asked
-// for it hangs up, or its time is up, with every program of that user. And it keeps the book of which users the
-// person's own agent's tasks ran as, so that a stop of that agent ends theirs too (`users`, `end`).
+// to: the run is that agent's (a user of the agents' numbers, never one of Io's own). It uses its own login or
+// the gateway token for this run of its managed seat. The task and token stay off the command line.
+// When the caller hangs up or the task times out, the door stops every program of that user. It tracks the
+// users that ran tasks so stopping the person's own agent ends theirs too (`users`, `end`).
+import type { SubSubPool } from "../core/studio.ts";
 import type { Studio } from "./studio.ts";
 import type { Started } from "../door/sandbox.ts";
 
@@ -40,7 +40,8 @@ export interface Task {
   delegateToken?: string;
   subsubMax?: number;
   subsubModel?: string;
-  subsubHarness?: "dsh" | "acp";
+  /** Both graph labels use the pinned dsh worker over ACP. They never select a command. */
+  subsubHarness?: SubSubPool["harness"];
   graphId?: string;
   seatId?: string;
   parentAgent?: string;
@@ -64,7 +65,7 @@ export type TaskModelEnv = Record<string, string> & {
 export interface TaskEnvResolver {
   studio?: Pick<Studio, "seatRuntime" | "tier2ModelEnv">;
   tier1ModelEnv?(user: string, graphId?: string, seatId?: string): TaskModelEnv | undefined;
-  tier2ModelEnv?(parentAgent: string | undefined, providerId: string, model: string, graphId?: string, seatId?: string): TaskModelEnv | undefined;
+  tier2ModelEnv?(...args: Parameters<Studio["tier2ModelEnv"]>): TaskModelEnv | undefined;
   ensurePool?(count: number): Promise<void>;
 }
 
@@ -130,7 +131,10 @@ export function taskOf(m: unknown): Task {
     }
     if (typeof x.providerId === "string" && SLUG.test(x.providerId)) out.providerId = x.providerId;
     if (typeof x.model === "string" && MODEL_ID.test(x.model)) out.model = x.model;
-    if (x.subsubHarness === "dsh" || x.subsubHarness === "acp") out.subsubHarness = x.subsubHarness;
+  }
+  if ((tier === 2 || out.delegateToken) && x.subsubHarness !== undefined) {
+    if (x.subsubHarness !== "dsh" && x.subsubHarness !== "acp") throw new Error("a worker harness must be dsh or acp");
+    out.subsubHarness = x.subsubHarness;
   }
   return out;
 }
@@ -278,12 +282,14 @@ export class Tasks {
       if (isTier2) {
         if (!t.providerId || !t.model) throw new TaskRefused("a worker needs a provider and model");
         modelEnv = studio
-          ? studio.tier2ModelEnv(t.parentAgent, t.providerId, t.model, graphId, seatId)
-          : this.#env?.tier2ModelEnv?.(t.parentAgent, t.providerId, t.model, graphId, seatId);
+          ? studio.tier2ModelEnv(t.parentAgent, t.providerId, t.model, graphId, seatId, t.subsubHarness)
+          : this.#env?.tier2ModelEnv?.(t.parentAgent, t.providerId, t.model, graphId, seatId, t.subsubHarness);
       } else {
-        modelEnv = studio
-          ? studio.seatRuntime(user, graphId, seatId)?.modelEnv
-          : this.#env?.tier1ModelEnv?.(user, graphId, seatId);
+        const seat = studio?.seatRuntime(user, graphId, seatId);
+        if (studio && t.subsubHarness !== undefined && t.subsubHarness !== seat?.subsub?.harness) {
+          throw new TaskRefused("the worker harness does not match its graph seat");
+        }
+        modelEnv = studio ? seat?.modelEnv : this.#env?.tier1ModelEnv?.(user, graphId, seatId);
       }
       const scope = modelEnv?.[RUN_SCOPE];
       if (!studio && graphId !== undefined && (scope?.binding.graphId !== graphId || scope.binding.seatId !== seatId)) {
@@ -291,12 +297,13 @@ export class Tasks {
       }
       if (cancelled) throw new TaskRefused("the task was stopped");
       if (scope) {
-        const minted = scope.studio.mintRunToken({ runId: t.run, ...scope.binding });
+        const minted = scope.studio.mintRunToken({ runId: t.run, ...scope.binding }, modelEnv?.IO_MODEL_NAME);
         // Revoke only a token we successfully minted. A duplicate run id must never revoke the first run.
         revoke = () => minted.then((token) => scope.studio.revokeRunToken(t.run, token), () => {});
         const token = await minted;
         if (cancelled) throw new TaskRefused("the task was stopped");
-        modelEnv = { ...modelEnv, IO_MODEL_KEY: token, IO_MODEL_NAME: scope.binding.model };
+        // The binding can be a graph alias ("trial"). Keep the model the provider resolved.
+        modelEnv = { ...modelEnv, IO_MODEL_KEY: token };
       }
 
       const env: Record<string, string> = {

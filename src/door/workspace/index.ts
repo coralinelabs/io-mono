@@ -109,8 +109,6 @@ export interface WorkspaceOptions {
   /** Optional guest cloud-init shell/hostname overrides (e.g. shell="/bin/ash" on Alpine). */
   guestShell?: string;
   hostname?: string;
-  /** Network egress policy for this workspace: "public" (default Io gateway), "gateway-only", or "offline". */
-  networkPolicy?: "public" | "gateway-only" | "offline";
   /** Io's own programs, by their names in the workspace (`/opt/io/<name>`), read-only there. */
   opt: Record<string, string>;
   /** On the computer: the box's sockets a user of the workspace may call (`WAYS` says where each is there, and whose). */

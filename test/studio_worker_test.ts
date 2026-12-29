@@ -1,7 +1,7 @@
 import { assert, assertEquals } from "./assert.ts";
 import { native, targets } from "../harness/locked/setup.ts";
 import { recipeFiles } from "../src/door/recipe.ts";
-import { own, runTask } from "../src/inside/agent.ts";
+import { modelLines, own, runTask } from "../src/inside/agent.ts";
 
 const checkAgent = new URL("../harness/fixtures/check-agent.sh", import.meta.url);
 
@@ -58,7 +58,8 @@ Deno.test("studio: a fresh worker starts stdio ACP in its task directory with on
 
     // The bootstrap stands in for an already verified runtime. No downloads or live models.
     await Deno.writeTextFile(opt + "/harness-setup.ts", 'console.log(Deno.args[0] + "/runtime");');
-    await Deno.writeTextFile(opt + "/agent.ts", 'console.log("id served\\nwindow 32000\\noutput 8000\\nheadroom 4000\\ninput text image");');
+    const model = modelLines({ id: "served", window: 32000, images: true });
+    await Deno.writeTextFile(opt + "/agent.ts", `console.log(${JSON.stringify(model)});`);
     await Deno.copyFile(new URL("./fixtures/agents/acp.ts", import.meta.url), opt + "/fixture.ts");
     await Deno.copyFile(checkAgent, opt + "/check-agent.sh");
     await Deno.mkdir(home + "/runtime/node/bin", { recursive: true });
@@ -97,9 +98,10 @@ exec "$IO_OPT/deno" run --quiet --no-config --allow-env=USER --allow-write="$HOM
     };
     const trial = await run();
     assert(trial.includes("contextWindow: 32000") && trial.includes("inputModalities: [text, image]"));
+    assert(trial.includes("auto: true\n    thresholdRatio: 0.625\n    headroomTokens: 4000\n    maxTokens: 4000"));
     assertEquals(await run("served"), trial);
     const manual = await run('org/other"\\test');
-    assert(!manual.includes("served") && !manual.includes("32000") && manual.includes("inputModalities: [text]"));
+    assert(!manual.includes("served") && !manual.includes("32000") && !manual.includes("compaction-basic") && manual.includes("inputModalities: [text]"));
     await Deno.writeTextFile(opt + "/agent.ts", "Deno.exit(1);");
     await run("unlisted");
     await reject({}, "No valid model");

@@ -168,37 +168,45 @@ function hardenGateway(): void {
   } catch {
     return;
   }
-  const os = Deno.build.os;
-  if (os === "linux") {
-    for (const lib of ["libc.so.6", "libc.musl-x86_64.so.1", "libc.musl-aarch64.so.1"]) {
-      try {
-        const libc = Deno.dlopen(lib, { prctl: { parameters: ["i32", "u64", "u64", "u64", "u64"], result: "i32" } });
+  try {
+    const os = Deno.build.os;
+    if (os === "linux") {
+      for (const lib of ["libc.so.6", "libc.musl-x86_64.so.1", "libc.musl-aarch64.so.1"]) {
         try {
-          libc.symbols.prctl(4, 0n, 0n, 0n, 0n);
-          return;
+          const libc = Deno.dlopen(lib, { prctl: { parameters: ["i32", "u64", "u64", "u64", "u64"], result: "i32" } });
+          try {
+            if (libc.symbols.prctl(4, 0n, 0n, 0n, 0n) === 0) return;
+          } finally {
+            libc.close();
+          }
+        } catch { /* try next libc */ }
+      }
+      console.error("gateway: prctl(PR_SET_DUMPABLE, 0) did not succeed");
+    } else if (os === "darwin") {
+      try {
+        const libc = Deno.dlopen("libSystem.B.dylib", { ptrace: { parameters: ["i32", "i32", "usize", "i32"], result: "i32" } });
+        try {
+          if (libc.symbols.ptrace(31, 0, 0n, 0) !== 0) {
+            console.error("gateway: ptrace(PT_DENY_ATTACH) did not succeed");
+          }
         } finally {
           libc.close();
         }
-      } catch { /* try next libc */ }
+      } catch { /* degrade cleanly */ }
+    } else if (os === "windows") {
+      try {
+        const k32 = Deno.dlopen("kernel32.dll", { SetErrorMode: { parameters: ["u32"], result: "u32" } });
+        try {
+          k32.symbols.SetErrorMode(0x0001 | 0x0002);
+        } finally {
+          k32.close();
+        }
+      } catch { /* degrade cleanly */ }
     }
-  } else if (os === "darwin") {
+  } finally {
     try {
-      const libc = Deno.dlopen("libSystem.B.dylib", { ptrace: { parameters: ["i32", "i32", "usize", "i32"], result: "i32" } });
-      try {
-        libc.symbols.ptrace(31, 0, 0n, 0);
-      } finally {
-        libc.close();
-      }
-    } catch { /* degrade cleanly */ }
-  } else if (os === "windows") {
-    try {
-      const k32 = Deno.dlopen("kernel32.dll", { SetErrorMode: { parameters: ["u32"], result: "u32" } });
-      try {
-        k32.symbols.SetErrorMode(0x0001 | 0x0002);
-      } finally {
-        k32.close();
-      }
-    } catch { /* degrade cleanly */ }
+      Deno.permissions.revokeSync({ name: "ffi" });
+    } catch { /* ignore */ }
   }
 }
 /** Auth-required clues in non-401/403 probe bodies (e.g. 400 missing api key, FastAPI 422 header required, 200 JSON error). */
@@ -325,15 +333,28 @@ export interface Served {
 
 /**
  * The models a list names (OpenAI's `data`, each by its `id`; the window from the fields servers say it in: vLLM's and
- * SGLang's `max_model_len`, OpenRouter's `context_length`, Groq's `context_window`, LM Studio's `max_context_length`).
+ * SGLang's `max_model_len`, OpenRouter's `context_length` capped by `top_provider.context_length`, Groq's
+ * `context_window`, LM Studio's `loaded_context_length` / `max_context_length`, LiteLLM's `max_input_tokens`, and
+ * `meta.n_ctx`, matching `src/inside/agent.ts`).
  */
 export function servedOf(list: unknown): Served[] {
   const data = (list as { data?: unknown })?.data;
   if (!Array.isArray(data)) return [];
-  const whole = (n: unknown) => Number.isSafeInteger(n) && (n as number) > 0 ? n as number : undefined;
+  const whole = (n: unknown) => Number.isSafeInteger(n) && (n as number) > 0 && (n as number) <= 100_000_000 ? n as number : undefined;
+  const least = (...v: (number | undefined)[]) => {
+    const said = v.filter((n): n is number => n !== undefined);
+    return said.length ? Math.min(...said) : undefined;
+  };
   return data.flatMap((m: Record<string, unknown>) => {
     if (!m || typeof m.id !== "string" || !/^[\x21-\x7e]{1,200}$/.test(m.id)) return [];
-    const window = whole(m.max_model_len) ?? whole(m.context_length) ?? whole(m.context_window) ?? whole(m.max_context_length);
+    const top = m.top_provider && typeof m.top_provider === "object" ? m.top_provider as Record<string, unknown> : undefined;
+    const meta = m.meta && typeof m.meta === "object" ? m.meta as Record<string, unknown> : undefined;
+    const window = whole(m.max_model_len) ??
+      least(whole(m.context_length), whole(top?.context_length)) ??
+      whole(m.context_window) ??
+      whole(m.loaded_context_length) ?? whole(m.max_context_length) ??
+      whole(m.max_input_tokens) ??
+      whole(meta?.n_ctx);
     return [{ id: m.id, ...(window ? { window } : {}) }];
   });
 }
@@ -594,8 +615,8 @@ const equal2 = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.ever
 
 type Way = { hostname: string; port: number } | { transport: "unix"; path: string };
 
-/** A place a network reaches, if it reaches named places only: a name or an address, and a port. */
-export type Only = { hostname: string; port: number };
+/** A place a network reaches, if it reaches named places only: a name or an address, a port, and whether it is door-pinned. */
+export type Only = { hostname: string; port: number; pinned?: boolean };
 
 /** A place as it is written (`relay.example.org:443`, `127.0.0.1:17780`); nothing for what is not one. */
 export function place(text: string): Only | undefined {
@@ -1313,23 +1334,69 @@ export class Gateway {
   }
 
   /**
-   * A request for the trial's key, signed by the door (SPEC §18): sent to the trial, whose key is then what the trial
-   * is asked with (`#trialKey`), in this memory and nowhere else; an hour before its day is over the door is asked for
-   * the next. One that gives the key up is sent also when nothing here is on the trial any more.
+   * Public pin for trial endpoints outside loopback so a hostile or rebinding DNS entry for the trial host
+   * cannot steer the gateway to loopback, RFC1918, link-local, or host interface addresses.
+   */
+  #trialPin(url: URL): string | undefined {
+    const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+    return host === "127.0.0.1" || host === "::1" || host === "localhost" ? undefined : "public";
+  }
+
+  /**
+   * A request for the trial's key, signed by the door (SPEC §18): sent to the trial over `#toModel` + `exchange`
+   * (checked/pinned dial, no redirects, bounded 64 KiB body), whose key is then what the trial is asked with
+   * (`#trialKey`), in this memory and nowhere else; an hour before its day is over the door is asked for the next.
+   * One that gives the key up is sent also when nothing here is on the trial any more.
    */
   async trialKey(body: string): Promise<void> {
     const drop = /"drop":true/.test(body), at = this.#lent() ?? (drop ? this.#lender : undefined), had = this.#trialKey;
     if (!at) return drop ? this.#o.said?.("trial dropped 0") : undefined; // (none was lent here)
     this.#lender = at;
+    const url = new URL(`${at.href.replace(/\/$/, "")}/key`);
+    const gone = AbortSignal.timeout(30_000);
+    let up: Deno.Conn | undefined;
     let r: Response;
+    let said: Record<string, unknown> | undefined;
     try {
-      r = await fetch(`${at.href.replace(/\/$/, "")}/key`, { method: "POST", headers: { "content-type": "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(30_000) });
+      const way = await this.#toModel(url, this.#trialPin(url), gone);
+      if (!way) throw new Error(`could not reach ${url.host}`);
+      up = way.up;
+      const bodyBytes = bytes.encode(body);
+      const req = new Request(url.href, {
+        method: "POST",
+        headers: { "content-type": "application/json", "content-length": String(bodyBytes.length) },
+        body: bodyBytes,
+      });
+      r = await exchange(up, req, url.pathname + url.search, {
+        host: url.host,
+        drop: new Set(["accept-encoding", "cookie"]),
+        add: [latin1("accept-encoding: identity\r\n")],
+        head: 30_000,
+      }, gone, () => true);
+      // Cap the trial /key response body to 64 KiB so a misbehaving endpoint cannot exhaust gateway memory.
+      const reader = r.body?.getReader(), parts: Uint8Array[] = [];
+      let size = 0;
+      for (let p = await reader?.read(); p && !p.done; p = await reader!.read()) {
+        if ((size += p.value.length) > 65_536) {
+          void reader?.cancel().catch(() => {});
+          parts.length = 0;
+          break;
+        }
+        parts.push(p.value);
+      }
+      if (parts.length) {
+        try {
+          const parsed = JSON.parse(new TextDecoder().decode(joined(parts)));
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) said = parsed as Record<string, unknown>;
+        } catch { /* not JSON */ }
+      }
     } catch (e) {
       if (drop) return this.#o.said?.("trial dropped 0"); // (it did not go through: that key lapses with its day)
       if (this.#lent()?.href !== at.href) return;
       return this.#o.said?.(`trial no 0 ${JSON.stringify({ error: (e as Error).message.slice(0, 200) })}`);
+    } finally {
+      if (up) shut(up);
     }
-    const said = await r.json().catch(() => undefined) as Record<string, unknown> | undefined;
     // (a key given up, as the door signed for it: the trial knows it no more, and this gateway asks it no more)
     if (drop) {
       if (this.#trialKey === had) this.#trialKey = undefined;
@@ -1449,11 +1516,7 @@ export class Gateway {
     }
     if (!this.#isLiveTarget(p)) return new Response("the provider configuration changed just now: ask again", { status: 503, headers: { "retry-after": "1" } });
     if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
-    const headers = new Headers(req.headers);
-    const ways = ["authorization", "x-api-key", "api-key"].filter((h) => headers.has(h));
-    for (const h of ["host", "authorization", "x-api-key", "api-key", "cookie", "connection", "content-length", "accept-encoding"]) headers.delete(h);
-    headers.set("accept-encoding", "identity");
-    if (key) for (const h of ways.length ? ways : ["authorization"]) headers.set(h, h === "authorization" ? `Bearer ${key}` : key);
+    const ways = ["authorization", "x-api-key", "api-key"].filter((h) => req.headers.has(h));
     const gone = new AbortController();
     const { asking } = p; // (the count itself: a provider changed meanwhile goes on with the same one)
     asking.now++;
@@ -1462,24 +1525,7 @@ export class Gateway {
     if (!p.local) count(this.#asked, now);
     this.#use().asked++;
     if (!p.trial) return await this.#askOwn(p, req, path + from.search, key, ways, gone.signal);
-    const to = new URL(base);
-    to.pathname = path;
-    to.search = from.search;
-    try {
-      const r = await fetch(to, { method, headers, body: req.body, redirect: "manual", signal: gone.signal });
-      if (r.status === 401 && r.headers.get("io-trial") === "unknown") {
-        void r.body?.cancel().catch(() => {});
-        if (this.#trialKey === key) this.#trialKey = undefined;
-        this.trialAgain(true);
-        return new Response("the trial model's key is being renewed: ask again in a moment", { status: 503, headers: { "retry-after": "2" } });
-      }
-      const out = new Headers(r.headers);
-      for (const h of ["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"]) out.delete(h);
-      const counted = new TransformStream<Uint8Array, Uint8Array>({ transform: (piece, on) => (this.#use().bytes += piece.length, on.enqueue(piece)) });
-      return new Response(r.body?.pipeThrough(counted), { status: r.status, headers: out });
-    } catch (e) {
-      return new Response(`the model at ${base.host} could not be reached (${(e as Error).message.slice(0, 80)})`, { status: 502 });
-    }
+    return await this.#askTrial(p, req, path + from.search, key, ways, gone.signal, false);
   }
 
   async #ask(req: Request, answered: Promise<void>): Promise<Response> {
@@ -1543,16 +1589,9 @@ export class Gateway {
     }
     // Re-check concurrency after awaiting key arrival so queued requests cannot burst past LIMITS.model on unlock.
     if (this.#asking >= LIMITS.model) return new Response("the model is asked a lot at once: ask again", { status: 503 });
-    const to = new URL(base);
-    to.pathname = path;
-    to.search = from.search;
-    const headers = new Headers(req.headers);
     // The key goes the way the harness sent the word it was given in the key's place (models take their key in one
     // of three headers); if it sent none, the usual way.
-    const ways = ["authorization", "x-api-key", "api-key"].filter((h) => headers.has(h));
-    for (const h of ["host", "authorization", "x-api-key", "api-key", "cookie", "connection", "content-length", "accept-encoding"]) headers.delete(h);
-    headers.set("accept-encoding", "identity");
-    if (key) for (const h of ways.length ? ways : ["authorization"]) headers.set(h, h === "authorization" ? `Bearer ${key}` : key);
+    const ways = ["authorization", "x-api-key", "api-key"].filter((h) => req.headers.has(h));
     // (whoever asked and went away is not answered at the model's expense: the question ends with them)
     const gone = new AbortController();
     this.#asking++;
@@ -1562,11 +1601,42 @@ export class Gateway {
     count(this.#asked, now);
     this.#use().asked++;
     if (!t.trial) return await this.#askOwn(t, req, path + from.search, key, ways, gone.signal);
+    return await this.#askTrial(t, req, path + from.search, key, ways, gone.signal, true);
+  }
+
+  /**
+   * A question for the trial model over `#toModel` + `exchange` (pinned/public dial outside loopback, zero redirects,
+   * never trusting plain `fetch()` DNS resolution). Handles key renewal when the trial rejects an expired key.
+   */
+  async #askTrial(
+    t: ModelTarget,
+    req: Request,
+    target: string,
+    key: string | undefined,
+    ways: string[],
+    gone: AbortSignal,
+    guidance: boolean,
+  ): Promise<Response> {
+    const base = t.base;
+    const add = !key ? [] : (ways.length ? ways : ["authorization"]).flatMap((h) => [latin1(`${h}: ${h === "authorization" ? "Bearer " : ""}`), bytes.encode(key), CRLF]);
+    add.push(latin1("accept-encoding: identity\r\n"));
+    const to: Upstream = {
+      host: base.host,
+      drop: new Set(["authorization", "x-api-key", "api-key", "cookie", "accept-encoding"]),
+      add,
+    };
+    const way = await this.#toModel(base, this.#trialPin(base), gone);
+    if (!way) {
+      return new Response(
+        `the model at ${base.host} could not be reached${guidance ? ": start it again, or choose another model in the app's settings" : ""}`,
+        { status: 502 },
+      );
+    }
     try {
-      const r = await fetch(to, { method, headers, body: req.body, redirect: "manual", signal: gone.signal });
+      const r = await exchange(way.up, req, target, to, gone, () => this.#isLiveTarget(t));
       // (the trial does not know this key: it was replaced, or is a day old. The next is asked for at once, and the
       // harness, told to ask again, is answered with it)
-      if (t.trial && r.status === 401 && r.headers.get("io-trial") === "unknown") {
+      if (r.status === 401 && r.headers.get("io-trial") === "unknown") {
         void r.body?.cancel().catch(() => {});
         if (this.#trialKey === key) this.#trialKey = undefined;
         this.trialAgain(true);
@@ -1574,12 +1644,15 @@ export class Gateway {
       }
       const out = new Headers(r.headers);
       for (const h of ["content-encoding", "content-length", "transfer-encoding", "connection", "set-cookie"]) out.delete(h);
-      // (what the model answers is counted as it passes, piece by piece, for what is said of its use)
       const counted = new TransformStream<Uint8Array, Uint8Array>({ transform: (piece, on) => (this.#use().bytes += piece.length, on.enqueue(piece)) });
       return new Response(r.body?.pipeThrough(counted), { status: r.status, headers: out });
     } catch (e) {
-      // (said where a harness shows its turn failed: what happened, and what the person does about it)
-      return new Response(`the model at ${base.host} could not be reached (${(e as Error).message.slice(0, 80)}): start it again, or choose another model in the app's settings`, { status: 502 });
+      shut(way.up);
+      if (e instanceof Changed) return new Response("the box's model was changed just now: ask again", { status: 503, headers: { "retry-after": "1" } });
+      return new Response(
+        `the model at ${base.host} could not be reached (${(e as Error).message.slice(0, 80)})${guidance ? ": start it again, or choose another model in the app's settings" : ""}`,
+        { status: 502 },
+      );
     }
   }
 
@@ -1659,10 +1732,10 @@ export class Gateway {
       const add = key ? [latin1("authorization: Bearer "), bytes.encode(key), CRLF, latin1("x-api-key: "), bytes.encode(key), CRLF, latin1("anthropic-version: 2023-06-01\r\n")] : [];
       add.push(latin1("accept-encoding: identity\r\n"));
       const r = await exchange(up, new Request("http://model/", { headers: { accept: "application/json" } }), at, { host: unix ? "localhost" : base.host, drop: new Set(["accept-encoding"]), add, head: 8_000 }, gone, () => true);
-      // (a provider's list may be long: 4 MiB of it at most is read)
+      // (a provider's list may be long: 8 MiB of it at most is read, matching src/inside/agent.ts)
       const reader = r.body?.getReader(), parts: Uint8Array[] = [];
       let size = 0;
-      for (let p = await reader?.read(); p && !p.done && size < 4 << 20; p = await reader!.read()) (parts.push(p.value), size += p.value.length);
+      for (let p = await reader?.read(); p && !p.done && size < 8 << 20; p = await reader!.read()) (parts.push(p.value), size += p.value.length);
       void reader?.cancel().catch(() => {});
       const raw = joined(parts);
       let list: unknown;
@@ -1761,7 +1834,14 @@ export class Gateway {
 
   /** Whether that address and port is one of a network's places now. */
   #place(network: string, ip: string, port: number): boolean {
-    return (this.#places.get(network) ?? []).some((p) => p.port === port && (ip === p.hostname || !!this.#known.get(`${network} ${p.hostname.toLowerCase()}`)?.has(ip)));
+    const n = address(ip);
+    return (this.#places.get(network) ?? []).some((p) =>
+      p.port === port && (
+        ip === p.hostname ||
+        (!!this.#known.get(`${network} ${p.hostname.toLowerCase()}`)?.has(ip) &&
+          (p.pinned === true || (n !== undefined && isPublic(n) && !this.#own.has(ip))))
+      )
+    );
   }
 
   /** Where a connection for that address goes, if anywhere. */
@@ -1900,7 +1980,14 @@ export class Gateway {
         if (!answer || answer.length < 12 || answer[0] !== asks.plain[0] || answer[1] !== asks.plain[1] || !(answer[2] & 0x80)) return;
         if (only) {
           const key = `${network} ${asks.name}`;
-          this.#known.set(key, new Set([...addresses(answer), ...(this.#known.get(key) ?? [])].slice(0, 64)));
+          // The box's own door-pinned relay (pin.json) is trusted and may live on a LAN, CGNAT/Tailscale,
+          // or this computer's own host IP. Visited relays are untrusted and restricted to public, non-own IPv4.
+          const isPinned = only.some((p) => p.hostname.toLowerCase() === asks.name && p.pinned === true);
+          const found = isPinned ? addresses(answer) : addresses(answer).filter((ip) => {
+            const n = address(ip);
+            return n !== undefined && isPublic(n) && !this.#own.has(ip);
+          });
+          if (found.length) this.#known.set(key, new Set([...found, ...(this.#known.get(key) ?? [])].slice(0, 64)));
         }
       }
       const out = answer.length > ANSWER ? cut(asks.plain, answer) : answer;
@@ -2019,8 +2106,21 @@ if (import.meta.main) {
   const loopIdx = args.indexOf("--loopback-model"), loopModel = loopIdx >= 0;
   if (loopModel) args.splice(loopIdx, 1);
   const dir = named("--dir"), own = named("--private"), modelsDir = named("--models-dir"), keyed = named("--model-key"), trial = keyed === "trial", later = keyed === "door" || trial;
-  // (`daemon=` with nothing after it: a network of named places that has none yet)
-  const networks = args.map((a) => /^([a-z]{1,16})(?:=(.*))?$/.exec(a)).map((m) => m && { network: m[1], only: m[2] === undefined ? undefined : m[2] ? [place(m[2])] : [] });
+  const parseCliPlace = (raw: string): Only | undefined => {
+    const pinned = raw.startsWith("@");
+    const parsed = place(pinned ? raw.slice(1) : raw);
+    return parsed ? (pinned ? { ...parsed, pinned: true } : parsed) : undefined;
+  };
+  // (`daemon=` with nothing after it: a network of named places that has none yet; the initial CLI relay is door-pinned)
+  const networks = args.map((a) => /^([a-z]{1,16})(?:=(.*))?$/.exec(a)).map((m) =>
+    m && {
+      network: m[1],
+      only: m[2] === undefined ? undefined : m[2] ? (() => {
+        const p = parseCliPlace(m[2]);
+        return [p ? { ...p, pinned: true } : undefined];
+      })() : [],
+    }
+  );
   if (!dir || !own || !networks.length || networks.some((n) => !n || n.only?.some((p) => !p))) {
     console.error("usage: gateway.ts --dir <folder of the sockets> --private <a folder of its own> [--models-dir <private directory>] <network>[=<host>:<port>] [<network>…]");
     Deno.exit(2);
@@ -2146,7 +2246,7 @@ if (import.meta.main) {
           } catch { /* not a list: what was said before stands */ }
           continue;
         }
-        const [word, network, ...list] = line.trim().split(/\s+/), places = list.map(place);
+        const [word, network, ...list] = line.trim().split(/\s+/), places = list.map(parseCliPlace);
         if (word === "words") {
           gateway.words([network, ...list].filter(Boolean));
           continue;

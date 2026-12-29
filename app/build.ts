@@ -35,9 +35,10 @@ const flag = (name: string): string | undefined => {
 };
 const extension = Deno.args.includes("--extension"), firefox = Deno.args.includes("--firefox"), next = Deno.args.includes("--next");
 const client = clientName(next);
-const given = flag("out")?.replace(/\/$/, "");
+const given = flag("out")?.replace(/\/+$/, "");
+if (given !== undefined && (!given || /(^|\/)\.{1,2}$/.test(given))) throw new Error("--out must name a build folder");
 const folder = extension ? `dist-ext${next ? "-next" : ""}${firefox ? "-firefox" : ""}` : "dist";
-const out = given === undefined ? `${here}${folder}` : given.startsWith("/") ? given : `${Deno.cwd()}/${given}`;
+const target = given === undefined ? `${here}${folder}` : given.startsWith("/") ? given : `${Deno.cwd()}/${given}`;
 const relay = flag("relay")?.replace(/\/$/, ""), address = flag("address");
 if (next && (!extension || relay !== undefined || address !== undefined)) throw new Error("--next requires --extension without --relay or --address");
 // whose service this build is for
@@ -65,7 +66,7 @@ async function bundle(entry: string, to: string): Promise<void> {
   if (Deno.args.includes("--minify")) args.splice(1, 0, "--minify");
   // (from the repository's own folder: the bundler names each file it took as that folder sees it)
   const r = await new Deno.Command(Deno.execPath(), { args, cwd: repo, stdout: "inherit", stderr: "inherit" }).output();
-  if (!r.success) Deno.exit(1);
+  if (!r.success) throw new Error(`Could not bundle ${entry} (exit ${r.code})`);
 }
 /** What a build knows that the source does not: put before the script, as variables it reads. */
 async function before(file: string, vars: Record<string, unknown>): Promise<void> {
@@ -80,13 +81,25 @@ async function placeless(file: string): Promise<void> {
   await Deno.writeTextFile(file, text.replace(/^(\s*\/\/ )\S*\/npm\/registry\.npmjs\.org\/(\S+)$/gm, "$1npm/$2"));
 }
 
-await Deno.remove(out, { recursive: true }).catch(() => {});
-await Deno.mkdir(`${out}/fonts`, { recursive: true });
-await bundle(`${here}src/main.ts`, `${out}/app.js`);
 // The installer this build vouches for: the hash of install.sh as it is now goes into the app, and the command the
 // app hands out checks the installer against it before running it (app/src/setup.ts).
 const installer = await Deno.readFile(flag("installer") ?? `${here}../deploy/${next ? "next-cf/.host" : "relay-cf"}/install.sh`);
 const sha = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", installer)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+// Build in a sibling directory. Reading, bundling and packaging all inputs must succeed before we touch
+// the previous build, including when only an extension-specific asset is missing.
+const parent = target.slice(0, target.lastIndexOf("/")) || "/";
+await Deno.mkdir(parent, { recursive: true });
+const work = await Deno.makeTempDir({ dir: parent, prefix: ".io-build-" });
+await using stage = {
+  keep: false,
+  async [Symbol.asyncDispose]() {
+    if (!this.keep) await Deno.remove(work, { recursive: true });
+  },
+};
+const out = `${work}/app`;
+await Deno.mkdir(`${out}/fonts`, { recursive: true });
+await bundle(`${here}src/main.ts`, `${out}/app.js`);
 await Deno.mkdir(`${out}/places`);
 for (const sky of ["dusk.webp", "morning.webp"]) await Deno.copyFile(`${here}${sky}`, `${out}/${sky}`);
 // Package only the still cameras and their credits. No remote images or site scripts.
@@ -112,20 +125,24 @@ await Deno.writeTextFile(`${out}/places/credits.html`, `<!doctype html>
 <body class="scene-notes"><main><h1>Scene credits</h1>${credits.join("\n")}</main></body></html>`);
 await Deno.copyFile(`${here}app.css`, `${out}/app.css`);
 for (const face of ["inter", "serif", "mono"]) {
+  await Deno.copyFile(`${here}fonts/${face}.woff2`, `${out}/fonts/${face}.woff2`);
   const file = face + "-cyrillic.woff2";
   await Deno.copyFile(`${here}../site/io/fonts/${file}`, `${out}/fonts/${file}`);
 }
-for await (const f of Deno.readDir(`${here}fonts`)) await Deno.copyFile(`${here}fonts/${f.name}`, `${out}/fonts/${f.name}`);
+for (const file of ["LICENSE-inter.txt", "LICENSE-jetbrains-mono.txt", "LICENSE-source-serif-4.txt"]) {
+  await Deno.copyFile(`${here}fonts/${file}`, `${out}/fonts/${file}`);
+}
 const size = async () => Math.round((await Deno.stat(`${out}/app.js`)).size / 1024);
 
 const appPage = (await Deno.readTextFile(`${here}index.html`)).replace("<title>Io</title>", `<title>${client}</title>`);
+const messages: string[] = [];
 if (!extension) {
   await before(`${out}/app.js`, { __INSTALLER_SHA256__: sha, __IO_SITE__: { domain: service.domain } });
   await Deno.writeTextFile(`${out}/index.html`, appPage);
   // (the page names its own icon for its tab: the extension has it among its icons, the served page is given it there too)
   await Deno.mkdir(`${out}/icons`);
   await Deno.copyFile(`${here}ext/icons/32.png`, `${out}/icons/32.png`);
-  console.log(`${out}: app.js ${await size()} KB, installer ${sha.slice(0, 12)}…`);
+  messages.push(`${target}: app.js ${await size()} KB, installer ${sha.slice(0, 12)}…`);
 } else {
   const test = relay !== undefined || address !== undefined;
   // the app's page: the same markup (its own policy in it), as the extension's own file, and told which build it is
@@ -184,6 +201,31 @@ if (!extension) {
   const pkg = zip(entries);
   await Deno.writeFile(`${out}.zip`, pkg);
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", pkg)), (b) => b.toString(16).padStart(2, "0")).join("");
-  console.log(`${out}: ${test ? "a build for tests, " : ""}app.js ${await size()} KB, installer ${sha.slice(0, 12)}…`);
-  console.log(`${out}.zip: ${entries.length} files, ${pkg.length} bytes, sha256 ${hash}`);
+  messages.push(`${target}: ${test ? "a build for tests, " : ""}app.js ${await size()} KB, installer ${sha.slice(0, 12)}…`);
+  messages.push(`${target}.zip: ${entries.length} files, ${pkg.length} bytes, sha256 ${hash}`);
 }
+
+// Keep the old directory until the replacement and its ZIP are both in place.
+const previous = `${work}/previous`;
+let backedUp = false, installed = false;
+try {
+  await Deno.rename(target, previous);
+  backedUp = true;
+} catch (error) {
+  if (!(error instanceof Deno.errors.NotFound)) throw error;
+}
+try {
+  await Deno.rename(out, target);
+  installed = true;
+  if (extension) await Deno.rename(`${out}.zip`, `${target}.zip`);
+} catch (error) {
+  try {
+    if (installed) await Deno.rename(target, out);
+    if (backedUp) await Deno.rename(previous, target);
+  } catch (rollback) {
+    stage.keep = true;
+    throw new AggregateError([error, rollback], `Could not restore ${target}. Build files are in ${work}`);
+  }
+  throw error;
+}
+console.log(messages.join("\n"));

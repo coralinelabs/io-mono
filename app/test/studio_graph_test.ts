@@ -2,11 +2,13 @@ import { assert, assertEquals } from "../../test/assert.ts";
 import { initial, runners } from "./studio_fixture.ts";
 import { teamRows } from "../src/studio_team.ts";
 import { quickPicks } from "../src/studio_picker.ts";
+import { graphAction } from "../src/studio_editor.ts";
+import { carried } from "../src/press.ts";
 import {
   activeDestination, availableAgents, graphDestination, graphIssue, graphIssues, graphRecipients, graphRoute,
   newGraph, providerIssue, providerState, workerCount, workerLimit,
 } from "../src/studio_graph.ts";
-import type { AgentGraph, ModelStudioState, SubAgentSeat } from "../src/studio_types.ts";
+import type { AgentGraph, ModelStudioState, StudioRPC, SubAgentSeat } from "../src/studio_types.ts";
 
 const local = { providerId: "fleet", model: "org/large" };
 function seat(i: number, workers = 4): SubAgentSeat {
@@ -192,6 +194,35 @@ Deno.test("renames and color are cosmetic, but model ID, provider identity and h
     change(next);
     assert(graphRoute(next) !== before);
   }
+});
+
+Deno.test("Start fresh and switch reaches both graph RPCs when the lead stays the same", async () => {
+  const state = initial("local"), [active, other] = state.graphs;
+  assertEquals(active.orchestrator, other.orchestrator);
+  const calls: unknown[] = [];
+  const rpc: Pick<StudioRPC, "saveGraph" | "activateGraph"> = {
+    saveGraph(_p, graph, opts) {
+      calls.push(["save", graph.id, opts]);
+      return Promise.resolve(state);
+    },
+    activateGraph(_p, id, shown, fresh) {
+      calls.push(["activate", id, shown, fresh]);
+      return Promise.resolve(state);
+    },
+  };
+  const edited = structuredClone(active);
+  edited.subagents[0].binding = { kind: "own-login" };
+  const save = graphAction(rpc, state, edited, { dirty: true, activate: true });
+  const use = graphAction(rpc, state, other, { dirty: false, activate: true });
+  assert(save.review && use.review);
+  await save.commit(carried(), true);
+  await use.commit(carried(), true);
+  await save.commit(carried(), false);
+  assertEquals(calls, [
+    ["save", active.id, { activate: true, shown: state.n, fresh: true }],
+    ["activate", other.id, state.n, true],
+    ["save", active.id, { activate: true, shown: state.n }],
+  ]);
 });
 
 Deno.test("destination comparison distinguishes accounts, retains complete model IDs and never displays key material", () => {

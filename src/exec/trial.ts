@@ -152,8 +152,10 @@ export class TrialAsker {
       this.ended = this.offer?.ends ?? Date.now();
       clearTimeout(this.#timer);
     } else if (no[1] === "409" && whole(said?.at) && performance.now() - this.#again > 10_000) {
-      // (a request with a later time was taken already, of another start of this door: one later still, at once)
-      this.#again = performance.now(), this.#at = Math.max(this.#at, said.at as number);
+      // (a request with a later time was taken already, of another start of this door: one later still, at once;
+      // clamp the server-reported timestamp to a bounded skew window so a hostile server cannot latch `#at` far ahead)
+      const bounded = Math.min(said.at as number, Date.now() + 10 * 60_000);
+      this.#again = performance.now(), this.#at = Math.max(this.#at, bounded);
       void this.#ask();
     } else this.#later();
     this.#settled();

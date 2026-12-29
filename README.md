@@ -6,9 +6,21 @@ Io is coralinelabs’ open-source agent infrastructure. Cora works on a virtual 
 
 For example, ask Cora to build a color picker from a private photo. She can sample the photo, give a coding agent six hex values and a brief, then test the result against the original. The photo can stay in Cora’s project throughout.
 
-Each helper runs as a separate Linux user in the workspace. It receives the task and can read files its account has access to, including files in `/shared`. Treat that folder as shared with **all** helpers. Anything sent to an external agent or model is subject to that provider’s policies.
+In the standard VM, each helper runs as a separate Linux user. It receives the task and can read files its account has access to, including files in `/shared`. Treat that folder as shared with **all** helpers. Anything sent to an external agent or model is subject to that provider’s policies.
 
 **Pre-alpha** · [Website](https://coralinelabs.io/) · [Releases](https://github.com/coralinelabs/io-mono/releases) · [Security](https://coralinelabs.io/cyber/) · [License](LICENSE)
+
+## Start contributing
+
+From the checkout root with Git and Deno 2.9.9 on your path, run
+
+```sh
+deno task check
+deno task i18n:check
+deno task test:fast
+```
+
+The first check caches locked dependencies. The fast suite then runs offline with no Deno permissions, model account or VM. See [Contributing](CONTRIBUTING.md) for focused checks, the [architecture map](docs/architecture.md) for a walkthrough and [Security](SECURITY.md) for private reporting.
 
 ## Why a browser extension?
 
@@ -34,7 +46,7 @@ The extension, relay, installer and site build together. The installer checks th
 
 ## Try the delegation tests
 
-From a Linux checkout with Deno 2.9.9 and Git on your path, run
+As a non-root Linux user in a disposable checkout, run
 
 ```sh
 deno test --allow-read --allow-write --allow-run --allow-env --allow-sys --allow-net \

@@ -7,11 +7,12 @@
 // This file is both sides' word on what crosses: the messages, the calls, and how a failure keeps its kind.
 import { Changed, Decided, DoorSilent, NoAnswer, NotSent, removalOf, Said, type Standing, Unfit } from "../../src/core/client.ts";
 import type { Public } from "../../src/core/keys.ts";
-import { Chat, type Entry, type LogName, parseEntry, Roster } from "../../src/core/log.ts";
+import { Chat, type Entry, type LogName, origin, parseEntry, Roster } from "../../src/core/log.ts";
 import type { KeptSecret, ModelSaid, VaultState } from "../../src/core/seal.ts";
 import { type AgentGraph, type ModelStudioState, type ProviderInput, StudioError, type StudioErrorCode } from "../../src/core/studio.ts";
 import { type AgentInfo, type ModelAnswer, type PairLink, parsePairLink, type ScreenFrame, type ScreenInput } from "../../src/core/wire.ts";
 import { type Belongs, whatLinkDoes } from "./model.ts";
+import type { DesktopGrant } from "./desktop.ts";
 import { type Press, spend } from "./press.ts";
 import { deviceName, Local, type ModelPress, type SessionEvents, type SessionLike, type Shown, type Stage } from "./session.ts";
 
@@ -180,7 +181,7 @@ function listen(port: Port, heard: (m: ToView) => void, gone: () => void): void 
  * The open connection as a view holds it: the box's records the background verified, folded here again with the same
  * code (the device list and the conversation), and what is asked through it, carried to the background.
  */
-class Mirror implements Shown {
+export class Mirror implements Shown {
   readonly entries: Record<LogName, Entry[]> = { box: [], chat: [] };
   agents: AgentInfo[] = [];
   unlockingDevices?: readonly string[];
@@ -202,8 +203,16 @@ class Mirror implements Shown {
   async add(log: LogName, raw: string): Promise<Entry | undefined> {
     const e = await parseEntry(raw);
     if (e.seq < this.entries[log].length) return undefined;
-    if (log === "box") await this.roster.apply(e);
-    else await this.chat.apply(e, this.roster);
+    if (log === "box") {
+      await this.roster.apply(e);
+      if (e.body.type === "history.reset") {
+        this.chat.reset(await origin(this.boxId, "chat", e.hash));
+        this.entries.chat.length = 0;
+        this.confirmed = { ...this.confirmed, chat: -1 };
+      }
+    } else {
+      await this.chat.apply(e, this.roster);
+    }
     this.entries[log].push(e);
     return e;
   }
@@ -327,7 +336,10 @@ export class RemoteSession implements SessionLike {
           const c = this.#mirror;
           if (!c) return;
           const e = await c.add(m.log, m.raw);
-          if (e && c === this.#mirror && this.#connected) this.ev.entry(c, m.log, e);
+          if (e && c === this.#mirror && this.#connected) {
+            if (m.log === "box" && e.body.type === "history.reset") await this.ev.open(c);
+            else this.ev.entry(c, m.log, e);
+          }
         }).catch((e) => console.error("io: a record did not fold", e));
         return;
       case "delta":
@@ -413,6 +425,10 @@ export class RemoteSession implements SessionLike {
 
   wake(used: boolean): void {
     void this.#call("wake", [used]).catch(() => {});
+  }
+  /** The background answers only this view's call when the box acknowledges the take. */
+  takeControl(): Promise<DesktopGrant> {
+    return this.#call("screenInput", [{ type: "take" }]) as Promise<DesktopGrant>;
   }
   /**
    * A pairing link: the question comes up here at once (the settings step aside for it as they do in the served page),

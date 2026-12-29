@@ -4,7 +4,7 @@ Use a clean Linux x86-64 checkout. The reference build used Deno 2.9.9, GCC 15.2
 
 ## Check dependencies
 
-Run `deno task audit` before making a release. The [supply chain guide](docs/supply-chain.md) explains the online checks, the per-platform runtime hashes and what remains trusted. Use a fresh private `DENO_DIR` for the release build. On Linux ARM64, installation builds the two static launchers from the package's C sources and requires a C compiler and static libc.
+Run `deno task audit` before making a release. The [supply chain guide](docs/supply-chain.md) explains the online checks, the per-platform runtime hashes and what remains trusted. For self-hosted security reviews against a local `dsh` / Cyber LoRA endpoint, `deno task audit:cyber -- --help` runs a read-only diff or full-tree audit with CI-friendly exit codes. Use a fresh private `DENO_DIR` for the release build. On Linux ARM64, installation builds the two static launchers from the package's C sources and requires a C compiler and static libc.
 
 ## Verify a browser download
 
@@ -38,12 +38,39 @@ Open [the local preview](http://127.0.0.1:8790/). The preview serves the site an
 
 ## Tests
 
-The test suite starts loopback listeners and subprocesses and writes to temporary directories. Use a disposable checkout with no operator credentials. Use a short path for `TMPDIR`, such as `/tmp`, so Unix sockets fit. Clear HTTP and SOCKS proxy variables in the test shell for tests of direct WebSocket connections.
+### Quick checks
+
+Run these from the repository root. Only Deno and Git are needed. The first check populates Deno's cache from the frozen locks. After that, `test:fast` runs a subset of host and app tests offline without Deno permissions or another type check.
 
 ```sh
+deno task check
+deno task i18n:check
+deno task test:fast
+```
+
+For shorter feedback while editing, `deno task check:host`, `deno task check:app` and `deno task lint` run the individual parts of `check`.
+
+### Linux integration
+
+Run as a non-root user in a disposable checkout with no operator credentials. These tests start loopback listeners and subprocesses and write to temporary directories. Use a short path for `TMPDIR`, such as `/tmp`, so Unix sockets fit. Clear HTTP and SOCKS proxy variables in the test shell for direct WebSocket connections.
+
+After the quick checks, reproduce the [CI](.github/workflows/ci.yml) integration tests with local stand-ins for agents and providers. They need neither media downloads nor a VM.
+
+```sh
+deno test --parallel --cached-only --allow-read --allow-write --allow-run --allow-env --allow-sys --allow-net \
+  test/dsh_test.ts test/acp_test.ts test/recipe_test.ts test/agent_test.ts \
+  test/studio_test.ts test/studio_worker_test.ts test/delegate_test.ts test/runtime_hardening_test.ts
+deno test --config app/deno.json --cached-only --allow-read --allow-env app/test/coherence_test.ts app/test/model_test.ts
+```
+
+### Full suite
+
+Restore the media for the site and extension tests, and build the static launchers if you haven't already.
+
+```sh
+python3 restore-media.py --download
 cc -O2 -static -o tools/io-scope tools/io-scope.c
 cc -O2 -static -o tools/io-net tools/io-net.c
-deno task check
 deno test deploy/welcome/origin_test.ts
 deno task test
 ```
