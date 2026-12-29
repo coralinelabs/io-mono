@@ -272,6 +272,7 @@ export interface ModelAnswer {
   wants?: true;
   as?: string;
   n?: number;
+  sig?: string;
   refused?: string;
 }
 
@@ -289,9 +290,10 @@ const isListed = (v: unknown) => Array.isArray(v) && v.length <= 64 && v.every((
 export function modelAnswer(r: Record<string, unknown>): ModelAnswer {
   if (typeof r.refused === "string") return { refused: r.refused.slice(0, 4000) };
   if (isModelMade(r.ok)) return { ok: { to: r.ok.to, ...(r.ok.name !== undefined ? { name: r.ok.name } : {}), ...(r.ok.as !== undefined ? { as: r.ok.as } : {}), n: r.ok.n, by: r.ok.by, at: r.ok.at } };
+  const sig = typeof r.sig === "string" && SIG.test(r.sig) ? { sig: r.sig } : {};
   const looked = typeof r.as === "string" && MODEL_AS.test(r.as) && int(r.n, 0, BIG) ? { as: r.as, n: r.n as number } : undefined;
-  if (looked && r.wants === true) return { wants: true, ...looked };
-  if (looked && isListed(r.models)) return { models: r.models as ModelAnswer["models"], ...(Number.isSafeInteger(r.count) ? { count: r.count as number } : {}), ...looked };
+  if (looked && r.wants === true) return { wants: true, ...looked, ...sig };
+  if (looked && isListed(r.models)) return { models: r.models as ModelAnswer["models"], ...(Number.isSafeInteger(r.count) ? { count: r.count as number } : {}), ...looked, ...sig };
   return { refused: "your computer's door answered something else" };
 }
 
@@ -359,7 +361,7 @@ const FROM_FIELDS: Record<string, string> = {
   files: "t id result error", term: "t id data closed", screen: "t n jpeg w h url title down",
   secrets: "t id text sig", sealkey: "t id request offer", modelkey: "t id request offer",
   letkey: "t id request offer", "door.challenge": "t id action challenge bootId expiresMs",
-  model: "t id ok models count wants as n refused", studio: "t id state n error code", vaultkey: "t id open epoch wrap offer",
+  model: "t id ok models count wants as n sig refused", studio: "t id state n error code", vaultkey: "t id open epoch wrap offer",
   browse: "t id agent action n x y text key dy url tab", browser: "t want end", browsers: "t list",
 };
 
@@ -453,8 +455,10 @@ export function fromBox(m: unknown): FromBox | null {
       // (one of the three, and each in its shape: what a device shows of it is a line and a list in the settings)
       ok = int(x.id, 0, BIG) && [x.ok, x.models, x.wants, x.refused].filter((v) => v !== undefined).length === 1 && opt(x.ok, isModelMade) &&
         opt(x.models, isListed) && opt(x.count, (v) => int(v, 0, BIG)) && opt(x.wants, (v) => v === true) && opt(x.refused, (v) => str(v, 4000)) &&
-        // (what an address is, and the number in effect: with what a look found, and only then)
-        (x.models !== undefined || x.wants !== undefined ? str(x.as, 45) && MODEL_AS.test(x.as as string) && int(x.n, 0, BIG) : x.as === undefined && x.n === undefined);
+        // (what an address is, and the number in effect: with what a look found, and only then; optional Door signature on look)
+        (x.models !== undefined || x.wants !== undefined
+          ? str(x.as, 45) && MODEL_AS.test(x.as as string) && int(x.n, 0, BIG) && opt(x.sig, signature)
+          : x.as === undefined && x.n === undefined && x.sig === undefined);
       break;
     case "studio":
       if (x.id === undefined) {

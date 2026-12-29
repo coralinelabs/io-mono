@@ -334,6 +334,8 @@ export class Delegations {
       cwd: run.cwd,
       continue: a.continue === true ? true : undefined,
       tier: 1,
+      ...(run.graphId ? { graphId: run.graphId } : {}),
+      ...(run.seatId ? { seatId: run.seatId } : {}),
       ...(delegateToken && subsub ? { delegateToken, subsubMax: subsub.count, subsubModel: subsub.model } : {}),
     };
     this.#keepLate();
@@ -469,6 +471,8 @@ export class Delegations {
         task,
         cwd: child.cwd,
         tier: 2,
+        ...(child.graphId ? { graphId: child.graphId } : {}),
+        ...(child.seatId ? { seatId: child.seatId } : {}),
         parentAgent: parent.agent,
         providerId: parent.subsubProfile.providerId,
         model: parent.subsubProfile.model,

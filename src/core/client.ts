@@ -11,7 +11,7 @@ import type { VaultState } from "./seal.ts";
 import { b64, hex, random, unb64, utf8 } from "./bytes.ts";
 import { type BoxAddress, type Channel, connect, type ConnectOptions, type Pipe, type REVISION } from "./channel.ts";
 import { type GrantAction, signGrant } from "./door_auth.ts";
-import { checkPublic, fpOf, HASH, type Identity, idOf, type Public, sameKey, sign } from "./keys.ts";
+import { checkPublic, fpOf, HASH, type Identity, idOf, type Public, sameKey, sign, verify } from "./keys.ts";
 import { decodeLetNote } from "./note.ts";
 import { enrollmentLabel, type OwnerConsole, ownerIntent } from "./owner_enrollment.ts";
 import { SIZE } from "./suite.ts";
@@ -399,7 +399,18 @@ export class Client {
             this.#answers.get(msg.id)?.({ request: msg.request, offer: msg.offer });
           } else if (msg.t === "door.challenge") {
             this.#answers.get(msg.id)?.({ action: msg.action, challenge: msg.challenge, bootId: msg.bootId, expiresMs: msg.expiresMs });
-          } else if (msg.t === "model") this.#answers.get(msg.id)?.({ ok: msg.ok, models: msg.models, count: msg.count, wants: msg.wants, as: msg.as, n: msg.n, refused: msg.refused });
+          } else if (msg.t === "model") {
+            this.#answers.get(msg.id)?.({
+              ...(msg.ok !== undefined ? { ok: msg.ok } : {}),
+              ...(msg.models !== undefined ? { models: msg.models } : {}),
+              ...(msg.count !== undefined ? { count: msg.count } : {}),
+              ...(msg.wants !== undefined ? { wants: msg.wants } : {}),
+              ...(msg.as !== undefined ? { as: msg.as } : {}),
+              ...(msg.n !== undefined ? { n: msg.n } : {}),
+              ...(msg.sig !== undefined ? { sig: msg.sig } : {}),
+              ...(msg.refused !== undefined ? { refused: msg.refused } : {}),
+            });
+          }
           else if (msg.t === "studio") {
             if (msg.id === undefined && typeof msg.n === "number") this.#tell("studio", msg.n);
             else if (msg.id !== undefined) this.#answers.get(msg.id)?.({ state: msg.state, error: msg.error, code: msg.code });
@@ -938,7 +949,7 @@ export class Client {
     if (this.#ch.closed) throw new NoAnswer("disconnected");
     const target = providerId ? `provider:${providerId}` : rawUrl;
     const sig = await signLook(this.me, this.boxId, target, name, time);
-    return await this.#fromDoor<ModelAnswer>({
+    const res = await this.#fromDoor<ModelAnswer>({
       t: "model",
       look: {
         ...(providerId ? { providerId } : { url: rawUrl }),
@@ -947,6 +958,19 @@ export class Client {
         sig,
       },
     });
+    // Verify the Door's root signature over the look result bound to our request signature (blocks daemon pin/list spoofing).
+    if (res.refused === undefined && this.roster.root) {
+      if (typeof res.sig !== "string") {
+        throw new BoxError("model look answer is missing Door signature");
+      }
+      const { sig: answerSig, ...unsigned } = res;
+      const payload = JSON.stringify({ request: sig, answer: unsigned });
+      if (!await verify(this.roster.root.key, "model-look", utf8.encode(`${this.boxId}\n${payload}`), answerSig)) {
+        throw new BoxError("model look answer has an invalid Door signature");
+      }
+      return unsigned;
+    }
+    return res;
   }
 
   #requireStudio(): void {
@@ -958,7 +982,19 @@ export class Client {
   async #studioCall(m: Record<string, unknown>): Promise<ModelStudioState> {
     this.#requireStudio();
     const res = await this.#fromDoor<{ state?: ModelStudioState; error?: string; code?: StudioErrorCode }>({ t: "studio", ...m });
-    if (res.state) return res.state;
+    if (res.state) {
+      // Verify the Door's root signature over the Studio snapshot so an untrusted daemon cannot spoof provider URLs.
+      if (this.roster.root) {
+        if (typeof res.state.sig !== "string") {
+          throw new BoxError("Studio state is missing Door signature");
+        }
+        const { sig: stateSig, ...unsigned } = res.state;
+        if (!await verify(this.roster.root.key, "studio-state", utf8.encode(`${this.boxId}\n${JSON.stringify(unsigned)}`), stateSig)) {
+          throw new BoxError("Studio state has an invalid Door signature");
+        }
+      }
+      return res.state;
+    }
     const code: StudioErrorCode = res.code === "conflict" || res.code === "unsupported" || res.code === "locked" ? res.code : "invalid";
     throw new StudioError(code, res.error || "Agent Graph Studio request failed.");
   }

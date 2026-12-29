@@ -390,7 +390,7 @@ export class Agents {
       try {
         const salt = unb64(pending.salt, 32);
         const ct = unb64(pending.ct);
-        const writeKey = await kdf2(this.#owedKey, salt, "io/7 owed write", 32);
+        const writeKey = await kdf2(this.#owedKey, salt, "io/7 owed write", 64);
         try {
           const ad = utf8.encode(`io/7 owed\n${this.#logs.boxId}`);
           const pt = await aead2Open(writeKey, 0n, ad, ct);
@@ -848,7 +848,7 @@ export class Agents {
         try {
           if (seq < this.#owedSeq || this.#closed.signal.aborted) return;
           const salt = random(32);
-          const writeKey = await kdf2(key, salt, "io/7 owed write", 32);
+          const writeKey = await kdf2(key, salt, "io/7 owed write", 64);
           try {
             const ct = await aead2Seal(writeKey, 0n, utf8.encode(`io/7 owed\n${boxId}`), utf8.encode(payload));
             const wrapped = utf8.encode(JSON.stringify({ v: 1, sealed: true, salt: b64(salt), ct: b64(ct) }));

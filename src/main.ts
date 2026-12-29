@@ -40,7 +40,7 @@
 //            be asked); --list shows who may, and changes nothing
 //   io join --relay URL --box ID   on a device: generate an enrollment note or retry a saved enrollment.
 //   io chat  [--home H]                on a device: the conversation, approvals, devices
-import { b64, hex, unb64, readCapped } from "./core/bytes.ts";
+import { b64, hex, readCapped, unb64, utf8 } from "./core/bytes.ts";
 import { type Chain, type ChainMark, deviceLabel, openSocket, socketPipe } from "./core/channel.ts";
 import { consoleContext, consoleDial, consoleListen } from "./box/console.ts";
 import { Client, type ClientEvents, type Heads, RemovedError } from "./core/client.ts";
@@ -594,41 +594,20 @@ async function door() {
       throw new Error(`refusing to use symlink as models directory: ${modelsDir}`);
     }
     const realModels = await Deno.realPath(modelsDir);
-    // Local Unix-domain-socket model endpoints (e.g. unix:///run/ganymede-pipeline/ganymede.sock):
-    // bind-mounted and permitted explicitly, never allowing access to Io's own door or box folders.
-    const unixSockets = new Set<string>();
-    const addUnixUrl = (u: string | undefined) => {
-      if (!u || Deno.build.os === "windows") return;
-      const parsed = parseUnixModelUrl(u);
-      if (!parsed) return;
-      if ((parsed.socket + "/").startsWith(own + "/") || (own + "/").startsWith(parsed.socket + "/")) return;
-      unixSockets.add(parsed.socket);
-    };
-    addUnixUrl(Deno.env.get("IO_MODEL_URL"));
-    if (vault.choice && "url" in vault.choice) addUnixUrl(vault.choice.url);
-    for (const p of vault.studio?.providers ?? []) addUnixUrl(p.url);
-    for (const extra of (Deno.env.get("IO_MODEL_UNIX_ALLOW") ?? "").split(",").map((s) => s.trim()).filter(Boolean)) {
-      const parsed = parseUnixModelUrl(extra.startsWith("unix://") ? extra : `unix://${extra}`);
-      if (parsed && !(parsed.socket + "/").startsWith(own + "/") && !(own + "/").startsWith(parsed.socket + "/")) {
-        unixSockets.add(parsed.socket);
-      }
-    }
-    const unixAllow = [...unixSockets];
     let way: GatewayRunner;
     if (bare) {
       await Deno.mkdir(gwPrivate, { recursive: true, mode: 0o700 });
       const realRun = await Deno.realPath(run);
       const realPriv = await Deno.realPath(gwPrivate);
-      const unixSuffix = `,${realModels}${unixAllow.length ? `,${unixAllow.join(",")}` : ""}`;
       way = {
         spawn: (_argv, opts) =>
           new Deno.Command(Deno.execPath(), {
             args: [
               "run", "--quiet", "--allow-net", "--allow-ffi",
-              `--allow-read=${realRun},${realPriv},/etc/resolv.conf,${gatewayScript}${unixSuffix}`,
-              `--allow-write=${realRun},${realPriv}${unixSuffix}`,
+              `--allow-read=${realRun},${realPriv},/etc/resolv.conf,${gatewayScript},${realModels}`,
+              `--allow-write=${realRun},${realPriv},${realModels}`,
               "--allow-env=IO_MODEL_HOURLY", "--allow-sys=networkInterfaces",
-              gatewayScript, "--loopback-model", "--dir", realRun, "--private", realPriv, ...networks,
+              gatewayScript, "--loopback-model", "--dir", realRun, "--private", realPriv, "--models-dir", realModels, ...networks,
             ],
             clearEnv: true,
             env: { HOME: realPriv, DENO_NO_UPDATE_CHECK: "1", ...(opts?.env ?? {}) },
@@ -638,17 +617,11 @@ async function door() {
           }).spawn(),
       };
     } else {
-      const mountedUnix: { host: string; inside: string; write?: true }[] = [
-        { host: realModels, inside: "/run/io-models" },
-      ];
-      for (const s of unixAllow) {
-        if (await exists(s)) mountedUnix.push({ host: s, inside: s, write: true });
-      }
       way = await apart(new Bwrap(gwPrivate, [
         { host: Deno.execPath(), inside: "/opt/io/deno" },
         { host: gatewayScript, inside: "/opt/io/gateway.ts" },
         { host: await Deno.realPath(run), inside: "/run/net", write: true },
-        ...mountedUnix,
+        { host: realModels, inside: "/run/io-models" },
       ], scope, HOST_NETWORK, { "/root": "home" }));
     }
     // (what the gateway answers of an address the door asks about, by the question's id)
@@ -685,7 +658,7 @@ async function door() {
     };
     // A gateway begins with no destination. One replayable line gives it the current address, pin and key together.
     const passed = (names: string[]) => Object.fromEntries(names.flatMap((k) => Deno.env.get(k) ? [[k, Deno.env.get(k)!]] : []));
-    const out = gateway(way, networks, passed(["IO_MODEL_HOURLY"]), heard, unixAllow);
+    const out = gateway(way, networks, passed(["IO_MODEL_HOURLY"]), heard);
     up.push({ stop: () => out.stop() });
     trial?.through((line) => out.once(line));
     await out.up;
@@ -731,6 +704,8 @@ async function door() {
       stated: (hash) => d.modelStated(hash),
       lookSigned: (device, url, name, time, sig) => d.lookSigned(device, url, name, time, sig),
       lookProvider: (providerId, name) => studioRef.current ? studioRef.current.lookProvider(providerId, name) : Promise.resolve({ refused: "Agent Graph Studio is not enabled." }),
+      signLook: (payload) => sign(key, "model-look", utf8.encode(`${pin.box}\n${payload}`)),
+      syncProfiles: () => studioRef.current?.syncGateway() ?? Promise.resolve(),
       seatsOnTrial: () => studioRef.current?.seatsOnTrial() ?? false,
       secret: (name) => keeper.forModel(name),
       unseal: (device, sealed) => keeper.openModelKey(device, sealed),
@@ -740,6 +715,7 @@ async function door() {
     });
     const studioInst = studioRef.current = new Studio({
       vault,
+      signState: (payload) => sign(key, "studio-state", utf8.encode(`${pin.box}\n${payload}`)),
       installed: Deno.env.get("IO_MODEL_URL") || undefined,
       trial,
       lent: lent ? `${lent.names}/model` : undefined,
@@ -870,8 +846,7 @@ async function door() {
       asAgent = new Tasks(
         { spawn: (user, argv, env, cwd) => ws.agent(user).spawn(argv, { env, cwd }), end: (user) => ws.end(user) },
         {
-          tier1ModelEnv: (user) => studioInst?.seatRuntime(user)?.modelEnv,
-          tier2ModelEnv: (parentAgent, providerId, modelName) => studioInst?.tier2ModelEnv(parentAgent, providerId, modelName),
+          studio: studioInst,
           ensurePool: async (count) => {
             if (bare) return;
             const res = await root.spawn(["/opt/io/deno", "run", "--quiet", "--no-config", "--allow-all", "/opt/io/agent.ts", "ensure-pool", String(count)]).output();
@@ -1272,7 +1247,6 @@ function gateway(
   networks: string[],
   env: Record<string, string>,
   heard?: (line: string) => boolean,
-  unixAllow: string[] = [],
 ): { up: Promise<void>; say(line: string): void; once(line: string): void; snapshot(kind: GatewaySnapshot, body: unknown): Promise<void>; stop(): void } {
   let first: (() => void) | undefined, pause = 2000, input: WritableStreamDefaultWriter<Uint8Array> | undefined, stopped = false;
   // A model choice and a list of bound secrets each wait for their own acknowledgement, or the end of the gateway
@@ -1310,13 +1284,12 @@ function gateway(
   const start = () => {
     const t0 = Date.now();
     let child: Deno.ChildProcess;
-    const unixSuffix = `,/run/io-models${unixAllow.length ? `,${unixAllow.join(",")}` : ""}`;
     try {
       child = sb.spawn([
         "/opt/io/deno", "run", "--quiet", "--allow-net", "--allow-ffi",
-        `--allow-read=/run/net,/root,/etc/resolv.conf${unixSuffix}`,
-        `--allow-write=/run/net,/root${unixSuffix}`,
-        "--allow-env=IO_MODEL_HOURLY", "--allow-sys=networkInterfaces", "/opt/io/gateway.ts", "--dir", "/run/net", "--private", "/root", ...networks,
+        "--allow-read=/run/net,/root,/etc/resolv.conf,/run/io-models",
+        "--allow-write=/run/net,/root,/run/io-models",
+        "--allow-env=IO_MODEL_HOURLY", "--allow-sys=networkInterfaces", "/opt/io/gateway.ts", "--dir", "/run/net", "--private", "/root", "--models-dir", "/run/io-models", ...networks,
       ], { env, stdin: "piped" });
     } catch (e) {
       // (the computer would not start it just now: that is no reason never to try again)

@@ -317,9 +317,9 @@ Deno.test("model: the model an address serves, its only or else its first, with 
     assertEquals(await at("/small"), { id: "m", images: false });
     assertEquals(await at("/huge"), { id: "m", images: false });
     for (const none of ["/none", "/empty", "/badid", "/quote", "/number", "/junk"]) assertEquals(await at(none), undefined, none);
-    // of several, the one the person chose (IO_MODEL_NAME), where the list names it; else the first, as before
+    // of several, the one the person chose (IO_MODEL_NAME), where the list names it; an unlisted choice keeps its name without another model's sizes
     assertEquals(await modelAt(`${s.url}/several`, "the-word", fetch, "b"), { id: "b", window: 8192, images: false });
-    assertEquals(await modelAt(`${s.url}/several`, "the-word", fetch, "c"), { id: "a", window: 4096, images: false });
+    assertEquals(await modelAt(`${s.url}/several`, "the-word", fetch, "c"), { id: "c", images: false });
     assertEquals(await at("/several"), { id: "a", window: 4096, images: false });
     assertEquals(await modelAt("not an address", "k"), undefined);
     // asked as OpenAI's clients ask, with the word in the key's place; the server's own words only where needed

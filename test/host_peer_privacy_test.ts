@@ -497,11 +497,11 @@ Deno.test("e2e privacy: chat.log encrypts on first device unlock, stays opaque a
 
       savedRead = read1.copy();
       savedSeen = client1.heads();
-      savedChatLen = client1.entries.chat.length;
       client1.close();
       await serve1;
     } finally {
       await boot1.close();
+      savedChatLen = boot1.logs.length("chat");
     }
 
     // Boot 2 (simulated reboot): vault is LOCKED, chat.log is LOCKED, cached-history device reconnects and unlocks seamlessly!
@@ -519,6 +519,8 @@ Deno.test("e2e privacy: chat.log encrypts on first device unlock, stays opaque a
       assertEquals(boot2.vault.locked, false, "device reconnect must unlock vault during chat sync");
       assertEquals(boot2.logs.chatLocked, false, "chat.log must be unlocked once device connects");
       assertEquals(client2.entries.chat.length, savedChatLen);
+      assert(client2.entries.chat.some((e) => e.body.type === "say" && e.body.text === confidential));
+      assert(!client2.entries.chat.some((e) => e.body.type === "say" && e.body.text.includes("could not be read back")), "sealed owed.json must decrypt cleanly across reboot");
 
       // Post a second message after reboot unlock and verify it is also encrypted on disk.
       const secondSecret = "POST_REBOOT_CONFIDENTIAL_LINE_42";
@@ -565,11 +567,13 @@ Deno.test("unix model url: strict validator accepts valid paths and rejects trav
   assertEquals(prov.as, "unix");
 });
 
-Deno.test("unix model gateway: probe, point, and setProfiles forward OpenAI HTTP traffic over a local Unix domain socket", opts, async () => {
+Deno.test("unix model gateway: probe, point, and setProfiles forward OpenAI HTTP traffic over a named local Unix domain socket", opts, async () => {
   const dir = await Deno.makeTempDir({ prefix: "io-unix-gw-" });
-  const sock = `${dir}/model.sock`;
+  const modelsDir = `${dir}/models`;
+  const sock = `${modelsDir}/ganymede.sock`;
   const priv = `${dir}/priv`;
-  await Deno.mkdir(priv, { recursive: true });
+  await Deno.mkdir(priv, { recursive: true, mode: 0o700 });
+  await Deno.mkdir(modelsDir, { recursive: true, mode: 0o700 });
   const seenHosts: string[] = [];
   const seenPaths: string[] = [];
   const server = Deno.serve(
@@ -587,12 +591,12 @@ Deno.test("unix model gateway: probe, point, and setProfiles forward OpenAI HTTP
       return new Response("not found", { status: 404 });
     },
   );
-  const gw = new Gateway({ private: priv, words: ["AAAAAAAAAAAAAAAAAAAAAA"] });
+  const gw = new Gateway({ private: priv, modelsDir, words: ["AAAAAAAAAAAAAAAAAAAAAA"] });
   try {
     await gw.start();
-    const url = `unix://${sock}`;
+    const url = "unix://ganymede";
 
-    // 1. Probe over Unix socket discovers models and pins as: "unix" with Host: localhost.
+    // 1. Probe over named Unix socket discovers models and pins as: "unix" with Host: localhost.
     const probed = await gw.probe({ url });
     assert(!("error" in probed), "error" in probed ? probed.error : "");
     assertEquals(probed.status, 200);
@@ -602,7 +606,7 @@ Deno.test("unix model gateway: probe, point, and setProfiles forward OpenAI HTTP
     assertEquals(probed.models[0].window, 262144);
     assertEquals(seenHosts[0], "localhost");
 
-    // 2. Point & loopback model server forwards completions over Unix socket.
+    // 2. Point & loopback model server forwards completions over named Unix socket.
     await gw.point({ url, as: "unix" });
     const port = gw.serveModelLoopback();
     const r1 = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
@@ -614,9 +618,9 @@ Deno.test("unix model gateway: probe, point, and setProfiles forward OpenAI HTTP
     const j1 = await r1.json();
     assertEquals(j1.choices[0].message.content, "ok-over-unix");
 
-    // 3. Multi-provider Studio profile routed by capability token over Unix socket.
+    // 3. Multi-provider Studio profile routed by capability token over named Unix socket.
     const profTok = "BBBBBBBBBBBBBBBBBBBBBA";
-    await gw.setProfiles([{ id: "ganymede", token: profTok, url: `unix://${sock}:/v1`, as: "unix" }]);
+    await gw.setProfiles([{ id: "ganymede", token: profTok, url: "unix://ganymede:/v1", as: "unix" }]);
     const r2 = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
       method: "POST",
       headers: { authorization: `Bearer ${profTok}`, "content-type": "application/json" },

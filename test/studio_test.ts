@@ -8,7 +8,7 @@ import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { b64, hex, random } from "../src/core/bytes.ts";
 import { type BoxAddress, pipePair } from "../src/core/channel.ts";
 import { Client, Unfit } from "../src/core/client.ts";
-import { generate, publicBytes } from "../src/core/keys.ts";
+import { generate, publicBytes, sign } from "../src/core/keys.ts";
 import { RULES, statement } from "../src/core/log.ts";
 import { derivePairKeys, encodeLetNote } from "../src/core/note.ts";
 import { listText, signList } from "../src/core/seal.ts";
@@ -788,6 +788,7 @@ Deno.test({
 
     const studio = new Studio({
       vault,
+      signState: (payload) => sign(keys.root, "studio-state", enc.encode(`${keys.id}\n${payload}`)),
       gatewayHost: () => "169.254.0.1:80",
       probe,
       unseal: (device, sealed) => keeper.openModelKey(device, sealed),
@@ -805,6 +806,7 @@ Deno.test({
       stated: (h) => door.modelStated(h),
       lookSigned: (device, url, name, time, sig) => door.lookSigned(device, url, name, time, sig),
       lookProvider: (pid, name) => studio.lookProvider(pid, name),
+      signLook: (payload) => sign(keys.root, "model-look", enc.encode(`${keys.id}\n${payload}`)),
       secret: (name) => keeper.forModel(name),
       unseal: (device, sealed) => keeper.openModelKey(device, sealed),
       review: () => keeper.review(),
@@ -965,6 +967,7 @@ Deno.test({
 
     const studio = new Studio({
       vault,
+      signState: (payload) => sign(keys.root, "studio-state", enc.encode(`${keys.id}\n${payload}`)),
       gatewayHost: () => "169.254.0.1:80",
       probe,
       unseal: (device, sealed) => keeper.openModelKey(device, sealed),

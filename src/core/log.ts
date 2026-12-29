@@ -29,7 +29,18 @@ export type ModelKey = { secret: string; request: string } | { seal: string; has
  * no user, no query, no fragment. In a statement it has no slash at its end.
  */
 export const MODEL_URL =
-  /^(?:https?:\/\/(?:[A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?|unix:\/\/\/[A-Za-z0-9._/-]{1,106}(?::\/[A-Za-z0-9._~!$&'()*+,;=@/-]*)?)$/;
+  /^(?:https?:\/\/(?:[A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?|unix:\/\/(?:[a-z0-9][a-z0-9._-]{0,63}|\/[A-Za-z0-9._/-]{1,106})(?::\/[A-Za-z0-9._~!$&'()*+,;=@/-]*)?)$/;
+
+/**
+ * Parses a named local Unix-domain-socket model URL (`unix://NAME` or `unix://NAME:/v1`) resolved inside `$M/models`.
+ */
+export function parseNamedUnixModelUrl(url: string): { name: string; path: string } | null {
+  const m = /^unix:\/\/([a-z0-9][a-z0-9._-]{0,63})(?::(\/[A-Za-z0-9._~!$&'()*+,;=@/-]*))?$/.exec(url);
+  if (!m || m[1].includes("..")) return null;
+  const path = m[2] ?? "";
+  if (path.includes("//") || path.split("/").some((part) => part === "." || part === "..")) return null;
+  return { name: m[1], path: path.replace(/\/$/, "") };
+}
 
 /**
  * Parses a local Unix-domain-socket model URL (`unix:///path/to/sock` or `unix:///path/to/sock:/v1`).
@@ -1063,6 +1074,7 @@ function modelNamed(b: { to: unknown; name?: unknown; key?: unknown; as?: unknow
     return;
   }
   if (typeof b.to !== "string" || b.to.length > 2000 || !MODEL_URL.test(b.to) || b.to.endsWith("/")) fail("not a model's address");
+  if (b.to.startsWith("unix://") && !parseNamedUnixModelUrl(b.to) && !parseUnixModelUrl(b.to)) fail("not a model's address");
   if (b.name !== undefined && (typeof b.name !== "string" || !b.name.length || b.name.length > 200 || !b.name.isWellFormed() || CONTROL_ALL.test(b.name) || b.name !== b.name.trim())) fail("bad name of a model");
   if (typeof b.as !== "string" || !MODEL_AS.test(b.as)) fail(`a model's ${what} says what its address was looked at as`);
   if (b.secret !== undefined && (typeof b.secret !== "string" || !SECRET_NAME.test(b.secret))) fail("bad secret of a model");
