@@ -143,6 +143,7 @@
       }, 300);
     }
     for (const { form, input, hint, mirror } of claims) {
+      mirror.textContent = input.value || input.placeholder;
       input.addEventListener("focus", () => {
         for (const entry of claims) entry.hint.setAttribute("aria-live", entry.hint === hint ? "polite" : "off");
       });

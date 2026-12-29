@@ -1353,14 +1353,14 @@
       "text": "Что Io шифрует на диске"
     },
     "pages/cyber.html:p.2": {
-      "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log on disk. The <1>encrypted vault</1> protects saved secrets, provider keys and the key for the log.",
-      "hash": "1e0bdd5a94e6",
-      "text": "Когда подключённый браузер разблокирует хранилище и Io обновит журнал переписки, Io зашифрует этот журнал на диске. <1>Зашифрованное хранилище</1> защищает сохранённые секреты, ключи провайдеров и ключ журнала переписки."
+      "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log and the pending agent message queue on disk. The <1>encrypted vault</1> protects saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key so resetting vault secrets preserves chat history.",
+      "hash": "60677eea5832",
+      "text": "После того как сопряжённый браузер разблокирует хранилище и Io обновит журнал переписки, Io шифрует этот журнал и очередь ожидающих сообщений агента на диске. <1>Зашифрованное хранилище</1> защищает сохранённые секреты и ключи провайдеров, а ключ журнала переписки хранится в отдельной зашифрованной связке ключей, чтобы сброс секретов хранилища сохранял историю чата."
     },
     "pages/cyber.html:p.3": {
-      "en": "Pending agent messages, the device and approval record, and workspace files can remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
-      "hash": "4b16e61a6601",
-      "text": "Сообщения в очереди агентов, журнал устройств и разрешений и файлы рабочего пространства могут храниться на диске в открытом виде. Включите системное шифрование диска, чтобы защитить эти файлы и данные памяти, записанные в область подкачки."
+      "en": "The device and approval record and workspace files remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
+      "hash": "4f0477d2b4c9",
+      "text": "Журнал устройств и одобрений, а также файлы рабочего пространства остаются читаемыми на диске. Включите системное шифрование диска, чтобы защитить эти файлы и память, выгружаемую в подкачку."
     },
     "pages/cyber.html:p.4": {
       "en": "Back up the computer. After restoring an older backup, you may need to <1>approve a browser again</1>.",
@@ -1813,9 +1813,9 @@
       "text": "<1>Ваше устройство шифрует секрет для Door.</1> На компьютере Door подписывает новый набор ключей для этого запроса. Ретранслятор и сетевой компонент Io передают секрет в зашифрованном виде. После расшифровки Door удаляет временные ключи."
     },
     "pages/cyber.html:li.51": {
-      "en": "<1>The vault holds saved secrets, provider keys and the conversation-log key.</1> Each browser that can unlock the vault has a separate encrypted copy of its key.",
-      "hash": "07c15565960e",
-      "text": "<1>Хранилище содержит сохранённые секреты, ключи провайдеров и ключ журнала переписки.</1> У каждого браузера, который может открыть хранилище, есть отдельная зашифрованная копия ключа."
+      "en": "<1>The vault holds saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key.</1> Each browser that can unlock them has its own encrypted copy of the key.",
+      "hash": "b4534e18890f",
+      "text": "<1>Хранилище держит сохранённые секреты и ключи провайдеров, а отдельная зашифрованная связка ключей хранит ключ журнала переписки.</1> У каждого браузера, который может их разблокировать, есть своя зашифрованная копия ключа."
     },
     "pages/cyber.html:li.52": {
       "en": "<1>After a restart, reconnect a paired browser that holds the vault key.</1> Losing the last usable key can cost you your secrets and encrypted history. Your Io name’s recovery key cannot unlock the vault. Recovering the name starts a fresh workspace.",

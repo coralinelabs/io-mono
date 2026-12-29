@@ -509,7 +509,7 @@ function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at:
       ? t("A computer answered, but this browser couldn’t connect in time. A new handoff starts a fresh workspace on that computer. Your recovery key stays the same.")
       : t("No computer answered in time. Your recovery key stays the same.");
     html(g, `<div class="g-card wide">${brand(3)}<h1>${ran ? t("The handoff expired") : t("That address is taken now")}</h1>
-      <p>${ran ? late : `Someone claimed ${esc(addressOf(p.name))} after your handoff expired. None of your data went to them.`}</p>
+      <p>${ran ? late : esc(t("Someone claimed {address} after your handoff expired. None of your data went to them.", { address: addressOf(p.name) }))}</p>
       <p class="g-wait" id="g-wait" role="status"></p>
       <div class="g-actions">${ran ? `<button class="cbtn solid lg" type="button" id="g-renew">${t("Create new handoff")}</button>` : ""}<button class="cbtn${ran ? "" : " solid lg"}" type="button" id="g-back">${t("Choose another address")}</button></div></div>`);
     focusTitle(g);

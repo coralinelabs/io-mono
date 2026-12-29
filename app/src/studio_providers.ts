@@ -358,11 +358,11 @@ export class StudioProviders {
           <option value="web">HTTPS / HTTP</option><option value="socket"${socket ? " selected" : ""}>${esc(t("Local socket"))}</option>
         </select></label>
         <div class="sp-socket"${socket ? "" : " hidden"}>
-          <label>${esc(t("Socket name or path"))}<input class="gs-field sp-socket-name" maxlength="107" autocomplete="off" spellcheck="false"
+          <label>${esc(p && socket?.socket.startsWith("/") ? t("Socket name or path") : t("Socket name"))}<input class="gs-field sp-socket-name" maxlength="107" autocomplete="off" spellcheck="false"
             autocapitalize="off" placeholder="my-model" value="${esc(socket?.socket ?? "")}"></label>
           <label>${esc(t("API prefix"))}<input class="gs-field sp-prefix" maxlength="1900" autocomplete="off" spellcheck="false"
             autocapitalize="off" placeholder="/v1" value="${esc(socket?.path ?? "")}"></label>
-          <p class="sp-note">${esc(t("Use a name such as my-model or an absolute socket path on the computer running Io. Local sockets are unavailable on Windows."))}</p>
+          <p class="sp-note">${esc(t("Use a lowercase name such as my-model under Io’s models folder. Local sockets are unavailable on Windows."))}</p>
           <output class="sp-example" dir="ltr"></output>
         </div>
         <label class="sp-web"${socket ? " hidden" : ""}>${esc(t("Server URL"))}<input type="text" inputmode="url" autocomplete="off" autocapitalize="off" maxlength="2000" spellcheck="false" class="gs-field sp-url"
@@ -500,8 +500,8 @@ export class StudioProviders {
     url.oninput = socketName.oninput = prefix.oninput = changed;
     probe.onclick = async () => {
       const target = targetUrl();
-      if (!target) {
-        notice(local() ? t("Enter a lowercase socket name or absolute path and a prefix such as /v1.") :
+      if (!target || (local() && target.startsWith("unix:///") && target !== original)) {
+        notice(local() ? t("Enter a lowercase socket name such as my-model and an optional prefix such as /v1.") :
           t("Enter a server URL without a password, query or fragment."), addressField());
         return addressField().focus();
       }
@@ -604,7 +604,7 @@ export class StudioProviders {
         };
         if (active && p && usesProvider(active, p.id) && providerChangesRoute(p, input)) {
           reviewDestination({
-            current: activeDestination(state), next: graphDestination(state, active, input), fresh: state.freshContext,
+            current: activeDestination(state), next: graphDestination(state, active, input), fresh: this.#rpc.freshContext?.() ?? state.freshContext,
             parent: panel, still: () => current() && seen === edits && state === this.#state && address === targetUrl(),
             stale: () => notice(t("Check the server address again.")), commit,
           });

@@ -1353,14 +1353,14 @@
       "text": "Io 会加密磁盘上的哪些数据"
     },
     "pages/cyber.html:p.2": {
-      "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log on disk. The <1>encrypted vault</1> protects saved secrets, provider keys and the key for the log.",
-      "hash": "1e0bdd5a94e6",
-      "text": "已配对的浏览器解锁保险库、Io 完成对话日志升级后，Io 会加密磁盘上的对话日志。<1>加密保险库</1>保护已保存的机密、服务商密钥和对话日志密钥。"
+      "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log and the pending agent message queue on disk. The <1>encrypted vault</1> protects saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key so resetting vault secrets preserves chat history.",
+      "hash": "60677eea5832",
+      "text": "在已配对浏览器解锁保险库且 Io 升级对话日志后，Io 会在磁盘上加密该对话日志以及待处理的代理消息队列。<1>加密保险库</1>保护已保存的密钥和提供商密钥，而对话日志密钥保存在独立的加密密钥环中，以便重置保险库密钥时保留聊天记录。"
     },
     "pages/cyber.html:p.3": {
-      "en": "Pending agent messages, the device and approval record, and workspace files can remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
-      "hash": "4b16e61a6601",
-      "text": "待发送给智能体的消息、设备与审批记录及工作区文件仍可能以明文形式保存在磁盘上。请启用系统磁盘加密，以保护这些文件和写入交换空间的内存数据。"
+      "en": "The device and approval record and workspace files remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
+      "hash": "4f0477d2b4c9",
+      "text": "设备与审批记录以及工作区文件在磁盘上仍可读。请启用系统磁盘加密，以保护这些文件及写入交换分区的内存。"
     },
     "pages/cyber.html:p.4": {
       "en": "Back up the computer. After restoring an older backup, you may need to <1>approve a browser again</1>.",
@@ -1813,9 +1813,9 @@
       "text": "<1>你的设备为“门”加密它。</1> 你的计算机上的“门”为该请求签名一组全新的密钥。Io 的中继和面向网络的部分会转发加密后的机密。“门”在解开它后会丢弃临时密钥。"
     },
     "pages/cyber.html:li.51": {
-      "en": "<1>The vault holds saved secrets, provider keys and the conversation-log key.</1> Each browser that can unlock the vault has a separate encrypted copy of its key.",
-      "hash": "07c15565960e",
-      "text": "<1>保险库存放已保存的机密、服务商密钥和对话日志密钥。</1>每个能解锁保险库的浏览器都持有单独加密的密钥副本。"
+      "en": "<1>The vault holds saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key.</1> Each browser that can unlock them has its own encrypted copy of the key.",
+      "hash": "b4534e18890f",
+      "text": "<1>保险库保存已保存的密钥和提供商密钥，独立的加密密钥环保存对话日志密钥。</1> 每个可解锁它们的浏览器都持有各自独立的加密密钥副本。"
     },
     "pages/cyber.html:li.52": {
       "en": "<1>After a restart, reconnect a paired browser that holds the vault key.</1> Losing the last usable key can cost you your secrets and encrypted history. Your Io name’s recovery key cannot unlock the vault. Recovering the name starts a fresh workspace.",

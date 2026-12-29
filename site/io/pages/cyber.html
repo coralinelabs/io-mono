@@ -30,8 +30,8 @@ description: Where your data lives, how Io protects it and what you still have t
     </tbody>
   </table></div>
   <h3 id="storage">What Io encrypts on disk</h3>
-  <p>After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log on disk. The <a href="#secrets">encrypted vault</a> protects saved secrets, provider keys and the key for the log.</p>
-  <p>Pending agent messages, the device and approval record, and workspace files can remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.</p>
+  <p>After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log and the pending agent message queue on disk. The <a href="#secrets">encrypted vault</a> protects saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key so resetting vault secrets preserves chat history.</p>
+  <p>The device and approval record and workspace files remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.</p>
   <p>Back up the computer. After restoring an older backup, you may need to <a href="{{root}}extension/#link">approve a browser again</a>.</p>
 
   <h2 id="see">What we can see, and what we can't</h2>
@@ -142,7 +142,7 @@ description: Where your data lives, how Io protects it and what you still have t
   <ul>
     <li><strong>Use the secret field.</strong> Cora can ask for a password, token or key by name. Enter it on the card. Typing it into the conversation sends it to the model.</li>
     <li><strong>Your device seals it for the door.</strong> The door on your computer signs a fresh set of keys for that request. The relay and network-facing part of Io pass along the encrypted secret. The door discards the temporary keys after opening it.</li>
-    <li><strong>The vault holds saved secrets, provider keys and the conversation-log key.</strong> Each browser that can unlock the vault has a separate encrypted copy of its key.</li>
+    <li><strong>The vault holds saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key.</strong> Each browser that can unlock them has its own encrypted copy of the key.</li>
     <li><strong>After a restart, reconnect a paired browser that holds the vault key.</strong> Losing the last usable key can cost you your secrets and encrypted history. Your Io name’s recovery key cannot unlock the vault. Recovering the name starts a fresh workspace.</li>
     <li><strong>A secret for a service goes to that service only.</strong> The card names the host. Cora sends the request without the credential, and the gateway adds it on the way out, over an encrypted connection to that host and no other. Cora can use it there and can't read it.</li>
     <li><strong>Any other secret is handed to a command when Cora names it.</strong> A command that is given a secret can read it, and the card says so before you type. What the command printed comes back to Cora with the secret masked.</li>

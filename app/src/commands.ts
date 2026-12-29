@@ -205,6 +205,7 @@ export interface ModelPickerActions {
   connected(): boolean;
   studio?(): Promise<ModelStudioState | undefined>;
   currentGraph?(): ModelStudioState | undefined;
+  freshContext?: StudioRPC["freshContext"];
   activateGraph?: StudioRPC["activateGraph"];
   saveGraph?: StudioRPC["saveGraph"];
   switchedGraph?(state: ModelStudioState): void;

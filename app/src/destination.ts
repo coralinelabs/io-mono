@@ -49,9 +49,9 @@ export function destinationAddress(url?: string, pin?: string): string {
   }
 }
 
-function summary(label: string, dest: Destination): string {
+function summary(label: string, dest: Destination, cls = ""): string {
   const address = destinationAddress(dest.url, dest.as);
-  return `<section><h3>${esc(label)}</h3>
+  return `<section${cls ? ` class="${cls}"` : ""}><h3>${esc(label)}</h3>
     ${dest.graph ? `<bdi>${esc(dest.graph)}</bdi>` : ""}
     <strong><bdi>${esc(dest.provider)}</bdi></strong>
     ${address ? `<span dir="ltr">${esc(address)}</span>` : ""}
@@ -89,11 +89,11 @@ export function reviewDestination(review: Review): HTMLDialogElement {
   const warnings = new Set([next, ...next.routes?.map((r) => r.destination) ?? []].map((d) => transportWarning(d.url)).filter(Boolean));
   html(dialog, `<div class="dest-body" tabindex="-1" autofocus><h2>${esc(title)}</h2>
     <p>${esc(t("{provider} may receive recent messages, guest messages and answers from this chat. Earlier messages stay visible in Io.", { provider: next.provider }))}</p>
-    <div class="dest-compare">
-      ${current ? summary(t("Current"), current) : ""}
-      ${summary(t("New"), next)}
-    </div>
     ${[...warnings].map((message) => `<p class="dest-warning">${esc(message)}</p>`).join("")}
+    <div class="dest-compare">
+      ${current ? summary(t("Current"), current, "dest-current") : ""}
+      ${summary(t("New"), next, "dest-new")}
+    </div>
     ${next.routes?.length ? `<details><summary>${esc(t("Review all recipients"))}</summary>
       <p>${esc(t("Other installed agents may use their own login when delegated work."))}</p>
       ${current?.routes?.length ? `<h3>${esc(t("Current"))}</h3>${routeList(current)}` : ""}

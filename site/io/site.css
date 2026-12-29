@@ -280,7 +280,7 @@ summary::marker{color:var(--t3)}
 .prose .install-steps{padding:0;list-style:none;counter-reset:guide;gap:12px;margin-top:20px}
 .install-steps li{position:relative;padding-left:36px;font-size:15.5px;line-height:1.55;counter-increment:guide}
 .install-steps li::before{content:counter(guide);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.10);font-size:13px}
-.copy-url{padding:0;border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--t3);color:var(--t1);font-size:14px}
+.copy-url{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--t3);color:var(--t1);font-size:14px}
 .copy-url:hover{text-decoration-color:currentColor}
 .next-up{border-top:1px solid var(--ring);padding:16px var(--pad) 20px;font-size:15px;line-height:1.6;color:var(--t2)}
 .next-up[data-continue]{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px}

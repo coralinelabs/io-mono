@@ -454,7 +454,7 @@ export class GraphEditor {
         act: (p) => {
           if (!review) return void commit(p);
           reviewDestination({
-            current: activeDestination(state), next: graphDestination(state, snapshot), fresh: state.freshContext,
+            current: activeDestination(state), next: graphDestination(state, snapshot), fresh: this.rpc.freshContext?.() ?? state.freshContext,
             still, commit, stale: () => this.#footer(), parent: this.host,
           });
         },

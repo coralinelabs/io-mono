@@ -12,7 +12,7 @@
 // agent's tabs to the app's page). It answers nobody. The views' ports are the host's (host.ts).
 // This one script runs as a service worker (Chromium) and as a background script (Firefox): it uses only what both
 // have, and adds its listeners at its start.
-import { appAddress, pairingIn, type Site } from "./address.ts";
+import { appAddress, appLanguage, pairingIn, type Site } from "./address.ts";
 import { api, type Sender } from "./browser.ts";
 import { carry, holds } from "./host.ts";
 
@@ -25,8 +25,13 @@ api.runtime.onMessage.addListener((_said: unknown, from: Sender) => {
   if (from.id !== api.runtime.id || from.tab?.id === undefined || from.frameId !== 0 || typeof from.url !== "string" || holds(from.tab.id)) return;
   const name = appAddress(from.url, __IO_OPENER__);
   if (name === undefined) return;
-  // (a name is letters, digits and hyphens: it goes into the address as it is)
-  void api.tabs.update(from.tab.id, { url: name ? `${APP}?name=${name}` : APP }).catch(() => {});
+  const lang = appLanguage(from.url, __IO_OPENER__);
+  // (a name is letters, digits and hyphens; lang is one of en/ru/zh: safe query parameters)
+  const params = new URLSearchParams();
+  if (name) params.set("name", name);
+  if (lang) params.set("lang", lang);
+  const query = params.toString();
+  void api.tabs.update(from.tab.id, { url: query ? `${APP}?${query}` : APP }).catch(() => {});
   // (a link opened as an address passed the service's server on its way: it is a question here, as a pasted one is)
   const link = pairingIn(from.url);
   if (link) carry(link);

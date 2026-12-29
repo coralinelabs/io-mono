@@ -1580,7 +1580,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-stem,#g-domain{font:400 16px/1.4 var(--sans);letter-spacing:normal}
 .g-stem{position:relative;height:50px;min-width:0;padding-right:1px;overflow:hidden}
 #g-width{visibility:hidden;white-space:pre}
-.g-name .s-in,.g-name .s-in:is(:hover,:focus){position:absolute;inset:0;min-width:0;height:100%;padding:0;letter-spacing:inherit;background:transparent;box-shadow:none}
+.g-name .s-in,.g-name .s-in:is(:hover,:focus,.s-in:focus-visible){position:absolute;inset:0;min-width:0;height:100%;padding:0;letter-spacing:inherit;background:transparent;box-shadow:none;outline:none}
 #g-domain{color:var(--t2);max-width:64%;padding-block:6px;flex:none;user-select:none}
 #g-go{margin-top:10px;width:100%}
 .g-claim[aria-busy] #g-go{cursor:wait}
@@ -1624,6 +1624,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .g-card #g-enrollment,.g-manual textarea{width:100%;height:88px;resize:vertical;border:0}
 .g-handoff,#g-cmd{margin-top:8px}
 .g-cmd{max-height:112px;user-select:all}
+.g-panel .g-actions,.g-keep .g-actions{align-items:stretch}
 .g-panel .g-actions .cbtn,.g-keep .g-actions .cbtn{flex:1 1 140px}
 #g-panel-agent .g-actions .cbtn:first-child,.g-keep .g-actions .cbtn:first-child{flex:1.5 1 204px}
 .g-card .g-panel p{font-size:14px}
@@ -1677,7 +1678,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
   margin:0;border-radius:0;background:transparent;box-shadow:none;font:400 14px/21px var(--sans)}
 .g-read #g-cmd{font-family:var(--mono);font-size:13px}
 .g-read.g-sample :is(.g-handoff,#g-cmd){user-select:none}
-.g-read .g-small,.g-read button.s-link{padding:8px 15px;min-height:40px;display:flex;align-items:center;gap:6px}
+.g-read .g-small,.g-read button.s-link{padding:8px 15px;min-height:44px;display:flex;align-items:center;gap:6px}
 .g-main:has(#g-manual:not([hidden])) .g-read{display:none}
 .g-install #g-manual{flex:1 0 auto;align-content:center}
 .g-frame .g-manual{gap:6px}
@@ -1705,7 +1706,7 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
   .g-card .cbtn,.g-card .cbtn.lg{padding-inline:13px;font-size:13.5px}
   .g-card .g-actions:not(.g-foot) .cbtn{flex:1 1 auto}
   .g-head .mark{width:34px;height:34px}
-  .g-card summary,.g-card .s-link{min-height:40px}
+  .g-card summary,.g-card .s-link{min-height:44px}
   .g-steps span{width:16px}
   .g-keep{padding:10px 12px 14px}
   .g-codes{grid-template-columns:1fr;gap:3px}
@@ -2226,16 +2227,17 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 .dest-compare,.dest-routes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:10px}
 .dest-compare section,.dest-routes section{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:4px;
   padding:16px;border-radius:14px;background:var(--fill);font:400 13px/1.45 var(--sans)}
-.dest-compare section:last-child{box-shadow:inset 0 0 0 1px var(--ring-acc)}
+.dest-compare section:last-child,.dest-compare section.dest-new{box-shadow:inset 0 0 0 1px var(--ring-acc)}
 .destination section strong{font:550 15px/1.4 var(--sans);color:var(--t1)}
 .dest-model{font:500 13px/1.45 var(--mono)}
 .destination summary{padding-block:10px;font:500 14px/1.4 var(--sans);color:var(--acc);cursor:pointer}
-.destination footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:14px 20px;border-top:1px solid var(--ring)}
-.destination footer .gs-btn{white-space:normal;min-height:42px;line-height:1.32}
+.destination footer{display:flex;justify-content:flex-end;align-items:stretch;flex-wrap:wrap;gap:8px;padding:14px 20px;border-top:1px solid var(--ring)}
+.destination footer .gs-btn{white-space:normal;min-height:44px;line-height:1.32}
 .destination footer [data-cancel]{margin-inline-end:auto}
 @media(max-width:520px){
   .destination .dest-body{padding:18px}
   .destination h2{font-size:19px}
+  .dest-compare section.dest-new{order:-1}
   .destination footer{display:grid;grid-template-columns:minmax(0,1fr);padding:10px 14px}
   .destination footer [data-cancel]{order:1;margin:0}
 }

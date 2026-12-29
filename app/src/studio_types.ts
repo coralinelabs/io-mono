@@ -19,6 +19,7 @@ export type ModelStudioState = Snapshot & {
 
 export interface StudioRPC {
   readonly hasStudio?: boolean;
+  readonly freshContext?: () => boolean | undefined;
   studio(): Promise<ModelStudioState>;
   lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer>;
   saveProvider(press: Press, input: ProviderInput, shown: number, fresh?: boolean): Promise<ModelStudioState>;

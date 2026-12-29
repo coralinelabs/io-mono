@@ -210,7 +210,7 @@ export class StudioPicker {
         still, stale,
         act: () => reviewDestination({
           parent: this.el, current: activeDestination(state), next: graphDestination(state, graph),
-          fresh: state.freshContext, still, stale, commit: (press, fresh) => void this.#switch(press, pick, state.n, fresh),
+          fresh: this.act.freshContext?.() ?? state.freshContext, still, stale, commit: (press, fresh) => void this.#switch(press, pick, state.n, fresh),
         }),
       });
       const match = [pick.label, pick.recipients, graph.orchestrator.model].join(" ").normalize().toLowerCase();

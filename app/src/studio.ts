@@ -7,9 +7,20 @@ import type { ModelStudioState, StudioRPC } from "./studio_types.ts";
 import { esc } from "./text.ts";
 
 export function studioRPC(session: object): StudioRPC | undefined {
-  const bridge = session as Partial<StudioRPC>;
+  const bridge = session as Partial<StudioRPC> & { client?: { freshContext?: boolean } };
   const methods: (keyof StudioRPC)[] = ["studio", "lookModel", "saveProvider", "removeProvider", "saveGraph", "activateGraph", "deleteGraph"];
-  if (methods.every((k) => typeof bridge[k] === "function")) return bridge as StudioRPC;
+  if (!methods.every((k) => typeof bridge[k] === "function")) return undefined;
+  return {
+    get hasStudio() { return bridge.hasStudio; },
+    freshContext: () => bridge.client ? bridge.client.freshContext === true : undefined,
+    studio: () => bridge.studio!(),
+    lookModel: (q) => bridge.lookModel!(q),
+    saveProvider: (press, input, shown, fresh) => bridge.saveProvider!(press, input, shown, fresh),
+    removeProvider: (press, providerId, shown) => bridge.removeProvider!(press, providerId, shown),
+    saveGraph: (press, graph, opts) => bridge.saveGraph!(press, graph, opts),
+    activateGraph: (press, graphId, shown, fresh) => bridge.activateGraph!(press, graphId, shown, fresh),
+    deleteGraph: (press, graphId, shown) => bridge.deleteGraph!(press, graphId, shown),
+  };
 }
 
 type Tab = "graphs" | "providers";

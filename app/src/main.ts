@@ -932,6 +932,7 @@ const modelPicker = new ModelPicker(input, $("composer"), {
   ...(bridge ? {
     studio: readStudio,
     currentGraph: () => studioState,
+    freshContext: bridge.freshContext,
     activateGraph: bridge.activateGraph.bind(bridge),
     saveGraph: bridge.saveGraph.bind(bridge),
     switchedGraph: studioChanged,

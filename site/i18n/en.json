@@ -1355,13 +1355,13 @@
     },
     "pages/cyber.html:p.2": {
       "source": "pages/cyber.html",
-      "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log on disk. The <1>encrypted vault</1> protects saved secrets, provider keys and the key for the log.",
-      "hash": "1e0bdd5a94e6"
+      "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log and the pending agent message queue on disk. The <1>encrypted vault</1> protects saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key so resetting vault secrets preserves chat history.",
+      "hash": "60677eea5832"
     },
     "pages/cyber.html:p.3": {
       "source": "pages/cyber.html",
-      "en": "Pending agent messages, the device and approval record, and workspace files can remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
-      "hash": "4b16e61a6601"
+      "en": "The device and approval record and workspace files remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
+      "hash": "4f0477d2b4c9"
     },
     "pages/cyber.html:p.4": {
       "source": "pages/cyber.html",
@@ -1815,8 +1815,8 @@
     },
     "pages/cyber.html:li.51": {
       "source": "pages/cyber.html",
-      "en": "<1>The vault holds saved secrets, provider keys and the conversation-log key.</1> Each browser that can unlock the vault has a separate encrypted copy of its key.",
-      "hash": "07c15565960e"
+      "en": "<1>The vault holds saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key.</1> Each browser that can unlock them has its own encrypted copy of the key.",
+      "hash": "b4534e18890f"
     },
     "pages/cyber.html:li.52": {
       "source": "pages/cyber.html",
