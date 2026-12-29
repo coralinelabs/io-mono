@@ -188,6 +188,16 @@ export class Logs {
       ...(opts.mustEncryptChat ? { mustEncrypt: true } : {}),
     };
     const openChat = journal ?? ((path: string) => Journal.open(path, chatKeyOpts));
+    // Clean up any leftover temp files from an interrupted v5/v6 -> v7 chat migration.
+    if (!journal) {
+      try {
+        for await (const e of Deno.readDir(dir)) {
+          if (e.isFile && /^chat\.log\.enc\.[0-9a-f]{8}$/.test(e.name)) {
+            await Deno.remove(`${dir}/${e.name}`).catch(() => {});
+          }
+        }
+      } catch { /* dir read best-effort */ }
+    }
     let boxJournal: Journal | undefined;
     let chatJournal: Journal | undefined;
     try {
@@ -246,7 +256,7 @@ export class Logs {
           : { ...keyOpts, mustEncrypt: true };
         const fresh = await Journal.open(tempPath, writeOpts);
         try {
-          for (const r of records) await fresh.append(r);
+          await fresh.appendBatch(records);
           if (fresh.records.length !== records.length) {
             throw new Error("chat migration record count mismatch");
           }

@@ -57,6 +57,7 @@ export interface Lockable extends SecretStore {
   readonly openable?: boolean;
   readonly id: string;
   readonly journalEpoch?: string;
+  readonly chatEncrypted?: boolean;
   state(): VaultState;
   request(device: string, fp: Uint8Array, doorKeyD: Uint8Array): Promise<UnlockRequest | "open">;
   unlock(device: string, signer: Public, g: Grant, doorKeyD: Uint8Array): Promise<boolean>;
@@ -66,6 +67,7 @@ export interface Lockable extends SecretStore {
   journalKey?(): Uint8Array | undefined;
   ensureJournalKey?(): Promise<Uint8Array>;
   journalFileKey?(fileSalt: Uint8Array, version?: 6 | 7): Promise<Uint8Array | undefined>;
+  markChatEncrypted?(): Promise<void>;
   forgetHistory?(sig: string): Promise<void>;
   lock?(): Promise<void>;
 }
@@ -321,13 +323,21 @@ export class Keeper {
     });
   }
 
-  /** Whether encrypted journal history has an active epoch in Door's keyring (readable even while locked). */
+  /** Whether encrypted `chat.log` enforcement is latched in Door's keyring (readable even while locked). */
   get journalEncrypted(): boolean {
     try {
-      return (this.#vault().journalEpoch ?? "") !== "";
+      return this.#vault().chatEncrypted === true;
     } catch {
       return false;
     }
+  }
+
+  /** Latches encrypted `chat.log` enforcement once `chat.log` is observed encrypted on disk. */
+  markChatEncrypted(): Promise<void> {
+    return this.#serial(async () => {
+      const v = this.#vault();
+      await v.markChatEncrypted?.();
+    });
   }
 
   /**

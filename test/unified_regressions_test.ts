@@ -1398,3 +1398,79 @@ Deno.test("vault: --forget-history while locked permanently retires legacy journ
     await v.lock();
   });
 });
+
+Deno.test("JournalKeyring: retries persisted device wraps on review() after a transient disk write failure (ENOSPC)", async () => {
+  await inTempDir(async (dir) => {
+    const { keys: { root }, member: dev1 } = await testKeys();
+    const dev2 = await generate();
+    const v1 = random(SIZE.secret), v2 = random(SIZE.secret);
+    const ringPath = `${dir}/journal.json`;
+    const kr = await JournalKeyring.open(ringPath, root.id, root);
+    await kr.unlockWithDevice(dev1.party.fp, v1);
+    const origKey = await kr.ensureActiveKey();
+
+    // Simulate a full disk while dev2 connects and tries to persist its wrap.
+    const origRename = Deno.rename;
+    Deno.rename = () => Promise.reject(new Error("ENOSPC: simulated disk full"));
+    try {
+      await kr.unlockWithDevice(dev2.party.fp, v2);
+    } finally {
+      Deno.rename = origRename;
+    }
+
+    // Disk recovered: review() MUST see the missing persisted wrap / dirty state and write dev2's wrap!
+    await kr.review(new Set([dev1.fp, dev2.fp]));
+    await kr.lock();
+
+    // Reopen from disk and unlock using ONLY dev2: it must recover the exact original epoch key.
+    const kr2 = await JournalKeyring.open(ringPath, root.id, root);
+    await kr2.unlockWithDevice(dev2.party.fp, v2);
+    const recovered = kr2.activeKey();
+    assert(recovered !== undefined, "dev2 must unwrap active epoch after ENOSPC retry");
+    assertEquals(recovered, origKey);
+    await kr2.lock();
+  });
+});
+
+Deno.test("Journal.appendBatch: encrypts hundreds of records in one flush and authenticates on reopen", async () => {
+  await inTempDir(async (dir) => {
+    const path = `${dir}/batch.log`, key = random(SIZE.secret);
+    const items = Array.from({ length: 250 }, (_, i) => `batched-record-${i}`);
+    const j = await Journal.open(path, { key, mustEncrypt: true });
+    try {
+      await j.appendBatch(items);
+      assertEquals(j.records.length, 250);
+    } finally {
+      j.close();
+    }
+    assertEquals(await readJournal(path, { key }), items);
+  });
+});
+
+Deno.test("JournalKeyring: chatEncrypted stays false until latched so interrupted 0.3.7 migration recovers, then enforces post-latch and post-reset", async () => {
+  await inTempDir(async (dir) => {
+    const { keys: { root }, member: dev } = await testKeys();
+    const v = random(SIZE.secret);
+    const ringPath = `${dir}/journal.json`;
+    const kr = await JournalKeyring.open(ringPath, root.id, root);
+    await kr.unlockWithDevice(dev.party.fp, v);
+    await kr.ensureActiveKey();
+    // Before chat.log has been observed encrypted, chatEncrypted stays false so an interrupted v5->v7 migration self-heals.
+    assertEquals(kr.chatEncrypted, false);
+    await kr.markChatEncrypted();
+    assertEquals(kr.chatEncrypted, true);
+
+    // Persists across restart.
+    await kr.lock();
+    const kr2 = await JournalKeyring.open(ringPath, root.id, root);
+    assertEquals(kr2.chatEncrypted, true);
+
+    // After locked --forget-history, activeEpoch is "" yet chatEncrypted remains true (no plaintext regression before unlock).
+    await kr2.forgetHistory(await sign(root, "journal", forgetHistoryText(root.id, kr2.activeEpoch)));
+    assertEquals(kr2.activeEpoch, "");
+    assertEquals(kr2.chatEncrypted, true);
+    await kr2.lock();
+    const kr3 = await JournalKeyring.open(ringPath, root.id, root);
+    assertEquals(kr3.chatEncrypted, true);
+  });
+});

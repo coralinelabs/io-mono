@@ -42,65 +42,77 @@ function hasFfiPermission(): boolean {
  *   dump boxes with zero admin privileges).
  * Never throws; returns a structured result describing what was applied.
  */
-export function hardenProcess(): HardenResult {
+export function hardenProcess(opts: { revokeFfi?: boolean } = {}): HardenResult {
+  const revoke = () => {
+    if (opts.revokeFfi === false) return;
+    try {
+      Deno.permissions.revokeSync({ name: "ffi" });
+    } catch { /* ignore if already absent or unsupported */ }
+  };
   if (!hasFfiPermission()) {
     return { ok: false, mechanism: "unavailable", reason: "ffi permission not granted" };
   }
-  const os = Deno.build.os;
-  if (os === "linux") {
-    let lastError = "no libc found";
-    for (const lib of LINUX_LIBC) {
+  try {
+    const os = Deno.build.os;
+    if (os === "linux") {
+      let lastError = "no libc found";
+      for (const lib of LINUX_LIBC) {
+        try {
+          const libc = Deno.dlopen(lib, {
+            prctl: { parameters: ["i32", "u64", "u64", "u64", "u64"], result: "i32" },
+          });
+          try {
+            if (libc.symbols.prctl(PR_SET_DUMPABLE, 0n, 0n, 0n, 0n) !== 0) {
+              return { ok: false, mechanism: "prctl", reason: "prctl(PR_SET_DUMPABLE, 0) returned non-zero" };
+            }
+            return { ok: true, mechanism: "prctl(PR_SET_DUMPABLE=0)" };
+          } finally {
+            libc.close();
+          }
+        } catch (e) {
+          lastError = (e as Error)?.message ?? String(e);
+        }
+      }
+      return { ok: false, mechanism: "prctl", reason: lastError };
+    }
+    if (os === "darwin") {
       try {
-        const libc = Deno.dlopen(lib, {
-          prctl: { parameters: ["i32", "u64", "u64", "u64", "u64"], result: "i32" },
+        const libc = Deno.dlopen("libSystem.B.dylib", {
+          ptrace: { parameters: ["i32", "i32", "usize", "i32"], result: "i32" },
         });
         try {
-          if (libc.symbols.prctl(PR_SET_DUMPABLE, 0n, 0n, 0n, 0n) !== 0) {
-            return { ok: false, mechanism: "prctl", reason: "prctl(PR_SET_DUMPABLE, 0) returned non-zero" };
+          if (libc.symbols.ptrace(PT_DENY_ATTACH, 0, 0n, 0) !== 0) {
+            return { ok: false, mechanism: "ptrace", reason: "ptrace(PT_DENY_ATTACH) returned non-zero" };
           }
-          return { ok: true, mechanism: "prctl(PR_SET_DUMPABLE=0)" };
+          return { ok: true, mechanism: "ptrace(PT_DENY_ATTACH)" };
         } finally {
           libc.close();
         }
       } catch (e) {
-        lastError = (e as Error)?.message ?? String(e);
+        return { ok: false, mechanism: "ptrace", reason: (e as Error)?.message ?? String(e) };
       }
     }
-    return { ok: false, mechanism: "prctl", reason: lastError };
-  }
-  if (os === "darwin") {
-    try {
-      const libc = Deno.dlopen("libSystem.B.dylib", {
-        ptrace: { parameters: ["i32", "i32", "usize", "i32"], result: "i32" },
-      });
+    if (os === "windows") {
       try {
-        if (libc.symbols.ptrace(PT_DENY_ATTACH, 0, 0n, 0) !== 0) {
-          return { ok: false, mechanism: "ptrace", reason: "ptrace(PT_DENY_ATTACH) returned non-zero" };
+        const kernel32 = Deno.dlopen("kernel32.dll", {
+          SetErrorMode: { parameters: ["u32"], result: "u32" },
+        });
+        try {
+          kernel32.symbols.SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+          return { ok: true, mechanism: "SetErrorMode(NO_WER_DUMP)" };
+        } finally {
+          kernel32.close();
         }
-        return { ok: true, mechanism: "ptrace(PT_DENY_ATTACH)" };
-      } finally {
-        libc.close();
+      } catch (e) {
+        return { ok: false, mechanism: "SetErrorMode", reason: (e as Error)?.message ?? String(e) };
       }
-    } catch (e) {
-      return { ok: false, mechanism: "ptrace", reason: (e as Error)?.message ?? String(e) };
     }
+    return { ok: false, mechanism: "unsupported", reason: `no process dump guard on ${os}` };
+  } finally {
+    // Permanently drop --allow-ffi after the single startup hardening syscall so Deno's narrow
+    // permission walls cannot be bypassed via libc dlopen on bare metal or non-Linux hosts.
+    revoke();
   }
-  if (os === "windows") {
-    try {
-      const kernel32 = Deno.dlopen("kernel32.dll", {
-        SetErrorMode: { parameters: ["u32"], result: "u32" },
-      });
-      try {
-        kernel32.symbols.SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-        return { ok: true, mechanism: "SetErrorMode(NO_WER_DUMP)" };
-      } finally {
-        kernel32.close();
-      }
-    } catch (e) {
-      return { ok: false, mechanism: "SetErrorMode", reason: (e as Error)?.message ?? String(e) };
-    }
-  }
-  return { ok: false, mechanism: "unsupported", reason: `no process dump guard on ${os}` };
 }
 
 /** Overwrites every provided byte buffer with zeros in place. */

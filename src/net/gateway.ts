@@ -168,37 +168,43 @@ function hardenGateway(): void {
   } catch {
     return;
   }
-  const os = Deno.build.os;
-  if (os === "linux") {
-    for (const lib of ["libc.so.6", "libc.musl-x86_64.so.1", "libc.musl-aarch64.so.1"]) {
-      try {
-        const libc = Deno.dlopen(lib, { prctl: { parameters: ["i32", "u64", "u64", "u64", "u64"], result: "i32" } });
+  try {
+    const os = Deno.build.os;
+    if (os === "linux") {
+      for (const lib of ["libc.so.6", "libc.musl-x86_64.so.1", "libc.musl-aarch64.so.1"]) {
         try {
-          libc.symbols.prctl(4, 0n, 0n, 0n, 0n);
-          return;
+          const libc = Deno.dlopen(lib, { prctl: { parameters: ["i32", "u64", "u64", "u64", "u64"], result: "i32" } });
+          try {
+            libc.symbols.prctl(4, 0n, 0n, 0n, 0n);
+            return;
+          } finally {
+            libc.close();
+          }
+        } catch { /* try next libc */ }
+      }
+    } else if (os === "darwin") {
+      try {
+        const libc = Deno.dlopen("libSystem.B.dylib", { ptrace: { parameters: ["i32", "i32", "usize", "i32"], result: "i32" } });
+        try {
+          libc.symbols.ptrace(31, 0, 0n, 0);
         } finally {
           libc.close();
         }
-      } catch { /* try next libc */ }
+      } catch { /* degrade cleanly */ }
+    } else if (os === "windows") {
+      try {
+        const k32 = Deno.dlopen("kernel32.dll", { SetErrorMode: { parameters: ["u32"], result: "u32" } });
+        try {
+          k32.symbols.SetErrorMode(0x0001 | 0x0002);
+        } finally {
+          k32.close();
+        }
+      } catch { /* degrade cleanly */ }
     }
-  } else if (os === "darwin") {
+  } finally {
     try {
-      const libc = Deno.dlopen("libSystem.B.dylib", { ptrace: { parameters: ["i32", "i32", "usize", "i32"], result: "i32" } });
-      try {
-        libc.symbols.ptrace(31, 0, 0n, 0);
-      } finally {
-        libc.close();
-      }
-    } catch { /* degrade cleanly */ }
-  } else if (os === "windows") {
-    try {
-      const k32 = Deno.dlopen("kernel32.dll", { SetErrorMode: { parameters: ["u32"], result: "u32" } });
-      try {
-        k32.symbols.SetErrorMode(0x0001 | 0x0002);
-      } finally {
-        k32.close();
-      }
-    } catch { /* degrade cleanly */ }
+      Deno.permissions.revokeSync({ name: "ffi" });
+    } catch { /* ignore */ }
   }
 }
 /** Auth-required clues in non-401/403 probe bodies (e.g. 400 missing api key, FastAPI 422 header required, 200 JSON error). */

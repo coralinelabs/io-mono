@@ -614,8 +614,12 @@ export class Vault implements SecretStore {
         if (this.#key && this.#held && (scrubLegacy || !this.#held.metaSigned)) {
           const { journalKey: _legacy, ...rest } = this.#held;
           const upgraded: Held = { ...(scrubLegacy ? rest : this.#held), metaSigned: true };
-          this.#kept = await this.#sealed(this.#key, this.#kept, upgraded);
-          this.#held = upgraded;
+          try {
+            this.#kept = await this.#sealed(this.#key, this.#kept, upgraded);
+            this.#held = upgraded;
+          } catch {
+            // Keep unlock succeeding on transient disk failure (e.g. ENOSPC); next review() retries sealing.
+          }
         }
         // Open from here, by that device, whatever the writing comes to: its copy made anew under the V it brought, and a
         // new key if one is owed, are written now if they can be, and otherwise at the next review that can (§6.9).
@@ -643,7 +647,9 @@ export class Vault implements SecretStore {
       await this.#keyring.review(live).catch(() => {});
       if (wraps.length !== this.#kept.wraps.length) {
         if (wraps.length === 0) {
-          this.notes.push("the last device with a vault wrap was removed; pair a device before restarting or stored secrets will be inaccessible");
+          const msg = "the last device with a vault wrap was removed; pair a device before restarting or stored secrets will be inaccessible";
+          this.notes.push(msg);
+          console.error(`door: ${msg}`);
         }
         const next = { ...this.#kept, wraps, rotate: true as const };
         if (this.#key && this.#held && this.#devices.size) {
@@ -666,10 +672,17 @@ export class Vault implements SecretStore {
           taken: held.taken,
           ...(held.providerKeys ? { providerKeys: held.providerKeys } : {}),
           ...(held.journalKey ? { journalKey: held.journalKey } : {}),
+          ...(held.metaSigned ? { metaSigned: true as const } : {}),
         };
       }
       if (!this.choice && this.#given && held.model?.key !== this.#given) {
         held = { ...held, model: { key: this.#given } };
+      }
+      if (held.journalKey !== undefined && this.#keyring.legacyRetired) {
+        const { journalKey: _legacy, ...rest } = held;
+        held = { ...rest, metaSigned: true };
+      } else if (!held.metaSigned) {
+        held = { ...held, metaSigned: true };
       }
       if (held !== this.#held) {
         this.#kept = await this.#sealed(this.#key, this.#kept, held);
@@ -758,6 +771,16 @@ export class Vault implements SecretStore {
   /** Active journal keyring epoch ID (empty string if encrypted journals have not been initialized). */
   get journalEpoch(): string {
     return this.#keyring.activeEpoch;
+  }
+
+  /** Whether encrypted `chat.log` enforcement has been latched in `door/journal.json`. */
+  get chatEncrypted(): boolean {
+    return this.#keyring.chatEncrypted;
+  }
+
+  /** Latches encrypted `chat.log` enforcement once `chat.log` is confirmed encrypted on disk. */
+  markChatEncrypted(): Promise<void> {
+    return this.#locked(() => this.#keyring.markChatEncrypted());
   }
 
   /** Returns a copy of the 32-byte encrypted-journal key while unlocked; undefined while locked or unset. */

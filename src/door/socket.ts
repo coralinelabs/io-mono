@@ -11,6 +11,7 @@
 //   {"agent": task}                -> {"line": text} for each line an agent's runner prints, then {"exit", "said"?, "timeout"?} | {"refused": why}
 // Asking never waits for a script to end and never for a sandbox program to come up, so nothing that runs or stalls
 // can keep the person from stopping it: every request is answered at once, and only so many may stay.
+import { readJournalHeader } from "../box/journal.ts";
 import { b64, unb64, utf8 } from "../core/bytes.ts";
 import { isSealed, sealHash } from "../core/seal.ts";
 import type { OwnerConsole } from "../core/owner_enrollment.ts";
@@ -361,6 +362,13 @@ export function serveDoor(
       return await secrets.keeper.forgetVault(m.vaultforget?.vault, m.vaultforget?.sig).then(() => ({ forgot: true }), refused);
     }
     if (m.journalencrypted === true) {
+      if (secrets && !secrets.keeper.journalEncrypted) {
+        const hdr = await readJournalHeader(`${door.logsDir}/chat.log`).catch(() => undefined);
+        if (hdr && (hdr.version === 6 || hdr.version === 7)) {
+          await secrets.keeper.markChatEncrypted().catch(() => {});
+          return { encrypted: true };
+        }
+      }
       return { encrypted: secrets ? secrets.keeper.journalEncrypted : false };
     }
     if (m.journalkey === true) {

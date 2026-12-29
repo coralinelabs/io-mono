@@ -193,6 +193,11 @@ export class Door {
     }
   }
 
+  /** The box's log directory that this door reads (`box.log` and `chat.log`). */
+  get logsDir(): string {
+    return this.#cfg.logs;
+  }
+
   #note(r: Record_): Promise<void> {
     return this.#journal.append(JSON.stringify(r));
   }

@@ -83,7 +83,7 @@ import { id as idFromFingerprint, random, SIZE } from "./core/suite.ts";
 import { asKept, readState, replaceFile, turn } from "./exec/state.ts";
 import { Chat, FIRST_RULES, parseEntry, parseUnixModelUrl, Roster, RulesError } from "./core/log.ts";
 import { hardenProcess, readTokenFromStdin, takeEnvSecret, zeroBytes } from "./core/harden.ts";
-import { Follower, JournalLocked, openOwned, readJournal } from "./box/journal.ts";
+import { Follower, JournalLocked, openOwned, readJournal, readJournalHeader } from "./box/journal.ts";
 import { BoxServer } from "./box/box.ts";
 import { Pairing } from "./box/pairing.ts";
 import { AcpHarness } from "./box/acp.ts";
@@ -124,8 +124,8 @@ import { inline, quoted, show, visible } from "./view.ts";
 // Every option there is: one that is not here is a mistake, said at once (never quietly ignored, never taking the
 // next option for its value). The last three are said alone; every other one takes a value.
 const OPTIONS = [
-  "dir", "home", "relay", "harness", "visit-harness", "vm", "port", "host", "trust-proxy", "sockets", "names", "package", "minutes",
-  "app", "auto", "name", "keep", "deno", "app-dir", "user", "user-home", "devices", "move", "by", "code-file", "recover",
+  "dir", "home", "relay", "harness", "visit-harness", "vm", "port", "host", "trust-proxy", "sockets", "names", "package",
+  "name", "keep", "deno", "app-dir", "user", "user-home", "devices", "move", "by", "code-file", "recover",
   "box", "reserved", "env", "trial", "secret", "wait", "releases", "retired", "approve",
   "box-home", "box-script", "box-log", "box-pid",
 ];
@@ -336,7 +336,7 @@ async function init(note?: SetupNote) {
     // (a setup speaks to a person or to their agent, who is told nothing of Io's parts: the runbook starts them next)
     console.log(note ? `a workspace was made in ${D}` : `box ${root.id} made in ${D}`);
     console.log(`the computer's own key: ${await fingerprint(root.pub)} (${D}/root.key: it stays on this computer)`);
-    if (!note) console.log(`next: io door, io box, then io pair`);
+    if (!note) console.log(`next: demo/box.sh start ${D} [harness] <relay>, then demo/box.sh pair ${D}`);
   } catch (e) {
     await Deno.remove(tmp, { recursive: true }).catch(() => {});
     throw e;
@@ -488,19 +488,31 @@ async function door() {
   let handleStudio: ((device: string, q: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
   const keeper = await Keeper.open({ key, boxId: pin.box, store: vault, reading: () => d.reading(), authority: d.authority, model: () => modelSaid() });
   up.push({ stop: () => keeper.lock() });
+  const latchChatEncrypted = async () => {
+    if (keeper.journalEncrypted) return;
+    const hdr = await readJournalHeader(`${dir()}/box/chat.log`).catch(() => undefined);
+    if (hdr && (hdr.version === 6 || hdr.version === 7)) {
+      await keeper.markChatEncrypted().catch(() => {});
+    }
+  };
+  await latchChatEncrypted();
   const syncDoorChatKey = async () => {
     const k = await keeper.journalKey().catch(() => undefined);
     if (!k) return;
     try {
       d.setChatKey(k);
       await d.review().catch((e) => console.error(`door: ${visible(e.message)}`));
+      await latchChatEncrypted();
     } finally {
       zeroBytes(k);
     }
   };
   await syncDoorChatKey();
   // (its copies are brought up to date with the device list and the recovery code: now, and every half minute)
-  const review = () => void keeper.review().catch((e) => console.error(`door: the vault: ${visible(e.message)}`));
+  const review = () =>
+    void keeper.review()
+      .then(() => latchChatEncrypted())
+      .catch((e) => console.error(`door: the vault: ${visible(e.message)}`));
   review();
   setInterval(review, 30_000);
   console.log(keeper.locked ? "door: the vault is locked: one of the person's devices opens it when it connects" : "door: the vault is open");
@@ -603,14 +615,14 @@ async function door() {
         spawn: (_argv, opts) =>
           new Deno.Command(Deno.execPath(), {
             args: [
-              "run", "--quiet", "--allow-net", "--allow-ffi",
+              "run", "--quiet", "--no-prompt", "--allow-net", "--allow-ffi",
               `--allow-read=${realRun},${realPriv},/etc/resolv.conf,${gatewayScript},${realModels}`,
               `--allow-write=${realRun},${realPriv},${realModels}`,
               "--allow-env=IO_MODEL_HOURLY", "--allow-sys=networkInterfaces",
               gatewayScript, "--loopback-model", "--dir", realRun, "--private", realPriv, "--models-dir", realModels, ...networks,
             ],
             clearEnv: true,
-            env: { HOME: realPriv, DENO_NO_UPDATE_CHECK: "1", ...(opts?.env ?? {}) },
+            env: { HOME: realPriv, DENO_NO_UPDATE_CHECK: "1", DENO_NO_PROMPT: "1", ...(opts?.env ?? {}) },
             stdin: opts?.stdin ?? "null",
             stdout: "piped",
             stderr: "piped",
@@ -974,11 +986,21 @@ async function door() {
     let stopChild = false;
     let currentBox: Deno.ChildProcess | undefined;
     let currentStdin: WritableStreamDefaultWriter<Uint8Array> | undefined;
+    let killTimer: ReturnType<typeof setTimeout> | undefined;
     supervisedRestart = () => {
+      const target = currentBox;
       void currentStdin?.close().catch(() => {});
+      if (!target) return;
       try {
-        currentBox?.kill("SIGTERM");
+        target.kill("SIGTERM");
       } catch { /* ended */ }
+      if (killTimer !== undefined) clearTimeout(killTimer);
+      killTimer = setTimeout(() => {
+        if (currentBox !== target) return;
+        try {
+          target.kill("SIGKILL");
+        } catch { /* ended */ }
+      }, 5_000);
     };
     supervisedStop = () => {
       stopChild = true;
@@ -1018,6 +1040,10 @@ async function door() {
           void logOut(child.stdout);
           void logOut(child.stderr);
           const st = await child.status;
+          if (killTimer !== undefined) {
+            clearTimeout(killTimer);
+            killTimer = undefined;
+          }
           if (currentBox === child) {
             currentBox = undefined;
             currentStdin = undefined;
@@ -1290,11 +1316,11 @@ function gateway(
     let child: Deno.ChildProcess;
     try {
       child = sb.spawn([
-        "/opt/io/deno", "run", "--quiet", "--allow-net", "--allow-ffi",
+        "/opt/io/deno", "run", "--quiet", "--no-prompt", "--allow-net", "--allow-ffi",
         "--allow-read=/run/net,/root,/etc/resolv.conf,/run/io-models",
         "--allow-write=/run/net,/root,/run/io-models",
         "--allow-env=IO_MODEL_HOURLY", "--allow-sys=networkInterfaces", "/opt/io/gateway.ts", "--dir", "/run/net", "--private", "/root", "--models-dir", "/run/io-models", ...networks,
-      ], { env, stdin: "piped" });
+      ], { env: { DENO_NO_PROMPT: "1", ...env }, stdin: "piped" });
     } catch (e) {
       // (the computer would not start it just now: that is no reason never to try again)
       console.error(`door: the gateway could not be started: ${visible((e as Error).message)}`);
@@ -1451,7 +1477,24 @@ async function box() {
     throw new Error("box/config.json and box/box.key do not belong together");
   }
   const door = doorClient(`${dir()}/run/door.sock`, doorAuthToken ? { authToken: doorAuthToken } : undefined);
-  const mustEncryptChat = await door.journalEncrypted?.().catch(() => false) ?? false;
+  let mustEncryptChat = false;
+  if (door.journalEncrypted) {
+    let resolved = false;
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      try {
+        mustEncryptChat = await door.journalEncrypted();
+        resolved = true;
+        break;
+      } catch (e) {
+        lastErr = e;
+        await new Promise((r) => setTimeout(r, 500));
+      }
+    }
+    if (!resolved) {
+      throw new Error(`could not confirm chat encryption state with door: ${(lastErr as Error)?.message ?? String(lastErr)}`);
+    }
+  }
   const logs = await Logs.open(`${dir()}/box`, cfg.box, undefined, { allowLockedChat: true, mustEncryptChat });
   // other boxes are reached through the relay their owner named (for visits)
   const reach = async (boxId: string, relay: string) => socketPipe(await openSocket(`${wsUrl(relay)}/c/${boxId}`), { keepalive: true });

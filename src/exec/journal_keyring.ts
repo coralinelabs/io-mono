@@ -28,6 +28,8 @@ export interface JournalKeyringRecord {
   epochs: JournalEpochRecord[];
   /** Permanently blocks re-importing pre-keyring legacy `vault.json` `held.journalKey` after migration or forget-history. */
   legacyRetired?: true;
+  /** Latched once `chat.log` has been observed encrypted on disk (or after `--forget-history`) so plaintext downgrades are refused without breaking interrupted first-time v5->v7 upgrades. */
+  chatEncrypted?: true;
 }
 
 export const forgetHistoryText = (boxId: string, activeEpoch: string): Uint8Array =>
@@ -50,10 +52,15 @@ function validateWrap(value: unknown): DeviceWrap {
 
 export function validateJournalKeyring(v: unknown, expectedBoxFp?: Uint8Array): JournalKeyringRecord {
   const hasRetired = typeof v === "object" && v !== null && Object.hasOwn(v, "legacyRetired");
-  const fields = exactFields(v, hasRetired ? ["v", "box", "active", "epochs", "legacyRetired"] : ["v", "box", "active", "epochs"]);
+  const hasEncrypted = typeof v === "object" && v !== null && Object.hasOwn(v, "chatEncrypted");
+  const allowed = ["v", "box", "active", "epochs", ...(hasRetired ? ["legacyRetired"] : []), ...(hasEncrypted ? ["chatEncrypted"] : [])];
+  const fields = exactFields(v, allowed);
   if (fields.v !== KEYRING_VERSION) throw new Error("journal keyring: invalid version");
   if (hasRetired && fields.legacyRetired !== true) {
     throw new Error("journal keyring: invalid legacyRetired flag");
+  }
+  if (hasEncrypted && fields.chatEncrypted !== true) {
+    throw new Error("journal keyring: invalid chatEncrypted flag");
   }
   if (typeof fields.box !== "string" || !HASH.test(fields.box)) throw new Error("journal keyring: invalid box fingerprint");
   const boxFp = unb64(fields.box, SIZE.hash);
@@ -100,6 +107,7 @@ export function validateJournalKeyring(v: unknown, expectedBoxFp?: Uint8Array): 
     active: fields.active,
     epochs,
     ...(fields.legacyRetired === true ? { legacyRetired: true as const } : {}),
+    ...(fields.chatEncrypted === true ? { chatEncrypted: true as const } : {}),
   };
 }
 
@@ -149,6 +157,7 @@ export class JournalKeyring {
   #record: JournalKeyringRecord;
   #keys = new Map<string, Uint8Array>(); // epochId -> 32-byte K_j (zeroed on lock)
   #devices = new Map<string, Uint8Array>(); // deviceFp b64 -> 32-byte V (zeroed on lock/removal)
+  #dirty = false;
   #turn = Promise.resolve();
 
   private constructor(path: string, boxId: string, root: Identity, record: JournalKeyringRecord) {
@@ -188,9 +197,17 @@ export class JournalKeyring {
     return this.#record.epochs.length > 0 || this.#record.legacyRetired === true;
   }
 
-  /** Whether the active epoch is currently unwrapped in memory. */
-  get unlocked(): boolean {
-    return this.#record.active !== "" && this.#keys.has(this.#record.active);
+  /** Whether encrypted `chat.log` enforcement is latched (observed encrypted on disk or explicitly reset). */
+  get chatEncrypted(): boolean {
+    return this.#record.chatEncrypted === true;
+  }
+
+  /** Latches `chatEncrypted: true` durably once `chat.log` is confirmed encrypted on disk. */
+  markChatEncrypted(): Promise<void> {
+    return this.#serial(async () => {
+      if (this.#record.chatEncrypted === true) return;
+      await this.#store({ ...this.#record, chatEncrypted: true });
+    });
   }
 
   /** Whether at least one device wrap exists (or a live device V is held in RAM) so keys can be persisted. */
@@ -235,13 +252,15 @@ export class JournalKeyring {
         this.#devices.set(fpText, v.slice());
 
         // 1. Try unwrapping every existing epoch for which this device holds a wrap.
+        const unwrappedSelf = new Set<string>();
         for (const epoch of this.#record.epochs) {
-          if (this.#keys.has(epoch.id)) continue;
           const wrap = epoch.wraps.find((w) => w.deviceFp === fpText);
           if (!wrap) continue;
           try {
             const k = await unwrapJournalKey(this.#root.party.fp, unb64(epoch.id, SIZE.id), fp, v, wrap);
-            this.#keys.set(epoch.id, k);
+            unwrappedSelf.add(epoch.id);
+            if (!this.#keys.has(epoch.id)) this.#keys.set(epoch.id, k);
+            else k.fill(0);
           } catch {
             // Wrong/stale V for this epoch: keep sealed on disk in case another device holds it.
           }
@@ -257,14 +276,15 @@ export class JournalKeyring {
             active: epochId,
             epochs: [{ id: epochId, createdAt: Math.max(0, clock.now()), wraps }],
             legacyRetired: true,
+            ...(this.#record.chatEncrypted ? { chatEncrypted: true as const } : {}),
           };
           await this.#store(next);
           this.#keys.set(epochId, legacy.slice());
           return true;
         }
 
-        // 3. Wrap all currently unlocked epochs for any connected device missing a wrap (and refresh this device's wrap).
-        await this.#syncWrapsBestEffort(fpText);
+        // 3. Wrap all currently unlocked epochs for any connected device missing a working wrap.
+        await this.#syncWrapsBestEffort(fpText, unwrappedSelf);
         return false;
       } finally {
         fp.fill(0);
@@ -299,35 +319,7 @@ export class JournalKeyring {
           active: epochId,
           epochs: [{ id: epochId, createdAt: Math.max(0, clock.now()), wraps }],
           legacyRetired: true,
-        };
-        await this.#store(next);
-        this.#keys.set(epochId, key.slice());
-        return key.slice();
-      } finally {
-        key.fill(0);
-      }
-    });
-  }
-
-  /**
-   * Starts a fresh active epoch while preserving older sealed epochs in `epochs[]` so an old device
-   * returning later can still unwrap and re-wrap historical epochs.
-   */
-  startNewEpoch(): Promise<Uint8Array> {
-    return this.#serial(async () => {
-      if (!this.#devices.size) {
-        throw new Error("register a device vault secret before starting a new journal epoch");
-      }
-      const key = random(SIZE.secret);
-      const epochId = b64(random(SIZE.id));
-      try {
-        const wraps = await this.#wrapAllDevices(epochId, key);
-        const epochs = [...this.#record.epochs.slice(-63), { id: epochId, createdAt: Math.max(0, clock.now()), wraps }];
-        const next: JournalKeyringRecord = {
-          v: KEYRING_VERSION,
-          box: this.#root.fp,
-          active: epochId,
-          epochs,
+          ...(this.#record.chatEncrypted ? { chatEncrypted: true as const } : {}),
         };
         await this.#store(next);
         this.#keys.set(epochId, key.slice());
@@ -363,7 +355,7 @@ export class JournalKeyring {
         }
         epochs.push({ ...epoch, wraps });
       }
-      if (changed) {
+      if (changed || this.#dirty) {
         await this.#store({ ...this.#record, epochs });
       }
     });
@@ -387,6 +379,7 @@ export class JournalKeyring {
         active: "",
         epochs: [],
         legacyRetired: true,
+        chatEncrypted: true,
       };
       await this.#store(empty);
     });
@@ -394,12 +387,14 @@ export class JournalKeyring {
 
   /** Zeroes all unlocked epoch keys and device secrets from RAM. */
   lock(): Promise<void> {
-    return this.#serial(() => {
+    return this.#serial(async () => {
+      if (this.#dirty) {
+        await this.#syncWrapsBestEffort().catch(() => {});
+      }
       for (const k of this.#keys.values()) k.fill(0);
       this.#keys.clear();
       for (const v of this.#devices.values()) v.fill(0);
       this.#devices.clear();
-      return Promise.resolve();
     });
   }
 
@@ -412,7 +407,7 @@ export class JournalKeyring {
     return sortWraps(wraps);
   }
 
-  async #syncWrapsBestEffort(refreshFp?: string): Promise<void> {
+  async #syncWrapsBestEffort(refreshFp?: string, unwrappedSelf?: ReadonlySet<string>): Promise<void> {
     if (!this.#record.epochs.length || !this.#devices.size) return;
     let changed = false;
     const epochs: JournalEpochRecord[] = [];
@@ -425,7 +420,8 @@ export class JournalKeyring {
       const idBytes = unb64(epoch.id, SIZE.id);
       let wraps = [...epoch.wraps];
       for (const [fpText, v] of this.#devices) {
-        if (fpText === refreshFp || !wraps.some((w) => w.deviceFp === fpText)) {
+        const needsRefresh = fpText === refreshFp && !(unwrappedSelf?.has(epoch.id) ?? false);
+        if (needsRefresh || !wraps.some((w) => w.deviceFp === fpText)) {
           const w = await wrapJournalKey(this.#root.party.fp, idBytes, unb64(fpText, SIZE.hash), v, key);
           wraps = sortWraps([...wraps.filter((x) => x.deviceFp !== fpText), w]);
           changed = true;
@@ -433,7 +429,7 @@ export class JournalKeyring {
       }
       epochs.push({ ...epoch, wraps });
     }
-    if (changed) {
+    if (changed || this.#dirty) {
       await this.#storeBestEffort({ ...this.#record, epochs });
     }
   }
@@ -442,8 +438,8 @@ export class JournalKeyring {
     try {
       await this.#store(next);
     } catch {
-      // Keep in-memory state consistent even on transient ENOSPC; next review() retries persistence.
-      this.#record = validateJournalKeyring(next, this.#root.party.fp);
+      // Do not overwrite #record on write failure (e.g. ENOSPC); keep #dirty so review() and lock() retry persistence.
+      this.#dirty = true;
     }
   }
 
@@ -451,5 +447,6 @@ export class JournalKeyring {
     const checked = validateJournalKeyring(next, this.#root.party.fp);
     await inTurn(this.#path, () => replaceFile(this.#path, checked));
     this.#record = checked;
+    this.#dirty = false;
   }
 }
