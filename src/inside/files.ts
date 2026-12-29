@@ -8,6 +8,7 @@
 // more than a few folders down. `--most`: how much that folder may hold, counting every file and folder for
 // something; a write that would take it over is refused, and so is one more than a few that wait.
 //   GET  /list?path=   -> [{name, dir, size}]          GET /read?path= -> {text, rev}  (files up to 4 MiB, UTF-8)
+//   GET  /list?path=&offset=0[&limit=] -> {entries, truncated, nextOffset, total} (default and maximum 5,000)
 //   POST /write?path=&rev=   body: the new text       -> {rev}  or 409 when the file changed since `rev`
 //   GET  /chunk?path=&offset=&len=[&rev=]             -> {data, size, offset, rev, done, name} (binary download chunks)
 //   GET  /zip?path=                                   -> {zip, name, size, count, rev} (temp .zip archive of a folder)
@@ -15,18 +16,8 @@
 // What is shown is the file's own text, exactly, so that saving it unchanged changes nothing: a file that is not
 // UTF-8 is refused (415), not shown as something else. A new file (no `rev`) in the projects folder gets its folder
 // made for it: what a device attaches lands in /work/uploads, which nothing else makes.
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { sameToken } from "./env.ts";
-const arg = (
-  n: string,
-  d: string,
-) => (Deno.args.indexOf(`--${n}`) >= 0 ? Deno.args[Deno.args.indexOf(`--${n}`) + 1] : d);
-const host = arg("host", "127.0.0.1"), port = +arg("port", "3082");
-const WORK = await Deno.realPath(arg("work", "/work")).catch(() => arg("work", "/work")); // the projects folder
-const SHARED = arg("shared", "") ? await Deno.realPath(arg("shared", "")).catch(() => arg("shared", "")) : "";
-const ROOT = arg("root", "") ? await Deno.realPath(arg("root", "")) : ""; // the one folder this service is for, if it is for one
-const MAP = Deno.args.includes("--map-virtual");
-const MOST = +arg("most", "0"); // how much that folder may hold (0: no measure)
-const token = crypto.randomUUID().replaceAll("-", "");
 const MAX = 4 << 20;
 const CHUNK_DEFAULT = 1 << 20;
 const CHUNK_MAX = 2 << 20;
@@ -81,6 +72,20 @@ interface ActiveUpload {
 }
 const uploads = new Map<string, ActiveUpload>();
 
+const collision = () => new Refused("upload destination already exists", 409);
+
+/** Publish the completed file without replacing even a racing writer outside this service. */
+async function commitUpload(tmp: string, target: string): Promise<void> {
+  try {
+    await Deno.link(tmp, target);
+  } catch (e) {
+    if (e instanceof Deno.errors.AlreadyExists) throw collision();
+    throw e;
+  } finally {
+    await Deno.remove(tmp).catch(() => {});
+  }
+}
+
 async function sweepUploads(): Promise<void> {
   const now = Date.now();
   for (const [id, u] of uploads) {
@@ -99,7 +104,8 @@ async function sweepUploads(): Promise<void> {
 }
 
 async function putChunk(
-  targetPath: string,
+  work: string,
+  target: string,
   offset: number,
   revParam: string,
   bodyBytes: Uint8Array,
@@ -110,30 +116,34 @@ async function putChunk(
   if (raw.length > CHUNK_MAX) throw new Refused("chunk too large", 413);
   if (offset === 0) {
     const isFinal = revParam === "final";
-    const target = await real(targetPath);
-    if (await Deno.lstat(target).then(() => true, () => false)) throw new Refused("changed since you read it", 409);
-    if (target.startsWith(`${WORK}/`)) await Deno.mkdir(target.slice(0, target.lastIndexOf("/")), { recursive: true });
+    try {
+      await Deno.lstat(target);
+      throw collision();
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound)) throw e;
+    }
+    if (inside(work, target)) await Deno.mkdir(dirname(target), { recursive: true });
     const id = crypto.randomUUID().replaceAll("-", "");
     const tmp = `${target}.io-up-${id.slice(0, 12)}.tmp`;
     try {
       await Deno.writeFile(tmp, raw, { createNew: true, mode: 0o644 });
-      if (isFinal) {
-        if (await Deno.lstat(target).then(() => true, () => false)) throw new Refused("changed since you read it", 409);
-        await Deno.rename(tmp, target);
-        return { rev: "done" };
-      }
-      uploads.set(id, { tmp, target, offset: raw.length, expires: Date.now() + ZIP_TTL_MS });
-      await sweepUploads();
-      return { rev: id };
     } catch (e) {
-      await Deno.remove(tmp).catch(() => {});
+      if (!(e instanceof Deno.errors.AlreadyExists)) await Deno.remove(tmp).catch(() => {});
       throw e;
     }
+    if (isFinal) {
+      await commitUpload(tmp, target);
+      return { rev: "done" };
+    }
+    uploads.set(id, { tmp, target, offset: raw.length, expires: Date.now() + ZIP_TTL_MS });
+    await sweepUploads();
+    return { rev: id };
   }
   const isFinal = revParam.endsWith(":final");
   const id = isFinal ? revParam.slice(0, -6) : revParam;
   const u = uploads.get(id);
   if (!u) throw new Refused("upload session expired: try again", 404);
+  if (u.target !== target) throw new Refused("upload destination mismatch", 409);
   if (u.offset !== offset) throw new Refused("upload offset mismatch", 409);
   if (u.offset + raw.length > UPLOAD_MAX) {
     uploads.delete(id);
@@ -152,13 +162,7 @@ async function putChunk(
   }
   if (isFinal) {
     uploads.delete(id);
-    try {
-      if (await Deno.lstat(u.target).then(() => true, () => false)) throw new Refused("changed since you read it", 409);
-      await Deno.rename(u.tmp, u.target);
-    } catch (e) {
-      await Deno.remove(u.tmp).catch(() => {});
-      throw e;
-    }
+    await commitUpload(u.tmp, u.target);
     return { rev: "done" };
   }
   return { rev: id };
@@ -223,8 +227,7 @@ async function buildZip(dir: string): Promise<{ zip: string; name: string; size:
   zipDir ??= await Deno.makeTempDir({ prefix: "io-zip-" });
   const id = crypto.randomUUID().replaceAll("-", "");
   const outPath = `${zipDir}/${id}.zip`;
-  const cleanDir = dir.replace(/\/+$/, "");
-  const rawBase = cleanDir.split("/").pop() || "archive";
+  const rawBase = basename(dir) || "archive";
   const folder = [...rawBase].map((c) => (c === "/" || c === "\\" || c.charCodeAt(0) < 0x20 ? "_" : c)).join("") || "archive";
   const enc = new TextEncoder();
   const central: Uint8Array[] = [];
@@ -333,7 +336,7 @@ async function buildZip(dir: string): Promise<{ zip: string; name: string; size:
     for await (const e of Deno.readDir(cur)) names.push(e.name);
     names.sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
     for (const name of names) {
-      const full = `${cur}/${name}`;
+      const full = join(cur, name);
       if (zipDir && full === zipDir) continue;
       const info = await Deno.lstat(full).catch(() => undefined);
       if (!info || info.isSymlink) continue;
@@ -342,7 +345,7 @@ async function buildZip(dir: string): Promise<{ zip: string; name: string; size:
     }
   };
   try {
-    await walk(cleanDir || "/", folder, 0);
+    await walk(dir, folder, 0);
     let cdSize = 0;
     for (const part of central) cdSize += part.length;
     checkBudget(cdSize + 22);
@@ -377,7 +380,7 @@ async function readChunk(
   const clampedLen = Math.max(1, Math.min(CHUNK_MAX, len));
   if (!Number.isSafeInteger(offset) || offset < 0) throw new Refused("invalid offset", 400);
   const zipMatch = /^\/zip\/([0-9a-f]{32})$/.exec(rawPath);
-  let filePath = resolvedPath, fileName = rawPath.split("/").pop() || "file", size = 0, fileRev = "";
+  let filePath = resolvedPath, fileName = basename(rawPath) || "file", size = 0, fileRev = "";
   if (zipMatch) {
     await sweepZips();
     const z = zips.get(zipMatch[1]);
@@ -479,12 +482,12 @@ function text(bytes: Uint8Array): string {
  */
 async function real(path: string): Promise<string> {
   const rest: string[] = [];
-  for (let at = path;; at = at.slice(0, at.lastIndexOf("/")) || "/") {
+  for (let at = path;; at = dirname(at)) {
     try {
-      return [await Deno.realPath(at), ...rest].join("/").replace(/^\/\//, "/");
+      return join(await Deno.realPath(at), ...rest);
     } catch (e) {
-      const name = at.slice(at.lastIndexOf("/") + 1);
-      if (!(e instanceof Deno.errors.NotFound) || !name || name === "." || name === "..") throw e;
+      const name = basename(at);
+      if (!(e instanceof Deno.errors.NotFound) || dirname(at) === at || !name || name === "." || name === "..") throw e;
       // (not there, but a link by that name is: it points at nothing, and is somebody's all the same. A file that
       // was made this very moment is no such thing: it goes on by its name, and is found there when its turn comes)
       if ((await Deno.lstat(at).catch(() => null))?.isSymlink) throw new Error("a link that leads nowhere is in the way");
@@ -494,7 +497,10 @@ async function real(path: string): Promise<string> {
 }
 
 /** Whether a file by that real name is in the folder this service is for (every file is, for a service that is for all of them). */
-const within = (path: string): boolean => !ROOT || path === ROOT || path.startsWith(`${ROOT}/`);
+function inside(root: string, path: string): boolean {
+  const part = relative(root, path);
+  return !isAbsolute(part) && part !== ".." && !part.startsWith(`..${sep}`);
+}
 
 // What whoever asks a service for one folder cannot make it cost (nobody who asks there is the person's own):
 const ENTRY = 4096; // what a file or a folder counts for beside its bytes: a thousand empty folders take room too
@@ -503,48 +509,10 @@ const WAITING = 4; // writes taken and not yet done; one more is told so at once
 const RECOUNT = 30_000; // the folder is counted by walking it at most this often (ms)
 const COUNTED = 300_000; // ...and up to so many entries: a folder made larger than that is taken for full
 
-/**
- * How much the folder this service is for holds: its files' bytes, and something for every file and folder. It is
- * counted by walking it (a link is not followed), which costs what the folder is large, so not for every write:
- * between two walks, what this service itself wrote is added to the last count, and what the folder's other writers
- * did meanwhile is found at the next. A folder too large to count is taken for full, until the next walk.
- */
-let counted: { at: number; holds: number } | undefined;
-async function held(): Promise<number> {
-  if (counted && performance.now() - counted.at < RECOUNT) return counted.holds;
-  let holds = 0, seen = 0;
-  const walk = async (dir: string): Promise<void> => {
-    for await (const e of Deno.readDir(dir)) {
-      if (++seen > COUNTED) return void (holds = Infinity);
-      const info = await Deno.lstat(`${dir}/${e.name}`).catch(() => undefined);
-      if (!info) continue;
-      holds += ENTRY + (info.isDirectory ? 0 : info.size);
-      // (a folder this service may not read is counted as the one entry it is: it is somebody's, and what is in it
-      // is no less there for that, but it is not the measure's to see)
-      if (info.isDirectory) await walk(`${dir}/${e.name}`).catch((e) => { if (!(e instanceof Deno.errors.PermissionDenied)) throw e; });
-      if (holds === Infinity) return;
-    }
-  };
-  await walk(ROOT);
-  counted = { at: performance.now(), holds };
-  return holds;
-}
-
-/** The folders on the way to a file that are not there yet: how many a write to it would make. */
-async function missing(file: string): Promise<number> {
-  let n = 0;
-  for (let dir = file.slice(0, file.lastIndexOf("/")); dir.length > ROOT.length; dir = dir.slice(0, dir.lastIndexOf("/"))) {
-    if (await Deno.lstat(dir).then(() => true, () => false)) break;
-    n++;
-  }
-  return n;
-}
-
-let waiting = 0; // writes to the one folder that are taken and not yet done
-
 /** One write to a file at a time: the check of its version and the write belong together. */
 const writing = new Map<string, Promise<unknown>>();
 function oneAtATime<T>(path: string, job: () => Promise<T>): Promise<T> {
+  if (Deno.build.os === "windows") path = path.toLowerCase();
   const p = (writing.get(path) ?? Promise.resolve()).then(job, job);
   const tail = p.catch(() => {});
   writing.set(path, tail);
@@ -552,37 +520,98 @@ function oneAtATime<T>(path: string, job: () => Promise<T>): Promise<T> {
   return p;
 }
 
-Deno.serve(
-  { hostname: host, port, onListen: (a) => console.log(`io-files: http://${host}:${a.port}/?token=${token}`) },
-  async (req) => {
+/** Sort the entire directory before slicing. The old array response remains the default. */
+async function list(dir: string, params: URLSearchParams): Promise<Response> {
+  const offset = Number(params.get("offset") ?? 0), limit = Number(params.get("limit") ?? params.get("len") ?? 5000);
+  if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 5000) {
+    throw new Refused("invalid listing offset or limit", 400);
+  }
+  const all = await Array.fromAsync(Deno.readDir(dir));
+  all.sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const entries = [];
+  for (const e of all.slice(offset, offset + limit)) {
+    const info = await Deno.lstat(join(dir, e.name)).catch(() => undefined);
+    entries.push({ name: e.name, dir: e.isDirectory, size: info?.size ?? 0 });
+  }
+  const end = offset + entries.length, truncated = end < all.length, nextOffset = truncated ? end : null;
+  const page = params.has("offset") || params.has("limit") || params.has("len");
+  const headers = new Headers({ "x-io-truncated": String(truncated) });
+  if (truncated) headers.set("x-io-next-offset", String(end));
+  return Response.json(page ? { entries, truncated, nextOffset, total: all.length } : entries, { headers });
+}
+
+/** One authenticated files service with its own shared-folder quota. */
+export function filesHandler(token: string, options: { work: string; shared?: string; root?: string; map?: boolean; most?: number }) {
+  const { work: WORK, shared: SHARED = "", root: ROOT = "", map: MAP = false, most: MOST = 0 } = options;
+
+  /**
+   * How much the folder this service is for holds: its files' bytes, and something for every file and folder. It is
+   * counted by walking it (a link is not followed), which costs what the folder is large, so not for every write:
+   * between two walks, what this service itself wrote is added to the last count, and what the folder's other writers
+   * did meanwhile is found at the next. A folder too large to count is taken for full, until the next walk.
+   */
+  let counted: { at: number; holds: number } | undefined;
+  async function held(): Promise<number> {
+    if (counted && performance.now() - counted.at < RECOUNT) return counted.holds;
+    let holds = 0, seen = 0;
+    const walk = async (dir: string): Promise<void> => {
+      for await (const e of Deno.readDir(dir)) {
+        if (++seen > COUNTED) return void (holds = Infinity);
+        const info = await Deno.lstat(`${dir}/${e.name}`).catch(() => undefined);
+        if (!info) continue;
+        holds += ENTRY + (info.isDirectory ? 0 : info.size);
+        // (a folder this service may not read is counted as the one entry it is: it is somebody's, and what is in it
+        // is no less there for that, but it is not the measure's to see)
+        if (info.isDirectory) await walk(`${dir}/${e.name}`).catch((e) => { if (!(e instanceof Deno.errors.PermissionDenied)) throw e; });
+        if (holds === Infinity) return;
+      }
+    };
+    await walk(ROOT);
+    counted = { at: performance.now(), holds };
+    return holds;
+  }
+
+  /** The folders on the way to a file that are not there yet: how many a write to it would make. */
+  async function missing(file: string): Promise<number> {
+    let n = 0;
+    for (let dir = dirname(file); dir !== ROOT && dirname(dir) !== dir; dir = dirname(dir)) {
+      if (await Deno.lstat(dir).then(() => true, () => false)) break;
+      n++;
+    }
+    return n;
+  }
+
+  let waiting = 0; // writes to the one folder that are taken and not yet done
+
+  return async (req: Request): Promise<Response> => {
     const url = new URL(req.url);
     if (!sameToken(req.headers.get("authorization"), `Bearer ${token}`)) return new Response("no", { status: 401 });
-    const raw = url.searchParams.get("path") ?? WORK;
-    if (!raw.startsWith("/")) return new Response("an absolute path, please", { status: 400 });
-    const path = !MAP ? raw
-      : ROOT && (raw === "/shared" || raw.startsWith("/shared/")) ? `${ROOT}${raw.slice(7)}`
-      : !ROOT && (raw === "/work" || raw.startsWith("/work/")) ? `${WORK}${raw.slice(5)}`
-      : !ROOT && SHARED && (raw === "/shared" || raw.startsWith("/shared/")) ? `${SHARED}${raw.slice(7)}`
-      : raw;
+    const requested = url.searchParams.get("path") ?? (MAP ? ROOT ? "/shared" : "/work" : WORK);
+    const raw = MAP || sep === "\\" ? requested.replaceAll("\\", "/") : requested;
+    if (!isAbsolute(raw)) return new Response("an absolute path, please", { status: 400 });
+    const shared = MAP && (raw === "/shared" || raw.startsWith("/shared/"));
+    const work = MAP && !ROOT && (raw === "/work" || raw.startsWith("/work/"));
+    const mapped = shared ? ROOT || SHARED : work ? WORK : "";
+    // In bare mode unrecognized paths are host paths. Only a download ticket may bypass the mounts.
+    if (MAP && !mapped && (ROOT || url.pathname !== "/chunk" || !/^\/zip\/[0-9a-f]{32}$/.test(raw))) {
+      return new Response("outside workspace folder", { status: 403 });
+    }
+    const path = mapped ? `${mapped}${raw.slice(shared ? 7 : 5)}` : raw;
+    const bound = ROOT || mapped;
+    const check = (target: string) => {
+      if (bound && !inside(bound, target)) throw new Refused(ROOT ? "that is not in the shared folder" : "outside workspace folder", 403);
+    };
     let took = false;
     try {
       // (a path far down is none of the one folder's, said before any of its steps is looked at)
-      if (ROOT && path.split("/").length > ROOT.split("/").length + DEEP) throw new Refused(`that is too far down in the shared folder: ${DEEP} steps at most`, 400);
+      if (ROOT && path.split(/[\\/]/).length > ROOT.split(/[\\/]/).length + DEEP) throw new Refused(`that is too far down in the shared folder: ${DEEP} steps at most`, 400);
       // For one folder only: what is asked about is in it, by the name its links lead to, or it is not this
       // service's; and it is that name which is then read, so that a link changed in between leads nowhere else.
       // A path far down is none either.
-      const at = ROOT ? await real(path) : path;
-      if (ROOT && !within(at)) throw new Refused("that is not in the shared folder", 403);
-      if (ROOT && at.slice(ROOT.length).split("/").length - 1 > DEEP) throw new Refused(`that is too far down in the shared folder: ${DEEP} steps at most`, 400);
-      if (url.pathname === "/list") {
-        const out = [];
-        for await (const e of Deno.readDir(at)) {
-          const info = await Deno.lstat(`${at}/${e.name}`).catch(() => undefined);
-          out.push({ name: e.name, dir: e.isDirectory, size: info?.size ?? 0 });
-          if (out.length >= 5000) break;
-        }
-        return Response.json(out.sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
-      }
+      const at = bound ? await real(path) : path;
+      check(at);
+      if (ROOT && relative(ROOT, at).split(sep).length > DEEP) throw new Refused(`that is too far down in the shared folder: ${DEEP} steps at most`, 400);
+      if (url.pathname === "/list") return await list(at, url.searchParams);
       if (url.pathname === "/read") {
         const bytes = await current(at);
         if (!bytes) return new Response("no such file", { status: 404 });
@@ -604,7 +633,12 @@ Deno.serve(
         const offset = Number(url.searchParams.get("offset") ?? "0");
         const revParam = url.searchParams.get("rev") ?? "";
         const bytes = await upTo(req.body);
-        return Response.json(await putChunk(path, offset, revParam, bytes));
+        // Resolve the parent, keeping the last entry itself (even a link) as a collision.
+        const name = basename(path);
+        if (!name || name === "." || name === "..") throw new Refused("invalid upload destination", 400);
+        const target = join(await real(dirname(path)), name);
+        check(target);
+        return Response.json(await oneAtATime(target, () => putChunk(WORK, target, offset, revParam, bytes)));
       }
       if (url.pathname === "/write" && req.method === "POST") {
         // (for the one folder, a few writes wait and no more: one more is told so before its text is even taken.
@@ -613,6 +647,7 @@ Deno.serve(
         if (ROOT) took = (waiting++, true);
         const bytes = await upTo(req.body), expected = url.searchParams.get("rev") ?? "";
         const target = await real(path);
+        check(target);
         // (where the folder has a measure, its writes go one after another, all of them: two under way together
         // would each find room that only one of them has)
         return await oneAtATime(MOST ? ROOT : target, async () => {
@@ -624,9 +659,9 @@ Deno.serve(
           const adds = MOST ? bytes.length - (before?.length ?? 0) + (before ? 0 : ENTRY * (1 + await missing(target))) : 0;
           if (MOST && await held() + adds > MOST) throw new Refused("the shared folder is full", 507);
           // (a new file's folder is made for it, in the projects folder and nowhere else)
-          if (!before && target.startsWith(`${WORK}/`)) await Deno.mkdir(target.slice(0, target.lastIndexOf("/")), { recursive: true });
+          if (!before && inside(WORK, target)) await Deno.mkdir(dirname(target), { recursive: true });
           // (made meanwhile, a folder on the way may be a link out of this service's one folder: looked at once more)
-          if (ROOT && !within(await real(target))) throw new Refused("that is not in the shared folder", 403);
+          if (bound) check(await real(target));
           // beside it under a name of its own (never over a file that is there), with the old file's permissions,
           // then moved into place whole
           const mode = before ? (await Deno.stat(target)).mode : undefined;
@@ -649,5 +684,23 @@ Deno.serve(
     } finally {
       if (took) waiting--;
     }
-  },
-);
+  };
+}
+
+if (import.meta.main) {
+  const arg = (
+    n: string,
+    d: string,
+  ) => (Deno.args.indexOf(`--${n}`) >= 0 ? Deno.args[Deno.args.indexOf(`--${n}`) + 1] : d);
+  const host = arg("host", "127.0.0.1"), port = +arg("port", "3082");
+  const WORK = await Deno.realPath(arg("work", "/work")).catch(() => arg("work", "/work")); // the projects folder
+  const SHARED = arg("shared", "") ? await Deno.realPath(arg("shared", "")).catch(() => arg("shared", "")) : "";
+  const ROOT = arg("root", "") ? await Deno.realPath(arg("root", "")) : ""; // the one folder this service is for, if it is for one
+  const MAP = Deno.args.includes("--map-virtual");
+  const MOST = +arg("most", "0"); // how much that folder may hold (0: no measure)
+  const token = crypto.randomUUID().replaceAll("-", "");
+  Deno.serve(
+    { hostname: host, port, onListen: (a) => console.log(`io-files: http://${host}:${a.port}/?token=${token}`) },
+    filesHandler(token, { work: WORK, shared: SHARED, root: ROOT, map: MAP, most: MOST }),
+  );
+}

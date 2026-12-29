@@ -4,12 +4,57 @@
 // Auto-detects nested KVM (`/dev/kvm`) when enabled on Windows 11; otherwise runs Io's static C `io-guest --unix /run/io-guest.sock`
 // directly inside the isolated WSL2 distro with UID isolation (`cora` 1000, `desk` 1001, `visits` 1002, siblings 2000..2999),
 // `/work` + `/shared` permissions, and `hidepid=invisible`.
+import { createHash } from "node:crypto";
+import { basename, dirname, join, resolve } from "node:path";
+import { checkOptName } from "./cloud-hypervisor.ts";
 import type { Sandbox, Started } from "../sandbox.ts";
 import { PORTABLE_FIRST as FIRST, SERVICES, USERS } from "./seed.ts";
 import type { Workspace, WorkspaceHealth, WorkspaceOptions } from "./index.ts";
 
 const dec = new TextDecoder();
-const exists = (p: string) => Deno.stat(p).then(() => true, () => false);
+
+type WslOptions = WorkspaceOptions & {
+  /** Expected hexadecimal SHA-256 digest of the rootfs archive, when pinned by the installer. */
+  rootfsSha256?: string;
+};
+
+function canonicalDirectory(dir: string): string {
+  // The workspace may not exist yet. Resolve the deepest existing parent, then append the rest.
+  const tail: string[] = [];
+  for (let path = resolve(dir);;) {
+    try {
+      const canonical = join(Deno.realPathSync(path), ...tail);
+      return Deno.build.os === "windows" ? canonical.toLowerCase() : canonical;
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound) || path === dirname(path)) throw e;
+      tail.unshift(basename(path));
+      path = dirname(path);
+    }
+  }
+}
+
+async function verifyRootfs(path: string, pin?: string): Promise<void> {
+  const info = await Deno.lstat(path);
+  if (!info.isFile || info.isSymlink) throw new Error("WSL2 rootfs must be a regular file, not a symlink");
+  if (pin === undefined) return;
+  if (!/^[0-9a-f]{64}$/i.test(pin)) throw new Error("invalid WSL2 rootfs SHA-256 pin");
+  const hash = createHash("sha256");
+  const file = await Deno.open(path, { read: true });
+  for await (const bytes of file.readable) hash.update(bytes);
+  const now = await Deno.lstat(path);
+  if (
+    !now.isFile || info.dev !== now.dev || info.ino !== now.ino || info.size !== now.size ||
+    info.mtime?.getTime() !== now.mtime?.getTime() || hash.digest("hex") !== pin.toLowerCase()
+  ) throw new Error("WSL2 rootfs does not match the pinned SHA-256 digest");
+}
+
+/** Keep host credentials and WSLENV out of the distribution. */
+function wsl(options: Deno.CommandOptions): Deno.Command {
+  const root = Deno.build.os === "windows" ? Deno.env.get("SystemRoot") ?? "C:\\Windows" : undefined;
+  return new Deno.Command(root ? join(root, "System32", "wsl.exe") : "wsl.exe", {
+    ...options, clearEnv: true, env: root ? { SystemRoot: root, WINDIR: root } : {},
+  });
+}
 
 const WSL_BOOTSTRAP = `set -eu
 mkdir -p /opt/io /work /shared /var/lib/io /run/io
@@ -32,7 +77,7 @@ export class Wsl2Workspace implements Workspace {
   readonly kind = "an isolated Windows WSL2 Linux workspace";
   readonly dir: string;
   readonly distroName: string;
-  #o: WorkspaceOptions;
+  #o: WslOptions;
   #health: WorkspaceHealth = { state: "stopped", since: Date.now() };
   #up = false;
   #waiting: (() => void)[] = [];
@@ -41,10 +86,10 @@ export class Wsl2Workspace implements Workspace {
   #guestDaemon?: Deno.ChildProcess;
   #nestedKvm = false;
 
-  constructor(o: WorkspaceOptions) {
-    this.dir = o.dir;
+  constructor(o: WslOptions) {
+    this.dir = canonicalDirectory(o.dir);
     this.#o = o;
-    const slug = o.dir.replace(/[^A-Za-z0-9]/g, "").slice(-12) || "default";
+    const slug = createHash("sha256").update(this.dir).digest("hex").slice(0, 32);
     this.distroName = `io-${slug}`;
   }
 
@@ -54,7 +99,7 @@ export class Wsl2Workspace implements Workspace {
   }
 
   async #wsl(args: string[]): Promise<Deno.CommandOutput> {
-    return await new Deno.Command("wsl.exe", {
+    return await wsl({
       args,
       stdin: "null",
       stdout: "piped",
@@ -62,8 +107,8 @@ export class Wsl2Workspace implements Workspace {
     }).output();
   }
 
-  async #wslExec(user: string, shCmd: string): Promise<Deno.CommandOutput> {
-    return await this.#wsl(["-d", this.distroName, "-u", user, "--", "/bin/sh", "-c", shCmd]);
+  async #wslExec(user: string, shCmd: string, ...args: string[]): Promise<Deno.CommandOutput> {
+    return await this.#wsl(["-d", this.distroName, "-u", user, "--", "/bin/sh", "-c", shCmd, "sh", ...args]);
   }
 
   /** Convert a Windows path (`C:\Users\...`) to WSL2 path (`/mnt/c/Users/...`). */
@@ -74,17 +119,18 @@ export class Wsl2Workspace implements Workspace {
   }
 
   async prepare(): Promise<void> {
+    const opt = Object.entries(this.#o.opt);
+    for (const [name] of opt) checkOptName(name);
     await Deno.mkdir(`${this.dir}/distro`, { recursive: true });
     const listOut = await this.#wsl(["--list", "--quiet"]);
+    if (!listOut.success) throw new Error("could not list WSL2 distributions");
     // wsl.exe outputs UTF-16LE on Windows
     const listText = dec.decode(listOut.stdout).replace(/\0/g, "");
     const alreadyImported = listText.split(/\r?\n/).map((s) => s.trim()).includes(this.distroName);
 
     if (!alreadyImported) {
       const rootfs = this.#o.image ?? `${this.#o.kit}/rootfs.tar.gz`;
-      if (!await exists(rootfs)) {
-        throw new Error(`The experimental WSL2 backend requires a verified Linux root filesystem archive at ${rootfs}. Io has no native Windows installer yet.`);
-      }
+      await verifyRootfs(rootfs, this.#o.rootfsSha256);
       const imp = await this.#wsl(["--import", this.distroName, `${this.dir}/distro`, rootfs, "--version", "2"]);
       if (!imp.success) {
         throw new Error(`wsl --import ${this.distroName} failed: ${dec.decode(imp.stderr).replace(/\0/g, "")}`);
@@ -93,13 +139,15 @@ export class Wsl2Workspace implements Workspace {
 
     // Sync `/opt/io` binaries & recipes from host into the isolated WSL2 distro
     const optStage = `${this.dir}/opt-stage`;
-    await Deno.mkdir(optStage, { recursive: true });
-    for (const [name, src] of Object.entries(this.#o.opt)) {
-      if (name.includes("/")) await Deno.mkdir(`${optStage}/${name.slice(0, name.lastIndexOf("/"))}`, { recursive: true });
-      await Deno.copyFile(src, `${optStage}/${name}`);
-    }
+    await Deno.remove(optStage, { recursive: true }).catch((e) => { if (!(e instanceof Deno.errors.NotFound)) throw e; });
+    await Deno.mkdir(optStage, { mode: 0o700 });
+    for (const [name, src] of opt) await Deno.copyFile(src, `${optStage}/${name}`);
     const wslStage = Wsl2Workspace.toWslPath(optStage);
-    const syncRes = await this.#wslExec("root", `mkdir -p /opt/io && cp -a "${wslStage}/." /opt/io/ && chmod -R a+rX /opt/io && chmod +x /opt/io/io-guest /opt/io/io-agent 2>/dev/null || true`);
+    const syncRes = await this.#wslExec(
+      "root",
+      'set -e; mkdir -p /opt/io; cp -a -- "$1/." /opt/io/; chmod -R a+rX /opt/io; chmod +x /opt/io/io-guest /opt/io/io-agent 2>/dev/null || true',
+      wslStage,
+    );
     if (!syncRes.success) throw new Error(`WSL2 /opt/io sync failed: ${dec.decode(syncRes.stderr)}`);
 
     const bootRes = await this.#wslExec("root", WSL_BOOTSTRAP);
@@ -114,7 +162,7 @@ export class Wsl2Workspace implements Workspace {
     await this.prepare();
     this.#state("starting");
     // Keep the isolated WSL2 distro warm and start static `io-guest --unix /run/io-guest.sock` inside it
-    this.#guestDaemon = new Deno.Command("wsl.exe", {
+    this.#guestDaemon = wsl({
       args: [
         "-d", this.distroName, "-u", "root", "--",
         "/bin/sh", "-c",
@@ -150,7 +198,8 @@ export class Wsl2Workspace implements Workspace {
   }
 
   async end(user: string): Promise<number> {
-    const out = await this.#wslExec("root", `pkill -u "${user}" 2>/dev/null; echo 0`);
+    if (user === "root" || !/^[a-z][a-z0-9-]{0,30}$/.test(user)) throw new Error("invalid user");
+    const out = await this.#wslExec("root", 'pkill -u "$1" 2>/dev/null; echo 0', user);
     return Number(dec.decode(out.stdout).trim()) || 0;
   }
 
@@ -165,7 +214,7 @@ export class Wsl2Workspace implements Workspace {
       ...(envPairs.length ? ["/usr/bin/env", ...envPairs] : []),
       ...argv,
     ];
-    const child = new Deno.Command("wsl.exe", {
+    const child = wsl({
       args: wslArgs,
       stdin: "piped",
       stdout: "piped",
@@ -216,7 +265,7 @@ export class Wsl2Workspace implements Workspace {
   }
 
   static async check(): Promise<string[]> {
-    const out = await new Deno.Command("wsl.exe", { args: ["--status"], stdin: "null", stdout: "piped", stderr: "piped" }).output();
+    const out = await wsl({ args: ["--status"], stdin: "null", stdout: "piped", stderr: "piped" }).output();
     if (!out.success) throw new Error("WSL2 is unavailable for the experimental workspace backend.");
     return ["WSL2 is available. The experimental workspace backend requires a separately verified Linux root filesystem archive."];
   }

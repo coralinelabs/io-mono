@@ -6,6 +6,7 @@
 // her uses a model of its own, as it was logged in); nothing is on a command line; and a run ends when whoever asked
 // for it hangs up, or its time is up, with every program of that user. And it keeps the book of which users the
 // person's own agent's tasks ran as, so that a stop of that agent ends theirs too (`users`, `end`).
+import type { Studio } from "./studio.ts";
 import type { Started } from "../door/sandbox.ts";
 
 /**
@@ -40,14 +41,30 @@ export interface Task {
   subsubMax?: number;
   subsubModel?: string;
   subsubHarness?: "dsh" | "acp";
+  graphId?: string;
+  seatId?: string;
   parentAgent?: string;
   providerId?: string;
   model?: string;
 }
 
+export interface RunBinding {
+  graphId: string;
+  seatId: string;
+  providerId: string;
+  model: string;
+}
+
+/** Carries Door-only scope through the existing synchronous model-env callbacks. Never sent to the child. */
+export const RUN_SCOPE = Symbol("model run scope");
+export type TaskModelEnv = Record<string, string> & {
+  [RUN_SCOPE]?: { studio: Pick<Studio, "mintRunToken" | "revokeRunToken">; binding: RunBinding };
+};
+
 export interface TaskEnvResolver {
-  tier1ModelEnv?(user: string): Record<string, string> | undefined;
-  tier2ModelEnv?(parentAgent: string | undefined, providerId: string, model: string): Record<string, string> | undefined;
+  studio?: Pick<Studio, "seatRuntime" | "tier2ModelEnv">;
+  tier1ModelEnv?(user: string, graphId?: string, seatId?: string): TaskModelEnv | undefined;
+  tier2ModelEnv?(parentAgent: string | undefined, providerId: string, model: string, graphId?: string, seatId?: string): TaskModelEnv | undefined;
   ensurePool?(count: number): Promise<void>;
 }
 
@@ -70,11 +87,11 @@ export function taskOf(m: unknown): Task {
   const x = (m && typeof m === "object" ? m : {}) as Record<string, unknown>;
   const tier = x.tier === 2 ? 2 : 1;
   if (tier === 2) {
-    if (x.user !== "pool" && (typeof x.user !== "string" || !/^sub[0-9]{2}$/.test(x.user))) {
+    if (x.user !== "pool" && (typeof x.user !== "string" || !/^sub(?:0[1-9]|[12][0-9]|3[0-2])$/.test(x.user))) {
       throw new Error("a tier-2 task runs in the subsubagent worker pool");
     }
   } else {
-    if (typeof x.user !== "string" || !NAME.test(x.user) || NOT_AGENTS.has(x.user)) throw new Error("that is not an agent's name");
+    if (typeof x.user !== "string" || !NAME.test(x.user) || NOT_AGENTS.has(x.user) || x.user === "pool" || /^sub[0-9]{2}$/.test(x.user)) throw new Error("that is not an agent's name");
   }
   if (typeof x.run !== "string" || !/^[0-9a-f]{12}$/.test(x.run)) throw new Error("a run is named by 12 hexadecimal digits");
   // deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
@@ -92,6 +109,13 @@ export function taskOf(m: unknown): Task {
     continue: x.continue === true ? true : undefined,
     ...(tier === 2 ? { tier: 2 as const } : {}),
   };
+  if (x.graphId !== undefined || x.seatId !== undefined) {
+    if (typeof x.graphId !== "string" || !SLUG.test(x.graphId) || typeof x.seatId !== "string" || !SLUG.test(x.seatId)) {
+      throw new Error("graphId and seatId must be supplied together as valid identifiers");
+    }
+    out.graphId = x.graphId;
+    out.seatId = x.seatId;
+  }
   if (tier === 1 && typeof x.delegateToken === "string" && TOKEN.test(x.delegateToken)) {
     out.delegateToken = x.delegateToken;
     if (Number.isSafeInteger(x.subsubMax) && (x.subsubMax as number) >= 1 && (x.subsubMax as number) <= 16) {
@@ -100,7 +124,10 @@ export function taskOf(m: unknown): Task {
     if (typeof x.subsubModel === "string" && MODEL_ID.test(x.subsubModel)) out.subsubModel = x.subsubModel;
   }
   if (tier === 2) {
-    if (typeof x.parentAgent === "string" && NAME.test(x.parentAgent)) out.parentAgent = x.parentAgent;
+    if (x.parentAgent !== undefined) {
+      if (typeof x.parentAgent !== "string" || !NAME.test(x.parentAgent)) throw new Error("invalid parent agent");
+      out.parentAgent = x.parentAgent;
+    }
     if (typeof x.providerId === "string" && SLUG.test(x.providerId)) out.providerId = x.providerId;
     if (typeof x.model === "string" && MODEL_ID.test(x.model)) out.model = x.model;
     if (x.subsubHarness === "dsh" || x.subsubHarness === "acp") out.subsubHarness = x.subsubHarness;
@@ -135,6 +162,7 @@ export class Tasks {
   #heldTier2 = new Map<string, number>(); // Independent Tier 2 pool lock (max TASKS.tier2AtOnce = 32; deadlock-free!)
   #unsure = new Set<string>();
   #poolReady?: Promise<void>;
+  #cancel = new Set<() => Promise<void>>();
 
   constructor(at: AgentPlace, env?: TaskEnvResolver) {
     this.#at = at;
@@ -187,6 +215,7 @@ export class Tasks {
   /** Every program of every Tier 1 and Tier 2 user ends (a stop of the person's own agent). */
   async end(): Promise<void> {
     await Promise.all([
+      ...[...this.#cancel].map((stop) => stop()),
       ...[...this.#users].map((u) => (this.#hold(u, false), this.#end(u).finally(() => this.#let(u, false)))),
       ...[...this.#tier2Users].map((u) => (this.#hold(u, true), this.#end(u).finally(() => this.#let(u, true)))),
     ]);
@@ -214,6 +243,22 @@ export class Tasks {
     }
 
     let stopping: Promise<void> | undefined;
+    let revoked: Promise<void> | undefined;
+    let revoke: (() => Promise<void>) | undefined;
+    let cancelled = false, over = false, launched = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const cancel = () => {
+      cancelled = true;
+      return revoked ??= revoke?.() ?? Promise.resolve();
+    };
+    this.#cancel.add(cancel);
+    let stopChild: (() => void) | undefined;
+    const disconnect = () => {
+      if (over) return;
+      if (stopChild) stopChild();
+      else void cancel().catch(() => {}); // dispatch is pending
+    };
+    void gone?.then(disconnect, disconnect);
     try {
       if (isTier2 && this.#env?.ensurePool) {
         this.#poolReady ??= this.#env.ensurePool(TASKS.tier2AtOnce).catch((e) => {
@@ -227,10 +272,32 @@ export class Tasks {
         if (this.#unsure.has(user)) throw new TaskRefused(`the workspace did not confirm that ${user}'s last task was stopped: ask again in a while, or hand this to another agent`);
       }
 
-      // Resolve Door-managed credential-less Gateway model env (never accepted raw from untrusted callers)
-      const modelEnv = isTier2
-        ? (t.providerId && t.model ? this.#env?.tier2ModelEnv?.(t.parentAgent, t.providerId, t.model) : undefined)
-        : this.#env?.tier1ModelEnv?.(user);
+      const { graphId, seatId } = t;
+      const studio = this.#env?.studio;
+      let modelEnv: TaskModelEnv | undefined;
+      if (isTier2) {
+        if (!t.providerId || !t.model) throw new TaskRefused("a worker needs a provider and model");
+        modelEnv = studio
+          ? studio.tier2ModelEnv(t.parentAgent, t.providerId, t.model, graphId, seatId)
+          : this.#env?.tier2ModelEnv?.(t.parentAgent, t.providerId, t.model, graphId, seatId);
+      } else {
+        modelEnv = studio
+          ? studio.seatRuntime(user, graphId, seatId)?.modelEnv
+          : this.#env?.tier1ModelEnv?.(user, graphId, seatId);
+      }
+      const scope = modelEnv?.[RUN_SCOPE];
+      if (!studio && graphId !== undefined && (scope?.binding.graphId !== graphId || scope.binding.seatId !== seatId)) {
+        throw new TaskRefused("the requested graph seat was not resolved");
+      }
+      if (cancelled) throw new TaskRefused("the task was stopped");
+      if (scope) {
+        const minted = scope.studio.mintRunToken({ runId: t.run, ...scope.binding });
+        // Revoke only a token we successfully minted. A duplicate run id must never revoke the first run.
+        revoke = () => minted.then((token) => scope.studio.revokeRunToken(t.run, token), () => {});
+        const token = await minted;
+        if (cancelled) throw new TaskRefused("the task was stopped");
+        modelEnv = { ...modelEnv, IO_MODEL_KEY: token, IO_MODEL_NAME: scope.binding.model };
+      }
 
       const env: Record<string, string> = {
         IO_TASK: t.task,
@@ -250,10 +317,12 @@ export class Tasks {
         DENO_NO_UPDATE_CHECK: "1",
       };
       const child = this.#at.spawn(user, ["/opt/io/deno", "run", "--quiet", "--no-config", "--allow-all", "/opt/io/agent.ts", "exec"], env, t.cwd);
-      let over = false, timedOut = false;
+      launched = true;
+      let timedOut = false;
       const end = () => {
         if (over) return;
         over = true;
+        void cancel().catch(() => {}); // awaited in finally
         try {
           child.kill("SIGTERM");
         } catch { /* it has ended */ }
@@ -261,28 +330,35 @@ export class Tasks {
         stopping = Promise.race([child.status.catch(() => {}), new Promise((r) => wait = setTimeout(r, TASKS.cancelMs))])
           .then(() => (clearTimeout(wait), this.#end(user)));
       };
-      const timer = setTimeout(() => (timedOut = true, end()), TASKS.ms);
-      void gone?.then(end, end);
+      timer = setTimeout(() => (timedOut = true, end()), TASKS.ms);
+      stopChild = end;
       let said = "";
-      await Promise.all([
+      const [status] = await Promise.all([
+        child.status,
         eachLine(child.stdout, TASKS.line, line).catch(end),
         (async () => {
           for await (const piece of child.stderr.pipeThrough(new TextDecoderStream())) said = (said + piece).slice(-1000);
         })().catch(() => {}),
       ]);
-      const status = await child.status;
       over = true;
       clearTimeout(timer);
-      // Reusable Tier 2 pool slots ALWAYS reap any stray processes before returning to the free pool.
-      if (isTier2 && !stopping) stopping = this.#end(user);
       const last = said.trim().split("\n").pop()?.trim();
       if (status.code === 126 && last === `io: ${user} may not enter ${t.cwd}`) {
         throw new TaskRefused(`${user} may not enter ${t.cwd}: that folder is closed to it (an agent beside the person's own works in /shared, or in its own home)`);
       }
       return { exit: status.code, ...(last ? { said: last.slice(0, 300) } : {}), ...(timedOut ? { timeout: true as const } : {}), ...(isTier2 ? { slot: user } : {}) };
     } finally {
-      if (stopping) void stopping.finally(() => this.#let(user, isTier2));
-      else this.#let(user, isTier2);
+      over = true;
+      clearTimeout(timer);
+      this.#cancel.delete(cancel);
+      // Even a lost exit status must leave the pool slot held until the workspace confirms cleanup.
+      if (isTier2 && launched && !stopping) stopping = this.#end(user);
+      try {
+        if (revoke) await cancel();
+      } finally {
+        if (stopping) void stopping.finally(() => this.#let(user, isTier2));
+        else this.#let(user, isTier2);
+      }
     }
   }
 }

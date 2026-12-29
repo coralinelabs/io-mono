@@ -81,6 +81,8 @@ export interface InstalledAgent {
 }
 
 export interface ModelStudioState {
+  /** Door signature over JSON.stringify(state) before adding sig. */
+  sig?: string;
   n: number;
   providers: ProviderInfo[];
   graphs: AgentGraph[];
@@ -182,6 +184,27 @@ export function cleanText(v: unknown, max: number, field: string, optional = fal
   return trimmed;
 }
 
+/** Also in the standalone Gateway, which runs without access to this module. */
+export function parseNamedUnixModelUrl(url: string): { name: string; path: string } | null {
+  const m = /^unix:\/\/([a-z0-9][a-z0-9._-]{0,63})(?::(\/[A-Za-z0-9._~!$&'()*+,;=@/-]*))?$/.exec(url);
+  if (!m || m[1].includes("..")) return null;
+  const path = m[2] ?? "";
+  if (path.includes("//") || path.split("/").some((part) => part === "." || part === "..")) return null;
+  return { name: m[1], path: path.replace(/\/$/, "") };
+}
+
+/** Historical absolute sockets remain readable in stored choices and Studio records. */
+export function isModelAddress(url: string): boolean {
+  if (url.length > 2000) return false;
+  if (url.startsWith("unix://")) return !!(parseNamedUnixModelUrl(url) || (MODEL_URL.test(url) && parseUnixModelUrl(url)));
+  return MODEL_URL.test(url) && URL.canParse(url);
+}
+
+/** An optional model name, when present, must be a single, nonempty line. */
+export function modelNamed(name: unknown): name is string {
+  return typeof name === "string" && name.length > 0 && name.length <= 200 && name === name.trim() && !CTRL.test(name);
+}
+
 export function isModelMeta(v: unknown): v is ModelMeta {
   if (!isPlainObj(v)) return false;
   const keys = Object.keys(v);
@@ -207,8 +230,8 @@ export function normalizeProviderInput(raw: unknown): ProviderInput {
   const label = cleanText(raw.label, 64, "Provider label")!;
   if (typeof raw.url !== "string" || !raw.url.trim()) throw new StudioError("invalid", "Provider URL is required.");
   const url = normalizeModelUrl(raw.url);
-  if (!MODEL_URL.test(url) || url.length > 2000 || !URL.canParse(url) || (url.startsWith("unix:///") && !parseUnixModelUrl(url))) {
-    throw new StudioError("invalid", "Invalid provider URL (expected http://, https://, or unix:/// without query or credentials).");
+  if (!isModelAddress(url)) {
+    throw new StudioError("invalid", "Invalid provider URL (expected http://, https://, or unix://NAME without query or credentials).");
   }
   let asPin: string | undefined;
   if (raw.as !== undefined && raw.as !== "") {
@@ -451,8 +474,7 @@ export function isStoredProvider(v: unknown): v is StoredProvider {
   if (!Object.keys(v).every((k) => allowed.has(k))) return false;
   return typeof v.id === "string" && SLUG_ID.test(v.id) && v.id !== TRIAL_PROVIDER_ID &&
     typeof v.label === "string" && v.label.length >= 1 && v.label.length <= 64 && !CTRL.test(v.label) &&
-    typeof v.url === "string" && v.url.length <= 2000 && MODEL_URL.test(v.url) && URL.canParse(v.url) &&
-    (!v.url.startsWith("unix:///") || !!parseUnixModelUrl(v.url)) &&
+    typeof v.url === "string" && isModelAddress(v.url) &&
     (v.as === undefined || (typeof v.as === "string" && MODEL_AS.test(v.as))) &&
     (v.key === undefined || v.key === true) &&
     (v.secret === undefined || (typeof v.secret === "string" && SECRET_NAME.test(v.secret))) &&
@@ -482,7 +504,7 @@ export function isProviderInfo(v: unknown): v is ProviderInfo {
   if (typeof v.id !== "string" || !SLUG_ID.test(v.id)) return false;
   if (typeof v.label !== "string" || v.label.length < 1 || v.label.length > 64 || CTRL.test(v.label)) return false;
   if (v.kind !== "own" && v.kind !== "trial") return false;
-  if (v.url !== undefined && (typeof v.url !== "string" || v.url.length > 2000 || !MODEL_URL.test(v.url))) return false;
+  if (v.url !== undefined && (typeof v.url !== "string" || !isModelAddress(v.url))) return false;
   if (v.as !== undefined && (typeof v.as !== "string" || !MODEL_AS.test(v.as))) return false;
   if (!["none", "kept", "given", "missing", "trial"].includes(v.key as string)) return false;
   if (v.secret !== undefined && (typeof v.secret !== "string" || !SECRET_NAME.test(v.secret))) return false;
@@ -508,12 +530,13 @@ export function isInstalledAgent(v: unknown): v is InstalledAgent {
 
 export function isModelStudioState(v: unknown): v is ModelStudioState {
   if (!isPlainObj(v)) return false;
-  const allowed = new Set(["n", "providers", "graphs", "activeGraphId", "installedAgents", "limits", "lends", "secretNames"]);
+  const allowed = new Set(["sig", "n", "providers", "graphs", "activeGraphId", "installedAgents", "limits", "lends", "secretNames"]);
   if (!Object.keys(v).every((k) => allowed.has(k))) return false;
   if (!Number.isSafeInteger(v.n) || (v.n as number) < 0) return false;
   if (!Array.isArray(v.providers) || v.providers.length > STUDIO_LIMITS.maxProviders + 1 || !v.providers.every(isProviderInfo)) return false;
   if (!Array.isArray(v.graphs) || v.graphs.length > STUDIO_LIMITS.maxGraphs) return false;
   if (typeof v.activeGraphId !== "string" || (v.activeGraphId !== "" && !SLUG_ID.test(v.activeGraphId))) return false;
+  if (v.sig !== undefined && (typeof v.sig !== "string" || !v.sig || CTRL.test(v.sig))) return false;
   if (!Array.isArray(v.installedAgents) || v.installedAgents.length > 256 || !v.installedAgents.every(isInstalledAgent)) return false;
   if (!isPlainObj(v.limits) || v.limits.maxSubagents !== 8 || !Number.isSafeInteger(v.limits.maxSubSubPerAgent) || !Number.isSafeInteger(v.limits.maxTotalSubSub)) return false;
   if (v.lends !== undefined && typeof v.lends !== "boolean") return false;

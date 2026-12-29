@@ -15,7 +15,7 @@
 // file, the runtime, and the folder its sockets are in.
 //   deno run --allow-net --allow-read=… --allow-write=… --allow-env=IO_MODEL_URL,IO_MODEL_KEY,IO_MODEL_HOURLY \
 //     --allow-sys=networkInterfaces gateway.ts --dir <folder of the sockets> --private <a folder of its own> \
-//     <network> [<network>…]
+//     [--models-dir <private folder of named model sockets>] <network> [<network>…]
 // A network is a sandbox's by its name alone (`sandbox`: the public internet, names, the model), or one that reaches
 // named places only (`daemon=relay.example.org:443`: that name's addresses on that port, and that name's lookups).
 // The places of such a network are said again whenever they change, on this program's input:
@@ -40,6 +40,7 @@ const ANSWER = 1232; // a DNS answer over UDP: a larger one is cut, and its aske
  * test lowers them). `secrets`: requests with a bound secret under way at once.
  */
 import { lookup as systemLookup } from "node:dns/promises";
+import { dirname, join, resolve } from "node:path/posix";
 
 export const LIMITS = {
   atOnce: 512, hello: 5_000, connect: 30_000, names: 5_000, model: 64, hourly: 6000, secrets: 16, head: 60_000, heads: 64 << 10, locked: 30_000,
@@ -47,6 +48,8 @@ export const LIMITS = {
   // many of them at the most; a question is sent on a kept one only if all of it is at hand, up to this size, to be
   // sent again on a new one where the kept one turns out to have been ended
   keep: 20_000, kept: 8, again: 4 << 20,
+  // Scoped generation requests are inspected before forwarding, even when the client streams chunks.
+  scopedBody: 16 << 20,
 };
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 
@@ -131,32 +134,27 @@ export function isPublic6(a: number[]): boolean {
   return !(x === 0x2001 && y < 0x0200) && !(x === 0x2001 && y === 0x0db8) && x !== 0x2002 && !(x === 0x3fff && y < 0x1000);
 }
 
+const MODEL_KEY = /^[\x21-\x7e]{1,4096}$/;
 /** A model's pin as the door says it (SPEC §18; src/core/log.ts has the same): `public`, `unix`, or one address. */
 const MODEL_AS = /^(?:public|unix|(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}|[0-9a-f:]{2,39})$/;
 
-/** Parses a local Unix-domain-socket model URL (`unix:///abs/path.sock` or `unix:///abs/path.sock:/v1`). */
-function parseUnixModelUrl(url: string): { socket: string; path: string } | undefined {
-  if (!url.startsWith("unix:///")) return undefined;
-  const rest = url.slice("unix://".length);
-  const sep = rest.indexOf(":");
-  const socket = sep < 0 ? rest : rest.slice(0, sep);
-  const path = sep < 0 ? "" : rest.slice(sep + 1).replace(/\/+$/, "");
-  if (
-    !socket.startsWith("/") || socket.length > 107 || socket.includes("//") ||
-    !/^\/[A-Za-z0-9._/-]+$/.test(socket) || socket.split("/").some((p) => p === "." || p === "..")
-  ) return undefined;
-  if (
-    path !== "" && (
-      !path.startsWith("/") || path.includes("//") ||
-      !/^\/[A-Za-z0-9._~!$&'()*+,;=@/-]*$/.test(path) || path.split("/").some((p) => p === "." || p === "..")
-    )
-  ) return undefined;
-  return { socket, path };
+/** Named sockets only. A historical absolute URL may be read from a log, but cannot select a socket here. */
+export function parseNamedUnixModelUrl(url: string): { name: string; path: string } | null {
+  const m = /^unix:\/\/([a-z0-9][a-z0-9._-]{0,63})(?::(\/[A-Za-z0-9._~!$&'()*+,;=@/-]*))?$/.exec(url);
+  if (!m || m[1].includes("..")) return null;
+  const path = m[2] ?? "";
+  if (path.includes("//") || path.split("/").some((part) => part === "." || part === "..")) return null;
+  return { name: m[1], path: path.replace(/\/$/, "") };
 }
 
-function parseModelTarget(url: string): { base: URL; unix?: { socket: string; path: string } } | undefined {
-  if (url.startsWith("unix:///")) {
-    const unix = parseUnixModelUrl(url);
+interface ModelTarget {
+  base: URL;
+  unix?: { name: string; path: string };
+}
+
+function parseModelTarget(url: string): ModelTarget | undefined {
+  if (url.startsWith("unix://")) {
+    const unix = Deno.build.os !== "windows" && parseNamedUnixModelUrl(url);
     return unix ? { base: new URL(`http://localhost${unix.path || "/"}`), unix } : undefined;
   }
   if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) return undefined;
@@ -243,6 +241,8 @@ export interface GatewayOptions {
   said?: (line: string) => void;
   /** A folder of the gateway's own (for the socket its model answers on): no sandbox and no other process is shown it. */
   private?: string;
+  /** Private, mode 0700 directory containing only named model sockets. */
+  modelsDir?: string;
   /** For a test: where a connection for a public address really goes. */
   dial?: (ip: string, port: number) => { hostname: string; port: number } | undefined;
   /**
@@ -461,8 +461,9 @@ async function exchange(up: Deno.Conn, req: Request, target: string, s: Upstream
   if (gone.aborted) throw new Error("nobody waits for it");
   const left = () => shut(up);
   gone.addEventListener("abort", left, { once: true });
+  const method = req.method.toUpperCase();
   const theirs = hop(req.headers.get("connection"));
-  const head: Uint8Array[] = [latin1(`${req.method} ${target} HTTP/1.1\r\nhost: ${s.host}\r\n${s.keep ? "" : "connection: close\r\n"}`)];
+  const head: Uint8Array[] = [latin1(`${method} ${target} HTTP/1.1\r\nhost: ${s.host}\r\n${s.keep ? "" : "connection: close\r\n"}`)];
   // (the credential put here is the request's one: what it carried as one itself goes nowhere)
   for (const [name, value] of req.headers) {
     if (!FRAMING.has(name) && !theirs.has(name) && !s.drop.has(name)) head.push(latin1(`${name}: ${value}\r\n`));
@@ -472,7 +473,7 @@ async function exchange(up: Deno.Conn, req: Request, target: string, s: Upstream
   const size = req.headers.get("content-length"), sized = !!req.body && size !== null;
   if (size !== null && !/^[0-9]{1,15}$/.test(size)) throw new Error("malformed content-length");
   if (req.body) head.push(latin1(sized ? `content-length: ${size}\r\n` : "transfer-encoding: chunked\r\n"));
-  else if (/^(POST|PUT|PATCH)$/.test(req.method)) head.push(latin1("content-length: 0\r\n"));
+  else if (/^(POST|PUT|PATCH)$/.test(method)) head.push(latin1("content-length: 0\r\n"));
   if (!still()) throw new Changed();
   const from = new Taken(up), headers = new Headers();
   let all = !req.body, lasting = !!s.keep;
@@ -544,8 +545,9 @@ async function exchange(up: Deno.Conn, req: Request, target: string, s: Upstream
   } finally {
     clearTimeout(late);
   }
-  if (req.method === "HEAD" || status === 204 || status === 205 || status === 304) {
-    // (an answer that has no body by its kind: it has ended)
+  if (method === "HEAD" || status === 204 || status === 205 || status === 304) {
+    // The server might send a body anyway, even after a delay. Never reuse this connection.
+    lasting = false;
     over();
     return new Response(null, { status, headers });
   }
@@ -737,8 +739,36 @@ export function cut(question: Uint8Array, answer: Uint8Array): Uint8Array {
   return out;
 }
 
+/** Only forward the JSON we checked. Re-encoding also gives the upstream one unambiguous model field. */
+async function scopedRequest(req: Request, model: string): Promise<Request | Response> {
+  const denied = () => new Response("this run requires its assigned model", { status: 403 });
+  const large = () => new Response("model request too large to validate", { status: 413 });
+  if (!req.body || (req.headers.get("content-encoding") ?? "identity").toLowerCase() !== "identity") return denied();
+  if (Number(req.headers.get("content-length")) > LIMITS.scopedBody) return large();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for await (const chunk of req.body) {
+      if ((size += chunk.byteLength) > LIMITS.scopedBody) return large();
+      chunks.push(chunk);
+    }
+    const value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(joined(chunks)));
+    if (value?.model !== model) return denied();
+    const body = bytes.encode(JSON.stringify(value)), headers = new Headers(req.headers);
+    headers.delete("transfer-encoding");
+    headers.set("content-length", String(body.length));
+    headers.set("content-type", "application/json");
+    return new Request(req.url, { method: "POST", headers, body });
+  } catch {
+    return denied();
+  }
+}
+
 export interface ModelProfile {
+  /** Provider id. Its profiles share the same concurrency and hourly counters across runs. */
   id: string;
+  runId?: string;
+  allowedModel?: string;
   token: string;
   url: string;
   keyed?: "door" | "trial" | "missing";
@@ -749,11 +779,12 @@ export interface ModelProfile {
   hourly?: number;
 }
 
-interface ProfileState {
+interface ProfileState extends ModelTarget {
   id: string;
+  allowedModel?: string;
+  /** The pin as configured, before the first request resolves an unpinned address. */
+  pin?: string;
   token: string;
-  base: URL;
-  unix?: { socket: string; path: string };
   later: boolean;
   trial: boolean;
   missing?: true;
@@ -781,13 +812,14 @@ export class Gateway {
    * and none is kept any more; `as`: its pin (SPEC §18): `public`, or the one address it is asked at; none: the
    * computer was told this address, and what is first found for it is its pin until this gateway ends.
    */
-  #target?: { base: URL; unix?: { socket: string; path: string }; later: boolean; trial: boolean; missing?: boolean; as?: string };
+  #target?: ModelTarget & { later: boolean; trial: boolean; missing?: boolean; as?: string };
   /** Where a request with a bound secret is answered: a socket of the gateway's own, like the model's. */
   #secret?: { path: string; server: Deno.HttpServer };
   /** The secrets that are bound to a host, by name, as the door said them last. In this memory, and nowhere else of the gateway's. */
   #bound = new Map<string, BoundSecret>();
   #using = 0; // requests with a secret under way
   #listeners = new Set<Deno.Listener>();
+  #stop = new AbortController();
   #said = new Map<string, { since: number; lines: number; more: number }>(); // what was said of each network's refusals this minute
   #asking = 0; // questions for the model under way
   #now: () => number;
@@ -821,10 +853,9 @@ export class Gateway {
     this.#o = o;
     if (o.model) {
       const parsed = parseModelTarget(o.model.base);
-      const base = parsed ? parsed.base : new URL(o.model.base);
+      if (!parsed || (parsed.unix && o.model.trial)) throw new Error("invalid model choice");
       this.#target = {
-        base,
-        ...(parsed?.unix ? { unix: parsed.unix } : {}),
+        ...parsed,
         later: !!o.model.later,
         trial: !!o.model.trial,
         ...(o.model.as ? { as: o.model.as } : {}),
@@ -837,7 +868,7 @@ export class Gateway {
 
   /** The words a harness asks the model with, as the door says them (made anew at each start of the door). */
   words(list: string[]): void {
-    this.#words = list.filter((w) => WORD.test(w)).slice(0, 8);
+    this.#words = list.filter((w) => WORD.test(w) && !this.#matchProfile([w])).slice(0, 8);
   }
 
   /**
@@ -855,7 +886,7 @@ export class Gateway {
     const serve = async (name: string, handle: (req: Request, answered: Promise<void>) => Promise<Response>) => {
       const path = `${own}/${name}.sock`;
       await Deno.remove(path).catch(() => {});
-      return { path, server: Deno.serve({ path, onListen: () => {}, onError: () => new Response("", { status: 500 }) }, (req, info) => handle(req, info.completed)) };
+      return { path, server: Deno.serve({ path, signal: this.#stop.signal, onListen: () => {}, onError: () => new Response("", { status: 500 }) }, (req, info) => handle(req, info.completed)) };
     };
     this.#secret = await serve("secret", (req, answered) => this.#carry(req, answered));
     this.#serving = serve;
@@ -873,7 +904,7 @@ export class Gateway {
   serveModelLoopback(): number {
     if (this.#loopModel) return (this.#loopModel.addr as Deno.NetAddr).port;
     this.#loopModel = Deno.serve(
-      { hostname: "127.0.0.1", port: 0, onListen: () => {}, onError: () => new Response("", { status: 500 }) },
+      { hostname: "127.0.0.1", port: 0, signal: this.#stop.signal, onListen: () => {}, onError: () => new Response("", { status: 500 }) },
       (req, info) => this.#ask(req, info.completed),
     );
     if (!this.#watch) Deno.unrefTimer(this.#watch = setInterval(() => this.#tell(), this.#o.look ?? MINUTE));
@@ -885,7 +916,7 @@ export class Gateway {
     if (this.#model || !this.#serving) return;
     this.#model = await this.#serving("model", (req, answered) => this.#ask(req, answered));
     // (an hour of use is said when it is over, also when nothing more is asked after it; the timer keeps no process running)
-    Deno.unrefTimer(this.#watch = setInterval(() => this.#tell(), this.#o.look ?? MINUTE));
+    if (!this.#watch) Deno.unrefTimer(this.#watch = setInterval(() => this.#tell(), this.#o.look ?? MINUTE));
   }
 
   /**
@@ -897,7 +928,7 @@ export class Gateway {
     const parsed = typeof url === "string" ? parseModelTarget(url) : undefined;
     if (!parsed ||
         (keyed !== undefined && keyed !== "door" && keyed !== "trial" && keyed !== "missing") ||
-        (key !== undefined && (keyed !== "door" || typeof key !== "string" || !/^[\x21-\x7e]{1,4096}$/.test(key))) ||
+        (key !== undefined && (keyed !== "door" || typeof key !== "string" || !MODEL_KEY.test(key))) ||
         (as !== undefined && (typeof as !== "string" || !MODEL_AS.test(as) || keyed === "trial")) ||
         (parsed.unix && keyed === "trial")) {
       throw new Error("invalid model choice");
@@ -905,7 +936,7 @@ export class Gateway {
     const { base, unix } = parsed, later = keyed !== undefined, trial = keyed === "trial", missing = keyed === "missing";
     await this.#serveModel();
     const t = this.#target;
-    const sameTarget = t?.base.href === base.href && t?.unix?.socket === unix?.socket;
+    const sameTarget = t?.base.href === base.href && t?.unix?.name === unix?.name;
     // (the same choice said again; an address the computer was told keeps the pin that was found for it)
     if (sameTarget && t.later === later && t.trial === trial && !!t.missing === missing && (as === undefined || t.as === as)) {
       // An unlock wakes the requests waiting for this very address. A repeated trial keeps the key it was lent.
@@ -927,16 +958,20 @@ export class Gateway {
    * Preserves unchanged profiles so keep-alive connections stay warm across edits to unrelated providers.
    */
   async setProfiles(list: ModelProfile[]): Promise<void> {
-    if (!Array.isArray(list) || list.length > 64) throw new Error("invalid model profiles");
-    const next = new Map<string, ProfileState>();
+    // A complete snapshot contains providers and active runs. Remove obsolete capabilities atomically.
+    if (!Array.isArray(list) || list.length > 128) throw new Error("invalid model profiles");
+    const next = new Map<string, ProfileState>(), tokens = new Set(this.#words);
+    const byProvider = new Map(Array.from(this.#profiles.values(), (p) => [p.id, p]));
     for (const p of list) {
       const parsed = p && typeof p.url === "string" ? parseModelTarget(p.url) : undefined;
       if (
         !p || typeof p.id !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(p.id) ||
-        typeof p.token !== "string" || !WORD.test(p.token) ||
+        typeof p.token !== "string" || !WORD.test(p.token) || tokens.has(p.token) ||
+        (p.runId !== undefined && (typeof p.runId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(p.runId) || p.allowedModel === undefined)) ||
+        (p.allowedModel !== undefined && (typeof p.allowedModel !== "string" || !/^[\x21-\x7e]{1,200}$/.test(p.allowedModel))) ||
         !parsed ||
         (p.keyed !== undefined && p.keyed !== "door" && p.keyed !== "trial" && p.keyed !== "missing") ||
-        (p.key !== undefined && (p.keyed !== "door" || typeof p.key !== "string" || !/^[\x21-\x7e]{1,4096}$/.test(p.key))) ||
+        (p.key !== undefined && (p.keyed !== "door" || typeof p.key !== "string" || !MODEL_KEY.test(p.key))) ||
         (p.as !== undefined && (typeof p.as !== "string" || !MODEL_AS.test(p.as) || p.keyed === "trial")) ||
         (parsed.unix && p.keyed === "trial")
       ) {
@@ -952,17 +987,22 @@ export class Gateway {
       const hourly = Number.isSafeInteger(p.hourly) && (p.hourly as number) >= 1 && (p.hourly as number) <= 600_000
         ? (p.hourly as number)
         : (local && LIMITS.hourly ? 60_000 : LIMITS.hourly);
-      const prev = this.#profiles.get(p.id);
+      const slot = p.runId === undefined ? p.id : `run:${p.runId}`;
+      if (next.has(slot)) throw new Error("duplicate model profile");
+      tokens.add(p.token);
+      const prev = this.#profiles.get(slot), provider = byProvider.get(p.id);
       if (
-        prev && prev.token === p.token && prev.base.href === base.href && prev.unix?.socket === unix?.socket &&
+        prev && prev.id === p.id && prev.token === p.token && prev.allowedModel === p.allowedModel &&
+        prev.base.href === base.href && prev.unix?.name === unix?.name && prev.local === local &&
         prev.later === later && prev.trial === trial && !!prev.missing === missing &&
-        prev.as === p.as && prev.key === p.key && prev.maxConcurrent === maxConcurrent && prev.hourly === hourly
+        prev.pin === p.as && prev.key === p.key && prev.maxConcurrent === maxConcurrent && prev.hourly === hourly
       ) {
-        next.set(p.id, prev);
+        next.set(slot, prev);
       } else {
-        if (prev) this.#letGoFor(prev);
-        next.set(p.id, {
+        next.set(slot, {
           id: p.id,
+          allowedModel: p.allowedModel,
+          pin: p.as,
           token: p.token,
           base,
           ...(unix ? { unix } : {}),
@@ -974,12 +1014,13 @@ export class Gateway {
           local,
           maxConcurrent,
           hourly,
-          asking: prev ? prev.asking : { now: 0 },
-          asked: prev ? prev.asked : [],
+          asking: provider?.asking ?? { now: 0 },
+          asked: provider?.asked ?? [],
         });
+        byProvider.set(p.id, next.get(slot)!);
       }
     }
-    for (const [id, prev] of this.#profiles) if (!next.has(id)) this.#letGoFor(prev);
+    for (const [id, prev] of this.#profiles) if (next.get(id) !== prev) this.#letGoFor(prev);
     const lent = this.#lent()?.href;
     this.#profiles = next;
     this.#onTrial(lent);
@@ -1030,7 +1071,8 @@ export class Gateway {
   async #carry(req: Request, answered: Promise<void>): Promise<Response> {
     const no = (status: number, text: string) => new Response(text, { status });
     // (methods for looking at the way itself: one would have the host say back what was sent, the secret with it)
-    if (req.method === "TRACE" || req.method === "CONNECT") return no(405, "a secret is not sent with TRACE or CONNECT");
+    const method = req.method.toUpperCase();
+    if (method === "TRACE" || method === "CONNECT") return no(405, "a secret is not sent with TRACE or CONNECT");
     const size = req.headers.get("content-length");
     if (size !== null && !/^[0-9]{1,15}$/.test(size)) return no(400, "a request says its length once, or not at all");
     // the target as it came: what follows the scheme and the authority (the runtime gives it as it was sent)
@@ -1108,11 +1150,27 @@ export class Gateway {
     base: URL,
     as: string | undefined,
     gone: AbortSignal,
-    unix?: { socket: string; path: string },
+    unix?: ModelTarget["unix"],
   ): Promise<{ up: Deno.Conn; as: string } | undefined> {
     if (unix) {
       if ((as !== undefined && as !== "unix") || gone.aborted) return undefined;
-      const up = await this.#dial({ transport: "unix", path: unix.socket }, LIMITS.connect, gone);
+      const bare = this.#loopModel || Deno.build.os === "darwin";
+      const dir = this.#o.modelsDir ?? (bare && this.#o.private ? join(dirname(this.#o.private), "models") : "/run/io-models");
+      if (!dir || Deno.build.os === "windows") return undefined;
+      let path: string;
+      try {
+        // Remove trailing slashes and dots before lstat so they cannot dereference a directory symlink.
+        const root = resolve(dir);
+        path = join(root, `${unix.name}.sock`);
+        if (root === "/" || bytes.encode(path).length > (Deno.build.os === "darwin" ? 103 : 107)) return undefined;
+        const folder = await Deno.lstat(root);
+        if (folder.isSymlink || !folder.isDirectory || folder.mode === null || (folder.mode & 0o7777) !== 0o700) return undefined;
+        const entry = await Deno.lstat(path);
+        if (entry.isSymlink || !entry.isSocket) return undefined;
+      } catch {
+        return undefined;
+      }
+      const up = await this.#dial({ transport: "unix", path }, LIMITS.connect, gone);
       return up ? { up, as: "unix" } : undefined;
     }
     if (as === "unix") return undefined;
@@ -1176,6 +1234,7 @@ export class Gateway {
    * says another model.
    */
   #isLiveTarget(t: object): boolean {
+    if (this.#stop.signal.aborted) return false;
     if (this.#target === t) return true;
     for (const p of this.#profiles.values()) if (p === t) return true;
     return false;
@@ -1279,7 +1338,7 @@ export class Gateway {
     // A reply belongs to the trial that was asked, including when the service refused it.
     if (this.#lent()?.href !== at.href) return;
     const key = said?.key, until = said?.until;
-    if (r.status !== 200 || typeof key !== "string" || !/^[\x21-\x7e]{1,4096}$/.test(key) || !Number.isSafeInteger(until)) {
+    if (r.status !== 200 || typeof key !== "string" || !MODEL_KEY.test(key) || !Number.isSafeInteger(until)) {
       // (with the last time the trial took for the name, where it says it: the door signs one later than that; and
       // that the name's trial ended, where it says so: then the door asks no more)
       const ended = said?.ended === true;
@@ -1333,7 +1392,8 @@ export class Gateway {
   }
 
   async #askProfile(p: ProfileState, req: Request, answered: Promise<void>): Promise<Response> {
-    if (req.method === "TRACE" || req.method === "CONNECT") return new Response("a model is not asked with TRACE or CONNECT", { status: 405 });
+    const method = req.method.toUpperCase();
+    if (method === "TRACE" || method === "CONNECT") return new Response("a model is not asked with TRACE or CONNECT", { status: 405 });
     const reqSize = req.headers.get("content-length");
     if (reqSize !== null && !/^[0-9]{1,15}$/.test(reqSize)) return new Response("a request says its length once, or not at all", { status: 400 });
     const base = p.base;
@@ -1346,8 +1406,19 @@ export class Gateway {
     const typed = base.pathname.replace(/\/$/, ""), under = p.trial || /\/v[0-9]/.test(typed) ? typed : `${typed}/v1`, path = from.pathname;
     const plain = !/[%\\;]/.test(path) && !path.split("/").some((part) => /^\.+$/.test(part)) && !path.includes("//");
     const atRoot = typed === "" || /^\/v[0-9]+$/.test(typed);
-    const served = !p.trial && atRoot && req.method === "GET" && from.search === "" && (path === "/props" || path === "/api/ps");
+    const served = !p.trial && atRoot && method === "GET" && from.search === "" && (path === "/props" || path === "/api/ps");
     if (!served && (!plain || (path !== under && !path.startsWith(under + "/")))) return new Response("not the model's address", { status: 404 });
+    if (p.allowedModel !== undefined && method === "POST" && /\/(?:chat\/completions|completions|responses|messages)\/?$/i.test(path)) {
+      if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
+      p.asking.now++;
+      try {
+        const checked = await scopedRequest(req, p.allowedModel);
+        if (checked instanceof Response) return checked;
+        req = checked;
+      } finally {
+        p.asking.now--;
+      }
+    }
     const now = this.#now(), wait = this.#profileFull(p, now);
     if (wait) {
       return new Response(`provider ${p.id} reached its hourly limit (${p.hourly}): ask again in ${minutes(wait)}`, { status: 429, headers: { "retry-after": `${Math.ceil(wait / 1000)}` } });
@@ -1388,7 +1459,7 @@ export class Gateway {
     to.pathname = path;
     to.search = from.search;
     try {
-      const r = await fetch(to, { method: req.method, headers, body: req.body, redirect: "manual", signal: gone.signal });
+      const r = await fetch(to, { method, headers, body: req.body, redirect: "manual", signal: gone.signal });
       if (r.status === 401 && r.headers.get("io-trial") === "unknown") {
         void r.body?.cancel().catch(() => {});
         if (this.#trialKey === key) this.#trialKey = undefined;
@@ -1406,16 +1477,17 @@ export class Gateway {
 
   async #ask(req: Request, answered: Promise<void>): Promise<Response> {
     // Check multi-provider profile capability tokens first (credential-less Tier 0/1/2 routing).
-    const preKeys = ["authorization", "x-api-key", "api-key"].flatMap((h) => {
+    const keys = ["authorization", "x-api-key", "api-key"].flatMap((h) => {
       const v = req.headers.get(h);
       return v === null ? [] : [h === "authorization" ? /^Bearer (\S+)$/i.exec(v)?.[1] ?? "" : v];
     });
-    const prof = this.#matchProfile(preKeys);
+    const prof = this.#matchProfile(keys);
     if (prof) return await this.#askProfile(prof, req, answered);
 
     const t = this.#target;
     if (!t) return new Response("no model is set for this box", { status: 404 });
-    if (req.method === "TRACE" || req.method === "CONNECT") return new Response("a model is not asked with TRACE or CONNECT", { status: 405 });
+    const method = req.method.toUpperCase();
+    if (method === "TRACE" || method === "CONNECT") return new Response("a model is not asked with TRACE or CONNECT", { status: 405 });
     const reqSize = req.headers.get("content-length");
     if (reqSize !== null && !/^[0-9]{1,15}$/.test(reqSize)) return new Response("a request says its length once, or not at all", { status: 400 });
     const base = t.base;
@@ -1436,15 +1508,11 @@ export class Gateway {
     // that path: llama.cpp's own words and Ollama's, which Io's runner sizes the agents' programs by (SPEC §12, §13).
     // Never for the trial, and only when the model lives at the server's own root (not a tenant subpath on a shared proxy).
     const atRoot = typed === "" || /^\/v[0-9]+$/.test(typed);
-    const served = !t.trial && atRoot && req.method === "GET" && from.search === "" && (path === "/props" || path === "/api/ps");
+    const served = !t.trial && atRoot && method === "GET" && from.search === "" && (path === "/props" || path === "/api/ps");
     if (!served && (!plain || (path !== under && !path.startsWith(under + "/")))) return new Response("not the model's address", { status: 404 });
     // Only with the word the door gave a harness in the key's place (one for each network, made at each start of the
     // door), in each of the key's headers the request sends: what else shares a sandbox's network (its browser, the
     // service of the shared folder) is not given that word, and does not ask the model. Refused at once, and not counted.
-    const keys = ["authorization", "x-api-key", "api-key"].flatMap((h) => {
-      const v = req.headers.get(h);
-      return v === null ? [] : [h === "authorization" ? /^Bearer (\S+)$/i.exec(v)?.[1] ?? "" : v];
-    });
     if (!keys.length || !keys.every((k) => this.#words.some((w) => same(k, w)))) {
       return new Response("the model is asked with the word this box gave its harness in the key's place (IO_MODEL_KEY)", { status: 401 });
     }
@@ -1488,7 +1556,7 @@ export class Gateway {
     this.#use().asked++;
     if (!t.trial) return await this.#askOwn(t, req, path + from.search, key, ways, gone.signal);
     try {
-      const r = await fetch(to, { method: req.method, headers, body: req.body, redirect: "manual", signal: gone.signal });
+      const r = await fetch(to, { method, headers, body: req.body, redirect: "manual", signal: gone.signal });
       // (the trial does not know this key: it was replaced, or is a day old. The next is asked for at once, and the
       // harness, told to ask again, is answered with it)
       if (t.trial && r.status === 401 && r.headers.get("io-trial") === "unknown") {
@@ -1514,8 +1582,8 @@ export class Gateway {
    * ended by the model's server meanwhile: so a question goes out on one only when all of it is at hand (it says its
    * size, and that is not much), and is asked again on a new connection where the kept one answers nothing at all.
    */
-  async #askOwn(t: { base: URL; unix?: { socket: string; path: string }; as?: string }, req: Request, target: string, key: string | undefined, ways: string[], gone: AbortSignal): Promise<Response> {
-    const base = t.base;
+  async #askOwn(t: ModelTarget & { as?: string }, req: Request, target: string, key: string | undefined, ways: string[], gone: AbortSignal): Promise<Response> {
+    const base = t.base, address = t.unix ? `unix://${t.unix.name}` : base.host;
     const add = !key ? [] : (ways.length ? ways : ["authorization"]).flatMap((h) => [latin1(`${h}: ${h === "authorization" ? "Bearer " : ""}`), bytes.encode(key), CRLF]);
     add.push(latin1("accept-encoding: identity\r\n"));
     const to: Upstream = { host: t.unix ? "localhost" : base.host, drop: new Set(["authorization", "x-api-key", "api-key", "cookie", "accept-encoding"]), add, keep: (up) => this.#keep(up, t) };
@@ -1529,14 +1597,14 @@ export class Gateway {
     const failed = (e: unknown) =>
       e instanceof Changed
         ? new Response("the box's model was changed just now: ask again", { status: 503, headers: { "retry-after": "1" } })
-        : new Response(`the model at ${t.unix ? t.unix.socket : base.host} could not be reached (${(e as Error).message.slice(0, 80)}): start it again, or choose another model in the app's settings`, { status: 502 });
+        : new Response(`the model at ${address} could not be reached (${(e as Error).message.slice(0, 80)}): start it again, or choose another model in the app's settings`, { status: 502 });
     let again = req;
     // a connection kept from a question before, if this one can be asked again should it have been ended meanwhile
     const size = req.headers.get("content-length"), whole = !req.body || (size !== null && /^[0-9]{1,9}$/.test(size) && +size <= LIMITS.again);
     for (let kept = whole ? this.#take(t) : undefined; kept; kept = this.#take(t)) {
       // (all of the question, read once: it goes out on the kept connection, and again on a new one if need be)
       const body = again.body ? new Uint8Array(await again.arrayBuffer()) : undefined;
-      const asked = () => new Request(req.url, { method: req.method, headers: req.headers, body });
+      const asked = () => new Request(req.url, { method: req.method.toUpperCase(), headers: req.headers, body });
       again = asked();
       try {
         return answered(await exchange(kept, asked(), target, to, gone, () => this.#isLiveTarget(t)));
@@ -1548,7 +1616,7 @@ export class Gateway {
     const way = await this.#toModel(base, t.as, gone, t.unix);
     if (!way) {
       const moved = t.as === "public" ? ` at a public address (it was one when it was set; a name that now leads to this computer or its network is not asked)` : t.as ? ` at ${t.as}` : "";
-      return new Response(`the model at ${t.unix ? t.unix.socket : base.host} could not be reached${moved}: start it again, or choose another model in the app's settings`, { status: 502 });
+      return new Response(`the model at ${address} could not be reached${moved}: start it again, or choose another model in the app's settings`, { status: 502 });
     }
     // (an address the computer was told: what was found for it now is its pin from here on)
     if (t.as === undefined && this.#isLiveTarget(t)) t.as = way.as;
@@ -1572,7 +1640,8 @@ export class Gateway {
     const gone = AbortSignal.timeout(8_000);
     let up: Deno.Conn | undefined;
     try {
-      const { url, key, name } = q, parsed = parseModelTarget(url.replace(/\/$/, ""));
+      const { url, key, name } = q, parsed = parseModelTarget(url);
+      if (key !== undefined && (typeof key !== "string" || !MODEL_KEY.test(key))) return { error: "invalid model key" };
       if (!parsed) return { error: "not an address" };
       const { base, unix } = parsed;
       if (key !== undefined && q.as === undefined) return { error: "a key is asked with only at the pin of its statement" };
@@ -1864,9 +1933,23 @@ export class Gateway {
   }
 
   async #dial(way: Way, ms: number, gone?: AbortSignal): Promise<Deno.Conn | undefined> {
-    const late = gone ? AbortSignal.any([AbortSignal.timeout(ms), gone]) : AbortSignal.timeout(ms);
+    const late = AbortSignal.any([AbortSignal.timeout(ms), this.#stop.signal, ...(gone ? [gone] : [])]);
     try {
-      return "path" in way ? await Deno.connect({ transport: "unix", path: way.path }) : await Deno.connect({ hostname: way.hostname, port: way.port, signal: late });
+      if (late.aborted) return undefined;
+      if (!("path" in way)) return await Deno.connect({ hostname: way.hostname, port: way.port, signal: late });
+      // Unix connect has no signal option. A connection arriving after cancellation still belongs to us.
+      const cancelled = Promise.withResolvers<undefined>();
+      const stop = () => cancelled.resolve(undefined);
+      late.addEventListener("abort", stop, { once: true });
+      try {
+        const dial = Deno.connect({ transport: "unix", path: way.path }).then((up) => {
+          if (!late.aborted) return up;
+          shut(up);
+        });
+        return await Promise.race([dial, cancelled.promise]);
+      } finally {
+        late.removeEventListener("abort", stop);
+      }
     } catch {
       return undefined;
     }
@@ -1903,9 +1986,9 @@ export class Gateway {
     this.#letGo();
     for (const l of this.#listeners) l.close();
     this.#listeners.clear();
-    await this.#model?.server.shutdown();
-    await this.#loopModel?.shutdown();
-    await this.#secret?.server.shutdown();
+    clearTimeout(this.#renew);
+    this.#stop.abort();
+    await Promise.all([this.#model?.server.finished, this.#loopModel?.finished, this.#secret?.server.finished]);
   }
 }
 
@@ -1928,11 +2011,11 @@ if (import.meta.main) {
   // the door signs and this gateway sends, SPEC §18)
   const loopIdx = args.indexOf("--loopback-model"), loopModel = loopIdx >= 0;
   if (loopModel) args.splice(loopIdx, 1);
-  const dir = named("--dir"), own = named("--private"), keyed = named("--model-key"), trial = keyed === "trial", later = keyed === "door" || trial;
+  const dir = named("--dir"), own = named("--private"), modelsDir = named("--models-dir"), keyed = named("--model-key"), trial = keyed === "trial", later = keyed === "door" || trial;
   // (`daemon=` with nothing after it: a network of named places that has none yet)
   const networks = args.map((a) => /^([a-z]{1,16})(?:=(.*))?$/.exec(a)).map((m) => m && { network: m[1], only: m[2] === undefined ? undefined : m[2] ? [place(m[2])] : [] });
   if (!dir || !own || !networks.length || networks.some((n) => !n || n.only?.some((p) => !p))) {
-    console.error("usage: gateway.ts --dir <folder of the sockets> --private <a folder of its own> <network>[=<host>:<port>] [<network>…]");
+    console.error("usage: gateway.ts --dir <folder of the sockets> --private <a folder of its own> [--models-dir <private directory>] <network>[=<host>:<port>] [<network>…]");
     Deno.exit(2);
   }
   // What the door gives it: the model's address and key, and the hour's measure. A variable the door does not let it
@@ -1958,7 +2041,7 @@ if (import.meta.main) {
   const mine = new Set(Deno.networkInterfaces().filter((i) => i.family === "IPv4" || i.family === "IPv6").map((i) => i.address.replace(/%.*$/, "").toLowerCase()));
   const names = resolver(await Deno.readTextFile("/etc/resolv.conf").catch(() => ""));
   if (!names) console.error("gateway: this computer names no resolver: the sandboxes will find no names");
-  const gateway = new Gateway({ own: mine, names, model: base ? { base, later, trial } : undefined, private: own, log: (line) => console.error(line), said: (line) => console.log(line) });
+  const gateway = new Gateway({ own: mine, names, modelsDir, model: base ? { base, later, trial } : undefined, private: own, log: (line) => console.error(line), said: (line) => console.log(line) });
   await gateway.start();
   for (const n of networks) {
     const { network, only } = n!;
@@ -1981,7 +2064,7 @@ if (import.meta.main) {
   // nothing of it is ever said back), answered `secrets <number>` on this program's output once it is in effect, so
   // that the door signs no list that says otherwise before then. And the words its harnesses ask the model with:
   // `words <word> …`. A line is counted in bytes, at most 1 MiB with its end: a longer one is dropped whole.
-  void (async () => {
+  try {
     const most = 1 << 20, reader = Deno.stdin.readable.getReader(), strict = new TextDecoder("utf-8", { fatal: true });
     let have = new Uint8Array(0), dropping = false;
     for (let r = await reader.read(); !r.done; r = await reader.read()) {
@@ -2042,7 +2125,7 @@ if (import.meta.main) {
           try {
             q = JSON.parse(probing[2]);
           } catch { /* below */ }
-          if (typeof q.url === "string" && parseModelTarget(q.url) && (q.as === undefined || typeof q.as === "string" && MODEL_AS.test(q.as))) {
+          if (typeof q.url === "string" && parseModelTarget(q.url) && (q.key === undefined || typeof q.key === "string") && (q.as === undefined || typeof q.as === "string" && MODEL_AS.test(q.as))) {
             const asked = { url: q.url, ...(typeof q.key === "string" ? { key: q.key } : {}), ...(typeof q.name === "string" ? { name: q.name } : {}), ...(typeof q.as === "string" ? { as: q.as } : {}) };
             void gateway.probe(asked).then((a) => console.log(`probed ${probing[1]} ${JSON.stringify(a)}`));
           } else console.log(`probed ${probing[1]} ${JSON.stringify({ error: "not an address" })}`);
@@ -2067,5 +2150,12 @@ if (import.meta.main) {
         } catch { /* not such a network */ }
       }
     }
-  })().catch(() => {});
+  } finally {
+    // The input pipe is Door's lease on this process, including in a bare workspace.
+    try {
+      await gateway.close();
+    } finally {
+      Deno.exit(0);
+    }
+  }
 }

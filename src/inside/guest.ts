@@ -197,10 +197,47 @@ async function run(conn: Deno.Conn, m: Record<string, unknown>, rest: Uint8Array
   await signal(child.pid, "SIGKILL");
 }
 
+/** Only pgrep's "no matches" status certifies that the UID is free to reuse. */
+export function processCount(code: number, text: string): number {
+  const count = text.trim();
+  if (code === 1 && (!count || count === "0")) return 0;
+  if (code === 0 && /^[1-9][0-9]*$/.test(count) && Number.isSafeInteger(Number(count))) return Number(count);
+  throw new Error(`pgrep could not confirm the process count (exit ${code})`);
+}
+
 /** How many programs that user has (root sees every one, whatever `/proc` hides from a user). */
 async function programs(uid: number): Promise<number> {
   const counted = await new Deno.Command("/usr/bin/pgrep", { args: ["-c", "-u", String(uid)], clearEnv: true, stdout: "piped", stderr: "null" }).output();
-  return +dec.decode(counted.stdout).trim() || 0;
+  return processCount(counted.code, dec.decode(counted.stdout));
+}
+
+/** A stopped worker's private directories and its entries (even nested ones) in shared temporary storage. */
+export async function clearPoolFiles(user: Pick<User, "uid" | "gid">, home: string, runs: string, temps: string[]): Promise<void> {
+  for (const dir of [home, runs]) {
+    // The worker may have replaced runs with a link. Remove the entry itself and recreate it
+    // under its original parent. Never run chmod or chown on anything the worker left behind.
+    const parent = dir.slice(0, dir.lastIndexOf("/"));
+    if (!(await Deno.lstat(parent)).isDirectory) throw new Error("invalid pool directory");
+    try {
+      const info = await Deno.lstat(dir);
+      await Deno.remove(dir, { recursive: info.isDirectory });
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound)) throw e;
+    }
+    await Deno.mkdir(dir, { mode: 0o700 });
+    await Deno.chown(dir, user.uid, user.gid);
+    await Deno.chmod(dir, 0o700);
+  }
+  for (const temp of temps) {
+    if (!(await Deno.lstat(temp)).isDirectory) throw new Error("invalid temporary directory");
+    // find -P walks by lstat without following links. Its depth-first -delete unlinks
+    // only matching entries relative to the open directory, even in a busy shared /tmp.
+    const clean = await new Deno.Command("/usr/bin/find", {
+      args: ["-P", temp, "-xdev", "-ignore_readdir_race", "-mindepth", "1", "-depth", "-uid", String(user.uid), "-delete"],
+      clearEnv: true, stdout: "null", stderr: "null",
+    }).output();
+    if (!clean.success) throw new Error(`could not clear the worker's files in ${temp}`);
+  }
 }
 
 /**
@@ -217,36 +254,11 @@ async function end(conn: Deno.Conn, m: Record<string, unknown>): Promise<void> {
     await new Promise((r) => setTimeout(r, 50));
   }
   if (await programs(user.uid) > 0) throw new Error(`${user.name} still has processes running`);
-  // Reusable Tier 2 pool slots (sub01..sub32) must never carry files, transcripts, temp artifacts, or binaries across parents.
-  if (user.uid >= SUBAGENTS.first && user.uid <= SUBAGENTS.last && user.home === `/home/${user.name}`) {
-    try {
-      for await (const entry of Deno.readDir(user.home)) {
-        await Deno.remove(`${user.home}/${entry.name}`, { recursive: true });
-      }
-    } catch (e) {
-      if (!(e instanceof Deno.errors.NotFound)) throw e;
-    }
-    await Deno.chown(user.home, user.uid, user.gid);
-    await Deno.chmod(user.home, 0o700);
-    // Wipe previous parent's Tier 2 run transcripts under /var/lib/io-agents/subNN/runs so the next parent cannot read/tamper with them.
-    const runsDir = `/var/lib/io-agents/${user.name}/runs`;
-    try {
-      for await (const entry of Deno.readDir(runsDir)) {
-        await Deno.remove(`${runsDir}/${entry.name}`, { recursive: true });
-      }
-    } catch (e) {
-      if (!(e instanceof Deno.errors.NotFound)) throw e;
-    }
-    // Remove any files owned by this pool UID in shared world-writable scratch locations (/tmp, /var/tmp, /dev/shm).
-    for (const scratch of ["/tmp", "/var/tmp", "/dev/shm"]) {
-      try {
-        for await (const entry of Deno.readDir(scratch)) {
-          const p = `${scratch}/${entry.name}`;
-          const st = await Deno.lstat(p).catch(() => undefined);
-          if (st?.uid === user.uid) await Deno.remove(p, { recursive: true }).catch(() => {});
-        }
-      } catch { /* scratch dir absent */ }
-    }
+  // Reusable Tier 2 pool slots (sub01..sub32) must never carry files, instructions or binaries across parents.
+  if (user.uid >= SUBAGENTS.first && user.uid <= SUBAGENTS.last) {
+    const slot = `sub${String(user.uid - SUBAGENTS.first + 1).padStart(2, "0")}`;
+    if (user.name !== slot || user.home !== `/home/${slot}`) throw new Error("invalid pool user");
+    await clearPoolFiles(user, user.home, `/var/lib/io-agents/${slot}/runs`, ["/tmp", "/var/tmp", "/dev/shm"]);
   }
   await teller(conn)({ ended: had });
 }

@@ -317,7 +317,8 @@ Deno.test({
   async fn() {
     const d = await desktop();
     try {
-      for (const step of [{ type: "key", key: "Control+l" }, { type: "text", text: "é😀\n" }, { type: "key", key: "Enter" }, { type: "click", x: 10, y: 20, button: 3 }, { type: "scroll", x: 10, y: 20, dy: 200 }]) {
+      // Pasting a Windows line ending presses Return once.
+      for (const step of [{ type: "key", key: "Control+l" }, { type: "text", text: "é😀\r\n" }, { type: "key", key: "Enter" }, { type: "click", x: 10, y: 20, button: 3 }, { type: "scroll", x: 10, y: 20, dy: 200 }]) {
         assertEquals((await d.call("person", "/input", step)).status, 200, JSON.stringify(step));
       }
       for (const no of [{ type: "key", key: "Shiftt" }, { type: "key", key: "l+Control" }, { type: "dance" }]) assertEquals((await d.call("person", "/input", no)).status, 400, JSON.stringify(no));

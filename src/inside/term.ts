@@ -14,7 +14,13 @@ const token = crypto.randomUUID().replaceAll("-", "");
 // What may wait in this service for one terminal, each way: input its program has not taken, output the box has not.
 const MAX_WAITING = 1 << 20;
 
-Deno.serve(
+/** BSD script takes a command and its arguments after the output path. */
+export function shellCommand(cmd: string | null, os = Deno.build.os): string[] {
+  if (cmd) return ["sh", "-c", `exec 2>&1\n${cmd}`];
+  return os === "darwin" ? ["script", "-q", "/dev/null", "bash", "-i"] : ["script", "-qfec", "bash -i", "/dev/null"];
+}
+
+if (import.meta.main) Deno.serve(
   { hostname: host, port, onListen: (a) => console.log(`io-term: http://${host}:${a.port}/?token=${token}`) },
   (req) => {
     const url = new URL(req.url);
@@ -24,8 +30,8 @@ Deno.serve(
     const { socket, response } = Deno.upgradeWebSocket(req);
     socket.onopen = () => {
       // (in a session and a process group of its own, so that closing the terminal ends everything it started, not only
-      // its shell; the interactive one needs util-linux's script, SPEC §15)
-      const argv = cmd ? ["sh", "-c", `exec 2>&1\n${cmd}`] : ["script", "-qfec", "bash -i", "/dev/null"];
+      // its shell; the interactive one needs script, SPEC §15)
+      const argv = shellCommand(cmd);
       let child: Deno.ChildProcess;
       try {
         child = new Deno.Command(argv[0], {

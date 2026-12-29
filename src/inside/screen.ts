@@ -29,7 +29,6 @@ import { sameToken } from "./env.ts";
 // else); without it, only the programs this service started.
 const arg = (n: string, d = "") => (Deno.args.indexOf(`--${n}`) >= 0 ? Deno.args[Deno.args.indexOf(`--${n}`) + 1] : d);
 const PERSON_SOCK = arg("person"), AGENT_SOCK = arg("agent"), LOOK = arg("look", "/opt/io/look.py");
-if (!PERSON_SOCK.startsWith("/") || !AGENT_SOCK.startsWith("/")) throw new Error("usage: screen.ts --person <socket> --agent <socket>");
 /** The desktop's own folder: its cookie, the RFB server's socket, its buses. desk's alone (the door makes it so). */
 const DIR = PERSON_SOCK.slice(0, PERSON_SOCK.lastIndexOf("/"));
 const HOME = Deno.env.get("HOME") ?? "/home/desk", PATH = Deno.env.get("PATH") ?? "/usr/local/bin:/usr/bin:/bin";
@@ -217,6 +216,11 @@ function charSym(c: string): number {
   if (c === "\n" || c === "\r") return 0xff0d;
   if (c === "\t") return 0xff09;
   return (cp >= 0x20 && cp <= 0x7e) || (cp >= 0xa0 && cp <= 0xff) ? cp : 0x01000000 + cp;
+}
+
+/** Paste CRLF as a single Return. Skip a half character at the size limit. */
+export function* pastedKeys(text: string): Generator<number> {
+  for (const c of text.replaceAll("\r\n", "\n").slice(0, 4096)) if (c.isWellFormed()) yield charSym(c);
 }
 
 /** "Control+l", "ctrl+shift+t", "Return", "a": the keys held, in order, and the one pressed. Undefined: no such key. */
@@ -774,9 +778,7 @@ async function input(d: Desktop, b: Record<string, unknown>, still: () => void, 
     for (const s of syms) await send(() => r.key(true, s));
     for (const s of [...syms].reverse()) await send(() => r.key(false, s));
   } else if (b.type === "text") {
-    for (const c of String(b.text ?? "").slice(0, 4096)) {
-      if (!c.isWellFormed()) continue; // (half a character, where a text was cut: no key is that)
-      const s = charSym(c);
+    for (const s of pastedKeys(String(b.text ?? ""))) {
       await send(() => r.key(true, s));
       await send(() => r.key(false, s));
     }
@@ -872,26 +874,29 @@ async function serve(req: Request, person: boolean): Promise<Response> {
   }
 }
 
-// The desktop is ended when nobody has watched it, the agent has not called and nobody holds it, for a while.
-setInterval(() => {
-  if (desktop && !ending && Date.now() >= held && Date.now() - Math.max(wanted, watched) > IDLE) void end("not wanted");
-}, Math.min(15_000, IDLE));
+if (import.meta.main) {
+  if (!PERSON_SOCK.startsWith("/") || !AGENT_SOCK.startsWith("/")) throw new Error("usage: screen.ts --person <socket> --agent <socket>");
+  // The desktop is ended when nobody has watched it, the agent has not called and nobody holds it, for a while.
+  setInterval(() => {
+    if (desktop && !ending && Date.now() >= held && Date.now() - Math.max(wanted, watched) > IDLE) void end("not wanted");
+  }, Math.min(15_000, IDLE));
 
-// When the machine runs short of memory, the desktop's programs are the first its kernel ends: this service's mark,
-// which every program it starts takes on (a user may raise its own; the runtime does not open /proc to it itself).
-await new Deno.Command("/bin/sh", { args: ["-c", "echo 500 > /proc/$PPID/oom_score_adj"], clearEnv: true, stdout: "null", stderr: "null" }).output().catch(() => {});
-for (const s of [PERSON_SOCK, AGENT_SOCK]) await Deno.remove(s).catch(() => {});
-// Told to stop (by the guest agent, or a test): the desktop's programs end with this service, and are never left
-// running after it with nobody to end them.
-for (const sig of ["SIGTERM", "SIGINT"] as const) {
-  Deno.addSignalListener(sig, () => void end("this service was told to stop").catch(() => {}).finally(() => Deno.exit(0)));
+  // When the machine runs short of memory, the desktop's programs are the first its kernel ends: this service's mark,
+  // which every program it starts takes on (a user may raise its own; the runtime does not open /proc to it itself).
+  await new Deno.Command("/bin/sh", { args: ["-c", "echo 500 > /proc/$PPID/oom_score_adj"], clearEnv: true, stdout: "null", stderr: "null" }).output().catch(() => {});
+  for (const s of [PERSON_SOCK, AGENT_SOCK]) await Deno.remove(s).catch(() => {});
+  // Told to stop (by the guest agent, or a test): the desktop's programs end with this service, and are never left
+  // running after it with nobody to end them.
+  for (const sig of ["SIGTERM", "SIGINT"] as const) {
+    Deno.addSignalListener(sig, () => void end("this service was told to stop").catch(() => {}).finally(() => Deno.exit(0)));
+  }
+  let listening = 0;
+  const listened = async (path: string, mode: number) => {
+    await Deno.chmod(path, mode);
+    if (++listening === 2) console.log(`io-screen: unix:${PERSON_SOCK}`);
+  };
+  // (the person's: desk's own folder, opened only by Io's agent for the door; the agent's: its folder's group is the
+  // person's own agent's, and the socket is that group's to call)
+  Deno.serve({ path: PERSON_SOCK, onListen: () => void listened(PERSON_SOCK, 0o600) }, (req) => serve(req, true));
+  Deno.serve({ path: AGENT_SOCK, onListen: () => void listened(AGENT_SOCK, 0o660) }, (req) => serve(req, false));
 }
-let listening = 0;
-const listened = async (path: string, mode: number) => {
-  await Deno.chmod(path, mode);
-  if (++listening === 2) console.log(`io-screen: unix:${PERSON_SOCK}`);
-};
-// (the person's: desk's own folder, opened only by Io's agent for the door; the agent's: its folder's group is the
-// person's own agent's, and the socket is that group's to call)
-Deno.serve({ path: PERSON_SOCK, onListen: () => void listened(PERSON_SOCK, 0o600) }, (req) => serve(req, true));
-Deno.serve({ path: AGENT_SOCK, onListen: () => void listened(AGENT_SOCK, 0o660) }, (req) => serve(req, false));

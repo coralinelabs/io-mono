@@ -3,6 +3,7 @@
 // the door judges the statement, asks the address what it serves (the gateway asks, §12, at the statement's pin), and
 // keeps the choice and its key as one replacement of the vault's file.
 import { MODEL_AS, MODEL_URL, type ModelAsked, type ModelStated, normalizeModelUrl, parseUnixModelUrl, SECRET_NAME } from "../core/log.ts";
+import { isModelAddress, modelNamed, parseNamedUnixModelUrl } from "../core/studio.ts";
 import { HASH, ID } from "../core/keys.ts";
 import { isSealed, type ModelSaid, sealHash } from "../core/seal.ts";
 import { Locked } from "./secrets.ts";
@@ -11,6 +12,11 @@ import { clock } from "./door.ts";
 // (the scheme an address written without one is given: plain HTTP only on this computer and the person's own network.
 // A person who means plain HTTP out there writes http:// themselves, and the card says what that means)
 export { MODEL_URL, normalizeModelUrl };
+
+/** Absolute Unix addresses are retained only for reading old records. */
+export function canActivateModelUrl(url: string): boolean {
+  return isModelAddress(url) && (!url.startsWith("unix://") || (Deno.build.os !== "windows" && !!parseNamedUnixModelUrl(url)));
+}
 
 /** How many addresses an hour the door asks what they serve for the daemon's own asking (its agent's `set_model`, §18). */
 export const MODEL_LOOKS = 30;
@@ -42,8 +48,8 @@ export function isChoice(c: unknown): c is Choice {
       typeof s.by === "string" && ID.test(s.by) && Number.isSafeInteger(s.at) && (s.at as number) >= 0 && typeof s.entry === "string" && HASH.test(s.entry);
   if (v.trial === true) return Object.keys(v).every((k) => k === "trial" || k === "set") && set;
   return Object.keys(v).every((k) => ["url", "name", "key", "as", "secret", "set"].includes(k)) &&
-    typeof v.url === "string" && v.url.length <= 2000 && MODEL_URL.test(v.url) && URL.canParse(v.url) &&
-    (v.name === undefined || typeof v.name === "string" && v.name.length <= 200) && (v.key === undefined || v.key === true) &&
+    typeof v.url === "string" && isModelAddress(v.url) &&
+    (v.name === undefined || modelNamed(v.name)) && (v.key === undefined || v.key === true) &&
     (v.as === undefined || typeof v.as === "string" && MODEL_AS.test(v.as)) && (v.secret === undefined || typeof v.secret === "string" && SECRET_NAME.test(v.secret)) && set;
 }
 
@@ -176,12 +182,16 @@ export interface ModelDeps {
   point(p: Pointed): Promise<void>;
   probe(q: { url: string; key?: string; name?: string; as?: string }): Promise<Probed>;
   stated(hash: string): Promise<Judged | undefined>;
+  /** Sign the device's query and the answer together so answers cannot be transplanted between looks. */
+  signLook?: (payload: string) => Promise<string>;
   /** Whether a device that is in signed this look just now (domain `model look`). */
   lookSigned(device: unknown, url: string, name: string | undefined, time: unknown, sig: unknown): Promise<boolean>;
   /** Probes a saved Studio provider using its stored URL, pin, and Vault-kept key. */
   lookProvider?(providerId: string, name?: string): Promise<Record<string, unknown>>;
   /** Whether any Tier 1 or Tier 2 seat in the active Studio graph uses the trial model. */
   seatsOnTrial?(): boolean;
+  /** setModel also changes the active Studio provider in a migrated vault. */
+  syncProfiles?(): Promise<void>;
   /** A kept secret by its name: its value, the request it was sealed for, whether it is bound to a host. Throws while the vault is locked. */
   secret(name: string): { value: string; request: string; bound: boolean } | undefined;
   /** Opens a key a device sealed for this door, for this address and name and no other. */
@@ -196,7 +206,7 @@ export interface ModelDeps {
   heldMs?: number;
 }
 
-const NOT_AN_ADDRESS = "That is not a model's address: http:// or https://, a host, a port if it has one, and a path, as in http://127.0.0.1:8000/v1.";
+const NOT_AN_ADDRESS = "That is not a model's address: http:// or https://, a host, a port if it has one, and a path, or a local socket like unix://local:/v1.";
 const BY_STATEMENT = "A model is set by a statement that one of this computer's devices signed.";
 
 /**
@@ -224,7 +234,13 @@ export class Model {
     this.#d = d;
     // (whether its address answers at all is asked without its key, at its pin where it has one: any answer of its
     // server's will do, and a key goes with a question only at the pin of the statement that names it)
-    this.reach = new Reach({ state: () => this.state(), probe: (url) => d.probe({ url, ...(this.#own()?.as ? { as: this.#own()!.as } : {}) }), log: d.log });
+    this.reach = new Reach({
+      state: () => this.state(),
+      probe: (url) => canActivateModelUrl(url)
+        ? d.probe({ url, ...(this.#own()?.as ? { as: this.#own()!.as } : {}) })
+        : Promise.resolve({ error: NOT_AN_ADDRESS }),
+      log: d.log,
+    });
   }
 
   /** The person's own model, by the record: the choice's, or else what the computer was told. */
@@ -290,8 +306,8 @@ export class Model {
    */
   env(gateway: string, word: string): Record<string, string> {
     const own = this.#own(), url = this.address(), offer = this.#d.trial?.offer;
-    if (!url || !(own || offer)) return {};
-    const unix = parseUnixModelUrl(url);
+    if (!url || !canActivateModelUrl(url) || !(own || offer)) return {};
+    const unix = parseNamedUnixModelUrl(url);
     const path = unix ? unix.path : new URL(url).pathname.replace(/\/$/, "");
     const clean = unix ? url.replace(/\/+$/, "") : `${new URL(url).origin}${path}`;
     return {
@@ -362,7 +378,7 @@ export class Model {
    */
   async refresh(): Promise<void> {
     const own = this.#own(), url = this.address();
-    if (url) {
+    if (url && canActivateModelUrl(url)) {
       const p: Pointed = own
         ? { url, ...(own.keyed ? { keyed: own.missing ? "missing" as const : "door" as const } : {}), ...(own.key !== undefined ? { key: own.key } : {}), ...(own.as ? { as: own.as } : {}) }
         : { url, keyed: "trial" };
@@ -394,7 +410,12 @@ export class Model {
       }
       // (why no harness is started, by the model's own reason; `soon`: a trial that refused nothing gives its key by itself)
       if (q.why === true) return noAgent(await this.reach.waits(), { refused: !!this.#d.trial?.refused });
-      if (q.look && typeof q.look === "object") return await this.#look(q);
+      if (q.look && typeof q.look === "object") {
+        const answer = await this.#look(q);
+        if (!this.#d.signLook || q.sig === undefined || answer.refused !== undefined) return answer;
+        const payload = JSON.stringify({ request: q.sig, answer });
+        return { ...answer, sig: await this.#d.signLook(payload) };
+      }
       if (typeof q.set === "string") {
         // (one statement at a time: each is judged against the choice the one before left)
         const next = this.#chain.then(() => this.#set(q.set as string, q.sealed));
@@ -413,7 +434,8 @@ export class Model {
     const hasUrl = l && typeof l.url === "string" && l.url.trim() !== "";
     const hasProvider = l && typeof l.providerId === "string" && l.providerId.trim() !== "";
     if (hasUrl && hasProvider) return { refused: "Specify either url or providerId, not both." };
-    const name = l && typeof l.name === "string" && l.name ? l.name.slice(0, 200) : undefined;
+    if (l?.name !== undefined && !modelNamed(l.name)) return { refused: "Invalid model name." };
+    const name = l?.name;
     const signed = q.sig !== undefined, began = performance.now();
 
     if (hasProvider) {
@@ -428,7 +450,7 @@ export class Model {
     }
 
     const url = hasUrl ? normalizeModelUrl(l!.url as string) : "";
-    if (!MODEL_URL.test(url) || url.length > 2000) return { refused: NOT_AN_ADDRESS };
+    if (!canActivateModelUrl(url)) return { refused: NOT_AN_ADDRESS };
     if (signed) {
       if (typeof q.sig !== "string" || this.#seen.has(q.sig) || !await this.#d.lookSigned(q.device, url, name, q.time, q.sig)) {
         return { refused: "That look was not signed by one of this computer's devices just now: look again." };
@@ -470,6 +492,7 @@ export class Model {
     const j = await this.#d.stated(hash);
     if (!j) return { refused: "That statement is not in this computer's records." };
     const s = j.s;
+    if (s.name !== undefined && !modelNamed(s.name)) return { refused: "Invalid model name." };
     if (!j.in) return { refused: "Whoever signed that is not one of this computer's devices any more." };
     if (!j.current) return { refused: "Who is in has changed since that was signed: look again, and press again." };
     await this.#applying?.catch(() => {});
@@ -490,6 +513,7 @@ export class Model {
       if (!this.#own() && !this.#held) return { refused: "That is the model already." };
       return this.#hold({ trial: true, set });
     }
+    if (!canActivateModelUrl(s.to)) return { refused: NOT_AN_ADDRESS };
     // its key: the one the statement names, and no other
     const now = store.choice;
     let key: string | undefined, secret: string | undefined;
@@ -550,12 +574,20 @@ export class Model {
       }
       if (w.key !== undefined) await this.#d.review?.();
       await store.setModel(w.choice, w.key);
+      // A lost profile acknowledgment must not leave the lead on its old persisted choice.
+      let retry = false;
+      try {
+        await this.#d.syncProfiles?.();
+      } catch {
+        retry = true;
+      }
       // (leaving the trial: only drop its key if neither the box's model nor any active Studio seat needs it)
       await this.lend();
       await this.refresh();
       const own = this.#own();
       this.#d.log(`the model is now ${own ? `${own.name ?? "the one"} at ${hostOf(own.url)}` : "the trial"} (choice ${w.choice.set?.n}); the harnesses start again on it`);
       this.#d.restart();
+      if (retry) await this.#d.syncProfiles?.();
     })();
     return this.#applying = work.finally(() => this.#applying = undefined);
   }
