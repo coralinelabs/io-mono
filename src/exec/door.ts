@@ -6,8 +6,9 @@
 // key, so a device can tell the door's account from anything the daemon might write.
 import { Follower, Journal, JournalLocked, readJournal, syncDir } from "../box/journal.ts";
 import { b64, unb64, unutf8, utf8 } from "../core/bytes.ts";
-import { HASH, ID, type Identity, type Public, sameKey, sign, verify } from "../core/keys.ts";
+import { HASH, ID, type Identity, isPublic, type Public, publicBytes, sameKey, SIG, sign, verify } from "../core/keys.ts";
 import { aead2Open, aead2Seal, encodeTuple, kdf2, random, SIZE } from "../core/suite.ts";
+import { extractBrowserRequests } from "../connect_cli.ts";
 import {
   APPROVAL_MINUTES,
   Chat,
@@ -52,6 +53,17 @@ import {
 } from "./root_door.ts";
 
 export { bootMark, clock, lastMark, MAX_RUNNING, type Mark, permitBytes, Refusal, type Result, type RootPermit, rootTrusted };
+
+/** Signed bytes for checking whether a specific browser enrollment is currently staged (root.key CLI only). */
+export function stagedText(boxId: string, device: Public, requestId: string): Uint8Array {
+  const pub = publicBytes(device);
+  return encodeTuple("staged-enrollment", utf8.encode(boxId), utf8.encode(requestId), pub.sign, pub.agree);
+}
+
+/** Signed bytes for requesting sealed `io-connect1.` tokens from live member chat entries (root.key CLI only). */
+export function connectTokensText(boxId: string, nonce: string): Uint8Array {
+  return encodeTuple("connect-tokens", utf8.encode(boxId), utf8.encode(nonce));
+}
 
 export interface DoorConfig {
   logs: string; // the box's data directory (read only for the door)
@@ -282,6 +294,59 @@ export class Door {
     if (!this.authority) throw new Error("door has no grant authority");
     const { roster } = await this.reading();
     await this.authority.studio(roster, device, payloadBytes, grant);
+  }
+
+  /**
+   * Root-signed check whether an enrollment is currently staged for `(device, requestId)`.
+   * Returns a boolean only — never exposes the pairing `channel` key over unauthenticated `door.sock` callers.
+   */
+  async verifyStaged(device: unknown, requestId: unknown, sig: unknown): Promise<boolean> {
+    if (!this.authority) throw new Error("this Door has no authority");
+    if (!isPublic(device) || typeof requestId !== "string" || !ID.test(requestId) || typeof sig !== "string" || !SIG.test(sig)) {
+      throw new Error("invalid staged enrollment check");
+    }
+    if (!await verify(this.#cfg.root, "staged enrollment", stagedText(this.#cfg.boxId, device, requestId), sig)) {
+      throw new Error("invalid staged enrollment signature");
+    }
+    const { roster } = await this.reading();
+    try {
+      this.authority.admission(device, requestId, roster);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Root-signed query returning sealed `io-connect1.` ciphertexts found in verified live member `say` entries
+   * when `chat.log` is encrypted on disk. Never returns any other conversation text.
+   */
+  async connectTokens(nonce: unknown, sig: unknown): Promise<string[]> {
+    if (typeof nonce !== "string" || !ID.test(nonce) || typeof sig !== "string" || !SIG.test(sig)) {
+      throw new Error("invalid connect tokens request");
+    }
+    if (!await verify(this.#cfg.root, "connect tokens", connectTokensText(this.#cfg.boxId, nonce), sig)) {
+      throw new Error("invalid connect tokens signature");
+    }
+    const { roster } = await this.reading();
+    if (!this.#chatKey) return [];
+    const rows = await readJournal(`${this.#cfg.logs}/chat.log`, { key: this.#chatKey }).catch(() => [] as string[]);
+    const chat = await Chat.create(this.#cfg.boxId);
+    const seen = new Set<string>();
+    const tokens: string[] = [];
+    for (const raw of rows) {
+      const e = await parseEntry(raw);
+      await chat.apply(e, roster);
+      if (e.by.kind === "you" && roster.devices.has(e.by.device) && e.body.type === "say" && e.body.text.includes("io-connect1.")) {
+        for (const tok of extractBrowserRequests(e.body.text)) {
+          if (!seen.has(tok)) {
+            seen.add(tok);
+            tokens.push(tok);
+          }
+        }
+      }
+    }
+    return tokens.slice(-64);
   }
 
   /**

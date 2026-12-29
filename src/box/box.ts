@@ -12,7 +12,7 @@
 //   inside.ts   files, terminal and screen in the sandbox, over sandbox.ts (the one client for everything in there)
 //   browse.ts   the person's own browser, where one of their devices lends it to the agent
 // What a device asks for beyond reading arrives here (`Asks`), where those parts meet.
-import { unb64 } from "../core/bytes.ts";
+import { b64, random, unb64 } from "../core/bytes.ts";
 import type { Pipe } from "../core/channel.ts";
 import { zeroBytes } from "../core/harden.ts";
 import type { Identity } from "../core/keys.ts";
@@ -26,6 +26,7 @@ import { Browse } from "./browse.ts";
 import { Gate } from "./gate.ts";
 import type { Harness } from "./harness.ts";
 import { Inside } from "./inside.ts";
+import { readJournalHeader } from "./journal.ts";
 import type { Logs } from "./logs.ts";
 import { Pairing } from "./pairing.ts";
 import { Runs } from "./runs.ts";
@@ -53,6 +54,7 @@ export class BoxServer {
   #settle: number; // (how long a change of the model waits for the harness's agents to be done)
   #recalled: Promise<void> = Promise.resolve(); // settles when what `start` reads back from the chat is in
   #chatKeySync?: Promise<void>;
+  #chatKeySyncAgain = false;
   #attesting = false;
   #attestAgain = false;
 
@@ -318,26 +320,84 @@ export class BoxServer {
     return this.#recalled;
   }
 
-  /** Fetches the vault-held chat journal key from the Door when open, unlocking or upgrading chat.log on disk. */
+  /**
+   * Fetches a derived per-file key from Door when open, unlocking or upgrading chat.log on disk
+   * so master `K_j` never leaves Door. Coalesces concurrent triggers via `#chatKeySyncAgain`.
+   */
   #syncChatKey(): Promise<void> {
-    return this.#chatKeySync ??= (async () => {
-      if (!this.logs.chatLocked && this.logs.chatEncrypted) return;
-      const encoded = await this.#runs.journalKey().catch(() => null);
-      if (!encoded) return;
-      const key = unb64(encoded, 32);
-      try {
-        const wasLocked = this.logs.chatLocked;
-        await this.logs.unlockChat(key, { migrateV5: true });
-        if (wasLocked && !this.logs.chatLocked) {
-          await this.#unfinished();
-          await this.#agents.recall();
-          this.#runs.resync();
-          this.#gate.chatUnlocked();
-        }
-      } finally {
-        zeroBytes(key);
+    if (this.#chatKeySync) {
+      this.#chatKeySyncAgain = true;
+      return this.#chatKeySync;
+    }
+    const finishUnlock = async (wasLocked: boolean) => {
+      if (wasLocked && !this.logs.chatLocked) {
+        await this.#unfinished();
+        await this.#agents.recall();
+        this.#runs.resync();
+        this.#gate.chatUnlocked();
       }
-    })().finally(() => this.#chatKeySync = undefined);
+    };
+    const run = async () => {
+      do {
+        this.#chatKeySyncAgain = false;
+        if (!this.logs.chatLocked && this.logs.chatEncrypted) return;
+        const chatPath = `${this.logs.dir}/chat.log`;
+        if (this.#runs.hasJournalFileKey) {
+          const header = await readJournalHeader(chatPath).catch(() => undefined);
+          if (header?.partial) return;
+          if (header && (header.version === 6 || header.version === 7) && header.salt) {
+            const encoded = await this.#runs.journalFileKey(b64(header.salt), header.version).catch(() => null);
+            if (!encoded) return;
+            const fileKey = unb64(encoded, 64);
+            try {
+              const wasLocked = this.logs.chatLocked;
+              if (header.version === 6) {
+                await this.logs.unlockChat({ fileKey, fileSalt: header.salt }, { migrateV5: false });
+                const v7Salt = random(32);
+                const enc7 = await this.#runs.journalFileKey(b64(v7Salt), 7).catch(() => null);
+                if (enc7) {
+                  const fk7 = unb64(enc7, 64);
+                  try {
+                    await this.logs.unlockChat({ fileKey: fk7, fileSalt: v7Salt }, { migrateV5: true });
+                  } finally {
+                    zeroBytes(fk7);
+                  }
+                }
+              } else {
+                await this.logs.unlockChat({ fileKey, fileSalt: header.salt }, { migrateV5: false });
+              }
+              await finishUnlock(wasLocked);
+            } finally {
+              zeroBytes(fileKey);
+            }
+          } else {
+            const v7Salt = random(32);
+            const encoded = await this.#runs.journalFileKey(b64(v7Salt), 7).catch(() => null);
+            if (!encoded) return;
+            const fileKey = unb64(encoded, 64);
+            try {
+              const wasLocked = this.logs.chatLocked;
+              await this.logs.unlockChat({ fileKey, fileSalt: v7Salt }, { migrateV5: true });
+              await finishUnlock(wasLocked);
+            } finally {
+              zeroBytes(fileKey);
+            }
+          }
+        } else {
+          const encoded = await this.#runs.journalKey().catch(() => null);
+          if (!encoded) return;
+          const key = unb64(encoded, 32);
+          try {
+            const wasLocked = this.logs.chatLocked;
+            await this.logs.unlockChat(key, { migrateV5: true });
+            await finishUnlock(wasLocked);
+          } finally {
+            zeroBytes(key);
+          }
+        }
+      } while (this.#chatKeySyncAgain);
+    };
+    return this.#chatKeySync = run().finally(() => this.#chatKeySync = undefined);
   }
 
   /**
@@ -491,6 +551,7 @@ export class BoxServer {
   /** The number of the last choice of a model this daemon said in the conversation. */
   #saidModel = 0;
   #switching?: Promise<void>;
+  #switchAgain = false;
   #closed = false;
 
   /**
@@ -523,20 +584,34 @@ export class BoxServer {
    * where. The daemon knows none of it by itself.
    */
   #switch(): Promise<void> {
-    return this.#switching ??= (async () => {
-      // (a task handed to an agent beside the person's own goes on: that agent does not run on the box's model, SPEC §13)
-      await this.#agents.idle(this.#settle);
-      // (its attachment is over from here, and the session it had is not given back: the one it is started in asks
-      // the new model by its own name; both before the door starts it again, which it does at once)
-      const undo = this.#agents.restarting();
-      this.#forgetSession?.();
-      const r = await this.#runs.model({ now: true }).catch((e) => ({ refused: String((e as Error)?.message ?? e) } as Record<string, unknown>));
-      const ok = r.ok as { to?: unknown; name?: unknown; as?: unknown; n?: unknown; by?: unknown } | undefined;
-      if (!ok || typeof ok.to !== "string" || typeof ok.n !== "number") return void (undo?.(), this.notice(`The model was not changed (${String(r.refused ?? "the door answered something else")}). Set it again.`));
-      if (ok.n <= this.#saidModel) return void undo?.();
-      this.#saidModel = ok.n;
-      const by = typeof ok.by === "string" ? ok.by : "", who = by === this.logs.boxId ? "This computer (io model)" : this.logs.roster.devices.get(by)?.name ?? "A device that has left since";
-      this.notice(`${who} set the model to ${modelWords(ok.to, typeof ok.name === "string" ? ok.name : undefined, typeof ok.as === "string" ? ok.as : undefined)}: the agent ${undo ? "starts again" : "starts"} on it now.`);
+    if (this.#switching) {
+      this.#switchAgain = true;
+      return this.#switching;
+    }
+    return this.#switching = (async () => {
+      do {
+        this.#switchAgain = false;
+        // (a task handed to an agent beside the person's own goes on: that agent does not run on the box's model, SPEC §13)
+        await this.#agents.idle(this.#settle);
+        // (its attachment is over from here, and the session it had is not given back: the one it is started in asks
+        // the new model by its own name; both before the door starts it again, which it does at once)
+        const undo = this.#agents.restarting();
+        this.#forgetSession?.();
+        const r = await this.#runs.model({ now: true }).catch((e) => ({ refused: String((e as Error)?.message ?? e) } as Record<string, unknown>));
+        const ok = r.ok as { to?: unknown; name?: unknown; as?: unknown; n?: unknown; by?: unknown } | undefined;
+        if (!ok || typeof ok.to !== "string" || typeof ok.n !== "number") {
+          undo?.();
+          this.notice(`The model was not changed (${String(r.refused ?? "the door answered something else")}). Set it again.`);
+          continue;
+        }
+        if (ok.n <= this.#saidModel) {
+          undo?.();
+          continue;
+        }
+        this.#saidModel = ok.n;
+        const by = typeof ok.by === "string" ? ok.by : "", who = by === this.logs.boxId ? "This computer (io model)" : this.logs.roster.devices.get(by)?.name ?? "A device that has left since";
+        this.notice(`${who} set the model to ${modelWords(ok.to, typeof ok.name === "string" ? ok.name : undefined, typeof ok.as === "string" ? ok.as : undefined)}: the agent ${undo ? "starts again" : "starts"} on it now.`);
+      } while (this.#switchAgain && !this.#closed);
     })().finally(() => this.#switching = undefined);
   }
 

@@ -82,7 +82,7 @@ import { browserInputOptional, confirmBrowser, extractBrowserRequests, formatIns
 import { id as idFromFingerprint, random, SIZE } from "./core/suite.ts";
 import { asKept, readState, replaceFile, turn } from "./exec/state.ts";
 import { Chat, FIRST_RULES, parseEntry, parseUnixModelUrl, Roster, RulesError } from "./core/log.ts";
-import { hardenProcess, takeEnvSecret, zeroBytes } from "./core/harden.ts";
+import { hardenProcess, readTokenFromStdin, takeEnvSecret, zeroBytes } from "./core/harden.ts";
 import { Follower, JournalLocked, openOwned, readJournal } from "./box/journal.ts";
 import { BoxServer } from "./box/box.ts";
 import { Pairing } from "./box/pairing.ts";
@@ -100,7 +100,8 @@ import { desktopFolders, desktopNeeds, desktopService, untilHad } from "./door/d
 import { hourly, INSIDE } from "./net/gateway.ts";
 import { doorClient, type DoorServices, serveDoor } from "./door/socket.ts";
 import { Tasks } from "./exec/tasks.ts";
-import { Door, lastMark, type Mark, rootTrusted } from "./exec/door.ts";
+import { connectTokensText, Door, lastMark, type Mark, rootTrusted, stagedText } from "./exec/door.ts";
+import { forgetHistoryText } from "./exec/journal_keyring.ts";
 import { Keeper } from "./exec/secrets.ts";
 import { TrialAsker } from "./exec/trial.ts";
 import { failedStart, Model, MODEL_URL, noAgent, type Probed, probedOf } from "./exec/model.ts";
@@ -126,8 +127,12 @@ const OPTIONS = [
   "dir", "home", "relay", "harness", "visit-harness", "vm", "port", "host", "trust-proxy", "sockets", "names", "package", "minutes",
   "app", "auto", "name", "keep", "deno", "app-dir", "user", "user-home", "devices", "move", "by", "code-file", "recover",
   "box", "reserved", "env", "trial", "secret", "wait", "releases", "retired", "approve",
+  "box-home", "box-script", "box-log", "box-pid",
 ];
-const ALONE = ["check", "list", "forget", "update", "kept", "inspect", "dangerously-bare-metal"];
+const ALONE = ["check", "list", "forget", "forget-history", "update", "kept", "inspect", "dangerously-bare-metal", "door-token-stdin", "supervise-box"];
+
+// Harden process immediately at startup before parsing secrets or dispatching any role (zero-root; degrades cleanly if no --allow-ffi).
+const STARTUP_HARDEN = hardenProcess();
 
 // (an option is `--` and a name, lowercase words joined by hyphens; anything else is a word or a value, as a box's or a
 // device's id is, which may begin with hyphens too: base64url)
@@ -234,17 +239,29 @@ async function isBareMetal(boxDir?: string): Promise<boolean> {
   return boxDir ? await exists(`${boxDir}/door/bare-metal`) : false;
 }
 
-/** Resetting the vault requires the computer's signature over its current epoch. */
+/** Resetting the vault or explicitly resetting encrypted chat history requires the computer's signature. */
 async function unlock() {
-  if (args.forget === undefined) throw new Error("Open the vault from an enrolled device. To erase it at the computer, use io unlock --forget.");
+  const forgetVault = args.forget !== undefined;
+  const forgetHist = args["forget-history"] !== undefined;
+  if (!forgetVault && !forgetHist) {
+    throw new Error("Open the vault from an enrolled device. To erase secrets at the computer, use io unlock --forget (or --forget-history to also reset encrypted chat history).");
+  }
   const pin = await readJson<Pin>(`${dir()}/door/pin.json`);
   const root = await importSecret(await readJson<Secret>(`${dir()}/root.key`));
   if (root.id !== pin.box || !sameKey(root.pub, pin.root)) throw new Error("root.key does not match the Door pin");
-  const { epoch } = await readJson<{ epoch: string }>(`${dir()}/door/vault.json`);
-  if (!ID.test(epoch)) throw new Error("this computer has no Revision 5 vault");
-  await doorClient(`${dir()}/run/door.sock`).vaultForget(epoch, await sign(root, "vault", forgetText(pin.box, epoch)));
-  // (a model whose key was in the vault has none now: it is given again where the model is set, SPEC §6.9)
-  console.log("The vault was reset. The secrets it kept are gone, and so is the model's key if it was there: give the key again in the app's settings, where the model is set.");
+  if (forgetVault) {
+    const { epoch } = await readJson<{ epoch: string }>(`${dir()}/door/vault.json`);
+    if (!ID.test(epoch)) throw new Error("this computer has no Revision 5 vault");
+    await doorClient(`${dir()}/run/door.sock`).vaultForget(epoch, await sign(root, "vault", forgetText(pin.box, epoch)));
+    // (a model whose key was in the vault has none now: it is given again where the model is set, SPEC §6.9)
+    console.log("The vault was reset. The secrets it kept are gone, and so is the model's key if it was there: give the key again in the app's settings, where the model is set. Encrypted conversation history was preserved in door/journal.json.");
+  }
+  if (forgetHist) {
+    const keyring = await readJson<{ active?: string }>(`${dir()}/door/journal.json`).catch(() => ({ active: "" }));
+    const active = typeof keyring.active === "string" ? keyring.active : "";
+    await doorClient(`${dir()}/run/door.sock`).forgetHistory!(active, await sign(root, "journal", forgetHistoryText(pin.box, active)));
+    console.log("Encrypted conversation history keyring was reset.");
+  }
 }
 
 interface BoxConfig {
@@ -291,9 +308,11 @@ async function init(note?: SetupNote) {
   for (const f of ["root.key", "box.pub", "box", "door"]) {
     if (await exists(`${D}/${f}`)) throw new Error(`${D} already holds a box (${f} is there); nothing was changed`);
   }
-  // (a socket's path is at most 107 bytes: a folder too deep for this box's sockets is refused now, not found out
-  // when nothing listens)
-  if (new TextEncoder().encode(`${D}/agents/host.sock`).length > 100) throw new Error(`${D} is too long a path for a box (its sockets could not be made): choose a shorter one`);
+  // (a Unix socket path is at most 103 bytes on macOS and 107 bytes on Linux: check the longest socket Io creates)
+  const maxSunPath = Deno.build.os === "darwin" ? 103 : 107;
+  if (new TextEncoder().encode(`${D}/run/reach/sandbox/screen.sock`).length > maxSunPath) {
+    throw new Error(`${D} is too long a path for a box (its sockets could not be made within ${maxSunPath} bytes): choose a shorter one`);
+  }
   const tmp = `${D}.making-${crypto.randomUUID().slice(0, 8)}`;
   try {
     // everything here is the person's alone: nobody else on the machine reads the conversation or reaches the sockets
@@ -345,6 +364,9 @@ async function door() {
   hourly(Deno.env.get("IO_MODEL_HOURLY"));
   // (and so is a model's address that is none, or more than one: a person typed it, and is told what one looks like)
   const named = Deno.env.get("IO_MODEL_URL");
+  if (named && Deno.build.os === "windows" && named.startsWith("unix://")) {
+    throw new Error("unix:// local model sockets are not supported on Windows; use http://127.0.0.1:<port>/v1 instead");
+  }
   if (named && (!MODEL_URL.test(named) || (named.startsWith("unix:///") && !parseUnixModelUrl(named)))) {
     throw new Error(
       `IO_MODEL_URL is "${visible(named.slice(0, 200))}": a model's address is http:// or https://, a host, a port if it has one, and a path, ` +
@@ -353,11 +375,13 @@ async function door() {
   }
   // (once what it was given is known to be sound: no core of it is written from here on, and the person's other
   // programs read nothing of its memory, SPEC §6.9)
-  const hardened = hardenProcess();
+  const hardened = STARTUP_HARDEN.ok ? STARTUP_HARDEN : hardenProcess();
   if (!hardened.ok) {
     console.error(`door: it could not make itself non-dumpable (${visible(hardened.reason ?? hardened.mechanism)}): the person's other programs may read its memory`);
   }
-  const doorAuthToken = takeEnvSecret("IO_DOOR_TOKEN");
+  const doorAuthToken = args["door-token-stdin"] === "yes"
+    ? await readTokenFromStdin()
+    : (takeEnvSecret("IO_DOOR_TOKEN") ?? hex(random(32)));
   // The recipes, each read once (src/door/recipe.ts) and kept as exactly those bytes in a file of the door's own for
   // this start: the sandbox is shown that file read-only and runs it by its path there, at its first start and at
   // every restart. (A recipe that is none is said here, before anything is started.)
@@ -561,11 +585,21 @@ async function door() {
     const trial = lent ? new TrialAsker(lent, key, `${dir()}/door/trial.json`) : undefined;
     const gatewayScript = new URL("./net/gateway.ts", import.meta.url).pathname;
     const gwPrivate = `${dir()}/gateway`;
+    // Dedicated local model sockets directory ($M/models, 0700 non-symlink): mounted read-only into Linux Gateway
+    // at /run/io-models so host-placed Unix model sockets can be connected to without granting create/unlink access.
+    const modelsDir = `${dir()}/models`;
+    await Deno.mkdir(modelsDir, { recursive: true, mode: 0o700 });
+    const modelsStat = await Deno.lstat(modelsDir);
+    if (modelsStat.isSymlink || !modelsStat.isDirectory) {
+      throw new Error(`refusing to use symlink as models directory: ${modelsDir}`);
+    }
+    const realModels = await Deno.realPath(modelsDir);
     // Local Unix-domain-socket model endpoints (e.g. unix:///run/ganymede-pipeline/ganymede.sock):
     // bind-mounted and permitted explicitly, never allowing access to Io's own door or box folders.
     const unixSockets = new Set<string>();
     const addUnixUrl = (u: string | undefined) => {
-      const parsed = u ? parseUnixModelUrl(u) : undefined;
+      if (!u || Deno.build.os === "windows") return;
+      const parsed = parseUnixModelUrl(u);
       if (!parsed) return;
       if ((parsed.socket + "/").startsWith(own + "/") || (own + "/").startsWith(parsed.socket + "/")) return;
       unixSockets.add(parsed.socket);
@@ -585,7 +619,7 @@ async function door() {
       await Deno.mkdir(gwPrivate, { recursive: true, mode: 0o700 });
       const realRun = await Deno.realPath(run);
       const realPriv = await Deno.realPath(gwPrivate);
-      const unixSuffix = unixAllow.length ? `,${unixAllow.join(",")}` : "";
+      const unixSuffix = `,${realModels}${unixAllow.length ? `,${unixAllow.join(",")}` : ""}`;
       way = {
         spawn: (_argv, opts) =>
           new Deno.Command(Deno.execPath(), {
@@ -604,7 +638,9 @@ async function door() {
           }).spawn(),
       };
     } else {
-      const mountedUnix: { host: string; inside: string; write: true }[] = [];
+      const mountedUnix: { host: string; inside: string; write?: true }[] = [
+        { host: realModels, inside: "/run/io-models" },
+      ];
       for (const s of unixAllow) {
         if (await exists(s)) mountedUnix.push({ host: s, inside: s, write: true });
       }
@@ -938,11 +974,89 @@ async function door() {
   // (said once it does listen: whoever waits for this line can then reach it)
   // (its socket is in a folder that holds nothing else: the daemon's container is shown that folder, and nothing of the door's own)
   await Deno.mkdir(`${dir()}/run`, { recursive: true, mode: 0o700 });
+  const runStat = await Deno.lstat(`${dir()}/run`);
+  if (runStat.isSymlink || !runStat.isDirectory) {
+    throw new Error(`refusing to bind door.sock in symlink directory: ${dir()}/run`);
+  }
+  // When --supervise-box is active, Door spawns and supervises the sandboxed box daemon directly,
+  // piping the per-boot authToken exclusively over stdin (never in env, argv, or disk).
+  let supervisedStop = () => {};
+  const startSupervisedBox = () => {
+    if (args["supervise-box"] !== "yes") return;
+    const boxScript = args["box-script"] ?? `${app}/demo/box.sh`;
+    const boxHome = args["box-home"] ?? dir().replace(/\/m$/, "");
+    const boxLogPath = args["box-log"];
+    const boxPidPath = args["box-pid"];
+    const bareFlag = args["dangerously-bare-metal"] === "yes" ? ["--dangerously-bare-metal"] : [];
+    let stopChild = false;
+    let currentBox: Deno.ChildProcess | undefined;
+    let currentStdin: WritableStreamDefaultWriter<Uint8Array> | undefined;
+    supervisedStop = () => {
+      stopChild = true;
+      void currentStdin?.close().catch(() => {});
+      try {
+        currentBox?.kill("SIGTERM");
+      } catch { /* ended */ }
+    };
+    up.push({ stop: () => supervisedStop() });
+    const logOut = async (stream: ReadableStream<Uint8Array>) => {
+      if (!boxLogPath) {
+        for await (const chunk of stream) await Deno.stderr.write(chunk).catch(() => {});
+        return;
+      }
+      const f = await Deno.open(boxLogPath, { write: true, create: true, append: true, mode: 0o600 });
+      try {
+        for await (const chunk of stream) {
+          for (let at = 0; at < chunk.length;) at += await f.write(chunk.subarray(at));
+        }
+      } catch { /* closed */ } finally {
+        f.close();
+      }
+    };
+    (async () => {
+      let pause = 1000;
+      while (!stopChild && !ending) {
+        const t0 = Date.now();
+        try {
+          const child = new Deno.Command("/bin/sh", {
+            args: [boxScript, "box-child", boxHome, ...bareFlag],
+            stdin: "piped",
+            stdout: "piped",
+            stderr: "piped",
+          }).spawn();
+          currentBox = child;
+          if (boxPidPath) await Deno.writeTextFile(boxPidPath, `${child.pid}\n`, { mode: 0o600 }).catch(() => {});
+          const writer = child.stdin.getWriter();
+          currentStdin = writer;
+          await writer.write(new TextEncoder().encode(`${doorAuthToken}\n`)).catch(() => {});
+          void logOut(child.stdout);
+          void logOut(child.stderr);
+          const st = await child.status;
+          if (currentBox === child) {
+            currentBox = undefined;
+            currentStdin = undefined;
+          }
+          void writer.close().catch(() => {});
+          if (stopChild || ending) break;
+          pause = Date.now() - t0 > 60_000 ? 1000 : Math.min(pause * 2, 30_000);
+          console.error(`door: box daemon exited (code ${st.code}); restarting in ${pause / 1000} s`);
+        } catch (e) {
+          if (stopChild || ending) break;
+          console.error(`door: failed to spawn supervised box daemon: ${visible((e as Error).message)}`);
+          pause = Math.min(pause * 2, 30_000);
+        }
+        await new Promise((r) => setTimeout(r, pause));
+      }
+    })();
+  };
   await serveDoor(
     d,
     `${dir()}/run/door.sock`,
     services,
-    () => console.log(`door: listening on ${dir()}/run/door.sock`),
+    () => {
+      console.log(`door: listening on ${dir()}/run/door.sock`);
+      startSupervisedBox();
+    },
     undefined,
     {
       keeper,
@@ -952,7 +1066,7 @@ async function door() {
       model: (q) => setModel ? setModel(q) : Promise.resolve({ refused: "this box has no gateway to ask a model with" }),
       studio: (device, q) => handleStudio ? handleStudio(device, q) : Promise.resolve({ error: "this box has no gateway for Agent Graph Studio", code: "unsupported" }),
     },
-    doorAuthToken ? { authToken: doorAuthToken } : undefined,
+    { authToken: doorAuthToken, requireAuth: true },
   );
 }
 
@@ -1189,7 +1303,7 @@ function gateway(
   const start = () => {
     const t0 = Date.now();
     let child: Deno.ChildProcess;
-    const unixSuffix = unixAllow.length ? `,${unixAllow.join(",")}` : "";
+    const unixSuffix = `,/run/io-models${unixAllow.length ? `,${unixAllow.join(",")}` : ""}`;
     try {
       child = sb.spawn([
         "/opt/io/deno", "run", "--quiet", "--allow-net", "--allow-ffi",
@@ -1333,8 +1447,19 @@ const STARTUP_MS = 15 * 60_000;
 
 async function box() {
   survive("io-box");
-  hardenProcess();
-  const doorAuthToken = takeEnvSecret("IO_DOOR_TOKEN");
+  if (!STARTUP_HARDEN.ok) hardenProcess();
+  let doorAuthToken: string | undefined;
+  if (args["door-token-stdin"] === "yes") {
+    doorAuthToken = await readTokenFromStdin();
+    // Monitor parent Door/net stdin pipe: EOF means Door exited, so shut down cleanly.
+    (async () => {
+      const drain = new Uint8Array(64);
+      while (await Deno.stdin.read(drain) !== null) { /* keep waiting for parent EOF */ }
+      Deno.exit(0);
+    })().catch(() => {});
+  } else {
+    doorAuthToken = takeEnvSecret("IO_DOOR_TOKEN");
+  }
   const cfg = await readJson<BoxConfig>(`${dir()}/box/config.json`);
   const me = await importSecret(await readJson<Secret>(`${dir()}/box/box.key`));
   // (the whole key: what signs, what is dialed, and the mark that joins them)
@@ -1675,26 +1800,37 @@ async function connectFromChat(
   wantCode?: string,
 ): Promise<Awaited<ReturnType<typeof openBrowserRequest>>> {
   const path = `${dir()}/box/chat.log`;
-  if (!await exists(path)) {
-    throw new Error("Copy the command from the new browser and run it here.");
-  }
-  const chat = await Chat.create(me.id);
-  let rows: string[];
-  try {
-    rows = await new Follower(path).more();
-  } catch (e) {
-    if (e instanceof JournalLocked) {
-      throw new Error("This workspace's conversation log is encrypted on disk. Copy the command from the new browser and run or pipe it directly to io connect.");
-    }
-    throw e;
-  }
   const userTexts: string[] = [];
-  for (const raw of rows) {
-    const e = await parseEntry(raw);
-    await chat.apply(e, roster);
-    if (e.by.kind === "you" && roster.devices.has(e.by.device) && e.body.type === "say" && e.body.text.includes("io-connect1.")) {
-      userTexts.push(e.body.text);
+  if (await exists(path)) {
+    const chat = await Chat.create(me.id);
+    let rows: string[] | undefined;
+    try {
+      rows = await new Follower(path).more();
+    } catch (e) {
+      if (!(e instanceof JournalLocked)) throw e;
     }
+    if (rows) {
+      for (const raw of rows) {
+        const e = await parseEntry(raw);
+        await chat.apply(e, roster);
+        if (e.by.kind === "you" && roster.devices.has(e.by.device) && e.body.type === "say" && e.body.text.includes("io-connect1.")) {
+          userTexts.push(e.body.text);
+        }
+      }
+    } else {
+      // Encrypted chat.log on disk: ask Door over door.sock using a root.key-signed request for
+      // sealed `io-connect1.` tokens from verified live member chat messages (never returns other prose).
+      const nonce = b64(random(SIZE.id));
+      const sig = await sign(me, "connect tokens", connectTokensText(me.id, nonce));
+      const tokens = await doorClient(`${dir()}/run/door.sock`).connectTokens!(nonce, sig).catch(() => undefined);
+      if (tokens && tokens.length) {
+        userTexts.push(...tokens);
+      } else {
+        throw new Error("This workspace's conversation log is encrypted on disk. Unlock it from a paired device or paste the browser command directly to io connect.");
+      }
+    }
+  } else {
+    throw new Error("Copy the command from the new browser and run it here.");
   }
   const seen = new Set<string>();
   const matches: Awaited<ReturnType<typeof openBrowserRequest>>[] = [];
@@ -2758,7 +2894,8 @@ async function answerHere(h: Handoff, claimDigest: string, pub: BoxPublic, file:
     // (the run before died after its answer was kept and before the device was in: where the door holds that very
     // enrollment, the device is let in by it; where it does not, the answer was never of use, and is made anew)
     if (answer && !inside) {
-      const staged = await doorClient(`${dir()}/run/door.sock`).admission(h.device, answer.id).then(() => true, () => false);
+      const stagedSig = await sign(me, "staged enrollment", stagedText(me.id, h.device, answer.id));
+      const staged = await doorClient(`${dir()}/run/door.sock`).staged!(h.device, answer.id, stagedSig).catch(() => false);
       if (staged) {
         await c.addDevice(h.device, label);
         print(`Added ${inline(label)}.`);
@@ -2938,9 +3075,25 @@ async function wall() {
  * computer to notice. When the program itself ends, this ends, as it did.
  */
 async function net() {
-  hardenProcess();
+  if (!STARTUP_HARDEN.ok) hardenProcess();
   const name = args.name ?? "";
   if (!/^[a-z]{1,16}$/.test(name) || !program.length) throw new Error("io net [--dir D] --name NAME -- program [args…]");
+  const tokenFromStdin = args["door-token-stdin"] === "yes";
+  let doorToken: string | undefined;
+  let child: Deno.ChildProcess | undefined, ending = false, lost = false;
+  if (tokenFromStdin) {
+    doorToken = await readTokenFromStdin();
+    // Monitor Door's stdin pipe: EOF signals Door shut down, so terminate the contained daemon cleanly.
+    (async () => {
+      const drain = new Uint8Array(64);
+      while (await Deno.stdin.read(drain) !== null) { /* wait for parent EOF */ }
+      ending = true;
+      try {
+        child?.kill("SIGTERM");
+      } catch { /* ended */ }
+      if (!child) Deno.exit(0);
+    })().catch(() => {});
+  }
   const tool = (n: string) => new URL(`../tools/${n}`, import.meta.url).pathname;
   // The one thing on this computer such a network may be turned to: the box's relay, if it runs here (development).
   // Which port that is is the door's word (from its own pin), left in this network's folder: the program that is
@@ -2952,7 +3105,6 @@ async function net() {
   // list: the program's container is shown these two files)
   await Deno.writeTextFile(`${network.dir}/resolv.conf`, `nameserver ${INSIDE.names}\noptions timeout:5 attempts:2\n`);
   await Deno.writeTextFile(`${network.dir}/hosts`, "127.0.0.1 localhost\n::1 localhost ip6-localhost\n");
-  let child: Deno.ChildProcess | undefined, ending = false, lost = false;
   for (const sig of ["SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT"] as const) {
     Deno.addSignalListener(sig, () => {
       ending = true;
@@ -2970,8 +3122,19 @@ async function net() {
   });
   for (;;) {
     const [first, ...more] = network.inside(program);
-    child = new Deno.Command(first, { args: more, stdin: "inherit", stdout: "inherit", stderr: "inherit" }).spawn();
+    child = new Deno.Command(first, {
+      args: more,
+      stdin: tokenFromStdin ? "piped" : "inherit",
+      stdout: "inherit",
+      stderr: "inherit",
+    }).spawn();
+    let childWriter: WritableStreamDefaultWriter<Uint8Array> | undefined;
+    if (tokenFromStdin && doorToken !== undefined) {
+      childWriter = child.stdin.getWriter();
+      await childWriter.write(new TextEncoder().encode(`${doorToken}\n`)).catch(() => {});
+    }
     const status = await child.status;
+    await childWriter?.close().catch(() => {});
     child = undefined;
     if (!lost || ending) {
       network.stop();

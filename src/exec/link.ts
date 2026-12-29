@@ -48,8 +48,16 @@ export interface DoorLink {
   unlock(device: string, grant: Grant): Promise<void>;
   /** Gives the vault up, on the computer's own word (asked at the computer, never through the daemon). */
   vaultForget(vault: string, sig: string): Promise<void>;
-  /** Fetches the 32-byte encrypted-journal key (base64url) while the vault is unlocked, or null if locked/not ready. */
+  /** Explicitly forgets encrypted chat history epochs (`io unlock --forget-history`), separate from vault reset. */
+  forgetHistory?(epoch: string, sig: string): Promise<void>;
+  /** Root-signed check whether an enrollment is currently staged (returns boolean only; never exposes channel key). */
+  staged?(device: Public, requestId: string, sig: string): Promise<boolean>;
+  /** Root-signed query returning sealed `io-connect1.` tokens from verified live member chat messages when chat.log is encrypted. */
+  connectTokens?(nonce: string, sig: string): Promise<string[]>;
+  /** Fetches the 32-byte encrypted-journal key (base64url) while unlocked, or null if locked/not ready. */
   journalKey?(): Promise<string | null>;
+  /** Derives the 64-byte per-file key (base64url) inside Door for `(salt, version)` so master K_j never leaves Door. */
+  journalFileKey?(salt: string, version?: 6 | 7): Promise<string | null>;
   /**
    * Stays with the door until `stop` is called (the returned function), through restarts of either side.
    * `signed`: everything the door has signed that the chat may lack (at once, and again every half minute while

@@ -229,8 +229,14 @@ export class Runs {
   unlock(device: string, grant: Grant): Promise<void> {
     return this.#door.unlock(device, grant);
   }
+  get hasJournalFileKey(): boolean {
+    return typeof this.#door.journalFileKey === "function";
+  }
   journalKey(): Promise<string | null> {
     return this.#door.journalKey ? this.#door.journalKey() : Promise.resolve(null);
+  }
+  journalFileKey(salt: string, version: 6 | 7 = 7): Promise<string | null> {
+    return this.#door.journalFileKey ? this.#door.journalFileKey(salt, version) : Promise.resolve(null);
   }
   /** A task for an agent beside the person's own: the door's to run, in the workspace, as that agent (SPEC §13). */
   agent(task: Task, line: TaskLine, gone?: AbortSignal): Promise<{ exit: number; said?: string; timeout?: true }> {

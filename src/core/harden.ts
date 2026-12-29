@@ -1,6 +1,16 @@
 // Zero-root cross-platform process hardening against same-UID host peers (other local AI agents,
 // debuggers, core dumps, and /proc/<pid>/{mem,environ,maps} inspection). Never requires root and
 // degrades cleanly when FFI is unavailable or the host OS lacks a given primitive.
+//
+// Security boundary note (H1):
+// - On Linux, `prctl(PR_SET_DUMPABLE, 0)` protects processes in the initial user namespace (notably
+//   Door, which holds `root.key`, the Vault DEK, and master journal key `K_j`) from same-UID
+//   non-root host peers reading `/proc/<pid>/{mem,environ,maps}` or attaching with `ptrace`.
+// - Inside a child user namespace (`bwrap --unshare-user`, used for the network-facing daemon and
+//   gateway), the Linux kernel grants a same-UID process in the parent user namespace `CAP_SYS_PTRACE`
+//   over the child user namespace, so `PR_SET_DUMPABLE=0` alone does NOT block parent-userns peers
+//   from inspecting the daemon's RAM. That is why `root.key`, the Vault DEK, and master `K_j` NEVER
+//   leave Door: the daemon only receives a derived per-file key for the current chat.log salt.
 
 export interface HardenResult {
   ok: boolean;
@@ -112,5 +122,36 @@ export function takeEnvSecret(name: string): string | undefined {
     return val || undefined;
   } catch {
     return undefined;
+  }
+}
+
+const HEX_TOKEN = /^[0-9a-f]{64}$/;
+
+/**
+ * Reads one per-boot 256-bit hex authentication token line from `stdin` (capped at 128 bytes),
+ * zeroing the raw input buffer before returning. Leaves `stdin` open so callers can watch for
+ * parent-process EOF to cascade clean shutdown without ever placing secrets in env or argv.
+ */
+export async function readTokenFromStdin(
+  reader: { read(p: Uint8Array): Promise<number | null> } = Deno.stdin,
+): Promise<string> {
+  const buf = new Uint8Array(128);
+  const one = new Uint8Array(1);
+  let len = 0;
+  try {
+    while (len < buf.length) {
+      const n = await reader.read(one);
+      if (n === null) break;
+      if (one[0] === 10) break;
+      buf[len++] = one[0];
+    }
+    const token = new TextDecoder("utf-8", { fatal: true }).decode(buf.subarray(0, len)).trim();
+    if (!HEX_TOKEN.test(token)) {
+      throw new Error("invalid or missing per-boot door token on stdin");
+    }
+    return token;
+  } finally {
+    buf.fill(0);
+    one.fill(0);
   }
 }

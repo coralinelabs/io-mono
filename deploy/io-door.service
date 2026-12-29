@@ -1,12 +1,13 @@
-# The door: the person's own user. The only Io process that may run programs on the host.
-# Install both as user units (the installer's folder is ~/.io):
-#   cp io-door.service io-box.service ~/.config/systemd/user/ && systemctl --user enable --now io-door io-box
-# What each process is given is said in one place, the runbook (demo/box.sh): these units start it in the foreground.
+# The door: the person's own user. The only Io process that may run programs on the host,
+# and parent supervisor of the sandboxed box daemon (delivering its per-boot door.sock token over stdin).
+# Install as a user unit (the installer's folder is ~/.io):
+#   cp io-door.service ~/.config/systemd/user/ && systemctl --user enable --now io-door
+# What each process is given is said in one place, the runbook (demo/box.sh): this unit starts it in the foreground.
 [Unit]
-Description=Io door (runs signed host commands; owns the sandbox)
+Description=Io door (runs signed host commands; owns the sandbox and daemon)
 
 [Service]
-ExecStart=/bin/sh %h/.io/app/demo/box.sh door %h/.io
+ExecStart=/bin/sh %h/.io/app/demo/box.sh door %h/.io --supervise-box
 Restart=always
 RestartSec=2
 

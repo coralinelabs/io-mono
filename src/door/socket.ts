@@ -11,7 +11,7 @@
 //   {"agent": task}                -> {"line": text} for each line an agent's runner prints, then {"exit", "said"?, "timeout"?} | {"refused": why}
 // Asking never waits for a script to end and never for a sandbox program to come up, so nothing that runs or stalls
 // can keep the person from stopping it: every request is answered at once, and only so many may stay.
-import { b64 } from "../core/bytes.ts";
+import { b64, unb64, utf8 } from "../core/bytes.ts";
 import { isSealed, sealHash } from "../core/seal.ts";
 import type { OwnerConsole } from "../core/owner_enrollment.ts";
 import { studioGrantBytes } from "../core/studio.ts";
@@ -21,7 +21,7 @@ import { type Begun, DoorAway, type DoorLink, Kept, type Signed } from "../exec/
 import { commandOf, type Keeper, Locked, type Ran, runWith, SECRETS, type WithSecrets } from "../exec/secrets.ts";
 import { type Task, taskOf, TaskRefused, type Tasks, TASKS } from "../exec/tasks.ts";
 import { type Checkpoint, NONCE } from "../core/log.ts";
-import { HASH, ID } from "../core/keys.ts";
+import { HASH, ID, type Public } from "../core/keys.ts";
 import { toBox } from "../core/wire.ts";
 import type { Started } from "./sandbox.ts";
 
@@ -103,14 +103,43 @@ export async function serveLines(
       c?.close();
     } catch { /* closed already */ }
   };
+  const maxSunPath = Deno.build.os === "darwin" ? 103 : 107;
+  const pathBytes = utf8.encode(path).length;
+  if (pathBytes > maxSunPath) {
+    throw new Error(`socket path exceeds OS sun_path limit (${pathBytes} > ${maxSunPath} bytes): ${path}`);
+  }
+  const slash = path.lastIndexOf("/");
+  if (slash > 0) {
+    const parent = path.slice(0, slash);
+    const st = await Deno.lstat(parent);
+    if (st.isSymlink || !st.isDirectory) {
+      throw new Error(`socket parent directory must be a real directory, not a symlink: ${parent}`);
+    }
+  }
   while (!o.signal?.aborted) {
     let listener: Deno.Listener | undefined;
     const stop = () => (shut(listener), conns.forEach(shut));
     try {
-      await Deno.remove(path).catch(() => {});
-      listener = Deno.listen({ transport: "unix", path });
+      const atomicBind = mode === 0o600 && pathBytes + 7 <= maxSunPath;
+      if (atomicBind) {
+        const tmp = `${path}.s.${crypto.randomUUID().slice(0, 4)}`;
+        await Deno.remove(tmp).catch(() => {});
+        try {
+          listener = Deno.listen({ transport: "unix", path: tmp });
+          await Deno.chmod(tmp, mode);
+          await Deno.rename(tmp, path);
+        } catch (err) {
+          shut(listener);
+          listener = undefined;
+          await Deno.remove(tmp).catch(() => {});
+          throw err;
+        }
+      } else {
+        await Deno.remove(path).catch(() => {});
+        listener = Deno.listen({ transport: "unix", path });
+        await Deno.chmod(path, mode);
+      }
       o.signal?.addEventListener("abort", stop, { once: true });
-      await Deno.chmod(path, mode);
       if (first) o.listening?.();
       first = false;
       for await (const conn of listener) {
@@ -193,7 +222,9 @@ export interface DoorInside {
 export interface DoorSocketOptions {
   /** Per-boot shared secret token required on every daemon IPC request over door.sock. */
   authToken?: string;
-  /** Allow strictly single-purpose root.key-signed host CLI operations (`bootstrap`, `ownerEnrollment`, `vaultforget`) without `authToken`. Default true. */
+  /** Fail closed at startup if `authToken` is missing or empty. Always enabled by `io door`. */
+  requireAuth?: boolean;
+  /** Allow strictly single-purpose root.key-signed host CLI operations without `authToken`. Default true. */
   allowRootSignedWithoutToken?: boolean;
 }
 
@@ -207,7 +238,8 @@ function isRootSignedOnly(m: Record<string, unknown>): boolean {
   const keys = Object.keys(m).filter((k) => k !== "auth");
   if (keys.length !== 1) return false;
   const k = keys[0];
-  return k === "bootstrap" || k === "ownerEnrollment" || k === "vaultforget";
+  return k === "bootstrap" || k === "ownerEnrollment" || k === "vaultforget" ||
+    k === "forgethistory" || k === "staged" || k === "connecttokens";
 }
 
 export function serveDoor(
@@ -219,6 +251,9 @@ export function serveDoor(
   secrets?: DoorInside,
   opts?: DoorSocketOptions,
 ): Promise<void> {
+  if (opts?.requireAuth && !opts.authToken) {
+    return Promise.reject(new Error("door socket requires a per-boot authToken"));
+  }
   const refused = (e: unknown) => ({ refused: String((e as Error)?.message ?? e) });
   const names = new Map(Object.entries(services)); // (a map: no name reaches anything but a service)
   let followers = 0, commands = 0;
@@ -295,21 +330,51 @@ export function serveDoor(
     // but the door's own reading.
     // The vault (SPEC §6.9): a device's copy of its key and the door's key for this start, signed; the vault's key,
     // sealed for the door by whoever opened a copy; and the vault given up, on the computer's own word.
-    if (m.vaultkey !== undefined || m.unlock !== undefined || m.vaultforget !== undefined) {
+    if (m.staged !== undefined) {
+      try {
+        return { ok: await door.verifyStaged(m.staged?.device, m.staged?.requestId, m.staged?.sig) };
+      } catch (e) {
+        return refused(e);
+      }
+    }
+    if (m.connecttokens !== undefined) {
+      try {
+        return { ok: await door.connectTokens(m.connecttokens?.nonce, m.connecttokens?.sig) };
+      } catch (e) {
+        return refused(e);
+      }
+    }
+    if (m.vaultkey !== undefined || m.unlock !== undefined || m.vaultforget !== undefined || m.forgethistory !== undefined) {
       if (!secrets) return { refused: "this door keeps no secrets" };
       if (m.vaultkey !== undefined) return await secrets.keeper.vaultKey(m.vaultkey).then((r) => r === "open" ? { open: true } : { ok: r }, refused);
       const u = m.unlock;
       if (u !== undefined) return await secrets.keeper.unlock(u?.device, { envelope: u?.envelope }).then(() => ({ opened: true }), refused);
+      if (m.forgethistory !== undefined) {
+        return await secrets.keeper.forgetHistory(m.forgethistory?.epoch, m.forgethistory?.sig).then(() => ({ forgot: true }), refused);
+      }
       return await secrets.keeper.forgetVault(m.vaultforget?.vault, m.vaultforget?.sig).then(() => ({ forgot: true }), refused);
     }
     if (m.journalkey === true) {
       if (!secrets) return { refused: "this door keeps no secrets" };
       try {
+        if (typeof m.salt === "string" && ID.test(m.salt)) {
+          const version = m.version === 6 ? 6 : 7;
+          const salt = unb64(m.salt, 32);
+          const fileKey = await secrets.keeper.journalFileKey(salt, version);
+          if (!fileKey) return { locked: true };
+          const master = await secrets.keeper.journalKey().catch(() => undefined);
+          try {
+            // Ensure Door holds the journal key BEFORE returning the derived fileKey to BoxServer.
+            if (master) door.setChatKey(master);
+            return { fileKey: b64(fileKey) };
+          } finally {
+            master?.fill(0);
+            fileKey.fill(0);
+          }
+        }
         const key = await secrets.keeper.journalKey();
         if (!key) return { locked: true };
         try {
-          // Ensure Door holds the journal key BEFORE returning it to BoxServer so Door can follow
-          // a newly upgraded or unlocked encrypted chat.log with zero race window.
           door.setChatKey(key);
           return { key: b64(key) };
         } finally {
@@ -560,11 +625,31 @@ export function doorClient(path: string, opts?: { authToken?: string }): DoorLin
       const r = await ask({ vaultforget: { vault, sig } });
       if (r?.forgot !== true) throw new Error(typeof r?.refused === "string" ? r.refused : "the door answered something else");
     },
+    forgetHistory: async (epoch, sig) => {
+      const r = await ask({ forgethistory: { epoch, sig } });
+      if (r?.forgot !== true) throw new Error(typeof r?.refused === "string" ? r.refused : "the door answered something else");
+    },
+    staged: async (device: Public, requestId: string, sig: string) => {
+      const r = await ask({ staged: { device, requestId, sig } });
+      if (typeof r?.ok === "boolean") return r.ok;
+      throw new Error(typeof r?.refused === "string" ? r.refused : "the door answered something else");
+    },
+    connectTokens: async (nonce: string, sig: string) => {
+      const r = await ask({ connecttokens: { nonce, sig } });
+      if (Array.isArray(r?.ok) && r.ok.every((x: unknown) => typeof x === "string")) return r.ok as string[];
+      throw new Error(typeof r?.refused === "string" ? r.refused : "the door answered something else");
+    },
     journalKey: async () => {
       const r = await ask({ journalkey: true });
       if (typeof r?.key === "string" && ID.test(r.key)) return r.key;
       if (r?.locked === true) return null;
       throw new Error(typeof r?.refused === "string" ? r.refused : "the door gave no journal key");
+    },
+    journalFileKey: async (salt: string, version: 6 | 7 = 7) => {
+      const r = await ask({ journalkey: true, salt, version });
+      if (typeof r?.fileKey === "string" && HASH.test(r.fileKey)) return r.fileKey;
+      if (r?.locked === true) return null;
+      throw new Error(typeof r?.refused === "string" ? r.refused : "the door gave no journal file key");
     },
     sealKey: async (device, request) => {
       const r = await ask({ sealkey: request, device });
