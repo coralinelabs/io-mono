@@ -753,6 +753,8 @@ export class Roster {
   rules = FIRST_RULES;
   /** Number of root-signed chat history resets applied in `box.log` (rules 6). */
   historyResets = 0;
+  /** `box.log` sequence number of the latest root-signed `history.reset` entry (-1 before any reset). */
+  historyResetSeq = -1;
   /** Hash of the latest root-signed `history.reset` entry in `box.log`; undefined before any reset. */
   chatEpoch?: string;
   /** The statements that named the box's model (rules 5), by their entries: the newest of them (the door judges, SPEC §18). */
@@ -949,7 +951,7 @@ export class Roster {
         if (!whole(b.n, 1, Number.MAX_SAFE_INTEGER)) fail("a model's statement carries its number");
         if (!whole(b.at, 0, Number.MAX_SAFE_INTEGER) || !isRunning(b.time)) fail("a model's statement carries the time it was signed, and the door's running time");
         if (b.ask !== undefined && (typeof b.ask !== "string" || !HASH.test(b.ask))) fail("bad card");
-        modelNamed(b, "statement", this.rules >= 6);
+        modelNamed(b, "statement");
         if (b.to !== "trial" && b.key !== undefined) {
           const k = b.key as Record<string, unknown>, keys = isObject(k) ? Object.keys(k).join() : "";
           const sound = keys === "secret,request" ? typeof k.secret === "string" && SECRET_NAME.test(k.secret) && typeof k.request === "string" && HASH.test(k.request)
@@ -966,6 +968,7 @@ export class Roster {
         if (!whole(b.n, 1, Number.MAX_SAFE_INTEGER) || b.n !== this.historyResets + 1) fail("bad history reset number");
         if (!whole(b.at, 0, Number.MAX_SAFE_INTEGER)) fail("bad history reset timestamp");
         this.historyResets = b.n;
+        this.historyResetSeq = e.seq;
         this.chatEpoch = e.hash;
       } else if (own) {
         fail(OWN_KEY);
@@ -1090,16 +1093,13 @@ export interface ModelStated {
 const MODELS = 64;
 
 /** What a statement or a card says of the model it names: `trial` and nothing else, or an address with its name, pin and (a card's) secret. */
-function modelNamed(b: { to: unknown; name?: unknown; key?: unknown; as?: unknown; secret?: unknown }, what: string, allowUnix = true): void {
+function modelNamed(b: { to: unknown; name?: unknown; key?: unknown; as?: unknown; secret?: unknown }, what: string): void {
   if (b.to === "trial") {
     if (b.name !== undefined || b.key !== undefined || b.as !== undefined || b.secret !== undefined) fail(`the trial is named alone in a model's ${what}`);
     return;
   }
   if (typeof b.to !== "string" || b.to.length > 2000 || !MODEL_URL.test(b.to) || b.to.endsWith("/")) fail("not a model's address");
-  if (b.to.startsWith("unix://")) {
-    if (!allowUnix) fail("local unix:// model endpoints require rules 6");
-    if (!parseNamedUnixModelUrl(b.to) && !parseUnixModelUrl(b.to)) fail("not a model's address");
-  }
+  if (b.to.startsWith("unix://") && !parseNamedUnixModelUrl(b.to) && !parseUnixModelUrl(b.to)) fail("not a model's address");
   if (b.name !== undefined && (typeof b.name !== "string" || !b.name.length || b.name.length > 200 || !b.name.isWellFormed() || CONTROL_ALL.test(b.name) || b.name !== b.name.trim())) fail("bad name of a model");
   if (typeof b.as !== "string" || !MODEL_AS.test(b.as)) fail(`a model's ${what} says what its address was looked at as`);
   if (b.secret !== undefined && (typeof b.secret !== "string" || !SECRET_NAME.test(b.secret))) fail("bad secret of a model");
@@ -1349,7 +1349,7 @@ export class Chat {
       this.#close(a.hash, { how: "kept", seq: e.seq, device: b.device });
     } else if (b.type === "model.ask") {
       if (by.kind !== "agent" || by.name !== "lead") fail("only the person's own agent asks for the box's model");
-      modelNamed(b, "card", roster.rules >= 6);
+      modelNamed(b, "card");
       this.#ask(e, by, { model: { to: b.to, name: b.name, secret: b.secret, as: b.as } });
     } else if (b.type === "model.set") {
       // the daemon's word that the door made it (the door's own word is its signed list)

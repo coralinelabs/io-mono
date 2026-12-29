@@ -81,6 +81,7 @@ import { enrollmentLabel } from "./core/owner_enrollment.ts";
 import { browserInputOptional, confirmBrowser, extractBrowserRequests, formatInspect, isInteractiveTty } from "./connect_cli.ts";
 import { id as idFromFingerprint, random, SIZE } from "./core/suite.ts";
 import { asKept, readState, replaceFile, turn } from "./exec/state.ts";
+import { DoorAway } from "./exec/link.ts";
 import { Chat, FIRST_RULES, parseEntry, parseUnixModelUrl, Roster, RULES, RulesError, statement } from "./core/log.ts";
 import { hardenProcess, readTokenFromStdin, takeEnvSecret, zeroBytes } from "./core/harden.ts";
 import { Follower, JournalLocked, openOwned, readJournal, readJournalHeader } from "./box/journal.ts";
@@ -269,8 +270,8 @@ async function unlock() {
         c.close();
       }
     } catch (e) {
-      const msg = (e as Error).message ?? "";
-      if (!msg.includes("did not answer")) throw e;
+      const cause = (e as { cause?: unknown })?.cause;
+      if (!(cause instanceof Deno.errors.NotFound || cause instanceof Deno.errors.ConnectionRefused)) throw e;
     }
     if (!resetOnline) {
       const logs = await Logs.open(`${dir()}/box`, pin.box, undefined, { allowLockedChat: true });
@@ -297,7 +298,7 @@ async function unlock() {
     try {
       await doorClient(`${dir()}/run/door.sock`).forgetHistory!(active, sig);
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound || e instanceof Deno.errors.ConnectionRefused) {
+      if (e instanceof DoorAway && e.notRunning) {
         const kr = await JournalKeyring.open(`${dir()}/door/journal.json`, pin.box, root);
         try {
           await kr.forgetHistory(sig);
@@ -1866,7 +1867,7 @@ async function atConsole(events: ClientEvents = {}): Promise<{ c: Client; cfg: B
       await new Promise((r) => setTimeout(r, 500));
     }
   }
-  if (!c) throw new Error(`Io on this computer did not answer (is it running? ${io()} status): ${(lastError as Error).message}`);
+  if (!c) throw new Error(`Io on this computer did not answer (is it running? ${io()} status): ${(lastError as Error).message}`, { cause: lastError });
   await remember();
   return { c, cfg, me };
 }

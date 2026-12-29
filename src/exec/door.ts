@@ -151,7 +151,6 @@ export class Door {
   #stops = new ReplayCache(); // each device's stops of its agent, by nonce, for five minutes of the computer's running time
   authority?: Authority;
   onDeviceRemoval?: (roster: Roster) => Promise<void>;
-  onHistoryReset?: (resetCount: number, chatEpoch: string) => Promise<void>;
   #mark = ""; // this start of the computer, as the door writes it into its running time
   #boot = "";
   #decisionEntries = new Map<string, string>();
@@ -313,9 +312,6 @@ export class Door {
     this.#chat = await Chat.create(this.#cfg.boxId, this.#chatEpoch);
     await this.#clearOutbox();
     await this.#pinNow(false);
-    if (this.onHistoryReset && roster.chatEpoch) {
-      await this.onHistoryReset(roster.historyResets, roster.chatEpoch).catch(() => {});
-    }
   }
 
   /**

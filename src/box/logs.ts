@@ -9,6 +9,32 @@ import { type BoxPublic, idOf } from "../core/keys.ts";
 import { type Author, type Body, Chat, type Entry, FIRST_RULES, type LogName, makeEntry, parseEntry, Roster, spell } from "../core/log.ts";
 import { Journal, type JournalKeyOptions, JournalLocked, RECORD_OVERHEAD, syncDir } from "./journal.ts";
 
+/** Atomically writes and fsyncs `chat.epoch` before renaming so a power loss never leaves a 0-byte marker. */
+async function writeEpochFile(dir: string, epoch: string): Promise<void> {
+  const epochFile = `${dir}/chat.epoch`;
+  const tmpEpoch = `${epochFile}.new.${crypto.randomUUID().slice(0, 8)}`;
+  const data = utf8.encode(`${epoch}\n`);
+  const f = await Deno.open(tmpEpoch, { write: true, createNew: true, mode: 0o600 });
+  try {
+    for (let at = 0; at < data.length;) at += await f.write(data.subarray(at));
+    await f.syncData();
+  } catch (err) {
+    try {
+      f.close();
+    } catch { /* ignore */ }
+    await Deno.remove(tmpEpoch).catch(() => {});
+    throw err;
+  }
+  f.close();
+  try {
+    await Deno.rename(tmpEpoch, epochFile);
+    await syncDir(dir);
+  } catch (err) {
+    await Deno.remove(tmpEpoch).catch(() => {});
+    throw err;
+  }
+}
+
 /** A source that is neither the person nor the door: Cora/Tier 1 agents, Tier 2 subsubagents, one guest box, the box's own notes. */
 type Kind = "agents" | "subsub" | "guest" | "box";
 interface Limit {
@@ -222,10 +248,7 @@ export class Logs {
               if (!(e instanceof Deno.errors.NotFound)) throw e;
             });
             await Deno.remove(`${dir}/owed.json`).catch(() => {});
-            const tmpEpoch = `${epochFile}.new.${crypto.randomUUID().slice(0, 8)}`;
-            await Deno.writeTextFile(tmpEpoch, `${chatEpoch}\n`, { mode: 0o600, createNew: true });
-            await Deno.rename(tmpEpoch, epochFile);
-            await syncDir(dir);
+            await writeEpochFile(dir, chatEpoch);
           }
         }
       }
@@ -556,10 +579,7 @@ export class Logs {
           if (!(err instanceof Deno.errors.NotFound)) throw err;
         });
         await Deno.remove(`${this.dir}/owed.json`).catch(() => {});
-        const epochFile = `${this.dir}/chat.epoch`, tmpEpoch = `${epochFile}.new.${crypto.randomUUID().slice(0, 8)}`;
-        await Deno.writeTextFile(tmpEpoch, `${e.hash}\n`, { mode: 0o600, createNew: true });
-        await Deno.rename(tmpEpoch, epochFile);
-        await syncDir(this.dir);
+        await writeEpochFile(this.dir, e.hash);
         this.#chat = await Chat.create(this.boxId, e.hash);
         this.#staged.chat = await Chat.create(this.boxId, e.hash);
         this.#views = [];

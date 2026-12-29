@@ -115,7 +115,14 @@ export interface DoorLink {
 }
 
 /** The door cannot be reached, or went away in the middle of an answer: what it did is not known from this. */
-export class DoorAway extends Error {}
+export class DoorAway extends Error {
+  /** True only when connecting to the door's socket failed with NotFound/ConnectionRefused (Door is not running). */
+  readonly notRunning: boolean;
+  constructor(message: string, notRunning = false) {
+    super(message);
+    this.notRunning = notRunning;
+  }
+}
 
 /** The door keeps a secret for that request already, sealed by `device`. */
 export class Kept extends Error {

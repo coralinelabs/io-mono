@@ -363,6 +363,7 @@ export class Client {
     if ((this.#seen.chat?.reset ?? 0) < this.roster.historyResets) {
       delete this.#seen.chat;
     }
+    this.#ahead = undefined;
     this.confirmed = { ...this.confirmed, chat: -1 };
   }
 
@@ -646,10 +647,17 @@ export class Client {
     if (this.guest || this.#stopped || !this.roster.root || !await verifyCheckpoint(this.roster.root.key, this.boxId, c)) return;
     let ahead = false;
     for (const log of this.#own ? ["box"] as const : ["box", "chat"] as const) {
-      if (log === "chat" && c.box.seq > this.roster.seq) {
-        // Door has read newer box.log entries (which may include history.reset changing the chat origin): wait for box.log first.
-        ahead = true;
-        continue;
+      if (log === "chat") {
+        if (c.box.seq > this.roster.seq) {
+          // Door has read newer box.log entries (which may include history.reset changing the chat origin): wait for box.log first.
+          ahead = true;
+          continue;
+        }
+        if (c.box.seq < this.roster.historyResetSeq) {
+          // Checkpoint was signed before a history.reset this device has already applied: its chat mark belongs to a
+          // retired epoch and must neither fail against the new epoch nor hold the device behind.
+          continue;
+        }
       }
       const at = c[log];
       const mine = at.seq < 0 ? this.#origin[log] : this.entries[log][at.seq]?.hash;
@@ -668,7 +676,8 @@ export class Client {
       return;
     }
     const now = performance.now(), asked = this.#nonces.get(c.nonce);
-    const next = { box: Math.max(this.confirmed.box, c.box.seq), chat: Math.max(this.confirmed.chat, this.#own ? -1 : c.chat.seq) };
+    const sameChatEpoch = !this.#own && c.box.seq >= this.roster.historyResetSeq;
+    const next = { box: Math.max(this.confirmed.box, c.box.seq), chat: sameChatEpoch ? Math.max(this.confirmed.chat, c.chat.seq) : this.confirmed.chat };
     if (next.box !== this.confirmed.box || next.chat !== this.confirmed.chat) {
       this.confirmed = next;
       this.#tell("confirmed", next);

@@ -558,7 +558,8 @@ export function doorClient(path: string, opts?: { authToken?: string }): DoorLin
     } catch (e) {
       // (a program that may not connect there is told so: that is no word on whether the door runs)
       if (e instanceof Deno.errors.NotCapable || e instanceof Deno.errors.PermissionDenied) throw new Error(`this program may not reach the door's socket (${(e as Error).message})`);
-      throw new DoorAway(`the door is not running (${(e as Error).message})`);
+      const notRunning = e instanceof Deno.errors.NotFound || e instanceof Deno.errors.ConnectionRefused;
+      throw new DoorAway(`the door is not running (${(e as Error).message})`, notRunning);
     }
   };
   /**

@@ -15,6 +15,9 @@ import { Logs } from "../src/box/logs.ts";
 import { Pairing } from "../src/box/pairing.ts";
 import { within } from "../src/box/wait.ts";
 import { clock, Door, permitBytes } from "../src/exec/door.ts";
+import { doorClient } from "../src/door/socket.ts";
+import { forgetHistoryText, JournalKeyring } from "../src/exec/journal_keyring.ts";
+import { DoorAway } from "../src/exec/link.ts";
 import { RootDoor } from "../src/exec/root_door.ts";
 import { mergeHeads } from "../app/src/model.ts";
 import { doorKey, provision, quietDoor } from "./boxworld.ts";
@@ -259,7 +262,7 @@ Deno.test("compat 0.3.7: upgraded Client connects to a v0.3.7 box without sendin
   }
 });
 
-Deno.test("rules 6: unix:// model URLs and history.reset require rules 6 while genesis remains rules 5", async () => {
+Deno.test("rules 6: history.reset requires rules 6 while existing rules-5 unix:// models remain readable", async () => {
   const keys = await newBox(), dev = await generate();
   const r = await Roster.create(keys.id);
   const g = await makeEntry(r.head, 0, { kind: "box" }, spell(genesisOf(keys.pub)));
@@ -271,7 +274,8 @@ Deno.test("rules 6: unix:// model URLs and history.reset require rules 6 while g
   const add = await statement(keys.root, keys.id, { type: "device.add", key: dev.pub, name: "Laptop", after: r.after });
   await r.apply(await makeEntry(r.head, 1, computer, add.text, add.sig));
 
-  // Under rules 5, unix:// model URLs and history.reset are refused.
+  // Under rules 5, historical unix:// model statements & cards remain readable so existing boxes open cleanly,
+  // while history.reset strictly requires rules 6.
   const unixModel5 = await statement(dev, keys.id, {
     type: "model",
     n: 1,
@@ -282,31 +286,31 @@ Deno.test("rules 6: unix:// model URLs and history.reset require rules 6 while g
     time: TIME,
     after: r.after,
   });
-  await assertRejects(async () => await r.apply(await makeEntry(r.head, 2, you(dev), unixModel5.text, unixModel5.sig)), "rules 6");
+  await r.apply(await makeEntry(r.head, 2, you(dev), unixModel5.text, unixModel5.sig));
+  assertEquals(r.models.size, 1);
+
+  const chat5 = await Chat.create(keys.id);
+  await chat5.apply(await makeEntry(chat5.head, 0, lead, spell({ type: "model.ask", to: "unix://ganymede:/v1", name: "deepseek", as: "unix" })), r);
+  assertEquals(chat5.asks.size, 1);
+
   const reset5 = await statement(keys.root, keys.id, { type: "history.reset", n: 1, after: r.after, at: 5 });
-  await assertRejects(async () => await r.apply(await makeEntry(r.head, 2, computer, reset5.text, reset5.sig)), "rules 6");
+  await assertRejects(async () => await r.apply(await makeEntry(r.head, 3, computer, reset5.text, reset5.sig)), "rules 6");
 
   // Upgrade to rules 6 via root.key.
   const r6 = await statement(keys.root, keys.id, { type: "rules", v: 6 });
-  await r.apply(await makeEntry(r.head, 2, computer, r6.text, r6.sig));
+  await r.apply(await makeEntry(r.head, 3, computer, r6.text, r6.sig));
   assertEquals(r.rules, 6);
 
-  // Under rules 6, unix:// model URL succeeds and non-root cannot sign history.reset.
-  const unixModel6 = await statement(dev, keys.id, {
-    type: "model",
-    n: 1,
-    to: "unix://ganymede:/v1",
-    name: "deepseek",
-    as: "unix",
-    at: 5,
-    time: TIME,
-    after: r.after,
-  });
-  await r.apply(await makeEntry(r.head, 3, you(dev), unixModel6.text, unixModel6.sig));
-  assertEquals(r.models.size, 1);
-
+  // Under rules 6, non-root still cannot sign history.reset; root can, and historyResetSeq tracks the entry seq.
   const devReset = await statement(dev, keys.id, { type: "history.reset", n: 1, after: r.after, at: 5 });
   await assertRejects(async () => await r.apply(await makeEntry(r.head, 4, you(dev), devReset.text, devReset.sig)), "only the computer itself");
+
+  const rootReset = await statement(keys.root, keys.id, { type: "history.reset", n: 1, after: r.after, at: 5 });
+  const resetEntry = await makeEntry(r.head, 4, computer, rootReset.text, rootReset.sig);
+  await r.apply(resetEntry);
+  assertEquals(r.historyResets, 1);
+  assertEquals(r.historyResetSeq, 4);
+  assertEquals(r.chatEpoch, resetEntry.hash);
 });
 
 Deno.test("forget-history E2E: root-signed history.reset cleanly transitions Box, Door, RootDoor (sudo helper), and paired Clients while blocking unauthorized rollback", async () => {
@@ -573,6 +577,121 @@ Deno.test("stop boot mismatch: Agents.stop propagates Door boot mismatch and Cli
     );
     const stops = chatEntries.filter((e) => e.body.type === "stop");
     assertEquals(stops.length, 1);
+
+    client.close();
+    await serving;
+    box.close();
+    await logs.close();
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("forget-history B1/M1: offline DoorAway.notRunning fallback and stale pre-reset checkpoint immunity", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "io-reset-b1m1-" });
+  try {
+    const keys = await newBox(), dev = await generate();
+    const v = random(SIZE.secret);
+
+    // B1: doorClient marks missing socket as DoorAway.notRunning === true so offline fallback wipes journal.json,
+    // while a connected socket closing mid-RPC has notRunning === false (never races a live Door).
+    const ringPath = `${dir}/journal.json`;
+    const kr = await JournalKeyring.open(ringPath, keys.id, keys.root);
+    await kr.unlockWithDevice(dev.party.fp, v);
+    await kr.ensureActiveKey();
+    const active = kr.activeEpoch;
+    assert(active.length > 0);
+    await kr.lock();
+    const sig = await sign(keys.root, "journal", forgetHistoryText(keys.id, active));
+
+    const missingErr = await assertRejects(() => doorClient(`${dir}/missing-door.sock`).forgetHistory!(active, sig));
+    assert(missingErr instanceof DoorAway && missingErr.notRunning === true, "missing door.sock must report notRunning=true");
+
+    // Live socket that closes without replying must NOT set notRunning=true.
+    const liveSock = `${dir}/live-door.sock`;
+    const listener = Deno.listen({ transport: "unix", path: liveSock });
+    const acceptOne = (async () => {
+      const conn = await listener.accept();
+      conn.close();
+      listener.close();
+    })();
+    const closedErr = await assertRejects(() => doorClient(liveSock).forgetHistory!(active, sig));
+    await acceptOne;
+    assert(closedErr instanceof DoorAway && closedErr.notRunning === false, "abrupt close from live door must report notRunning=false");
+
+    // Offline keyring fallback wipes active epoch and keeps chatEncrypted latched.
+    const krOff = await JournalKeyring.open(ringPath, keys.id, keys.root);
+    await krOff.forgetHistory(sig);
+    assertEquals(krOff.activeEpoch, "");
+    assertEquals(krOff.chatEncrypted, true);
+    await krOff.lock();
+
+    // M1: Stale pre-reset Door checkpoint arriving AFTER client has applied history.reset must NOT stick #ahead or part Client!
+    const boxDir = `${dir}/box`;
+    await Deno.mkdir(boxDir, { recursive: true });
+    const logs = await Logs.create(boxDir, keys.pub);
+    const add = await statement(keys.root, keys.id, { type: "device.add", key: dev.pub, name: "Laptop", after: logs.roster.after });
+    await logs.append("box", computer, add.text, add.sig);
+    await provision(boxDir, keys.id, dev);
+    await logs.write(lead, { type: "say", text: "old-0" });
+    await logs.write(lead, { type: "say", text: "old-1" });
+
+    const r6 = await statement(keys.root, keys.id, { type: "rules", v: 6 });
+    const r6Entry = await logs.append("box", computer, r6.text, r6.sig);
+    const resetStmt = await statement(keys.root, keys.id, { type: "history.reset", n: 1, after: logs.roster.after, at: Date.now() });
+    await logs.append("box", computer, resetStmt.text, resetStmt.sig);
+    await logs.unlockChat(random(SIZE.secret), { migrateV5: true });
+    await logs.write(lead, { type: "say", text: "new-epoch-0" });
+
+    const boot = b64(random(SIZE.id));
+    let sendStaleFirst = true;
+    const preResetBoxSeq = r6Entry.seq; // strictly < resetEntry.seq!
+    const preResetBoxHash = r6Entry.hash;
+    const fakeOldChatHash = "B".repeat(86);
+
+    const doorStub = {
+      ...quietDoor(keys.root, logs),
+      checkpoint: (nonce = "") => {
+        if (sendStaleFirst) {
+          sendStaleFirst = false;
+          // Signed over pre-reset box seq with an old-epoch chat seq/hash that does NOT match new epoch!
+          return signCheckpoint(
+            keys.root,
+            keys.id,
+            { box: { seq: preResetBoxSeq, hash: preResetBoxHash }, chat: { seq: 1, hash: fakeOldChatHash }, at: Date.now(), nonce },
+            boot,
+            100,
+          );
+        }
+        return signCheckpoint(
+          keys.root,
+          keys.id,
+          { box: { seq: logs.roster.seq, hash: logs.roster.head }, chat: { seq: logs.chat.seq, hash: logs.chat.head }, at: Date.now(), nonce },
+          boot,
+          200,
+        );
+      },
+    };
+    const box = new BoxServer(keys.daemon, logs, doorStub);
+    await box.start();
+    const [pc, pb] = pipePair();
+    const serving = box.serve(pb);
+    const client = await Client.open(pc, {
+      ...context(keys.id, dev),
+      me: dev,
+      box: { id: keys.id, key: keys.daemon.pub },
+      name: "Laptop",
+    });
+
+    // First attest gets the stale pre-reset checkpoint (box.seq < historyResetSeq, chat.seq = 1 with old hash):
+    // must NOT throw HistoryError and must NOT leave client stuck "behind".
+    await client.attest();
+    assertEquals(client.standing, "level");
+    // Now advance epoch-1 chat to seq 1 (same seq number as stale checkpoint) and attest again: must stay healthy!
+    await logs.write(lead, { type: "say", text: "new-epoch-1" });
+    await client.attest();
+    assertEquals(client.standing, "level");
+    assertEquals(client.entries.chat.length, 2);
 
     client.close();
     await serving;
