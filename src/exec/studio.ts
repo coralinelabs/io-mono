@@ -8,8 +8,10 @@ import {
   type InstalledAgent,
   type ModelMeta,
   type ModelStudioState,
+  modelNamed,
   normalizeGraphShape,
   normalizeProviderInput,
+  parseNamedUnixModelUrl,
   type ProviderInfo,
   slugifyProviderId,
   type StoredProvider,
@@ -22,9 +24,9 @@ import {
   validateGraphReferences,
 } from "../core/studio.ts";
 import { isPrivateAddress, type ModelProfile } from "../net/gateway.ts";
-import { type Choice, pick, type Probed, type TrialLike } from "./model.ts";
+import { canActivateModelUrl, type Choice, pick, type Probed, type TrialLike } from "./model.ts";
 import { Locked } from "./secrets.ts";
-import { TaskRefused } from "./tasks.ts";
+import { RUN_SCOPE, type RunBinding, type TaskModelEnv, TaskRefused } from "./tasks.ts";
 
 export interface StudioVault {
   readonly locked: boolean;
@@ -47,6 +49,8 @@ export interface StudioVault {
 
 export interface StudioDeps {
   vault: StudioVault;
+  signState?: (payload: string) => Promise<string>;
+  allowUnlistedAgents?: boolean;
   installed?: string; // legacy IO_MODEL_URL fallback
   trial?: TrialLike;
   lent?: string;
@@ -69,7 +73,7 @@ export interface StudioDeps {
 export interface ResolvedSeatRuntime {
   graphId: string;
   seatId: string;
-  modelEnv?: Record<string, string>;
+  modelEnv?: TaskModelEnv;
   subsub?: SubSubPool;
   subsubModelEnv?: Record<string, string>;
 }
@@ -78,6 +82,8 @@ export interface ResolvedSeatRuntime {
 export type StudioAnswered = { state: ModelStudioState; held?: true } | { error: string; code: "conflict" | "locked" | "invalid" };
 
 export function hostLabel(url: string): string {
+  const named = parseNamedUnixModelUrl(url);
+  if (named) return `Local socket (${named.name})`.slice(0, 64);
   const unix = parseUnixModelUrl(url);
   if (unix) return `Local socket (${unix.socket.slice(unix.socket.lastIndexOf("/") + 1) || "unix"})`.slice(0, 64);
   try {
@@ -97,7 +103,7 @@ export function hostLabel(url: string): string {
 
 /** Whether a provider is on this computer or its own network: by its pin where it has one, else by its address (a number, not a name that begins like one). */
 export function isLocalEndpoint(url: string, as?: string): boolean {
-  if (as === "unix" || url.startsWith("unix:///")) return true;
+  if (as === "unix" || url.startsWith("unix://")) return true;
   if (as) return isPrivateAddress(as);
   try {
     const h = new URL(url).hostname.toLowerCase().replace(/^\[(.*)\]$/, "$1");
@@ -124,7 +130,9 @@ export class Studio {
   #chain: Promise<unknown> = Promise.resolve();
   /** Per-provider 128-bit random capability tokens minted for this Door start (never persisted). */
   #tokens = new Map<string, string>();
-  #lastProfiles?: string;
+  #runs = new Map<string, RunBinding & { token: string }>();
+  #lastProfiles?: ModelProfile[];
+  #unconfirmed = false;
 
   constructor(d: StudioDeps) {
     this.#d = d;
@@ -218,8 +226,8 @@ export class Studio {
   #providerKeyValue(p: StoredProvider): string | undefined {
     const fromStudio = this.#d.vault.providerKey(p.id, p.url, p.as);
     if (fromStudio !== undefined) return fromStudio;
-    // Fallback for migrated "default" provider whose key still lives in legacy vault.model
-    if (p.id === "default") return this.#d.vault.modelKey(p.url);
+    // Only a synthesized provider may use the legacy credential.
+    if (!this.#d.vault.studio && p.id === "default") return this.#d.vault.modelKey(p.url);
     return undefined;
   }
 
@@ -227,7 +235,7 @@ export class Studio {
     if (p.key !== true) return "none";
     const val = this.#providerKeyValue(p);
     if (val !== undefined) return this.#d.vault.studio ? "kept" : (this.#d.vault.choice ? "kept" : "given");
-    if (this.#d.vault.locked && (this.#d.vault.hasProviderKey(p.id) || (p.id === "default" && this.#d.vault.hasModel))) {
+    if (this.#d.vault.locked && (this.#d.vault.hasProviderKey(p.id) || (!this.#d.vault.studio && p.id === "default" && this.#d.vault.hasModel))) {
       return "kept";
     }
     return "missing";
@@ -273,7 +281,7 @@ export class Studio {
     const installedAgents = await this.#d.installedAgents().catch(() => []);
     const secretNames = this.#d.secretNames();
     const lends = this.#trialAvailable();
-    return {
+    const state: ModelStudioState = {
       n: stored.n,
       providers: this.#providersInfo(stored),
       graphs: stored.graphs,
@@ -287,16 +295,90 @@ export class Studio {
       ...(lends ? { lends: true } : {}),
       ...(secretNames !== undefined ? { secretNames } : {}),
     };
+    if (this.#d.signState) state.sig = await this.#d.signState(JSON.stringify(state));
+    return state;
+  }
+
+  // A gateway snapshot cannot race an edit, another mint or a revocation and restore an older token.
+  #serial<T>(operation: () => Promise<T>): Promise<T> {
+    const run = this.#chain.then(operation);
+    this.#chain = run.catch(() => {});
+    return run;
+  }
+
+  #forget(providerId: string): void {
+    this.#tokens.delete(providerId);
+    for (const [id, run] of this.#runs) if (run.providerId === providerId) this.#runs.delete(id);
+  }
+
+  #graphChanged(graphId: string, switched: boolean): void {
+    for (const [id, run] of this.#runs) {
+      if (switched || run.graphId === graphId) this.#runs.delete(id);
+    }
+  }
+
+  mintRunToken({ runId, ...binding }: RunBinding & { runId: string }): Promise<string> {
+    // The agent and tier have just been resolved. Do not mint against a seat edited while queued.
+    const version = this.#stored().n;
+    return this.#serial(async () => {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(runId) || this.#runs.has(runId)) {
+        throw new TaskRefused("invalid or duplicate model run id");
+      }
+      const { graphId, seatId, providerId, model } = binding;
+      const stored = this.#stored();
+      if (stored.n !== version) throw new TaskRefused("Model Studio changed during dispatch");
+      const graph = stored.graphs.find((g) => g.id === graphId);
+      const seat = graph?.subagents.find((s) => s.id === seatId);
+      const matches = (v?: { providerId: string; model: string }) => v?.providerId === providerId && v.model === model;
+      if (!seat || !(seat.binding.kind === "provider" && matches(seat.binding) || matches(seat.subsub))) {
+        throw new TaskRefused("the model is not authorized for this graph seat");
+      }
+      if (!this.profileEnv(providerId, model)) throw new TaskRefused("the provider is unavailable");
+      const token = b64(random(16));
+      this.#runs.set(runId, { ...binding, token });
+      try {
+        await this.#sync();
+        if (!this.#runs.has(runId) || this.#stored().n !== version) throw new TaskRefused("the provider changed during dispatch");
+        return token;
+      } catch (e) {
+        this.#runs.delete(runId);
+        // A failed write could have reached the gateway. Retract it before another run is dispatched.
+        await this.#sync().catch(() => {});
+        throw e;
+      }
+    });
+  }
+
+  revokeRunToken(runId: string, expectedToken?: string): Promise<void> {
+    return this.#serial(async () => {
+      // A graph or provider edit can release the id before the old runner has exited.
+      const current = this.#runs.get(runId);
+      if (current && expectedToken !== undefined && expectedToken !== current.token) return;
+      if (this.#runs.delete(runId) || this.#unconfirmed) {
+        // Retry an unacknowledged withdrawal with a fresh, complete snapshot.
+        await this.#sync().catch(() => this.#sync());
+      }
+    });
   }
 
   /** Builds multi-provider Gateway profiles and pushes them whenever changed. */
-  async syncGateway(): Promise<void> {
+  syncGateway(): Promise<void> {
+    return this.#serial(() => this.#sync());
+  }
+
+  async #sync(): Promise<void> {
     await this.#d.lend?.();
     const stored = this.#stored();
     const profiles: ModelProfile[] = [];
     for (const p of stored.providers) {
+      if (!canActivateModelUrl(p.url)) continue;
       const key = p.key === true ? this.#providerKeyValue(p) : undefined;
       const status = this.#providerKeyStatus(p);
+      // A vault update (e.g. forgetting a shared secret) may also invalidate a capability.
+      const old = this.#lastProfiles?.find((v) => v.id === p.id && !v.runId);
+      if (old && (old.url !== p.url || old.as !== p.as || old.key !== key || (old.keyed === "missing") !== (status === "missing"))) {
+        this.#forget(p.id);
+      }
       profiles.push({
         id: p.id,
         token: this.#tokenFor(p.id),
@@ -317,13 +399,18 @@ export class Studio {
         local: false,
       });
     }
-    const serialized = JSON.stringify(profiles);
-    if (serialized === this.#lastProfiles) return;
-    this.#lastProfiles = serialized;
-    await this.#d.pointProfiles(profiles).catch((e) => {
-      this.#lastProfiles = undefined;
-      throw e;
-    });
+    const byId = new Map(profiles.map((p) => [p.id, p]));
+    for (const id of this.#tokens.keys()) if (!byId.has(id)) this.#forget(id);
+    for (const [runId, run] of this.#runs) {
+      const base = byId.get(run.providerId);
+      if (base) profiles.push({ ...base, runId, token: run.token, allowedModel: run.model });
+    }
+    if (!this.#unconfirmed && JSON.stringify(profiles) === JSON.stringify(this.#lastProfiles)) return;
+    // Retain the last acknowledged credentials for rotation even when a write loses its acknowledgment.
+    this.#unconfirmed = true;
+    await this.#d.pointProfiles(profiles);
+    this.#lastProfiles = profiles;
+    this.#unconfirmed = false;
   }
 
   /** Returns the currently active AgentGraph (if any). */
@@ -336,6 +423,7 @@ export class Studio {
   /** Whether an agent beside the person's own is on the trial in the active graph, or its subsubagents are (the orchestrator's model is the box's, src/exec/model.ts). */
   seatsOnTrial(): boolean {
     if (!this.#trialAvailable()) return false;
+    if ([...this.#runs.values()].some((r) => r.providerId === TRIAL_PROVIDER_ID)) return true;
     return !!this.activeGraph()?.subagents.some((s) =>
       (s.binding.kind === "provider" && s.binding.providerId === TRIAL_PROVIDER_ID) || s.subsub?.providerId === TRIAL_PROVIDER_ID
     );
@@ -354,8 +442,9 @@ export class Studio {
     }
     const stored = this.#stored();
     const p = stored.providers.find((x) => x.id === providerId);
-    if (!p) return undefined;
-    const unix = parseUnixModelUrl(p.url);
+    if (!p || this.#providerKeyStatus(p) === "missing") return undefined;
+    const unix = parseNamedUnixModelUrl(p.url);
+    if (!canActivateModelUrl(p.url)) return undefined;
     const path = unix ? unix.path : new URL(p.url).pathname.replace(/\/$/, "");
     const clean = unix ? p.url.replace(/\/+$/, "") : `${new URL(p.url).origin}${path}`;
     return {
@@ -366,61 +455,60 @@ export class Studio {
     };
   }
 
-  /**
-   * Resolves the active graph seat configuration for a Tier 1 Linux-user agent at dispatch time. A seat that is bound
-   * to a provider runs on that provider or not at all: never, for want of it, on the agent's own login (`TaskRefused`).
-   */
-  seatRuntime(agentName: string): ResolvedSeatRuntime | undefined {
-    const g = this.activeGraph();
+  #runtimeGraph(graphId?: string, seatId?: string): AgentGraph | undefined {
+    if (graphId === undefined && seatId === undefined) return this.activeGraph();
+    const graph = this.#stored().graphs.find((g) => g.id === graphId);
+    if (!graph || !seatId) throw new TaskRefused("unknown or incomplete graph seat");
+    return graph;
+  }
+
+  #managed(graph: AgentGraph, seat: SubAgentSeat, binding: { providerId: string; model: string }): TaskModelEnv {
+    const { providerId, model } = binding;
+    const env = this.profileEnv(providerId, model);
+    if (!env) throw new TaskRefused(`provider "${providerId}" in graph "${graph.name}" is not available`);
+    const scope = { studio: this, binding: { graphId: graph.id, seatId: seat.id, providerId, model } };
+    return Object.defineProperty(env, RUN_SCOPE, { value: scope });
+  }
+
+  /** Resolve exactly the requested seat, or the active graph's seat when both ids are omitted. */
+  seatRuntime(agentName: string, graphId?: string, seatId?: string): ResolvedSeatRuntime | undefined {
+    const g = this.#runtimeGraph(graphId, seatId);
     if (!g) return undefined;
-    const seat: SubAgentSeat | undefined = g.subagents.find((s) => s.agent === agentName);
-    if (!seat) return undefined;
-    const modelEnv = seat.binding.kind === "provider"
-      ? this.profileEnv(seat.binding.providerId, seat.binding.model)
-      : undefined;
-    if (seat.binding.kind === "provider" && !modelEnv) {
-      throw new TaskRefused(`${agentName} runs on the provider "${seat.binding.providerId}" in the active graph "${g.name}", which is not available: choose another model for it in Model Studio`);
+    const seat = g.subagents.find((s) => s.agent === agentName && (seatId === undefined || seatId === s.id));
+    if (!seat) {
+      if (seatId === undefined && (!this.#d.vault.studio || this.#d.allowUnlistedAgents)) return undefined;
+      throw new TaskRefused(`${agentName} has no matching seat in graph "${g.name}"`);
     }
-    const subsubModelEnv = seat.subsub
-      ? this.profileEnv(seat.subsub.providerId, seat.subsub.model)
-      : undefined;
     return {
       graphId: g.id,
       seatId: seat.id,
-      ...(modelEnv ? { modelEnv } : {}),
-      ...(seat.subsub ? { subsub: seat.subsub } : {}),
-      ...(subsubModelEnv ? { subsubModelEnv } : {}),
+      ...(seat.binding.kind === "provider" ? { modelEnv: this.#managed(g, seat, seat.binding) } : {}),
+      ...(seat.subsub ? { subsub: seat.subsub, subsubModelEnv: this.profileEnv(seat.subsub.providerId, seat.subsub.model) } : {}),
     };
   }
 
-  /**
-   * Resolves and verifies a Tier 2 subsubagent's Gateway model environment directly against the active graph seat
-   * for `parentAgent`, so the Door never trusts unverified provider/model overrides from the daemon.
-   */
-  tier2ModelEnv(parentAgent: string | undefined, providerId: string, model: string): Record<string, string> {
-    const g = this.activeGraph();
+  /** Only the parent's configured worker binding may be delegated. */
+  tier2ModelEnv(parentAgent: string | undefined, providerId: string, model: string, graphId?: string, seatId?: string): TaskModelEnv {
+    const g = this.#runtimeGraph(graphId, seatId);
     if (!g) throw new TaskRefused("no active Model Studio graph allows subsubagent tasks");
-    const seat = parentAgent
-      ? g.subagents.find((s) => s.agent === parentAgent)
-      : g.subagents.find((s) => s.subsub?.providerId === providerId && s.subsub?.model === model);
-    if (!seat?.subsub || seat.subsub.providerId !== providerId || seat.subsub.model !== model) {
-      throw new TaskRefused(`subsubagent model (${providerId}/${model}) is not authorized by the active graph "${g.name}"`);
-    }
-    const env = this.profileEnv(seat.subsub.providerId, seat.subsub.model);
-    if (!env) {
-      throw new TaskRefused(`subsubagent provider "${seat.subsub.providerId}" in graph "${g.name}" is not available`);
-    }
-    return env;
+    const seat = g.subagents.find((s) =>
+      (seatId === undefined || seatId === s.id) && (!parentAgent || s.agent === parentAgent) &&
+      s.subsub?.providerId === providerId && s.subsub.model === model
+    );
+    if (!seat?.subsub) throw new TaskRefused(`subsubagent model (${providerId}/${model}) is not authorized by graph "${g.name}"`);
+    return this.#managed(g, seat, seat.subsub);
   }
 
   /** Probes a saved provider using ONLY its stored URL, pin, and Vault-kept key. */
   async lookProvider(providerId: string, name?: string): Promise<Record<string, unknown>> {
+    if (name !== undefined && !modelNamed(name)) return { refused: "Invalid model name." };
     const stored = this.#stored();
     if (providerId === TRIAL_PROVIDER_ID) {
       if (!this.#trialAvailable()) return { refused: "No trial model is available." };
       return { models: [{ id: TRIAL_PROVIDER_ID }], count: 1, as: "public", n: stored.n };
     }
     const p = stored.providers.find((x) => x.id === providerId);
+    if (p && !canActivateModelUrl(p.url)) return { refused: "This provider needs a named local model socket on a supported host." };
     if (!p) return { refused: `Provider "${providerId}" was not found.` };
     let key: string | undefined;
     if (p.key === true) {
@@ -451,9 +539,7 @@ export class Studio {
         return this.#err(e);
       }
     }
-    const run = this.#chain.then(() => this.#mutate(device, req));
-    this.#chain = run.catch(() => {});
-    return await run;
+    return await this.#serial(() => this.#mutate(device, req));
   }
 
   async #done(moved: boolean): Promise<StudioAnswered> {
@@ -523,6 +609,9 @@ export class Studio {
       graph.orchestrator.providerId,
       ...graph.subagents.flatMap((s) => [...(s.binding.kind === "provider" ? [s.binding.providerId] : []), ...(s.subsub ? [s.subsub.providerId] : [])]),
     ]);
+    if (cur.providers.some((p) => named.has(p.id) && !canActivateModelUrl(p.url))) {
+      throw new StudioError("invalid", "This graph needs a named local model socket on a supported host.");
+    }
     const without = providers.find((p) => named.has(p.id) && p.key === "missing");
     if (without) throw new StudioError("invalid", `No API key is kept for "${without.label}": save its key again first.`);
   }
@@ -535,6 +624,12 @@ export class Studio {
 
       if (op === "saveProvider") {
         const norm = normalizeProviderInput(req.input);
+        if (req.sealed !== undefined && (norm.clearKey || norm.secret !== undefined || norm.key !== undefined)) {
+          throw new StudioError("invalid", "A sealed key cannot be combined with another credential or clearKey.");
+        }
+        if (!canActivateModelUrl(norm.url)) {
+          throw new StudioError("invalid", "A local provider requires a named Unix socket on a supported host.");
+        }
         const existing = norm.id ? cur.providers.find((p) => p.id === norm.id) : undefined;
         if (norm.id && !existing) throw new StudioError("invalid", `Provider "${norm.id}" does not exist.`);
         if (!existing && cur.providers.length >= STUDIO_LIMITS.maxProviders) {
@@ -629,7 +724,12 @@ export class Studio {
         const nextStored: StoredStudio = { ...cur, n: cur.n + 1, providers: nextProviders };
         const activeG = nextStored.graphs.find((g) => g.id === nextStored.activeGraphId);
         const orchTouched = !!activeG && activeG.orchestrator.providerId === id;
-        const choiceSync = orchTouched
+        const changed = !!existing && (
+          existing.url !== storedProv.url || existing.as !== storedProv.as || existing.key !== storedProv.key ||
+          existing.secret !== storedProv.secret || (existing.key === true && this.#providerKeyValue(existing) !== resolvedKey)
+        );
+        const moved = orchTouched && changed;
+        const choiceSync = moved
           ? this.#choiceForActive(nextStored, keyUpdate ? { providerId: id, key: keyUpdate.key } : undefined)
           : undefined;
 
@@ -638,10 +738,9 @@ export class Studio {
           ...(keyUpdate ? { keyUpdate } : {}),
           ...(choiceSync ? { choiceSync } : {}),
         });
-        const moved = orchTouched && !!existing &&
-          (existing.url !== storedProv.url || existing.as !== storedProv.as || keyUpdate !== undefined || existing.key !== storedProv.key || existing.secret !== storedProv.secret);
+        if (changed) this.#forget(id);
         if (moved) this.#d.onOrchestratorChanged?.({ by: device, n: nextStored.n });
-        await this.syncGateway();
+        await this.#sync();
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: saved provider ${id} (${storedProv.label})`);
         return await this.#done(moved);
@@ -671,7 +770,8 @@ export class Studio {
           providers: cur.providers.filter((p) => p.id !== providerId),
         };
         await this.#d.vault.setStudio(nextStored, { expectedN: cur.n, dropProviderIds: [providerId] });
-        await this.syncGateway();
+        this.#forget(providerId);
+        await this.#sync();
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: removed provider ${providerId}`);
         return { state: await this.state() };
@@ -704,8 +804,9 @@ export class Studio {
         );
         const choiceSync = orchChanged ? this.#choiceForActive(nextStored) : undefined;
         await this.#d.vault.setStudio(nextStored, { expectedN: cur.n, ...(choiceSync ? { choiceSync } : {}) });
+        this.#graphChanged(graph.id, nextActiveId !== cur.activeGraphId);
         if (orchChanged) this.#d.onOrchestratorChanged?.({ by: device, n: nextStored.n });
-        await this.syncGateway();
+        await this.#sync();
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: saved graph "${stamped.name}" (${stamped.id})${activate ? " [activated]" : ""}`);
         return await this.#done(orchChanged);
@@ -723,8 +824,9 @@ export class Studio {
         const nextStored: StoredStudio = { ...cur, n: cur.n + 1, activeGraphId: target.id };
         const choiceSync = orchChanged ? this.#choiceForActive(nextStored) : undefined;
         await this.#d.vault.setStudio(nextStored, { expectedN: cur.n, ...(choiceSync ? { choiceSync } : {}) });
+        if (cur.activeGraphId !== target.id) this.#graphChanged(target.id, true);
         if (orchChanged) this.#d.onOrchestratorChanged?.({ by: device, n: nextStored.n });
-        await this.syncGateway();
+        await this.#sync();
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: activated graph "${target.name}" (${target.id})`);
         return await this.#done(orchChanged);
@@ -742,6 +844,8 @@ export class Studio {
           graphs: cur.graphs.filter((g) => g.id !== graphId),
         };
         await this.#d.vault.setStudio(nextStored, { expectedN: cur.n });
+        this.#graphChanged(graphId, false);
+        await this.#sync();
         this.#d.onStudioChanged?.(nextStored.n);
         this.#d.log(`studio: deleted graph ${graphId}`);
         return { state: await this.state() };
