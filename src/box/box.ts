@@ -22,7 +22,7 @@ import { type ModelStudioState, type StudioErrorCode } from "../core/studio.ts";
 import { kdf2 } from "../core/suite.ts";
 import type { ToBox } from "../core/wire.ts";
 import { DoorAway, type DoorLink, Kept } from "../exec/link.ts";
-import { Agents, under, why } from "./agents.ts";
+import { Agents, FRESH_CONTEXT_CUTOFF, under, why } from "./agents.ts";
 import { Browse } from "./browse.ts";
 import { Gate } from "./gate.ts";
 import type { Harness } from "./harness.ts";
@@ -517,6 +517,7 @@ export class BoxServer {
       // (the agent's card, if the statement named one, is closed now: its tool is answered, and its turn can end)
       const s = this.logs.roster.models.get(m.set), a = s?.ask !== undefined ? this.logs.chat.asks.get(s.ask) : undefined;
       if (s && a?.model && !a.end) await this.logs.write({ kind: "box" }, { type: "model.set", ask: a.hash, device: s.by }).catch((err) => console.error(`io-box: the agent's card was not closed: ${why(err)}`));
+      if (m.fresh === true) this.#switchFresh = true;
       void this.#switch();
     }
     return r;
@@ -543,7 +544,13 @@ export class BoxServer {
       const state = r.state as ModelStudioState;
       this.#studioCache = state;
       if (m.op !== "get") this.#gate.studio(state.n);
-      if (r.held === true) void this.#switch();
+      if (r.held === true) {
+        if (m.fresh === true) this.#switchFresh = true;
+        void this.#switch();
+      } else if (m.fresh === true) {
+        this.#forgetSession?.();
+        await this.logs.write({ kind: "box" }, { type: "say", text: FRESH_CONTEXT_CUTOFF }).catch(() => {});
+      }
       return { state };
     }
     return {
@@ -567,6 +574,7 @@ export class BoxServer {
   #saidModel = 0;
   #switching?: Promise<void>;
   #switchAgain = false;
+  #switchFresh = false;
   #closed = false;
 
   /**
@@ -612,6 +620,9 @@ export class BoxServer {
         // the new model by its own name; both before the door starts it again, which it does at once)
         const undo = this.#agents.restarting();
         this.#forgetSession?.();
+        const fresh = this.#switchFresh;
+        this.#switchFresh = false;
+        if (fresh) await this.logs.write({ kind: "box" }, { type: "say", text: FRESH_CONTEXT_CUTOFF }).catch(() => {});
         const r = await this.#runs.model({ now: true }).catch((e) => ({ refused: String((e as Error)?.message ?? e) } as Record<string, unknown>));
         const ok = r.ok as { to?: unknown; name?: unknown; as?: unknown; n?: unknown; by?: unknown } | undefined;
         if (!ok || typeof ok.to !== "string" || typeof ok.n !== "number") {

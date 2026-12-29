@@ -25,6 +25,9 @@ import { type Ending, type Harness, Said, unreadLine } from "./harness.ts";
 import { Full, type Logs } from "./logs.ts";
 import { clip } from "./sandbox.ts";
 
+/** Marker written by the box when the person chooses to start fresh across a model/graph switch. */
+export const FRESH_CONTEXT_CUTOFF = "Starting with a fresh context.";
+
 /** Agents talking among themselves (a guest here, ours on a visit) pause after this many messages until a person says something. */
 export const AGENT_TURNS = 8;
 /**
@@ -982,8 +985,9 @@ export class Agents {
       let el: Omit<El, "size"> | undefined;
       // (`skip`: the person's messages that are given to the session next, as messages)
       if (skip?.has(e.hash)) continue;
-      // (the person's /clear: the agent started fresh there, in a session of its own, so nothing before it is told)
+      // (the person's /clear or a fresh-context model/graph switch: nothing before it is replayed to the agent)
       if (b.type === "say" && by.kind === "you" && b.text.trim() === "/clear" && (!b.to?.length || b.to.includes("lead"))) break;
+      if (b.type === "say" && by.kind === "box" && b.text.includes(FRESH_CONTEXT_CUTOFF)) break;
       if (b.type === "ended" && by.kind === "agent" && by.name === "lead" && (b.how === "stopped" || b.how === "failed")) {
         cut.set(b.of, b.how);
         if (cut.size > 256) cut.delete(cut.keys().next().value!);

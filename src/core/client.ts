@@ -196,6 +196,7 @@ export class Client {
   #own: boolean; // the computer's own key: it reads the device list and nothing else
   #phase: "hello" | "box" | "chat" | "live" = "hello";
   #hasStudio = false;
+  #freshContext = false;
   #stopped = false;
   #bye?: string;
   #keep = Infinity;
@@ -324,6 +325,11 @@ export class Client {
     return this.#hasStudio;
   }
 
+  /** Whether the connected box supports starting a fresh context on model/provider/graph switch. */
+  get freshContext(): boolean {
+    return this.#freshContext;
+  }
+
   /** The last entry of each log this device has seen; keep it, and pass it as `seen` next time. */
   heads(): Heads {
     const h: Heads = {};
@@ -345,6 +351,7 @@ export class Client {
             // the device list first, whole: nothing in the conversation is read before it (a guest never sees it)
             if (this.#phase !== "hello") continue;
             this.#hasStudio = msg.studio === true;
+            this.#freshContext = msg.freshContext === true;
             this.#phase = this.guest ? "chat" : "box";
             await this.#sync(this.guest ? "chat" : "box");
           } else if (msg.t === "entries") await this.#apply(msg.log, msg.from, msg.records, !!msg.more, msg.prev);
@@ -1005,7 +1012,7 @@ export class Client {
   }
 
   /** Creates or updates a provider, PQ-sealing any typed API key via `modelkey` and binding a Door grant. */
-  async saveProvider(input: ProviderInput, shown: number): Promise<ModelStudioState> {
+  async saveProvider(input: ProviderInput, shown: number, fresh?: boolean): Promise<ModelStudioState> {
     this.#requireStudio();
     if ([input.key !== undefined && input.key !== "", input.secret !== undefined && input.secret !== "", input.clearKey === true].filter(Boolean).length > 1) {
       throw new Unfit("Choose at most one of API key, saved secret, or clearKey.");
@@ -1056,6 +1063,7 @@ export class Client {
       ...(sealed ? { sealed } : {}),
       ...(secretRequest ? { secretRequest } : {}),
       grant,
+      ...(fresh ? { fresh: true as const } : {}),
     });
   }
 
@@ -1069,24 +1077,31 @@ export class Client {
     return await this.#studioCall({ op: "removeProvider", providerId, shown, grant });
   }
 
-  async saveGraph(graph: AgentGraph, opts: { activate?: boolean; shown: number }): Promise<ModelStudioState> {
+  async saveGraph(graph: AgentGraph, opts: { activate?: boolean; shown: number; fresh?: boolean }): Promise<ModelStudioState> {
     this.#requireStudio();
     this.#requireDoorKey();
     const after = this.roster.after;
     const { time } = await this.#level();
     const bytes = studioGrantBytes({ op: "saveGraph", shown: opts.shown, graph, ...(opts.activate !== undefined ? { activate: opts.activate } : {}) });
     const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
-    return await this.#studioCall({ op: "saveGraph", graph, ...(opts.activate !== undefined ? { activate: opts.activate } : {}), shown: opts.shown, grant });
+    return await this.#studioCall({
+      op: "saveGraph",
+      graph,
+      ...(opts.activate !== undefined ? { activate: opts.activate } : {}),
+      shown: opts.shown,
+      grant,
+      ...(opts.fresh ? { fresh: true as const } : {}),
+    });
   }
 
-  async activateGraph(graphId: string, shown: number): Promise<ModelStudioState> {
+  async activateGraph(graphId: string, shown: number, fresh?: boolean): Promise<ModelStudioState> {
     this.#requireStudio();
     this.#requireDoorKey();
     const after = this.roster.after;
     const { time } = await this.#level();
     const bytes = studioGrantBytes({ op: "activateGraph", shown, graphId });
     const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
-    return await this.#studioCall({ op: "activateGraph", graphId, shown, grant });
+    return await this.#studioCall({ op: "activateGraph", graphId, shown, grant, ...(fresh ? { fresh: true as const } : {}) });
   }
 
   async deleteGraph(graphId: string, shown: number): Promise<ModelStudioState> {
@@ -1111,7 +1126,7 @@ export class Client {
    * nothing is signed (they look again). Resolves with the door's answer as the box passes it on: what it took, or
    * why not.
    */
-  async model(q: { ask: string } | { trial: true } | { url: string; name?: string; as: string; key?: string; secret?: string; kept?: boolean }, shown?: number): Promise<ModelAnswer> {
+  async model(q: { ask: string } | { trial: true } | { url: string; name?: string; as: string; key?: string; secret?: string; kept?: boolean }, shown?: number, fresh?: boolean): Promise<ModelAnswer> {
     const only = (...names: string[]) => Object.keys(q).every((k) => names.includes(k));
     let to: string, name: string | undefined, as: string | undefined, secret: string | undefined, typed: string | undefined, kept = false, ask: string | undefined;
     if ("ask" in q) {
@@ -1155,7 +1170,7 @@ export class Client {
     });
     const { time } = await this.#level();
     const grant = await this.#grant("model", after, time.boot, unb64(hash!, SIZE.hash));
-    return await this.#fromDoor<ModelAnswer>({ t: "model", set: hash!, grant, ...(sealed ? { sealed } : {}) });
+    return await this.#fromDoor<ModelAnswer>({ t: "model", set: hash!, grant, ...(sealed ? { sealed } : {}), ...(fresh ? { fresh: true as const } : {}) });
   }
 
   /**

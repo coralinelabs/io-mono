@@ -16,6 +16,7 @@ import {
   CLAIM_HOURS,
   claimOf,
   handoffLink,
+  installLine as coreInstallLine,
   NAME,
   type NameEvent,
   type NameHead,
@@ -49,9 +50,7 @@ export const INSTALLER_SHA256 = typeof __INSTALLER_SHA256__ === "string" ? __INS
 function installLine(relay: string, run = ""): string {
   const sha = INSTALLER_SHA256;
   const download = NEXT_CLIENT ? `https://${GUIDE_DOMAIN}/host` : relay;
-  return `d=$(mktemp -d) && c=$(curl -sSL -o "$d/install.sh" -w '%{http_code}' ${download}/install/${sha}.sh) && ` +
-    `{ [ "$c" = 200 ] || { tr -cd '\\11\\12\\40-\\176' < "$d/install.sh"; false; }; } && ` +
-    `echo "${sha}  $d/install.sh" | sha256sum -c - && ${run ? `${run} ` : ""}sh "$d/install.sh"`;
+  return coreInstallLine(download, sha, run);
 }
 
 /** Safe to send to the extension's own app view. */

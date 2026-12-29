@@ -59,7 +59,13 @@ const session = new Session({
     void watch();
   },
   entry: (_c, log, e) => tell({ t: "entry", log, raw: e.raw }),
-  delta: (agent, text) => tell({ t: "delta", agent, text }),
+  delta: (agent, text, generation, reset) => tell({
+    t: "delta",
+    agent,
+    text,
+    ...(generation !== undefined ? { generation } : {}),
+    ...(reset !== undefined ? { reset } : {}),
+  }),
   agents: (list) => tell({ t: "agents", list }),
   screen: (frame) => tell({ t: "screen", frame }),
   door: () => {
@@ -145,7 +151,14 @@ async function showApp(): Promise<void> {
 }
 
 function door(c: Client): Door {
-  return { confirmed: { ...c.confirmed }, standing: c.standing, ahead: session.doorNow() - Date.now() };
+  const shown = c as Client & { unlockingDevices?: readonly string[]; freshContext?: boolean };
+  return {
+    confirmed: { ...c.confirmed },
+    standing: c.standing,
+    ...(shown.unlockingDevices ? { unlockingDevices: shown.unlockingDevices } : {}),
+    ...(shown.freshContext ? { freshContext: true } : {}),
+    ahead: session.doorNow() - Date.now(),
+  };
 }
 /** The records of an open connection cross in pages of about this many characters. */
 const PAGE = 1 << 20;
@@ -313,16 +326,18 @@ const FORMS: Record<Call, Is[]> = {
       fields({ url: text(2000), "name?": text(200), as: text(45), "key?": text(4096), "secret?": text(64), "kept?": (v) => v === true }),
     ),
     maybe(whole(0, Number.MAX_SAFE_INTEGER)),
+    maybe(flag),
   ],
   lookModel: [fields({ "url?": text(2000), "providerId?": text(64), "name?": text(200) })],
   studio: [],
   saveProvider: [
     fields({ "id?": text(64), label: text(128), url: text(2000), "as?": text(45), "key?": text(4096), "secret?": text(64), "clearKey?": flag }),
     whole(0, Number.MAX_SAFE_INTEGER),
+    maybe(flag),
   ],
   removeProvider: [text(64), whole(0, Number.MAX_SAFE_INTEGER)],
-  saveGraph: [graphShape, fields({ "activate?": flag, shown: whole(0, Number.MAX_SAFE_INTEGER) })],
-  activateGraph: [text(64), whole(0, Number.MAX_SAFE_INTEGER)],
+  saveGraph: [graphShape, fields({ "activate?": flag, shown: whole(0, Number.MAX_SAFE_INTEGER), "fresh?": flag })],
+  activateGraph: [text(64), whole(0, Number.MAX_SAFE_INTEGER), maybe(flag)],
   deleteGraph: [text(64), whole(0, Number.MAX_SAFE_INTEGER)],
   remove: [id, text(128)], // the device, and the device list as the page had it
   pair: [],

@@ -14,8 +14,9 @@ export function language(preference?: unknown, handoff?: unknown, browser?: stri
 }
 
 const preference = "io-app.language";
+const doc = (globalThis as { document?: { documentElement?: { lang: string } } }).document;
 function choose(): Language {
-  if (typeof document === "undefined") return "en";
+  if (!doc) return "en";
   const requested = new URLSearchParams(location.search).get("lang");
   try {
     const selected = language(localStorage.getItem(preference), requested ?? localStorage.getItem("io-app.siteLanguage"), navigator.language);
@@ -26,7 +27,7 @@ function choose(): Language {
 export const lang = choose();
 export const locale = lang === "zh" ? "zh-Hans" : lang;
 export const guidePath = lang === "en" ? "" : "/" + lang;
-if (typeof document !== "undefined") document.documentElement.lang = locale;
+if (doc?.documentElement) doc.documentElement.lang = locale;
 
 export function t(message: string, values: Record<string, string | number> = {}): string {
   const catalog = catalogs[lang];

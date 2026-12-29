@@ -400,6 +400,7 @@ export class Gate {
       member: role === "device" || role === "console",
       removed: role === "removed" || undefined,
       ...(role === "device" && this.#asks.studio ? { studio: true as const } : {}),
+      ...(role === "device" ? { freshContext: true as const } : {}),
     });
     // Agent state is sent after the device reads its logs.
     if (role === "removed") s.late = setTimeout(() => s.bye("removed"), REMOVED_MS);

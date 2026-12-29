@@ -944,9 +944,18 @@ export async function verifyNameHistory(
   loadEvent: (digest: string) => Promise<NameEvent | undefined>,
   pinned?: { devicePub?: Public5; firstRecovery?: string },
 ): Promise<{ box: BoxPublic5; rootFp: Uint8Array; relay: string; holds: string } | undefined> {
+  let loadError: unknown;
+  const fetchEvent = async (digest: string): Promise<NameEvent | undefined> => {
+    try {
+      return await loadEvent(digest);
+    } catch (e) {
+      loadError = e;
+      throw e;
+    }
+  };
   try {
     if (!head || head.v !== 5 || head.state !== "bound" || head.name !== name || !Array.isArray(head.chainDigests) || head.chainDigests.length > NAME_LINKS_MAX) return undefined;
-    const first = await loadEvent(head.firstDigest);
+    const first = await fetchEvent(head.firstDigest);
     if (!first || first.kind !== "bind" || first.origin !== origin || first.name !== name) return undefined;
     if (await eventDigest(first) !== head.firstDigest) return undefined;
     if (pinned?.devicePub && (first.device?.sign !== pinned.devicePub.sign || first.device?.agree !== pinned.devicePub.agree)) return undefined;
@@ -967,7 +976,7 @@ export async function verifyNameHistory(
     let prevN = first.n;
 
     for (const d of head.chainDigests) {
-      const ev = await loadEvent(d);
+      const ev = await fetchEvent(d);
       if (!ev || ev.kind === "bind" || ev.origin !== origin || ev.name !== name || ev.after !== tip || ev.n <= prevN) return undefined;
       if (await eventDigest(ev) !== d) return undefined;
       if (ev.kind === "recover") {
@@ -1003,7 +1012,7 @@ export async function verifyNameHistory(
     }
     let maxN = prevN;
     if (head.boxEventDigest !== since) {
-      const rb = await loadEvent(head.boxEventDigest);
+      const rb = await fetchEvent(head.boxEventDigest);
       if (!rb || rb.kind !== "rebind" || rb.origin !== origin || rb.name !== name || rb.after !== since || rb.n <= sinceN) return undefined;
       if (await eventDigest(rb) !== head.boxEventDigest) return undefined;
       const b = await verifyBox5(rb.box);
@@ -1015,7 +1024,8 @@ export async function verifyNameHistory(
     }
     if (head.n !== maxN || toB64u(curRootFp) !== head.boxFp || curRelay !== head.relay) return undefined;
     return { box: curBox, rootFp: curRootFp, relay: curRelay, holds };
-  } catch {
+  } catch (e) {
+    if (loadError !== undefined && e === loadError) throw e;
     return undefined;
   }
 }

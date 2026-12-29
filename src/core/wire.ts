@@ -101,7 +101,7 @@ export type ToBox =
   // look`) with the door's running time it was given. `set`: the device's statement that names the model is in the
   // box log (`sign`, its entry here): the door is to judge and make it; `sealed`: the key its seal names, sealed for
   // the door's key for that one seal and for that address. Answered with `model`. Nothing else sets a model.
-  | { t: "model"; id: number; look?: { url?: string; providerId?: string; name?: string; time: Running; sig: string }; set?: string; sealed?: Sealed<"model-key">; grant?: SignedGrantWire }
+  | { t: "model"; id: number; look?: { url?: string; providerId?: string; name?: string; time: Running; sig: string }; set?: string; sealed?: Sealed<"model-key">; grant?: SignedGrantWire; fresh?: true }
   // Multi-provider & 3-tier Agent Graph Studio RPCs (SPEC: Agent Graph Studio).
   | {
     t: "studio";
@@ -116,6 +116,7 @@ export type ToBox =
     sealed?: Sealed<"model-key">;
     secretRequest?: string;
     grant?: SignedGrantWire;
+    fresh?: true;
   }
   // the box's records are to follow the rules this Io reads (§5.2), before a model is first stated: the door signs
   // the computer's statement, the box stores it; answered `done`
@@ -211,7 +212,7 @@ export const SCREEN_DOWN = /^(install|start)$/;
 export type FromBox =
   // `member`: one of the box's devices (or the computer's own key). `removed`: this key was a device and was removed:
   // it may still read the box log, where the removal is, signed
-  | { t: "hello"; you: string; member: boolean; removed?: boolean; studio?: true }
+  | { t: "hello"; you: string; member: boolean; removed?: boolean; studio?: true; freshContext?: true }
   // the box's last word before it closes the connection, said inside the channel (whoever carries the connection
   // cannot say it): why. Another reason than these is a plain close.
   | { t: "bye"; why: "replaced" | "removed" | "uninvited" | "behind" | "refused" }
@@ -355,7 +356,7 @@ function isOffer(offer: unknown, purpose: SealPurpose): boolean {
 const opt = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
 
 const FROM_FIELDS: Record<string, string> = {
-  hello: "t you member removed studio", bye: "t why", entries: "t log from records more prev", done: "t id hash",
+  hello: "t you member removed studio freshContext", bye: "t why", entries: "t log from records more prev", done: "t id hash",
   error: "t id message size limit", checkpoint: "t box chat at nonce sig time locked", pong: "t",
   delta: "t agent text", agents: "t agents",
   files: "t id result error", term: "t id data closed", screen: "t n jpeg w h url title down",
@@ -372,7 +373,7 @@ const TO_FIELDS: Record<string, string> = {
   term: "t id op cmd data", screen: "t op input", ping: "t", attest: "t nonce", answer: "t id question picked",
   sealkey: "t id request", letkey: "t id request", secret: "t id request purpose envelope",
   let: "t id request requestId purpose envelope grant", secrets: "t id nonce forget", vaultkey: "t id",
-  unlock: "t id envelope", model: "t id look set sealed grant", studio: "t id op input providerId graph activate graphId shown sealed secretRequest grant",
+  unlock: "t id envelope", model: "t id look set sealed grant fresh", studio: "t id op input providerId graph activate graphId shown sealed secretRequest grant fresh",
   rules: "t id", modelkey: "t id",
   browser: "t can grant no stop", browsed: "t id text image error", ready: "t",
 };
@@ -393,7 +394,7 @@ export function fromBox(m: unknown): FromBox | null {
   let ok = false;
   switch (x.t) {
     case "hello":
-      ok = identity(x.you) && typeof x.member === "boolean" && opt(x.removed, (v) => typeof v === "boolean") && opt(x.studio, (v) => v === true);
+      ok = identity(x.you) && typeof x.member === "boolean" && opt(x.removed, (v) => typeof v === "boolean") && opt(x.studio, (v) => v === true) && opt(x.freshContext, (v) => v === true);
       break;
     case "bye":
       ok = ["replaced", "removed", "uninvited", "behind", "refused"].includes(x.why as string);
@@ -597,25 +598,25 @@ export function toBox(m: unknown): ToBox | null {
     case "model": {
       const l = x.look as Record<string, unknown> | undefined;
       ok = int(x.id, 0, BIG) && (x.look === undefined
-        ? hash(x.set) && opt(x.sealed, (v) => isSealed(v, "model-key")) && opt(x.grant, (v) => isGrant(v, "model"))
+        ? hash(x.set) && opt(x.sealed, (v) => isSealed(v, "model-key")) && opt(x.grant, (v) => isGrant(v, "model")) && opt(x.fresh, (v) => v === true)
         : fields(l, "url providerId name time sig") &&
           ((l.url !== undefined) !== (l.providerId !== undefined)) &&
           opt(l.url, (v) => str(v, 2000) && MODEL_URL.test(v)) &&
           opt(l.providerId, (v) => str(v, 64) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v)) &&
           opt(l.name, (v) => str(v, 200) && MODEL_ID.test(v)) && isRunning(l.time) && signature(l.sig) &&
-          x.set === undefined && x.sealed === undefined && x.grant === undefined);
+          x.set === undefined && x.sealed === undefined && x.grant === undefined && x.fresh === undefined);
       break;
     }
     case "studio": {
       const op = x.op;
       const validSlug = (v: unknown) => str(v, 64) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v);
       ok = int(x.id, 0, BIG) && (
-        (op === "get" && x.input === undefined && x.providerId === undefined && x.graph === undefined && x.activate === undefined && x.graphId === undefined && x.shown === undefined && x.sealed === undefined && x.secretRequest === undefined && x.grant === undefined) ||
-        (op === "saveProvider" && int(x.shown, 0, BIG) && !!x.input && typeof x.input === "object" && !Array.isArray(x.input) && (x.input as Record<string, unknown>).key === undefined && opt(x.sealed, (v) => isSealed(v, "model-key")) && opt(x.secretRequest, hash) && opt(x.grant, (v) => isGrant(v, "model"))) ||
-        (op === "removeProvider" && int(x.shown, 0, BIG) && validSlug(x.providerId) && opt(x.grant, (v) => isGrant(v, "model"))) ||
-        (op === "saveGraph" && int(x.shown, 0, BIG) && !!x.graph && typeof x.graph === "object" && !Array.isArray(x.graph) && opt(x.activate, (v) => typeof v === "boolean") && opt(x.grant, (v) => isGrant(v, "model"))) ||
-        (op === "activateGraph" && int(x.shown, 0, BIG) && validSlug(x.graphId) && opt(x.grant, (v) => isGrant(v, "model"))) ||
-        (op === "deleteGraph" && int(x.shown, 0, BIG) && validSlug(x.graphId) && opt(x.grant, (v) => isGrant(v, "model")))
+        (op === "get" && x.input === undefined && x.providerId === undefined && x.graph === undefined && x.activate === undefined && x.graphId === undefined && x.shown === undefined && x.sealed === undefined && x.secretRequest === undefined && x.grant === undefined && x.fresh === undefined) ||
+        (op === "saveProvider" && int(x.shown, 0, BIG) && !!x.input && typeof x.input === "object" && !Array.isArray(x.input) && (x.input as Record<string, unknown>).key === undefined && opt(x.sealed, (v) => isSealed(v, "model-key")) && opt(x.secretRequest, hash) && opt(x.grant, (v) => isGrant(v, "model")) && opt(x.fresh, (v) => v === true)) ||
+        (op === "removeProvider" && int(x.shown, 0, BIG) && validSlug(x.providerId) && opt(x.grant, (v) => isGrant(v, "model")) && x.fresh === undefined) ||
+        (op === "saveGraph" && int(x.shown, 0, BIG) && !!x.graph && typeof x.graph === "object" && !Array.isArray(x.graph) && opt(x.activate, (v) => typeof v === "boolean") && opt(x.grant, (v) => isGrant(v, "model")) && opt(x.fresh, (v) => v === true)) ||
+        (op === "activateGraph" && int(x.shown, 0, BIG) && validSlug(x.graphId) && opt(x.grant, (v) => isGrant(v, "model")) && opt(x.fresh, (v) => v === true)) ||
+        (op === "deleteGraph" && int(x.shown, 0, BIG) && validSlug(x.graphId) && opt(x.grant, (v) => isGrant(v, "model")) && x.fresh === undefined)
       );
       break;
     }
