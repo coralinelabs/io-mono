@@ -2,12 +2,14 @@
 // Uses our self-signed native Swift helper `tools/io-vz` + standard APFS clonefile (`cp -c`) for instant CoW raw disks
 // + native VZVirtioSocketDevice bridged to `${dir}/run/vsock.sock` speaking the EXACT same protocol as Cloud Hypervisor,
 // talking to Io's zero-dep static C `io-guest` (`io-guest-aarch64` on arm64, `io-guest` on x86_64).
+import { checkOptName, checkServiceName } from "./cloud-hypervisor.ts";
 import type { Sandbox, Started } from "../sandbox.ts";
 import { GUEST_PORT, PORTABLE_FIRST as FIRST, PORTABLE_NO_LOGINS as NO_LOGINS, seed, SERVICES, WAYS } from "./seed.ts";
 import type { Workspace, WorkspaceHealth, WorkspaceOptions, WorkspaceSnapshot } from "./index.ts";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const MIB = 1 << 20, GIB = 1 << 30;
+const hostEnv = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin" };
 const MAC = "02:10:00:00:00:01";
 
 const LAUNCH = `#!/bin/sh
@@ -57,13 +59,13 @@ async function* linesOf(conn: Deno.Conn, most: number): AsyncGenerator<string> {
 }
 
 async function runQuiet(cmd: string, args: string[]): Promise<void> {
-  const out = await new Deno.Command(cmd, { args, stdin: "null", stdout: "null", stderr: "piped" }).output();
+  const out = await new Deno.Command(cmd, { args, clearEnv: true, env: hostEnv, stdin: "null", stdout: "null", stderr: "piped" }).output();
   if (!out.success) throw new Error(`${cmd} failed: ${dec.decode(out.stderr).trim().slice(0, 300)}`);
 }
 
 /** macOS APFS CoW copy (`cp -c`) with graceful fallback to standard `cp`. */
 async function apfsCopy(src: string, dst: string): Promise<void> {
-  const r = await new Deno.Command("/bin/cp", { args: ["-c", src, dst], stdin: "null", stdout: "null", stderr: "null" }).output();
+  const r = await new Deno.Command("/bin/cp", { args: ["-c", src, dst], clearEnv: true, env: hostEnv, stdin: "null", stdout: "null", stderr: "null" }).output();
   if (!r.success) await runQuiet("/bin/cp", [src, dst]);
 }
 
@@ -100,6 +102,8 @@ export class MacOsVzWorkspace implements Workspace {
   }
 
   async prepare(): Promise<void> {
+    const opt = Object.entries(this.#o.opt);
+    for (const [name] of opt) checkOptName(name);
     await Deno.mkdir(`${this.dir}/run`, { recursive: true, mode: 0o700 });
     const vzBin = `${this.#o.kit}/io-vz`;
     if (!await exists(vzBin)) {
@@ -134,8 +138,7 @@ export class MacOsVzWorkspace implements Workspace {
       const stage = `${this.dir}/opt.stage`;
       await Deno.remove(stage, { recursive: true }).catch(() => {});
       await Deno.mkdir(stage, { mode: 0o755 });
-      for (const [name, src] of Object.entries(this.#o.opt)) {
-        if (name.includes("/")) await Deno.mkdir(`${stage}/${name.slice(0, name.lastIndexOf("/"))}`, { recursive: true });
+      for (const [name, src] of opt) {
         await Deno.copyFile(src, `${stage}/${name}`);
         await Deno.chmod(`${stage}/${name}`, name.includes(".") ? 0o644 : 0o755);
       }
@@ -182,7 +185,7 @@ export class MacOsVzWorkspace implements Workspace {
       ...(this.#snapDir ? ["--restore", `${this.#snapDir}/vz-state.vzvmsave`] : []),
     ];
 
-    const child = new Deno.Command(`${this.#o.kit}/io-vz`, { args, stdin: "null", stdout: "piped", stderr: "piped" }).spawn();
+    const child = new Deno.Command(`${this.#o.kit}/io-vz`, { args, clearEnv: true, env: hostEnv, stdin: "null", stdout: "piped", stderr: "piped" }).spawn();
     this.#child = child;
     void child.stderr.pipeTo(new WritableStream({ write: (c) => this.#said(dec.decode(c).trim()) })).catch(() => {});
     void child.stdout.pipeTo(new WritableStream({ write: () => {} })).catch(() => {});
@@ -346,9 +349,13 @@ export class MacOsVzWorkspace implements Workspace {
 
   async reach(name: string, to: number | keyof typeof SERVICES): Promise<string> {
     if (typeof to === "number") throw new Error("macOS VZ port forwarding uses native guest services; pass a named service");
+    checkServiceName(name, this.#o.reach);
+    if (!Object.hasOwn(SERVICES, to)) throw new Error("not a service's name");
+    if (this.#served.has(name)) this.unreach(name);
     const path = `${this.#o.reach}/${name}.sock`;
     await Deno.remove(path).catch(() => {});
     const l = Deno.listen({ transport: "unix", path });
+    await Deno.chmod(path, 0o600);
     this.#served.set(name, l);
     void (async () => {
       for await (const here of l) {
@@ -366,11 +373,12 @@ export class MacOsVzWorkspace implements Workspace {
   }
 
   unreach(name: string): void {
+    checkServiceName(name, this.#o.reach);
     const l = this.#served.get(name);
     if (!l) return;
     this.#served.delete(name);
     try { l.close(); } catch { /* closed */ }
-    Deno.remove(`${this.#o.reach}/${name}.sock`).catch(() => {});
+    try { Deno.removeSync(`${this.#o.reach}/${name}.sock`); } catch { /* gone */ }
   }
 
   async put(user: string, into: string, tar: AsyncIterable<Uint8Array>): Promise<void> {

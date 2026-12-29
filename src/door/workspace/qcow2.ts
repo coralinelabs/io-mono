@@ -114,7 +114,18 @@ export async function createQcow2Overlay(opts: {
   }
 
   // Cluster 3..: L1 table left all-zero (all guest reads fall through to backing file)
-  const tmp = `${opts.destPath}.new`;
-  await Deno.writeFile(tmp, img, { mode: 0o600 });
-  await Deno.rename(tmp, opts.destPath);
+  const tmp = `${opts.destPath}.${crypto.randomUUID()}.new`;
+  const file = await Deno.open(tmp, { createNew: true, write: true, mode: 0o600 });
+  try {
+    try {
+      for (let at = 0; at < img.length;) at += await file.write(img.subarray(at));
+      await file.sync();
+    } finally {
+      file.close();
+    }
+    await Deno.rename(tmp, opts.destPath);
+  } catch (e) {
+    await Deno.remove(tmp).catch(() => {});
+    throw e;
+  }
 }

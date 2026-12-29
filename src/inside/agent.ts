@@ -43,6 +43,27 @@ const NOISE_MS = 1_000;
 const enc = new TextEncoder(), dec = new TextDecoder();
 const said = (text: string) => Deno.stdout.writeSync(enc.encode(text.endsWith("\n") ? text : `${text}\n`));
 const str = (v: unknown) => typeof v === "string" ? v : "";
+
+/** Scope the filter to this one run. Transcript lines can contain either raw text or JSON. */
+function redactor(env: Record<string, string | undefined>) {
+  const tokens = [env.IO_DELEGATE_TOKEN, env.IO_MODEL_KEY].filter((t): t is string => !!t);
+  const forms = [...new Set(tokens.flatMap((t) => [t, JSON.stringify(t).slice(1, -1)]))].sort((a, b) => b.length - a.length);
+  return (text: string) => {
+    for (const t of forms) text = text.replaceAll(t, "[redacted]");
+    return text;
+  };
+}
+
+function runtimeTokens() {
+  const tokens: Record<string, string | undefined> = {};
+  for (const k of ["IO_DELEGATE_TOKEN", "IO_MODEL_KEY"]) {
+    try {
+      tokens[k] = Deno.env.get(k);
+    } catch { /* a model discovery recipe may read only IO_MODEL_KEY */ }
+  }
+  return tokens;
+}
+
 const line = (v: unknown, most = WORDS) => {
   // deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
   const t = str(v).replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
@@ -164,13 +185,18 @@ class Open {
 class Answer {
   text = "";
   length = 0;
+  #limit: number;
+  constructor(env: Record<string, string>) {
+    // Keep a little extra so a credential straddling the answer limit can be filtered whole.
+    this.#limit = ANSWER + Math.max(env.IO_DELEGATE_TOKEN?.length ?? 0, env.IO_MODEL_KEY?.length ?? 0);
+  }
   add(piece: string): void {
     this.length += piece.length;
-    if (this.text.length < ANSWER) this.text += piece.slice(0, ANSWER - this.text.length);
+    if (this.text.length < this.#limit) this.text += piece.slice(0, this.#limit - this.text.length);
   }
   /** In place of what was said before. */
   set(text: string): void {
-    this.text = text.slice(0, ANSWER);
+    this.text = text.slice(0, this.#limit);
     this.length = text.length;
   }
   get said(): boolean {
@@ -206,32 +232,47 @@ const SHORT: Record<string, string | undefined> = Object.assign(Object.create(nu
 /**
  * One task: the agent's command started as its protocol says, in `cwd`, with the agent's own environment (and, for
  * `events` and `text`, the task in `IO_TASK`, and for `events` the session to go on with in `IO_SESSION`), in a
- * session of its own, so that all it starts there can be ended at once. What it prints goes to the transcript as it
+ * session of its own in a guest or the runner's tracked session on bare metal. What it prints goes to the transcript as it
  * printed it (what it wrote apart, each line as JSON).
  */
-export async function runTask(r: TaskRun): Promise<Outcome> {
+export async function runTask(task: TaskRun): Promise<Outcome> {
+  const redact = redactor(task.env);
+  // Apply the same filter at each output boundary, including custom transcript sinks. A
+  // final pass over assembled answers catches tokens split across writes or ACP updates.
+  const clean = <T extends Told | Outcome>(value: T): T =>
+    Object.fromEntries(Object.entries(value).map(([k, v]) => [k, typeof v === "string" ? redact(v) : v])) as T;
+  const r: TaskRun = {
+    ...task,
+    transcript: { line: (t) => task.transcript.line(redact(t)) },
+    told: (t) => task.told(clean(t)),
+    keep: (session) => task.keep(redact(session)),
+  };
   if (r.stop.aborted) return { how: "stopped", answer: "", length: 0 };
   const p = r.way.protocol, quit = new AbortController();
   const given = p === "acp" ? {} : { IO_TASK: r.task, ...(p === "events" && r.session ? { IO_SESSION: r.session } : {}) };
+  // The bare backend tracks the runner's whole group until its last member exits.
+  const detached = r.env.IO_BARE_METAL !== "1";
   let child: Deno.ChildProcess;
   try {
     child = new Deno.Command(r.way.command[0], {
-      args: r.way.command.slice(1), clearEnv: true, env: { ...r.env, ...given }, cwd: r.cwd, detached: true,
+      args: r.way.command.slice(1), clearEnv: true, env: { ...r.env, ...given }, cwd: r.cwd, detached,
       stdin: p === "events" ? "null" : "piped", stdout: "piped", stderr: "piped",
     }).spawn();
   } catch (e) {
-    return { how: "failed", why: `its command could not be started (${line((e as Error)?.message, 300)})`, answer: "", length: 0 };
+    return { how: "failed", why: `its command could not be started (${line(redact(str((e as Error)?.message)), 300)})`, answer: "", length: 0 };
   }
   const group = (sig: Deno.Signal) => {
     try {
-      Deno.kill(-child.pid, sig);
+      if (detached) Deno.kill(-child.pid, sig);
+      else child.kill(sig);
     } catch { /* nothing of it is left */ }
   };
   let apart = "", over = false, late: ReturnType<typeof setTimeout> | undefined;
   const errs = (async () => {
     for await (const t of lines(child.stderr, MESSAGE, { last: true, signal: quit.signal })) {
-      r.transcript.line(JSON.stringify({ stderr: t }));
-      apart = `${apart}\n${t}`.slice(-1000);
+      const safe = redact(t);
+      r.transcript.line(JSON.stringify({ stderr: safe }));
+      apart = `${apart}\n${safe}`.slice(-1000);
     }
   })().catch(() => {});
   // (a program that has ended is read a moment longer, for what is still on its way: what it left running in the
@@ -253,7 +294,9 @@ export async function runTask(r: TaskRun): Promise<Outcome> {
   try {
     const run = { r, child, quit: quit.signal, ended, group };
     const out = p === "acp" ? await acp(run) : p === "events" ? await events(run) : await text(run);
-    return r.stop.aborted ? { ...out, how: "stopped", why: undefined } : out;
+    const safe = clean(r.stop.aborted ? { ...out, how: "stopped", why: undefined } : out);
+    safe.answer = safe.answer.slice(0, ANSWER);
+    return safe;
   } finally {
     over = true;
     r.stop.removeEventListener("abort", stopped);
@@ -282,7 +325,7 @@ interface Running {
  * are in its transcript); an event of another kind is passed over.
  */
 async function events({ r, child, quit, ended }: Running): Promise<Outcome> {
-  const answer = new Answer();
+  const answer = new Answer(r.env);
   let failed: string | undefined, session: string | undefined, noise = -Infinity;
   try {
     for await (const t of lines(child.stdout, MESSAGE, { last: true, signal: quit })) {
@@ -312,7 +355,7 @@ async function events({ r, child, quit, ended }: Running): Promise<Outcome> {
 
 /** `text`: any program at all. It is given the task in `IO_TASK` and on its input; what it prints is its answer. */
 async function text({ r, child, quit, ended }: Running): Promise<Outcome> {
-  const answer = new Answer(), input = child.stdin.getWriter();
+  const answer = new Answer(r.env), input = child.stdin.getWriter();
   void input.write(enc.encode(r.task.endsWith("\n") ? r.task : `${r.task}\n`)).then(() => input.close()).catch(() => {});
   let rest = "";
   try {
@@ -367,14 +410,12 @@ export function delegationServers(env: Record<string, string>) {
 async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> {
   const input = child.stdin.getWriter();
   let waiting = 0, n = 0, sid = "", prompting = false, gone = false;
-  const token = r.env.IO_DELEGATE_TOKEN;
-  const redact = (text: string) => token ? text.replaceAll(token, "[redacted]") : text;
   // (what it was sent and has not taken is held so far, and no further: an agent that does not read is not written to without end)
   const send = (m: Record<string, unknown>) => {
     const bytes = enc.encode(`${JSON.stringify(m)}\n`);
     if (gone || waiting + bytes.length > 2 * MESSAGE) return;
     waiting += bytes.length;
-    r.transcript.line(redact(JSON.stringify({ sent: m })));
+    r.transcript.line(JSON.stringify({ sent: m }));
     input.write(bytes).then(() => waiting -= bytes.length, () => gone = true);
   };
   const calls = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer?: ReturnType<typeof setTimeout> }>();
@@ -390,7 +431,7 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
     calls.clear();
   };
   const open = new Open();
-  let now = new Answer(), last = now; // (what it said since its last step, and the last of what it said that holds words)
+  let now = new Answer(r.env), last = now; // (what it said since its last step, and the last of what it said that holds words)
   const update = (u: any) => {
     const kind = str(u?.sessionUpdate);
     if (kind === "agent_message_chunk") {
@@ -401,7 +442,7 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
       if (!id) return;
       // (a call it names begins a step once; an update of one it never named begins one only where it names it)
       if ((kind === "tool_call" || u.title !== undefined) && open.begin(id)) {
-        if (now.said) now = new Answer(); // (what it says after this step is its answer, if it says anything)
+        if (now.said) now = new Answer(r.env); // (what it says after this step is its answer, if it says anything)
         r.told({ step: id, text: about(u), path: absolute(u.locations?.[0]?.path) });
       }
       const how = u.status === "completed" ? "done" : u.status === "failed" ? "failed" : undefined;
@@ -430,7 +471,7 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
   void (async () => {
     try {
       for await (const t of lines(child.stdout, MESSAGE, { signal: quit })) {
-        r.transcript.line(redact(t));
+        r.transcript.line(t);
         const m = parsed(t);
         if (m) receive(m);
       }
@@ -492,8 +533,12 @@ async function acp({ r, child, quit, ended, group }: Running): Promise<Outcome> 
 // The folder a task works in, looked at before and after: which files it added, changed or removed. Looked at as
 // the agent's user sees it (this program is that user then), without following a link, leaving `.git` out.
 
+class Snapshot extends Map<string, string> {
+  readonly nonempty = new Set<string>();
+}
+
 export async function look(dir: string, o = LOOK): Promise<Map<string, string> | undefined> {
-  const seen = new Map<string, string>();
+  const seen = new Snapshot();
   let full = false;
   const walk = async (at: string, depth: number) => {
     let entries: Deno.DirEntry[];
@@ -505,12 +550,21 @@ export async function look(dir: string, o = LOOK): Promise<Map<string, string> |
     for (const e of entries) {
       if (full || seen.size >= o.entries) return void (full = true);
       const path = `${at === "/" ? "" : at}/${e.name}`;
-      if (e.isDirectory) {
-        if (e.name !== ".git" && depth < o.depth) await walk(path, depth + 1);
-        continue;
-      }
       const s = await Deno.lstat(path).catch(() => undefined);
-      if (s) seen.set(path, `${s.size} ${s.mtime?.getTime() ?? 0}`);
+      if (!s) continue;
+      if (s.isDirectory) {
+        if (e.name === ".git" || depth >= o.depth) continue;
+        // Report leaves, including empty directories. Adding a file does not also
+        // report every folder on the way to it as a changed file.
+        const before = seen.size;
+        await walk(path, depth + 1);
+        if (full || seen.size !== before) {
+          seen.nonempty.add(path);
+          continue;
+        }
+      }
+      const kind = s.isDirectory ? "dir" : s.isSymlink ? "symlink" : s.isFile ? "file" : "other";
+      seen.set(path, [kind, s.size, s.mtime?.getTime(), s.ctime?.getTime(), s.mode, s.ino].join(":"));
     }
   };
   await walk(dir, 0);
@@ -519,9 +573,13 @@ export async function look(dir: string, o = LOOK): Promise<Map<string, string> |
 
 export function changes(before: Map<string, string>, after: Map<string, string>): { path: string; change: "added" | "changed" | "removed" }[] {
   const out: { path: string; change: "added" | "changed" | "removed" }[] = [];
-  for (const [path, was] of after) if (!before.has(path)) out.push({ path, change: "added" });
-  else if (before.get(path) !== was) out.push({ path, change: "changed" });
-  for (const path of before.keys()) if (!after.has(path)) out.push({ path, change: "removed" });
+  // A directory that gained its first file or lost its last still exists.
+  const present = (view: Map<string, string>, path: string) => view.has(path) || (view instanceof Snapshot && view.nonempty.has(path));
+  for (const [path, now] of after) {
+    if (!present(before, path)) out.push({ path, change: "added" });
+    else if (before.has(path) && before.get(path) !== now) out.push({ path, change: "changed" });
+  }
+  for (const path of before.keys()) if (!present(after, path)) out.push({ path, change: "removed" });
   return out.sort((a, b) => a.path < b.path ? -1 : 1);
 }
 
@@ -568,7 +626,8 @@ export function addressesOf(url: string): { api: string; root: string } {
 
 /**
  * What the model at the address is: the one its list names `name` (the person's choice, `IO_MODEL_NAME`, SPEC §18),
- * else its only one, else its first; with the window it is served with from the field its server gives
+ * or the first only if no name was supplied. An unlisted choice gets no other model's sizes.
+ * The window it is served with comes from the field its server gives
  * (`max_model_len`: vLLM, SGLang; `context_length`: OpenRouter, with its top provider's when that is less, Together,
  * Fireworks; `context_window`: Groq; `loaded_context_length`, else `max_context_length`: LM Studio, Mistral;
  * `max_input_tokens`: LiteLLM), or, where the list says none, from llama.cpp's `/props`, Ollama's `/api/ps` (while the
@@ -604,7 +663,8 @@ export async function modelAt(url: string, key: string | undefined, ask: typeof 
     }
   };
   const list = await get(`${at.api}/models`);
-  const data: any[] = Array.isArray(list?.data) ? list.data : [], first = (name ? data.find((m) => m?.id === name) : undefined) ?? data[0];
+  const data: any[] = Array.isArray(list?.data) ? list.data : [], first = name ? data.find((m) => m?.id === name) : data[0];
+  if (name && !first) return MODEL_ID.test(name) ? { id: name, images: false } : undefined;
   const id = typeof first?.id === "string" && MODEL_ID.test(first.id) ? first.id as string : undefined;
   if (!id) return undefined;
   let window = windowOf(first.max_model_len) ??
@@ -948,10 +1008,12 @@ async function noSetuid(): Promise<void> {
  * shorter, half at a time; then the files, from the last, are left out and counted with the others not told (`more`).
  * What its program said is in the transcript whole.
  */
-export function endLine(last: Record<string, unknown>): string {
+export function endLine(last: Record<string, unknown>, tokens: Record<string, string | undefined> = runtimeTokens()): string {
   const o: Record<string, unknown> = { ...last };
+  const redact = redactor(tokens);
+  if (typeof o.answer === "string") o.answer = redact(o.answer);
   for (;;) {
-    const line = JSON.stringify({ end: o });
+    const line = JSON.stringify({ end: o }, (_, v) => typeof v === "string" ? redact(v) : v);
     if (enc.encode(line).length <= LINE) return line;
     const answer = typeof o.answer === "string" ? o.answer : "", files = Array.isArray(o.files) ? o.files : [];
     if (answer) o.answer = answer.slice(0, answer.length >> 1);
@@ -967,12 +1029,14 @@ export class Transcript {
   #size = 0;
   #over = 0;
   #most: number;
-  constructor(file: Deno.FsFile, most = TRANSCRIPT) {
+  #redact: (text: string) => string;
+  constructor(file: Deno.FsFile, most = TRANSCRIPT, tokens: Record<string, string | undefined> = runtimeTokens()) {
     this.#file = file;
     this.#most = most;
+    this.#redact = redactor(tokens);
   }
   line(text: string): void {
-    const bytes = enc.encode(`${text}\n`);
+    const bytes = enc.encode(`${this.#redact(text)}\n`);
     if (this.#over || this.#size + bytes.length > this.#most) return void (this.#over += bytes.length);
     this.#size += bytes.length;
     this.#write(bytes);
@@ -988,7 +1052,7 @@ export class Transcript {
 
 async function exec(): Promise<number> {
   const env = Deno.env.toObject(), name = env.USER ?? "", runId = env.IO_RUN ?? "";
-  const end = (o: Record<string, unknown>) => said(JSON.stringify({ end: o }));
+  const end = (o: Record<string, unknown>) => said(endLine(o, env));
   if (!NAME.test(name) || !/^[0-9a-f]{12}$/.test(runId) || !env.IO_TASK || !env.HOME) {
     end({ how: "failed", why: "the runner was not given a task" });
     return 2;
@@ -1016,6 +1080,7 @@ async function exec(): Promise<number> {
   if (bare) {
     passedEnv.IO_OPT = opt;
     passedEnv.IO_BARE_METAL = "1";
+    if (isTier2) for (const k of ["TMPDIR", "TMP", "TEMP"]) if (env[k]) passedEnv[k] = env[k];
   }
   if (!isTier2 && env.IO_DELEGATE_TOKEN && env.IO_DELEGATE_SOCK) {
     passedEnv.IO_DELEGATE_TOKEN = env.IO_DELEGATE_TOKEN;
@@ -1079,7 +1144,7 @@ async function exec(): Promise<number> {
     return 143;
   }
   const after = before && await look(cwd), changed = before && after ? changes(before, after) : undefined;
-  said(endLine({
+  end({
     how: out.how === "done" ? "done" : "failed",
     why: out.how === "done" ? undefined : line(out.why ?? "it failed", 500),
     answer: out.answer.slice(0, ANSWER),
@@ -1090,7 +1155,7 @@ async function exec(): Promise<number> {
     files: changed?.slice(0, 50).map((c) => ({ path: (c.path.startsWith(`${cwd}/`) ? c.path.slice(cwd.length + 1) : c.path).slice(0, PATH), change: c.change })),
     more: changed && changed.length > 50 ? changed.length - 50 : undefined,
     unknown: changed ? undefined : true,
-  }));
+  });
   return out.how === "done" ? 0 : 1;
 }
 
@@ -1119,7 +1184,7 @@ if (import.meta.main) {
     else if (op === "run" && rest[0]) Deno.exit(await runAs(rest[0], rest.slice(1)));
     else said(usage());
   } catch (e) {
-    console.error(`io-agent: ${(e as Error).message}`);
+    console.error(`io-agent: ${redactor(runtimeTokens())((e as Error).message)}`);
     Deno.exit(1);
   }
 }
