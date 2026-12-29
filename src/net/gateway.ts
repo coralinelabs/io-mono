@@ -175,18 +175,20 @@ function hardenGateway(): void {
         try {
           const libc = Deno.dlopen(lib, { prctl: { parameters: ["i32", "u64", "u64", "u64", "u64"], result: "i32" } });
           try {
-            libc.symbols.prctl(4, 0n, 0n, 0n, 0n);
-            return;
+            if (libc.symbols.prctl(4, 0n, 0n, 0n, 0n) === 0) return;
           } finally {
             libc.close();
           }
         } catch { /* try next libc */ }
       }
+      console.error("gateway: prctl(PR_SET_DUMPABLE, 0) did not succeed");
     } else if (os === "darwin") {
       try {
         const libc = Deno.dlopen("libSystem.B.dylib", { ptrace: { parameters: ["i32", "i32", "usize", "i32"], result: "i32" } });
         try {
-          libc.symbols.ptrace(31, 0, 0n, 0);
+          if (libc.symbols.ptrace(31, 0, 0n, 0) !== 0) {
+            console.error("gateway: ptrace(PT_DENY_ATTACH) did not succeed");
+          }
         } finally {
           libc.close();
         }
@@ -331,15 +333,28 @@ export interface Served {
 
 /**
  * The models a list names (OpenAI's `data`, each by its `id`; the window from the fields servers say it in: vLLM's and
- * SGLang's `max_model_len`, OpenRouter's `context_length`, Groq's `context_window`, LM Studio's `max_context_length`).
+ * SGLang's `max_model_len`, OpenRouter's `context_length` capped by `top_provider.context_length`, Groq's
+ * `context_window`, LM Studio's `loaded_context_length` / `max_context_length`, LiteLLM's `max_input_tokens`, and
+ * `meta.n_ctx`, matching `src/inside/agent.ts`).
  */
 export function servedOf(list: unknown): Served[] {
   const data = (list as { data?: unknown })?.data;
   if (!Array.isArray(data)) return [];
-  const whole = (n: unknown) => Number.isSafeInteger(n) && (n as number) > 0 ? n as number : undefined;
+  const whole = (n: unknown) => Number.isSafeInteger(n) && (n as number) > 0 && (n as number) <= 100_000_000 ? n as number : undefined;
+  const least = (...v: (number | undefined)[]) => {
+    const said = v.filter((n): n is number => n !== undefined);
+    return said.length ? Math.min(...said) : undefined;
+  };
   return data.flatMap((m: Record<string, unknown>) => {
     if (!m || typeof m.id !== "string" || !/^[\x21-\x7e]{1,200}$/.test(m.id)) return [];
-    const window = whole(m.max_model_len) ?? whole(m.context_length) ?? whole(m.context_window) ?? whole(m.max_context_length);
+    const top = m.top_provider && typeof m.top_provider === "object" ? m.top_provider as Record<string, unknown> : undefined;
+    const meta = m.meta && typeof m.meta === "object" ? m.meta as Record<string, unknown> : undefined;
+    const window = whole(m.max_model_len) ??
+      least(whole(m.context_length), whole(top?.context_length)) ??
+      whole(m.context_window) ??
+      whole(m.loaded_context_length) ?? whole(m.max_context_length) ??
+      whole(m.max_input_tokens) ??
+      whole(meta?.n_ctx);
     return [{ id: m.id, ...(window ? { window } : {}) }];
   });
 }
@@ -1665,10 +1680,10 @@ export class Gateway {
       const add = key ? [latin1("authorization: Bearer "), bytes.encode(key), CRLF, latin1("x-api-key: "), bytes.encode(key), CRLF, latin1("anthropic-version: 2023-06-01\r\n")] : [];
       add.push(latin1("accept-encoding: identity\r\n"));
       const r = await exchange(up, new Request("http://model/", { headers: { accept: "application/json" } }), at, { host: unix ? "localhost" : base.host, drop: new Set(["accept-encoding"]), add, head: 8_000 }, gone, () => true);
-      // (a provider's list may be long: 4 MiB of it at most is read)
+      // (a provider's list may be long: 8 MiB of it at most is read, matching src/inside/agent.ts)
       const reader = r.body?.getReader(), parts: Uint8Array[] = [];
       let size = 0;
-      for (let p = await reader?.read(); p && !p.done && size < 4 << 20; p = await reader!.read()) (parts.push(p.value), size += p.value.length);
+      for (let p = await reader?.read(); p && !p.done && size < 8 << 20; p = await reader!.read()) (parts.push(p.value), size += p.value.length);
       void reader?.cancel().catch(() => {});
       const raw = joined(parts);
       let list: unknown;

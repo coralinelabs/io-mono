@@ -307,7 +307,7 @@ type DoorRecord =
   | { k: "start"; request: string; at: number; head: string; grant?: string }
   | { k: "end"; request: string; at: number; outcome: Outcome; exit?: number; ms?: number; bytes?: number; left?: true; note?: string }
   | { k: "refused"; request: string; why: string }
-  | { k: "pin"; box: Mark; chat?: Mark }
+  | { k: "pin"; box: Mark; chat?: Mark; reset?: number }
   | { k: "group"; request: string; pid: number; boot: string; started?: string };
 
 /** The last place in the box log that a door's own record commits to: whoever installs the helper shows a log that holds it. */
@@ -359,13 +359,14 @@ export class RootDoor {
   #stopped = new Set<string>();
   #running = new Map<string, () => void>();
   #claimed = new Set<string>();
-  #pin?: { box: Mark; chat?: Mark };
+  #pin?: { box: Mark; chat?: Mark; reset?: number };
   #timed = new Map<string, boolean>();
   #hostBoot = "";
   #decisionEntries = new Map<string, string>();
   #rootOk = new Map<string, boolean>();
   #roster?: Roster;
   #chat?: Chat;
+  #chatEpoch?: string;
   #boxLog: Follower;
   #chatLog?: Follower;
   #chatPiped?: string[];
@@ -388,7 +389,7 @@ export class RootDoor {
       if (x.k === "start") this.#started.set(x.request, { at: x.at, head: x.head, grant: x.grant });
       else if (x.k === "end") this.#finished.set(x.request, { outcome: x.outcome, exit: x.exit, ms: x.ms, bytes: x.bytes, left: x.left, note: x.note });
       else if (x.k === "refused") this.#refused.set(x.request, x.why);
-      else if (x.k === "pin") this.#pin = { box: x.box, chat: x.chat };
+      else if (x.k === "pin") this.#pin = { box: x.box, chat: x.chat, ...(x.reset !== undefined ? { reset: x.reset } : {}) };
       else if (x.k === "group") { /* not used in helper */ }
       else {
         throw new Error(
@@ -432,7 +433,6 @@ export class RootDoor {
   async #readOn(): Promise<void> {
     if (this.#broken) throw this.#broken;
     const roster = this.#roster ??= await Roster.create(this.#cfg.boxId);
-    const chat = this.#chat ??= await Chat.create(this.#cfg.boxId);
     const rows = async (log: Follower) => {
       try {
         return await log.more();
@@ -463,12 +463,24 @@ export class RootDoor {
           }
           if (held.some((m) => roster.seq < m.seq)) throw new Error(`the box log ${GONE}`);
         } finally {
-          if (roster.seq > (this.#pin?.box.seq ?? -1)) await this.#pinNow(false);
+          if (roster.seq > (this.#pin?.box.seq ?? -1) || (this.#pin && (this.#pin.reset ?? 0) !== roster.historyResets)) {
+            await this.#pinNow(false);
+          }
         }
       });
     };
     await readBox();
+    if (!this.#chat || this.#chatEpoch !== roster.chatEpoch) {
+      if (this.#chat && this.#chatLog) {
+        this.#chatLog.close();
+        this.#chatLog = new Follower(`${this.#cfg.logs}/chat.log`, { durable: true, owner: this.#cfg.owner });
+      }
+      this.#chatEpoch = roster.chatEpoch;
+      this.#chat = await Chat.create(this.#cfg.boxId, this.#chatEpoch);
+    }
+    const chat = this.#chat!;
     const pin = this.#pin;
+    const chatPin = (pin?.reset ?? 0) === roster.historyResets ? pin?.chat : undefined;
     let said: string[];
     if (this.#chatPiped !== undefined) {
       said = this.#chatPipedConsumed ? [] : this.#chatPiped;
@@ -489,11 +501,21 @@ export class RootDoor {
       for (const raw of said) {
         const e = await parseEntry(raw);
         await chat.apply(e, roster);
-        if (pin?.chat && e.seq === pin.chat.seq && e.hash !== pin.chat.hash) throw new Error(`the chat log ${GONE}`);
+        if (chatPin && e.seq === chatPin.seq && e.hash !== chatPin.hash) throw new Error(`the chat log ${GONE}`);
       }
-      if (pin?.chat && chat.seq < pin.chat.seq) throw new Error(`the chat log ${GONE}`);
+      if (chatPin && chat.seq < chatPin.seq) throw new Error(`the chat log ${GONE}`);
     });
-    if (said.length) await readBox();
+    if (said.length) {
+      await readBox();
+      if (this.#chatEpoch !== roster.chatEpoch) {
+        if (this.#chatLog) {
+          this.#chatLog.close();
+          this.#chatLog = new Follower(`${this.#cfg.logs}/chat.log`, { durable: true, owner: this.#cfg.owner });
+        }
+        this.#chatEpoch = roster.chatEpoch;
+        this.#chat = await Chat.create(this.#cfg.boxId, this.#chatEpoch);
+      }
+    }
     await this.#judged(() => this.#times());
   }
 
@@ -524,10 +546,17 @@ export class RootDoor {
   }
 
   async #pinNow(chat: boolean): Promise<void> {
-    const r = this.#roster!, c = this.#chat!, was = this.#pin;
+    const r = this.#roster!, c = this.#chat, was = this.#pin;
     if (r.seq < 0) return;
-    const next = { box: { seq: r.seq, hash: r.head }, chat: chat && c.seq >= 0 ? { seq: c.seq, hash: c.head } : was?.chat };
-    if (was && was.box.seq === next.box.seq && was.chat?.seq === next.chat?.seq) return;
+    const reset = r.historyResets;
+    const sameEpoch = (was?.reset ?? 0) === reset;
+    const nextChat = chat && c && c.seq >= 0 ? { seq: c.seq, hash: c.head } : sameEpoch ? was?.chat : undefined;
+    const next = {
+      box: { seq: r.seq, hash: r.head },
+      ...(nextChat ? { chat: nextChat } : {}),
+      ...(reset > 0 ? { reset } : {}),
+    };
+    if (was && was.box.seq === next.box.seq && was.chat?.seq === next.chat?.seq && (was.reset ?? 0) === reset) return;
     await this.#note({ k: "pin", ...next });
     this.#pin = next;
   }

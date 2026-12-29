@@ -422,8 +422,18 @@ export function mergeHeads(kept: Heads | undefined, mine: Heads, at: (log: LogNa
   let moved = false;
   for (const log of ["box", "chat"] as const) {
     const k = kept?.[log], m = mine[log];
+    if (log === "chat") {
+      const kr = k?.reset ?? 0, mr = m?.reset ?? 0;
+      if (mr > kr) {
+        if (m) heads.chat = m;
+        else delete heads.chat;
+        moved = true;
+        continue;
+      }
+      if (mr < kr) continue;
+    }
     if (!m) continue;
-    if (k && k.seq <= m.seq && at(log, k.seq) !== k.hash) {
+    if (k && k.seq >= 0 && k.seq <= m.seq && at(log, k.seq) !== k.hash) {
       return { heads: { ...kept }, moved: false, parted: `another tab of this browser was shown a different entry ${k.seq} of the ${log === "box" ? "device list" : "conversation"}` };
     }
     if (!k || k.seq < m.seq) (heads[log] = m, moved = true);

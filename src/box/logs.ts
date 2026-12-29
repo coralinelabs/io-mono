@@ -202,19 +202,40 @@ export class Logs {
     let chatJournal: Journal | undefined;
     try {
       boxJournal = await openBox(`${dir}/box.log`);
+      const folds = [];
+      for (let i = 0; i < 2; i++) folds.push({ roster: await Roster.create(boxId), chat: await Chat.create(boxId) });
+      const boxEntries: Entry[] = [];
+      for (const raw of boxJournal.records) {
+        const e = await parseEntry(raw);
+        for (const f of folds) await f.roster.apply(e);
+        boxEntries.push(e);
+      }
+      const chatEpoch = folds[0].roster.chatEpoch;
+      if (chatEpoch !== undefined) {
+        for (const f of folds) f.chat = await Chat.create(boxId, chatEpoch);
+        if (!journal) {
+          const epochFile = `${dir}/chat.epoch`;
+          const recorded = await Deno.readTextFile(epochFile).then((s) => s.trim(), () => "");
+          if (recorded !== chatEpoch) {
+            const archived = `${dir}/chat.log.forgotten-${folds[0].roster.historyResets}-${Date.now()}`;
+            await Deno.rename(`${dir}/chat.log`, archived).catch((e) => {
+              if (!(e instanceof Deno.errors.NotFound)) throw e;
+            });
+            await Deno.remove(`${dir}/owed.json`).catch(() => {});
+            const tmpEpoch = `${epochFile}.new.${crypto.randomUUID().slice(0, 8)}`;
+            await Deno.writeTextFile(tmpEpoch, `${chatEpoch}\n`, { mode: 0o600, createNew: true });
+            await Deno.rename(tmpEpoch, epochFile);
+            await syncDir(dir);
+          }
+        }
+      }
       try {
         chatJournal = await openChat(`${dir}/chat.log`);
       } catch (e) {
         if (!(opts.allowLockedChat && e instanceof JournalLocked)) throw e;
       }
-      const folds = [];
-      for (let i = 0; i < 2; i++) folds.push({ roster: await Roster.create(boxId), chat: await Chat.create(boxId) });
       const logs = new Logs(dir, boxId, folds, { box: boxJournal, chat: chatJournal }, opts.mustEncryptChat === true);
-      for (const raw of boxJournal.records) {
-        const e = await parseEntry(raw);
-        for (const f of folds) await f.roster.apply(e);
-        logs.#counted("box", e);
-      }
+      for (const e of boxEntries) logs.#counted("box", e);
       if (chatJournal) {
         for (const raw of chatJournal.records) {
           const e = await parseEntry(raw);
@@ -255,11 +276,13 @@ export class Logs {
           ? { fileKey: opts.migrateFileKey, fileSalt: opts.migrateFileSalt, mustEncrypt: true }
           : { ...keyOpts, mustEncrypt: true };
         const fresh = await Journal.open(tempPath, writeOpts);
+        let freshOpen = true;
         try {
           await fresh.appendBatch(records);
           if (fresh.records.length !== records.length) {
             throw new Error("chat migration record count mismatch");
           }
+          freshOpen = false;
           fresh.close();
           current.close();
           this.#journals.chat = undefined;
@@ -270,7 +293,12 @@ export class Logs {
             throw new Error("chat migration verification mismatch after reopen");
           }
         } catch (e) {
-          fresh.close();
+          if (freshOpen) {
+            freshOpen = false;
+            try {
+              fresh.close();
+            } catch { /* ignore */ }
+          }
           await Deno.remove(tempPath).catch(() => {});
           if (!this.#journals.chat) {
             this.#journals.chat = await Journal.open(chatPath, keyOpts).catch(() => Journal.open(chatPath).catch(() => undefined));
@@ -290,8 +318,8 @@ export class Logs {
       const loaded: Entry[] = [];
       try {
         // Always rebuild fresh chat folds from scratch so unlock after lockChat never double-applies entries.
-        const freshMain = await Chat.create(this.boxId);
-        const freshStaged = await Chat.create(this.boxId);
+        const freshMain = await Chat.create(this.boxId, this.roster.chatEpoch);
+        const freshStaged = await Chat.create(this.boxId, this.#staged.roster.chatEpoch);
         const folds = [{ roster: this.roster, chat: freshMain }, { roster: this.#staged.roster, chat: freshStaged }];
         this.#views = [];
         this.#count.chat = 0;
@@ -329,8 +357,8 @@ export class Logs {
         this.#journals.chat.close();
         this.#journals.chat = undefined;
       }
-      this.#chat = await Chat.create(this.boxId);
-      this.#staged.chat = await Chat.create(this.boxId);
+      this.#chat = await Chat.create(this.boxId, this.roster.chatEpoch);
+      this.#staged.chat = await Chat.create(this.boxId, this.#staged.roster.chatEpoch);
       this.#views = [];
       this.#count.chat = 0;
       this.#open.clear();
@@ -516,6 +544,31 @@ export class Logs {
       }
       this.#counted(log, e);
       const b = e.body;
+      if (log === "box" && b.type === "history.reset") {
+        // Archive the previous epoch's chat.log atomically BEFORE emitting the entry to listeners so Door and clients
+        // observe the archived/reset epoch consistently without needing Door write access to $M/box.
+        if (this.#journals.chat) {
+          this.#journals.chat.close();
+          this.#journals.chat = undefined;
+        }
+        const archived = `${this.dir}/chat.log.forgotten-${this.roster.historyResets}-${Date.now()}`;
+        await Deno.rename(`${this.dir}/chat.log`, archived).catch((err) => {
+          if (!(err instanceof Deno.errors.NotFound)) throw err;
+        });
+        await Deno.remove(`${this.dir}/owed.json`).catch(() => {});
+        const epochFile = `${this.dir}/chat.epoch`, tmpEpoch = `${epochFile}.new.${crypto.randomUUID().slice(0, 8)}`;
+        await Deno.writeTextFile(tmpEpoch, `${e.hash}\n`, { mode: 0o600, createNew: true });
+        await Deno.rename(tmpEpoch, epochFile);
+        await syncDir(this.dir);
+        this.#chat = await Chat.create(this.boxId, e.hash);
+        this.#staged.chat = await Chat.create(this.boxId, e.hash);
+        this.#views = [];
+        this.#count.chat = 0;
+        this.#open.clear();
+        this.#kept.clear();
+        this.#said.clear();
+        this.#mustEncryptChat = true;
+      }
       // (a request waits for a decision until it has one, or has begun under a window, or is over)
       if (b.type === "request" && e.by.kind === "agent") this.#open.add(e.hash);
       else if (b.type === "result" || b.type === "decide" || b.type === "start" || (b.type === "declined" && b.over)) this.#open.delete(b.request);

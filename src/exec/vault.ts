@@ -119,7 +119,9 @@ export class Vault implements SecretStore {
       v.#kept = { ...record, choice, model, rotate, ...(studio ? { studio } : {}), ...(providerKeyIds ? { providerKeyIds } : {}) };
     }
     const former = v.#dir + "/model.json";
-    const was = v.choice ? undefined : await readChoice(former);
+    // Never ingest an unauthenticated legacy model.json into an already MAC-authenticated vault while locked:
+    // rewriting metadata without the DEK would strip the MAC and break the next unlock.
+    const was = v.choice || v.#metadata?.mac !== undefined ? undefined : await readChoice(former);
     const moved = was && was !== "unread" ? was : undefined;
     if (was === "unread") v.notes.push("the previous model choice could not be read");
     if (o.given !== undefined) {

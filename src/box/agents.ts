@@ -1374,6 +1374,9 @@ export class Agents {
       if (this.#home === undefined) this.#stopped = false;
       if (at) at.stopped = false;
       void at?.harness.close();
+      // If Door rejected the stop because the client's cached Door boot is stale, propagate the error so
+      // BoxServer does not record a false stop and Client.stop() re-attests and retries once automatically.
+      if (e instanceof Error && e.message.includes("from another Door boot")) throw e;
       return `The agent could not be stopped: ${e instanceof DoorAway ? "your computer's door did not answer" : "its workspace did not end its programs"}. What it had asked for is withdrawn all the same.`;
     }
     void at?.harness.close();

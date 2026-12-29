@@ -60,6 +60,10 @@ export class Runs {
     // (what the person stopped is in the records, and is read from there: a restart forgets no stop)
     this.#end.push(this.#logs.listen((_log, e) => {
       const b = e.body;
+      if (b.type === "history.reset") {
+        this.resetChat();
+        return;
+      }
       if (b.type === "request") this.#unsettled.add(e.hash);
       else if (b.type === "result" || (b.type === "declined" && b.over) || (b.type === "decide" && !b.run)) (this.#unsettled.delete(b.request), this.#stops.delete(b.request));
       else if (b.type === "stop" && this.#unsettled.has(b.target)) this.#stops.add(b.target);
@@ -77,6 +81,13 @@ export class Runs {
     const timer = setInterval(() => this.pass(), AGAIN_MS);
     this.#end.push(() => clearInterval(timer));
     this.pass();
+  }
+
+  /** Clears cached chat-request indices after a root-signed `history.reset` starts a fresh chat epoch. */
+  resetChat(): void {
+    this.#unsettled.clear();
+    this.#stops.clear();
+    this.#storing.clear();
   }
 
   /** Re-indexes unsettled chat requests after an encrypted chat.log unlocks and triggers a reconciliation pass. */

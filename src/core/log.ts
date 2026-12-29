@@ -129,6 +129,10 @@ export type Body =
   // the address was when it was looked at: `public`, or the one address it had (the gateway keeps to it). `ask`: the
   // agent's card this press was on. `at` and `time` as a decision's; `after` as a statement's about who is in.
   | { type: "model"; n: number; to: string; name?: string; key?: ModelKey; as?: string; ask?: string; at: number; time: Running; after: string }
+  // (rules 6) resets the conversation chain to a fresh origin derived from this entry's hash, signed by the computer's
+  // own key alone (`io unlock --forget-history`). Paired devices, Door, and RootDoor all observe this entry in box.log
+  // and cleanly transition to the new chat epoch instead of failing with a history-fork error.
+  | { type: "history.reset"; n: number; after: string; at: number }
   // ---- the chat log ----
   // `ref`: a mark the sending device chose, so that a message sent again after a lost connection is not said twice
   | { type: "say"; text: string; to?: string[]; ref?: string }
@@ -230,6 +234,7 @@ const SHAPES: Record<string, string[]> = Object.assign(Object.create(null), { //
   "visit.add": ["type", "box", "key", "agent", "relay", "after"],
   "visit.remove": ["type", "box", "agent", "after"],
   rules: ["type", "v"],
+  "history.reset": ["type", "n", "after", "at"],
   decide: ["type", "request", "run", "at", "time", "grant?"],
   revoke: ["type", "request"],
   model: ["type", "n", "to", "name?", "key?", "as?", "ask?", "at", "time", "after"],
@@ -291,8 +296,9 @@ export function spell(body: Body): string {
 }
 
 /** Revision of the log rules. */
-export const RULES = 5;
-export const FIRST_RULES = RULES;
+export const RULES = 6;
+/** Genesis revision for new boxes: stays at 5 so v0.3.7 clients stay compatible until a rules-6 feature is used. */
+export const FIRST_RULES = 5;
 
 /** A box whose records follow rules this Io does not read: nothing is guessed across revisions. */
 export class RulesError extends Error {
@@ -314,7 +320,7 @@ export const APPROVAL_MINUTES = 15;
 
 export type LogName = "box" | "chat";
 /** Statements that change who is in: each becomes the entry the next one names (`after`); all but a removal of a device name the last. */
-const ROSTER = new Set(["device.add", "device.remove", "guest.add", "guest.remove", "visit.add", "visit.remove", "rules"]);
+const ROSTER = new Set(["device.add", "device.remove", "guest.add", "guest.remove", "visit.add", "visit.remove", "rules", "history.reset"]);
 /** Everything a key signs: all of it lives in the box log. */
 export const STATEMENTS: ReadonlySet<string> = new Set([...ROSTER, "decide", "revoke", "model"]);
 
@@ -408,9 +414,13 @@ export async function hashOf(raw: string): Promise<string> {
   return b64(await hash2(utf8.encode(raw)));
 }
 
-/** The `prev` of a log's first entry: ties the chain to one box and one log. */
-export async function origin(boxId: string, log: LogName): Promise<string> {
-  return b64(await hash2(encodeTuple("log", utf8.encode(boxId), utf8.encode(log))));
+/** The `prev` of a log's first entry: ties the chain to one box, one log, and (after a history reset) one reset hash. */
+export async function origin(boxId: string, log: LogName, epoch?: string): Promise<string> {
+  return b64(await hash2(
+    epoch === undefined
+      ? encodeTuple("log", utf8.encode(boxId), utf8.encode(log))
+      : encodeTuple("log", utf8.encode(boxId), utf8.encode(log), utf8.encode(epoch)),
+  ));
 }
 
 /**
@@ -741,6 +751,10 @@ export class Roster {
   head: string;
   boxId: string;
   rules = FIRST_RULES;
+  /** Number of root-signed chat history resets applied in `box.log` (rules 6). */
+  historyResets = 0;
+  /** Hash of the latest root-signed `history.reset` entry in `box.log`; undefined before any reset. */
+  chatEpoch?: string;
   /** The statements that named the box's model (rules 5), by their entries: the newest of them (the door judges, SPEC §18). */
   models = new Map<string, ModelStated>();
   /** The entry that last changed who is in: what the next such statement must name. */
@@ -935,7 +949,7 @@ export class Roster {
         if (!whole(b.n, 1, Number.MAX_SAFE_INTEGER)) fail("a model's statement carries its number");
         if (!whole(b.at, 0, Number.MAX_SAFE_INTEGER) || !isRunning(b.time)) fail("a model's statement carries the time it was signed, and the door's running time");
         if (b.ask !== undefined && (typeof b.ask !== "string" || !HASH.test(b.ask))) fail("bad card");
-        modelNamed(b, "statement");
+        modelNamed(b, "statement", this.rules >= 6);
         if (b.to !== "trial" && b.key !== undefined) {
           const k = b.key as Record<string, unknown>, keys = isObject(k) ? Object.keys(k).join() : "";
           const sound = keys === "secret,request" ? typeof k.secret === "string" && SECRET_NAME.test(k.secret) && typeof k.request === "string" && HASH.test(k.request)
@@ -945,6 +959,14 @@ export class Roster {
         }
         this.models.set(e.hash, { hash: e.hash, seq: e.seq, by: signer, n: b.n, to: b.to, name: b.name, key: b.key, as: b.as, ask: b.ask, at: b.at, time: { boot: b.time.boot, up: b.time.up, sig: b.time.sig }, after: b.after });
         if (this.models.size > MODELS) this.models.delete(this.models.keys().next().value!);
+      } else if (b.type === "history.reset") {
+        if (this.rules < 6) fail("history.reset requires rules 6");
+        if (!own) fail("only the computer itself resets chat history");
+        current(b.after);
+        if (!whole(b.n, 1, Number.MAX_SAFE_INTEGER) || b.n !== this.historyResets + 1) fail("bad history reset number");
+        if (!whole(b.at, 0, Number.MAX_SAFE_INTEGER)) fail("bad history reset timestamp");
+        this.historyResets = b.n;
+        this.chatEpoch = e.hash;
       } else if (own) {
         fail(OWN_KEY);
       } else if (b.type === "guest.add") {
@@ -1068,13 +1090,16 @@ export interface ModelStated {
 const MODELS = 64;
 
 /** What a statement or a card says of the model it names: `trial` and nothing else, or an address with its name, pin and (a card's) secret. */
-function modelNamed(b: { to: unknown; name?: unknown; key?: unknown; as?: unknown; secret?: unknown }, what: string): void {
+function modelNamed(b: { to: unknown; name?: unknown; key?: unknown; as?: unknown; secret?: unknown }, what: string, allowUnix = true): void {
   if (b.to === "trial") {
     if (b.name !== undefined || b.key !== undefined || b.as !== undefined || b.secret !== undefined) fail(`the trial is named alone in a model's ${what}`);
     return;
   }
   if (typeof b.to !== "string" || b.to.length > 2000 || !MODEL_URL.test(b.to) || b.to.endsWith("/")) fail("not a model's address");
-  if (b.to.startsWith("unix://") && !parseNamedUnixModelUrl(b.to) && !parseUnixModelUrl(b.to)) fail("not a model's address");
+  if (b.to.startsWith("unix://")) {
+    if (!allowUnix) fail("local unix:// model endpoints require rules 6");
+    if (!parseNamedUnixModelUrl(b.to) && !parseUnixModelUrl(b.to)) fail("not a model's address");
+  }
   if (b.name !== undefined && (typeof b.name !== "string" || !b.name.length || b.name.length > 200 || !b.name.isWellFormed() || CONTROL_ALL.test(b.name) || b.name !== b.name.trim())) fail("bad name of a model");
   if (typeof b.as !== "string" || !MODEL_AS.test(b.as)) fail(`a model's ${what} says what its address was looked at as`);
   if (b.secret !== undefined && (typeof b.secret !== "string" || !SECRET_NAME.test(b.secret))) fail("bad secret of a model");
@@ -1236,8 +1261,19 @@ export class Chat {
     this.#open.set(by.name, e.hash);
   }
 
-  static async create(boxId: string): Promise<Chat> {
-    return new Chat(await origin(boxId, "chat"));
+  static async create(boxId: string, epoch?: string): Promise<Chat> {
+    return new Chat(await origin(boxId, "chat", epoch));
+  }
+
+  /** Resets this chat fold to a new chain origin after a verified `history.reset` entry in `box.log`. */
+  reset(newOrigin: string): void {
+    this.seq = -1;
+    this.head = newOrigin;
+    this.requests.clear();
+    this.refs.clear();
+    this.asks.clear();
+    this.steps.clear();
+    this.#open.clear();
   }
 
   /** The same fold, to go on by itself: nothing in it is shared with this one (what is private is copied by hand). */
@@ -1313,7 +1349,7 @@ export class Chat {
       this.#close(a.hash, { how: "kept", seq: e.seq, device: b.device });
     } else if (b.type === "model.ask") {
       if (by.kind !== "agent" || by.name !== "lead") fail("only the person's own agent asks for the box's model");
-      modelNamed(b, "card");
+      modelNamed(b, "card", roster.rules >= 6);
       this.#ask(e, by, { model: { to: b.to, name: b.name, secret: b.secret, as: b.as } });
     } else if (b.type === "model.set") {
       // the daemon's word that the door made it (the door's own word is its signed list)

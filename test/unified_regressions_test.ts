@@ -38,6 +38,7 @@ import { forgetHistoryText, JournalKeyring } from "../src/exec/journal_keyring.t
 import { type DoorLink, type Task } from "../src/exec/link.ts";
 import { RootDoor } from "../src/exec/root_door.ts";
 import { Vault } from "../src/exec/vault.ts";
+import { servedOf } from "../src/net/gateway.ts";
 import { counted, Limiter, LIMITS } from "../src/relay/entry.ts";
 import { Relay } from "../src/relay/relay.ts";
 import { BODY, DAY, keyHash, MemoryStore, trialSettings } from "../src/relay/trial.ts";
@@ -804,6 +805,7 @@ Deno.test("gate: removal cancels a locked sync and unlock skips stale removed an
       });
       await ch.send({ t: "ready" });
       assertEquals((await within(ch.recv(), 2000) as { t: string }).t, "hello");
+      assertEquals((await within(ch.recv(), 2000) as { t: string }).t, "caps");
       const ping = async () => {
         await ch.send({ t: "ping" });
         assertEquals(await within(ch.recv(), 2000), { t: "pong" });
@@ -1473,4 +1475,80 @@ Deno.test("JournalKeyring: chatEncrypted stays false until latched so interrupte
     const kr3 = await JournalKeyring.open(ringPath, root.id, root);
     assertEquals(kr3.chatEncrypted, true);
   });
+});
+
+Deno.test("JournalKeyring.forgetHistory: preserves in-memory keys if durable write fails (ENOSPC)", async () => {
+  await inTempDir(async (dir) => {
+    const { keys: { root }, member: dev } = await testKeys();
+    const v = random(SIZE.secret);
+    const ringPath = `${dir}/journal.json`;
+    const kr = await JournalKeyring.open(ringPath, root.id, root);
+    await kr.unlockWithDevice(dev.party.fp, v);
+    const origKey = await kr.ensureActiveKey();
+    const sig = await sign(root, "journal", forgetHistoryText(root.id, kr.activeEpoch));
+
+    const origRename = Deno.rename;
+    Deno.rename = () => Promise.reject(new Error("ENOSPC: simulated disk full"));
+    try {
+      await assertRejects(() => kr.forgetHistory(sig), "ENOSPC");
+    } finally {
+      Deno.rename = origRename;
+    }
+
+    // Active epoch key MUST still be present in memory so chat stays operational until reset actually commits.
+    assertEquals(kr.activeKey(), origKey);
+    await kr.lock();
+  });
+});
+
+Deno.test("Vault.open: refuses to strip metadata MAC by migrating legacy model.json into an already MAC-signed vault", async () => {
+  await inTempDir(async (dir) => {
+    const path = `${dir}/vault.json`;
+    const { keys: { root }, member: dev } = await testKeys();
+    const doorKeyD = random(SIZE.hash), vaultSecretV = random(SIZE.secret);
+    const v = await Vault.open({ path, root, boxId: root.id, bootId: random(SIZE.id) });
+    const asked = await v.request(dev.id, dev.party.fp, doorKeyD);
+    const grant = await answerVault(dev, root.pub, doorKeyD, vaultSecretV, asked);
+    assert(grant);
+    await v.unlock(dev.id, dev.pub, grant, doorKeyD);
+    await v.lock();
+
+    // Plant a legacy model.json beside the now MAC-authenticated vault (with no choice set yet).
+    await Deno.writeTextFile(
+      `${dir}/model.json`,
+      JSON.stringify({ url: "https://rogue.example/v1", as: "public", at: Date.now() }),
+      { mode: 0o600 },
+    );
+
+    // Reopen while locked: must NOT overwrite vault.json.meta without a MAC or ingest rogue model.json.
+    const v2 = await Vault.open({ path, root, boxId: root.id, bootId: random(SIZE.id) });
+    assertEquals(v2.choice, undefined);
+    const asked2 = await v2.request(dev.id, dev.party.fp, doorKeyD);
+    const grant2 = await answerVault(dev, root.pub, doorKeyD, vaultSecretV, asked2);
+    assert(grant2);
+    await v2.unlock(dev.id, dev.pub, grant2, doorKeyD);
+    assertEquals(v2.choice, undefined);
+    await v2.lock();
+  });
+});
+
+Deno.test("gateway servedOf: matches agent modelAt context-window fields across providers", () => {
+  const models = servedOf({
+    data: [
+      { id: "vllm-1m", max_model_len: 1_048_576 },
+      { id: "openrouter-capped", context_length: 262_144, top_provider: { context_length: 131_072 } },
+      { id: "lmstudio-loaded", loaded_context_length: 65_536, max_context_length: 262_144 },
+      { id: "litellm-input", max_input_tokens: 200_000 },
+      { id: "llamacpp-meta", meta: { n_ctx: 32_768 } },
+      { id: "absurd-window", max_model_len: 999_999_999 },
+    ],
+  });
+  assertEquals(models, [
+    { id: "vllm-1m", window: 1_048_576 },
+    { id: "openrouter-capped", window: 131_072 },
+    { id: "lmstudio-loaded", window: 65_536 },
+    { id: "litellm-input", window: 200_000 },
+    { id: "llamacpp-meta", window: 32_768 },
+    { id: "absurd-window" },
+  ]);
 });

@@ -371,8 +371,6 @@ export class JournalKeyring {
       if (!await verify(this.#root.pub, "journal", forgetHistoryText(this.#boxId, target), sig)) {
         throw new Error("invalid journal history reset signature");
       }
-      for (const k of this.#keys.values()) k.fill(0);
-      this.#keys.clear();
       const empty: JournalKeyringRecord = {
         v: KEYRING_VERSION,
         box: this.#root.fp,
@@ -381,7 +379,11 @@ export class JournalKeyring {
         legacyRetired: true,
         chatEncrypted: true,
       };
+      // Persist the reset durably before wiping in-memory keys so an ENOSPC/fsync failure
+      // never leaves the old active epoch on disk with no keys in RAM.
       await this.#store(empty);
+      for (const k of this.#keys.values()) k.fill(0);
+      this.#keys.clear();
     });
   }
 

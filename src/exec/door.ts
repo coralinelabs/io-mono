@@ -127,7 +127,7 @@ type Record_ =
   | { k: "start"; request: string; at: number; head: string; grant?: string }
   | { k: "end"; request: string; at: number; outcome: Outcome; exit?: number; ms?: number; bytes?: number; left?: true; note?: string }
   | { k: "refused"; request: string; why: string }
-  | { k: "pin"; box: Mark; chat?: Mark }
+  | { k: "pin"; box: Mark; chat?: Mark; reset?: number }
   | { k: "group"; request: string; pid: number; boot: string; started?: string };
 
 export class Door {
@@ -145,12 +145,13 @@ export class Door {
   // The furthest points of both logs this door has committed to (it pins them before it signs anything that names
   // them, and before it lets go of anything it kept). Logs that no longer hold them are refused: who is in, what was
   // decided, which windows were ended and what the conversation held can only move forward.
-  #pin?: { box: Mark; chat?: Mark };
+  #pin?: { box: Mark; chat?: Mark; reset?: number };
   #timed = new Map<string, boolean>(); // every yes, by its request: whether the running time it names is this door's own word
   #hostBoot = "";
   #stops = new ReplayCache(); // each device's stops of its agent, by nonce, for five minutes of the computer's running time
   authority?: Authority;
   onDeviceRemoval?: (roster: Roster) => Promise<void>;
+  onHistoryReset?: (resetCount: number, chatEpoch: string) => Promise<void>;
   #mark = ""; // this start of the computer, as the door writes it into its running time
   #boot = "";
   #decisionEntries = new Map<string, string>();
@@ -158,6 +159,7 @@ export class Door {
   // the logs as this door has verified them so far, and where it reads on from
   #roster?: Roster;
   #chat?: Chat;
+  #chatEpoch?: string;
   #boxLog: Follower;
   #chatLog: Follower;
   #chatKey?: Uint8Array;
@@ -183,7 +185,7 @@ export class Door {
       if (x.k === "start") this.#started.set(x.request, { at: x.at, head: x.head, grant: x.grant });
       else if (x.k === "end") this.#finished.set(x.request, { outcome: x.outcome, exit: x.exit, ms: x.ms, bytes: x.bytes, left: x.left, note: x.note });
       else if (x.k === "refused") this.#refused.set(x.request, x.why);
-      else if (x.k === "pin") this.#pin = { box: x.box, chat: x.chat };
+      else if (x.k === "pin") this.#pin = { box: x.box, chat: x.chat, ...(x.reset !== undefined ? { reset: x.reset } : {}) };
       else if (x.k === "group") this.#groups.set(x.request, { pid: x.pid, boot: x.boot, started: x.started });
       else {
         throw new Error(
@@ -258,37 +260,62 @@ export class Door {
   }
 
   /**
-   * Coordinated reset for `io unlock --forget-history` (F1): drops the Door's chat key, archives the unopenable
-   * `chat.log` out of the way, resets the in-memory chat fold and follower, clears the chat pin in `door.log`,
+   * Coordinated reset for `io unlock --forget-history` (F1): drops the Door's chat key, optionally archives the
+   * unopenable `chat.log` (skipped in production where Box/CLI owns `$M/box` and Door lacks `$M/box` write access),
+   * resets the in-memory chat fold and follower to the current `roster.chatEpoch`, clears the chat pin in `door.log`,
    * and discards stale outbox entries sealed under the forgotten chat history so the next unlock starts cleanly.
    */
-  resetChatHistory(): Promise<void> {
+  resetChatHistory(opts: { archiveFile?: boolean } = {}): Promise<void> {
     return this.#serial(async () => {
+      const archiveFile = opts.archiveFile !== false;
       this.#chatKey?.fill(0);
       this.#chatKey = undefined;
       this.#chatLocked = false;
       this.#chatLog.close();
       const chatPath = `${this.#cfg.logs}/chat.log`;
-      const archived = `${chatPath}.forgotten-${Date.now()}`;
-      await Deno.rename(chatPath, archived).catch((e) => {
-        if (!(e instanceof Deno.errors.NotFound)) throw e;
-      });
+      if (archiveFile) {
+        const archived = `${chatPath}.forgotten-${Date.now()}`;
+        await Deno.rename(chatPath, archived).catch((e) => {
+          if (!(e instanceof Deno.errors.NotFound)) throw e;
+        });
+      }
       this.#chatLog = new Follower(chatPath, { durable: true, owner: this.#cfg.owner });
-      this.#chat = await Chat.create(this.#cfg.boxId);
-      if (this.#pin?.chat !== undefined) {
-        const next = { box: this.#pin.box };
+      this.#chatEpoch = this.#roster?.chatEpoch;
+      this.#chat = await Chat.create(this.#cfg.boxId, this.#chatEpoch);
+      const reset = this.#roster?.historyResets ?? this.#pin?.reset ?? 0;
+      if (this.#pin && (this.#pin.chat !== undefined || (this.#pin.reset ?? 0) !== reset)) {
+        const next = { box: this.#pin.box, ...(reset > 0 ? { reset } : {}) };
         await this.#note({ k: "pin", ...next });
         this.#pin = next;
       }
-      const outboxDir = `${this.#cfg.own}/outbox`;
-      try {
-        for await (const e of Deno.readDir(outboxDir)) {
-          if (e.isFile && e.name.endsWith(".json")) {
-            await Deno.remove(`${outboxDir}/${e.name}`).catch(() => {});
-          }
-        }
-      } catch { /* no outbox dir */ }
+      await this.#clearOutbox();
     });
+  }
+
+  async #clearOutbox(): Promise<void> {
+    const outboxDir = `${this.#cfg.own}/outbox`;
+    try {
+      for await (const e of Deno.readDir(outboxDir)) {
+        if (e.isFile && e.name.endsWith(".json")) {
+          await Deno.remove(`${outboxDir}/${e.name}`).catch(() => {});
+        }
+      }
+    } catch { /* no outbox dir */ }
+  }
+
+  async #applyHistoryReset(roster: Roster): Promise<void> {
+    this.#chatKey?.fill(0);
+    this.#chatKey = undefined;
+    this.#chatLocked = false;
+    this.#chatLog.close();
+    this.#chatLog = new Follower(`${this.#cfg.logs}/chat.log`, { durable: true, owner: this.#cfg.owner });
+    this.#chatEpoch = roster.chatEpoch;
+    this.#chat = await Chat.create(this.#cfg.boxId, this.#chatEpoch);
+    await this.#clearOutbox();
+    await this.#pinNow(false);
+    if (this.onHistoryReset && roster.chatEpoch) {
+      await this.onHistoryReset(roster.historyResets, roster.chatEpoch).catch(() => {});
+    }
   }
 
   /**
@@ -371,7 +398,7 @@ export class Door {
     const { roster } = await this.reading();
     if (!this.#chatKey) return [];
     const rows = await readJournal(`${this.#cfg.logs}/chat.log`, { key: this.#chatKey }).catch(() => [] as string[]);
-    const chat = await Chat.create(this.#cfg.boxId);
+    const chat = await Chat.create(this.#cfg.boxId, roster.chatEpoch);
     const seen = new Set<string>();
     const tokens: string[] = [];
     for (const raw of rows) {
@@ -429,7 +456,6 @@ export class Door {
   async #readOn(): Promise<void> {
     if (this.#broken) throw this.#broken;
     const roster = this.#roster ??= await Roster.create(this.#cfg.boxId);
-    const chat = this.#chat ??= await Chat.create(this.#cfg.boxId);
     // (a read that fails has moved nothing: it is not a verdict on the logs, and the next one tries again)
     const rows = async (log: Follower) => {
       try {
@@ -465,10 +491,9 @@ export class Door {
             if (e.body.type === "decide" && this.#cfg.asRoot) {
               this.#rootOk.set(e.body.request, rootTrusted(roster, this.#cfg.trusted ?? []).has(roster.decisions.get(e.body.request)!.by));
             }
-            // root's helper hears of a removal and of the end of a window at once: owed until it has heard. (A yes
-            // it need not hear of: how old one is stands in the yes itself, in the door's running time.)
+            // root's helper hears of a removal, the end of a window, and a history reset at once: owed until it has heard.
             const t = e.body.type;
-            if (t === "device.remove" || t === "revoke") this.#untold = true;
+            if (t === "device.remove" || t === "revoke" || t === "history.reset") this.#untold = true;
             if (t === "device.remove") this.#vaultReviewDue = true;
           }
           // rooted in this computer's own key, the whole of it, as pinned at install
@@ -480,12 +505,22 @@ export class Door {
         } finally {
           // who is in and what was allowed is pinned as soon as it is read: also what was read before an entry that
           // is refused (the door stops there, and what it had read cannot be taken back before it starts again)
-          if (roster.seq > (this.#pin?.box.seq ?? -1)) await this.#pinNow(false);
+          if (roster.seq > (this.#pin?.box.seq ?? -1) || (this.#pin && (this.#pin.reset ?? 0) !== roster.historyResets)) {
+            await this.#pinNow(false);
+          }
         }
       });
     };
     await readBox();
+    if (!this.#chat) {
+      this.#chatEpoch = roster.chatEpoch;
+      this.#chat = await Chat.create(this.#cfg.boxId, this.#chatEpoch);
+    } else if (this.#chatEpoch !== roster.chatEpoch) {
+      await this.#applyHistoryReset(roster);
+    }
+    const chat = this.#chat!;
     const pin = this.#pin;
+    const chatPin = (pin?.reset ?? 0) === roster.historyResets ? pin?.chat : undefined;
     let said: string[];
     try {
       said = await rows(this.#chatLog);
@@ -511,12 +546,12 @@ export class Door {
       for (const raw of said) {
         const e = await parseEntry(raw);
         await chat.apply(e, roster);
-        if (pin?.chat && e.seq === pin.chat.seq && e.hash !== pin.chat.hash) throw new Error(`the chat log ${GONE}`);
+        if (chatPin && e.seq === chatPin.seq && e.hash !== chatPin.hash) throw new Error(`the chat log ${GONE}`);
         // (the end of a request: its result, or the door's refusal for good. A refusal that leaves the request
         // open is not what the door keeps for it)
         if (this.#cfg.key && (e.body.type === "result" || (e.body.type === "declined" && e.body.over))) kept.push(e.body.request);
       }
-      if (pin?.chat && chat.seq < pin.chat.seq) throw new Error(`the chat log ${GONE}`);
+      if (chatPin && chat.seq < chatPin.seq) throw new Error(`the chat log ${GONE}`);
       // the chat is pinned when the door lets go of something it kept because the chat now holds it (a chat cut
       // back to before that is then refused, not signed for again)
       if (kept.length) await this.#pinNow(true);
@@ -525,7 +560,10 @@ export class Door {
     // The box log once more, after the conversation. The two files are read at two moments: this makes the later
     // one the list's, so every removal and every "end now" that was stored before a request this door has just read
     // is read with it.
-    if (said.length) await readBox();
+    if (said.length) {
+      await readBox();
+      if (this.#chatEpoch !== roster.chatEpoch) await this.#applyHistoryReset(roster);
+    }
     await this.#judged(() => this.#times());
     if (this.#vaultReviewDue && this.onDeviceRemoval) {
       await this.onDeviceRemoval(roster);
@@ -580,10 +618,17 @@ export class Door {
 
   /** Commits to the logs as read so far: the box log always, the chat when something this door signs or lets go of names it. */
   async #pinNow(chat: boolean): Promise<void> {
-    const r = this.#roster!, c = this.#chat!, was = this.#pin;
+    const r = this.#roster!, c = this.#chat, was = this.#pin;
     if (r.seq < 0) return;
-    const next = { box: { seq: r.seq, hash: r.head }, chat: chat && c.seq >= 0 ? { seq: c.seq, hash: c.head } : was?.chat };
-    if (was && was.box.seq === next.box.seq && was.chat?.seq === next.chat?.seq) return;
+    const reset = r.historyResets;
+    const sameEpoch = (was?.reset ?? 0) === reset;
+    const nextChat = chat && c && c.seq >= 0 ? { seq: c.seq, hash: c.head } : sameEpoch ? was?.chat : undefined;
+    const next = {
+      box: { seq: r.seq, hash: r.head },
+      ...(nextChat ? { chat: nextChat } : {}),
+      ...(reset > 0 ? { reset } : {}),
+    };
+    if (was && was.box.seq === next.box.seq && was.chat?.seq === next.chat?.seq && (was.reset ?? 0) === reset) return;
     await this.#note({ k: "pin", ...next });
     this.#pin = next;
   }

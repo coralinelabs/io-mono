@@ -354,7 +354,9 @@ export function serveDoor(
       if (u !== undefined) return await secrets.keeper.unlock(u?.device, { envelope: u?.envelope }).then(() => ({ opened: true }), refused);
       if (m.forgethistory !== undefined) {
         return await secrets.keeper.forgetHistory(m.forgethistory?.epoch, m.forgethistory?.sig).then(async () => {
-          await door.resetChatHistory();
+          await door.review().catch(() => {});
+          // Never write to $M/box from Door (demo/box.sh excludes $M/box from Door's --allow-write); Box/CLI archives chat.log via history.reset.
+          await door.resetChatHistory({ archiveFile: false });
           opts?.onHistoryReset?.();
           return { forgot: true };
         }, refused);

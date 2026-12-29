@@ -38,7 +38,7 @@ import { type KeptSecret, type ModelSaid, readList, seal, type SealContext, type
 import { type AgentGraph, type ModelStudioState, type ProviderInput, StudioError, type StudioErrorCode, studioGrantBytes } from "./studio.ts";
 import { type AgentInfo, type BrowserCall, type BrowserGrant, type BrowserImage, type BrowserInfo, type DoorChallenge, encodeSignedGrant, fromBox, grantArgs, letRequest, type ModelAnswer, SAY_MAX, type ScreenFrame, type ScreenInput, type SignedGrantWire, stopText, type ToBox } from "./wire.ts";
 
-export type Heads = Partial<Record<LogName, { seq: number; hash: string }>>;
+export type Heads = Partial<Record<LogName, { seq: number; hash: string; reset?: number }>>;
 
 /**
  * What a device has read of its box's two logs and checked, with their folds. A connection goes on from it: it asks
@@ -145,6 +145,8 @@ export interface ClientEvents {
   browsers?(list: BrowserInfo[]): void;
   /** Another device updated Agent Graph Studio state to version `n`. */
   studio?(n: number): void;
+  /** The computer's root key reset conversation history to epoch `count` (`io unlock --forget-history`). */
+  reset?(count: number): void;
 }
 
 /** How long a request to the box may go unanswered before it counts as failed. */
@@ -195,8 +197,11 @@ export class Client {
   #opening?: { resolve: () => void; reject: (e: Error) => void };
   #own: boolean; // the computer's own key: it reads the device list and nothing else
   #phase: "hello" | "box" | "chat" | "live" = "hello";
+  #boxCaps = false;
   #hasStudio = false;
   #freshContext = false;
+  #supportsStopBoot = false;
+  #supportsFilesPage = false;
   #stopped = false;
   #bye?: string;
   #keep = Infinity;
@@ -262,7 +267,9 @@ export class Client {
     const read = o.read ?? await Read.none(o.box.id);
     const two = (["box", "chat"] as const).find((log) => {
       const was = o.seen?.[log], have = read.entries[log];
-      return was && was.seq < have.length && have[was.seq].hash !== was.hash;
+      if (!was || was.seq < 0) return false;
+      if (log === "chat" && (was.reset ?? 0) !== read.roster.historyResets) return false;
+      return was.seq < have.length && have[was.seq].hash !== was.hash;
     });
     if (read.boxId !== o.box.id || !read.whole || (o.read && (o.guest ?? (o.role === "guest" || o.role === "visit"))) || two) {
       pipe.close(4400, "invalid credentials");
@@ -272,8 +279,8 @@ export class Client {
     const ch = await connect(pipe, { me, box, name, channelKey, rootFp, slot, role, chain, patience });
     const c = new Client(ch, o, read, ev);
     c.#keep = c.guest ? Math.max(1, o.keep ?? Infinity) : Infinity;
-    c.#seen = o.seen ?? {};
-    c.#origin = { box: await origin(o.box.id, "box"), chat: await origin(o.box.id, "chat") };
+    c.#seen = o.seen ? { ...o.seen } : {};
+    c.#origin = { box: await origin(o.box.id, "box"), chat: await origin(o.box.id, "chat", read.roster.chatEpoch) };
     const opened = new Promise<void>((resolve, reject) => c.#opening = { resolve, reject });
     opened.catch(() => {}); // (held from the moment it is made: a box that hangs up before `ready` is sent fails this open, and nothing else)
     // counted from the last thing the box said that was something: a history that takes long to arrive is still arriving
@@ -333,11 +340,30 @@ export class Client {
   /** The last entry of each log this device has seen; keep it, and pass it as `seen` next time. */
   heads(): Heads {
     const h: Heads = {};
-    for (const log of ["box", "chat"] as const) {
-      const last = this.entries[log].at(-1);
-      if (last) h[log] = { seq: last.seq, hash: last.hash };
-    }
+    const lastBox = this.entries.box.at(-1);
+    if (lastBox) h.box = { seq: lastBox.seq, hash: lastBox.hash };
+    const lastChat = this.entries.chat.at(-1);
+    const reset = this.roster.historyResets;
+    if (lastChat) h.chat = { seq: lastChat.seq, hash: lastChat.hash, ...(reset > 0 ? { reset } : {}) };
+    else if (reset > 0) h.chat = { seq: -1, hash: this.#origin.chat, reset };
     return h;
+  }
+
+  /** Resets local verified chat state after a verified root-signed `history.reset` entry in `box.log`. */
+  async #resetChatEpoch(epochHash: string | undefined): Promise<void> {
+    const nextOrigin = await origin(this.boxId, "chat", epochHash);
+    this.#origin.chat = nextOrigin;
+    this.chat.reset(nextOrigin);
+    this.entries.chat.length = 0;
+    this.#held.chat = [];
+    delete this.#base.chat;
+    // Only clear #seen.chat when this reset advances past the epoch the device previously saw;
+    // replaying an already-seen history.reset from box.log seq 0 must preserve #seen.chat so
+    // unauthorized rollback within the current epoch still raises HistoryError.
+    if ((this.#seen.chat?.reset ?? 0) < this.roster.historyResets) {
+      delete this.#seen.chat;
+    }
+    this.confirmed = { ...this.confirmed, chat: -1 };
   }
 
   #loop(): Promise<void> {
@@ -350,10 +376,15 @@ export class Client {
           if (msg.t === "hello") {
             // the device list first, whole: nothing in the conversation is read before it (a guest never sees it)
             if (this.#phase !== "hello") continue;
-            this.#hasStudio = msg.studio === true;
-            this.#freshContext = msg.freshContext === true;
             this.#phase = this.guest ? "chat" : "box";
             await this.#sync(this.guest ? "chat" : "box");
+          } else if (msg.t === "caps") {
+            this.#boxCaps = true;
+            this.#hasStudio = msg.studio === true;
+            this.#freshContext = msg.freshContext === true;
+            this.#supportsStopBoot = msg.stopBoot === true;
+            this.#supportsFilesPage = msg.filesPage === true;
+            void this.#send({ t: "caps", v: 2 }).catch(() => {});
           } else if (msg.t === "entries") await this.#apply(msg.log, msg.from, msg.records, !!msg.more, msg.prev);
           // (a word this device does not know is a plain close: only these mean something to whoever holds it)
           else if (msg.t === "bye") this.#bye = ["replaced", "removed", "uninvited", "behind", "refused"].includes(msg.why) ? msg.why : undefined;
@@ -529,6 +560,13 @@ export class Client {
             throw new Error("its device list names another identity than the authenticated box");
           }
           await this.roster.apply(e);
+          if (e.body.type === "history.reset") {
+            await this.#resetChatEpoch(e.hash);
+            if (this.#phase === "live") {
+              this.#tell("reset", this.roster.historyResets);
+              void this.#sync("chat").catch(() => {});
+            }
+          }
         } else await this.chat.apply(e, this.roster);
         have.push(e);
         if (have.length > this.#keep) have.splice(0, have.length - this.#keep);
@@ -542,7 +580,7 @@ export class Client {
       // Nothing is shown, and nothing acts on an entry (a device forgets its key when it reads its own removal),
       // until the box has shown again the entry this device saw last: a history that parts from it is refused whole.
       const was = this.#seen[log];
-      if (was && e.seq <= was.seq) {
+      if (was && was.seq >= 0 && e.seq <= was.seq) {
         if (e.seq === was.seq && e.hash !== was.hash) {
           this.#held[log] = [];
           return void this.#fail(new HistoryError(`the box's ${log} log no longer contains what this device saw at entry ${was.seq}`));
@@ -567,7 +605,7 @@ export class Client {
     const base = this.#base[log];
     if (base !== undefined) return void this.#fail(new HistoryError(`the box's ${log} log no longer contains what this device saw at entry ${base - 1}`));
     const was = this.#seen[log];
-    if (was && !this.guest && have[was.seq]?.hash !== was.hash) {
+    if (was && was.seq >= 0 && !this.guest && have[was.seq]?.hash !== was.hash) {
       this.#held[log] = [];
       return void this.#fail(new HistoryError(`the box's ${log} log no longer contains what this device saw at entry ${was.seq}`));
     }
@@ -578,6 +616,14 @@ export class Client {
       if (!this.#inList()) {
         const removed = !!this.roster.root && this.roster.known.get(this.me.id) === "device" && !this.roster.devices.has(this.me.id);
         return void this.#fail(removed ? new RemovedError("this device was removed from the box") : new BoxError("the box's device list does not hold this device"));
+      }
+      // Never allow box.log to roll back below a chat reset epoch this device previously observed.
+      if ((this.#seen.chat?.reset ?? 0) > this.roster.historyResets) {
+        return void this.#fail(new HistoryError("the box's log no longer contains a previously verified history reset"));
+      }
+      // If a root-signed history.reset advanced past our previously seen chat epoch, reset chat state before syncing chat.
+      if ((this.#seen.chat?.reset ?? 0) < this.roster.historyResets) {
+        await this.#resetChatEpoch(this.roster.chatEpoch);
       }
       // the conversation only once the whole device list is in; the computer's own key stops at the list
       if (!this.#own) {
@@ -600,6 +646,11 @@ export class Client {
     if (this.guest || this.#stopped || !this.roster.root || !await verifyCheckpoint(this.roster.root.key, this.boxId, c)) return;
     let ahead = false;
     for (const log of this.#own ? ["box"] as const : ["box", "chat"] as const) {
+      if (log === "chat" && c.box.seq > this.roster.seq) {
+        // Door has read newer box.log entries (which may include history.reset changing the chat origin): wait for box.log first.
+        ahead = true;
+        continue;
+      }
       const at = c[log];
       const mine = at.seq < 0 ? this.#origin[log] : this.entries[log][at.seq]?.hash;
       if (mine === undefined) ahead = true;
@@ -782,6 +833,8 @@ export class Client {
         ? { t: "files", id, op, path, text: text ?? "", ...(rev !== undefined ? { rev } : {}), ...(offset !== undefined ? { offset } : {}) }
         : op === "chunk"
         ? { t: "files", id, op, path, ...(rev !== undefined ? { rev } : {}), ...(offset !== undefined ? { offset } : {}), ...(len !== undefined ? { len } : {}) }
+        : op === "list" && this.#supportsFilesPage && (offset !== undefined || len !== undefined)
+        ? { t: "files", id, op, path, ...(offset !== undefined ? { offset } : {}), ...(len !== undefined ? { len } : {}) }
         : { t: "files", id, op, path };
       this.#send(msg).catch((e) => (this.#files.delete(id), clearTimeout(timer), reject(e)));
     });
@@ -829,15 +882,26 @@ export class Client {
   }
 
   async stop(target = "lead"): Promise<string | undefined> {
-    const nonce = b64(random(SIZE.id));
-    const boot = this.#door?.time.boot;
-    return await this.#ask({
-      t: "stop",
-      target,
-      nonce,
-      ...(boot ? { boot } : {}),
-      sig: await sign(this.me, "stop", stopText(this.boxId, target, nonce, boot)),
-    });
+    const sendStop = async (boot?: string) => {
+      const nonce = b64(random(SIZE.id));
+      return await this.#ask({
+        t: "stop",
+        target,
+        nonce,
+        ...(boot ? { boot } : {}),
+        sig: await sign(this.me, "stop", stopText(this.boxId, target, nonce, boot)),
+      });
+    };
+    const boot = this.#supportsStopBoot ? this.#door?.time.boot : undefined;
+    try {
+      return await sendStop(boot);
+    } catch (e) {
+      if (this.#supportsStopBoot && e instanceof Said && e.message.includes("from another Door boot")) {
+        await this.attest();
+        return await sendStop(this.#door?.time.boot);
+      }
+      throw e;
+    }
   }
 
   /** Asks for a script on the host yourself; resolves with the request it became (decide on that). */
@@ -969,6 +1033,9 @@ export class Client {
     if (res.refused === undefined) {
       if (!this.roster.root) {
         throw new BoxError("cannot verify model look signature without workspace root key");
+      }
+      if (!this.#boxCaps && typeof res.sig !== "string") {
+        throw new BoxError("this computer runs an older Io that does not sign model lookups; update Io on this computer first");
       }
       if (typeof res.sig !== "string") {
         throw new BoxError("model look answer is missing Door signature");
@@ -1164,6 +1231,9 @@ export class Client {
       sealed = await seal(this.me, door, typed, this.#sealing("model-key"));
       key = { seal: sealed.request, hash: await sealHash(sealed) };
     } else if (kept) key = { kept: true };
+    if (to.startsWith("unix://") && this.roster.rules < 6) {
+      await this.#ask({ t: "rules" });
+    }
     const after = this.roster.after;
     const hash = await this.#sign((at, time) => {
       // (against who is in as it was when the person pressed: if that moved meanwhile, nothing is signed)
@@ -1174,7 +1244,7 @@ export class Client {
     });
     const { time } = await this.#level();
     const grant = await this.#grant("model", after, time.boot, unb64(hash!, SIZE.hash));
-    return await this.#fromDoor<ModelAnswer>({ t: "model", set: hash!, grant, ...(sealed ? { sealed } : {}), ...(fresh ? { fresh: true as const } : {}) });
+    return await this.#fromDoor<ModelAnswer>({ t: "model", set: hash!, grant, ...(sealed ? { sealed } : {}), ...(fresh && this.#freshContext ? { fresh: true as const } : {}) });
   }
 
   /**
@@ -1274,6 +1344,25 @@ export class Client {
     review(this.#doorTime());
     await this.#publish("device.add", signed, true);
     return id;
+  }
+
+  /**
+   * Owner console only (`io unlock --forget-history`): upgrades box.log to rules 6 if needed and appends a root-signed
+   * `history.reset` entry, waiting until Door has confirmed reading it so Door, RootDoor, and paired devices transition cleanly.
+   */
+  async resetHistory(): Promise<string> {
+    if (!this.#own || this.me.id !== this.boxId) {
+      throw new Unfit("Resetting chat history requires the computer's own key at the console.");
+    }
+    if (this.roster.rules < 6) {
+      await this.#sign(() => ({ type: "rules", v: 6 }), true);
+    }
+    return (await this.#sign((at) => ({
+      type: "history.reset",
+      n: this.roster.historyResets + 1,
+      after: this.roster.after,
+      at,
+    }), true))!;
   }
 
   /**

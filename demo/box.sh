@@ -590,12 +590,12 @@ named() {
   done
   run --allow-read="$M" --allow-write="$M${into:+,$into}" --allow-net --allow-env=HOME "$@"
 }
-# (`io unlock` asks the door through its socket, which it may write to: a socket is connected to so.)
-unlocking() { run --allow-read="$M" --allow-write="$M/run/door.sock,$M/door" --allow-net --allow-env=HOME src/main.ts "$@" --dir "$M"; }
-# (`io model` without arguments reads at the console; with an address it loads ~/.io-device/device.json and talks over the relay.)
+# (`io unlock` reaches the box console for history resets and the door through its socket, or $M/box when offline.)
+unlocking() { run --allow-read="$M" --allow-write="$M/run/door.sock,$M/door,$M/box" --allow-net=unix:"$M/box/console.sock",unix:"$M/run/door.sock" --allow-env=HOME src/main.ts "$@" --dir "$M"; }
+# (`io model` without arguments reads at the console; with an address it loads ~/.io/device/device.json and talks over the relay.)
 modeling() {
   if [ "$#" -gt 1 ]; then
-    run --allow-read="$M,$HOME/.io-device" --allow-write="$M,$HOME/.io-device" --allow-net --allow-env=HOME src/main.ts "$@" --dir "$M"
+    run --allow-read="$M,$HOME/.io/device" --allow-write="$M,$HOME/.io/device" --allow-net --allow-env=HOME src/main.ts "$@" --dir "$M"
   else
     console src/main.ts "$@" --dir "$M"
   fi
@@ -711,7 +711,7 @@ autostart) # on | off: Io started by itself after a restart of the computer, or 
 uninstall) # Io stopped, and started by itself no more: what is left, and how it goes, is said
   stop
   autostart off
-  name=$(sed -n 's/.*"name": *"\([a-z0-9-]*\)".*/\1/p' "$M/setup.json" 2> /dev/null)
+  name=$(sed -n 's/.*"name": *"\([a-z0-9-]*\)".*/\1/p' "$M/setup.json" 2> /dev/null || true)
   echo "Io is stopped, and does not start by itself any more. What is left is yours, and stays until you remove it:"
   echo "  the workspace in $D (its files, the records of the conversation, the computer's keys): rm -rf '$D' removes it"
   [ -z "$name" ] || echo "  the name $name, still yours (its recovery code points it at another computer): $D/bin/io name release $name gives it up"

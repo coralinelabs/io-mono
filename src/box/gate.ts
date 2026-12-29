@@ -138,6 +138,7 @@ class Session implements Port {
   late?: ReturnType<typeof setTimeout>; // a removed device's time to read its removal
   stale = false; // it missed an agents list while it was behind
   told = false; // it has read to the end once, and was told what is no entry: who the agents are, and who waits to be let in
+  caps = false; // peer acknowledged v2 capabilities (`{ t: "caps", v: 2 }`); false keeps replies v0.3.7-compatible
   files = 0; // file requests under way
   attests = 0; // questions for the door under way
   writ = new Map<string, number>(); // of what each agent is writing, how much of the kept text it has been sent
@@ -208,6 +209,14 @@ class Session implements Port {
     const due = this.#waits.filter((w) => w.log === log && w.seq < this.#shown[log]);
     this.#waits = this.#waits.filter((w) => !due.includes(w));
     for (const w of due) w.fn();
+  }
+
+  /** Resets chat sync tracking after a verified `history.reset` entry in `box.log`. */
+  resetChat(): void {
+    this.live.chat = false;
+    this.pendingChatSync = undefined;
+    this.#shown.chat = 0;
+    this.#waits = this.#waits.filter((w) => w.log !== "chat");
   }
 
   /** Calls `fn` once this connection has been sent entry `seq` of `log` (at once, if it has). */
@@ -399,9 +408,20 @@ export class Gate {
       you: s.id,
       member: role === "device" || role === "console",
       removed: role === "removed" || undefined,
-      ...(role === "device" && this.#asks.studio ? { studio: true as const } : {}),
-      ...(role === "device" ? { freshContext: true as const } : {}),
     });
+    if (role === "device") {
+      s.send({
+        t: "caps",
+        ...(this.#asks.studio ? { studio: true as const } : {}),
+        freshContext: true,
+        stopBoot: true,
+        agents2: true,
+        modelSig: true,
+        filesPage: true,
+      });
+    } else if (role === "console") {
+      s.send({ t: "caps", modelSig: true });
+    }
     // Agent state is sent after the device reads its logs.
     if (role === "removed") s.late = setTimeout(() => s.bye("removed"), REMOVED_MS);
     try {
@@ -434,6 +454,13 @@ export class Gate {
    */
   async #handle(s: Session, m: ToBox): Promise<void> {
     if (m.t === "ping") return s.send({ t: "pong" });
+    if (m.t === "caps") {
+      if (s.role === "device" || s.role === "console") {
+        s.caps = true;
+        if (s.role === "device" && s.told && this.#agents.length) s.send({ t: "agents", agents: this.#agents });
+      }
+      return;
+    }
     // (the entry before the page a device asks for is looked up first, by its hash: what the session is, and what it
     // is sent, is then decided in one step with what counts, as the entries come)
     const before = m.t === "sync" && s.role !== "guest" ? this.#logs.record(m.log, m.from - 1) : undefined;
@@ -522,7 +549,15 @@ export class Gate {
           ? (this.#asks.studio
             ? this.#asks.studio(s.id, m).then((r) => s.send({ t: "studio", id: m.id, ...r }))
             : Promise.resolve(s.send({ t: "studio", id: m.id, error: "this computer does not support Agent Graph Studio", code: "unsupported" })))
-          : this.#asks.model(s.id, m).then((r) => s.send({ t: "model", id: m.id, ...modelAnswer(r) }));
+          : this.#asks.model(s.id, m).then((r) => {
+            const ans = modelAnswer(r);
+            if (!s.caps && ans.sig !== undefined) {
+              const { sig: _sig, ...compat } = ans;
+              s.send({ t: "model", id: m.id, ...compat });
+            } else {
+              s.send({ t: "model", id: m.id, ...ans });
+            }
+          });
         return void asked.catch((e) => this.#refuse(s, m, e)).finally(() => s.attests--);
       }
       case "sealkey":
@@ -618,7 +653,7 @@ export class Gate {
     // it happens.
     if (!more && !s.told && (s.role === "device" && log === "chat" || s.role === "console" && log === "box")) {
       s.told = true;
-      if (s.role === "device" && this.#agents.length) s.send({ t: "agents", agents: this.#agents });
+      if (s.role === "device" && this.#agents.length) s.send({ t: "agents", agents: this.#agentsFor(s, this.#agents) });
       if (s.role === "device" && this.#browsers.length) s.send({ t: "browsers", list: this.#browsers });
       // (and what an agent is in the middle of saying, from its beginning: what streams from here on continues it.
       // Streamed text like any other, paced: each goes when the session is under its limit, one at a time)
@@ -666,6 +701,7 @@ export class Gate {
       }
       s.send({ t: "entries", log, from: e.seq, records: [s.guest ? this.#logs.guestRecord(e.seq)! : e.raw] });
       s.shown(log, e.seq, e.seq + 1);
+      if (log === "box" && e.body.type === "history.reset") s.resetChat();
     }
     if (log !== "box" || e.body.type === "decide" || e.body.type === "revoke") return;
     this.#recheck();
@@ -701,10 +737,20 @@ export class Gate {
     }
   }
 
+  #agentsFor(s: Session, list: AgentInfo[]): AgentInfo[] {
+    if (s.caps) return list;
+    return list.slice(0, 64).map(({ name, state, note, coming }) => ({
+      name,
+      state,
+      ...(note !== undefined ? { note } : {}),
+      ...(coming !== undefined ? { coming } : {}),
+    }));
+  }
+
   /** A session that missed the agents list while it was behind gets it when it has caught up. */
   #fresh(s: Session): void {
     if (s.ch.behind >= LAG) return;
-    if (s.stale) (s.stale = false, s.send({ t: "agents", agents: this.#agents }));
+    if (s.stale) (s.stale = false, s.send({ t: "agents", agents: this.#agentsFor(s, this.#agents) }));
     // (and what it missed of what agents are writing, before anything newer)
     for (const agent of [...s.writ.keys()]) this.#more(s, agent);
   }
@@ -757,7 +803,7 @@ export class Gate {
     for (const s of this.#sessions) {
       if (s.role !== "device") continue;
       s.stale = s.ch.behind >= LAG;
-      if (!s.stale) s.send({ t: "agents", agents: list });
+      if (!s.stale) s.send({ t: "agents", agents: this.#agentsFor(s, list) });
     }
   }
 

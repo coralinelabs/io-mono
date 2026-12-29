@@ -277,7 +277,14 @@ export class BoxServer {
     this.#agents.waits = () => this.whyNoAgent();
     this.#agents.abroad = this.#visits = new Visits(me, logs, this.#agents, o.reach ?? (() => Promise.reject(new Error("no way to reach other boxes"))));
     // the door reads on after every statement, and says how far it has come: whoever signed learns that the door has it
-    logs.listen((log) => log === "box" && this.#attest());
+    logs.listen((log, e) => {
+      if (log !== "box") return;
+      if (e.body.type === "history.reset") {
+        this.#forgetSession?.();
+        this.#runs.resetChat();
+      }
+      this.#attest();
+    });
     // records that cannot be written: the devices are told why, in the box's own words, and its owner ends it
     void logs.failed.then((reason) => {
       this.#gate.say(`${reason.message}: Io has stopped on your computer until that is put right.`);

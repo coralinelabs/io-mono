@@ -102,23 +102,26 @@ test("log: records under other rules are told from broken ones by their revision
   // (which side is behind is said: records from an earlier Io are not something to "update")
   assert((await assertRejects(() => first({ ...genesisOf(b.pub), v: 3 }), "made anew")).message.includes("earlier Io"));
   // whatever else a later revision puts into its first entry, a reader of these rules says "update", not "broken"
-  assert(await assertRejects(() => first({ type: "genesis", v: 6, made: "elsewhere", root: 7 }), "rules 6") instanceof RulesError);
-  assert((await assertRejects(() => first({ type: "genesis", v: 6, made: "elsewhere", root: 7 }), "update it")) instanceof RulesError);
+  assert(await assertRejects(() => first({ type: "genesis", v: 7, made: "elsewhere", root: 7 }), "rules 7") instanceof RulesError);
+  assert((await assertRejects(() => first({ type: "genesis", v: 7, made: "elsewhere", root: 7 }), "update it")) instanceof RulesError);
   // only the computer itself moves its records to other rules, and only onward
   const laptop = await w.device("laptop");
-  await assertRejects(() => w.state(laptop, { type: "rules", v: 5 }), "only the computer itself");
+  await assertRejects(() => w.state(laptop, { type: "rules", v: 6 }), "only the computer itself");
   await assertRejects(() => w.state(w.box.root, { type: "rules", v: 3 }), "bad rules");
   await assertRejects(() => w.state(w.box.root, { type: "rules", v: 4 }), "bad rules");
   assertEquals(w.roster.rules, 5);
   await assertRejects(() => w.state(w.box.root, { type: "rules", v: 5 }), "bad rules");
+  // rules 6 is supported by this Io (gates unix:// endpoints and history.reset)
+  await w.state(w.box.root, { type: "rules", v: 6 });
+  assertEquals(w.roster.rules, 6);
   // to rules it does not: it stops there, whatever else the entry holds
-  const on = await statement(w.box.root, w.box.id, { type: "rules", v: 6 });
+  const on = await statement(w.box.root, w.box.id, { type: "rules", v: 7 });
   const put = async (t: string, sig: string) => await w.roster.apply(await makeEntry(w.roster.head, w.roster.seq + 1, computer, t, sig));
-  assert(await assertRejects(() => put(on.text, on.sig), "rules 6") instanceof RulesError);
+  assert(await assertRejects(() => put(on.text, on.sig), "rules 7") instanceof RulesError);
   // with whatever else the new rules put in that entry: it is theirs to read
   const more = JSON.stringify({ ...JSON.parse(on.text), chat: 12, anything: ["the new rules", "say"] });
   const sig = await sign(w.box.root, "statement", utf8.encode(`${w.box.id}\nbox\n${more}`));
-  assert(await assertRejects(() => put(more, sig), "rules 6") instanceof RulesError);
+  assert(await assertRejects(() => put(more, sig), "rules 7") instanceof RulesError);
 });
 
 test("log: a statement names the box's model only under rules 5, signed by a device or the computer's key, in its one form; whether it is made is the door's to judge (SPEC §18)", async () => {

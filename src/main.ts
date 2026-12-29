@@ -81,7 +81,7 @@ import { enrollmentLabel } from "./core/owner_enrollment.ts";
 import { browserInputOptional, confirmBrowser, extractBrowserRequests, formatInspect, isInteractiveTty } from "./connect_cli.ts";
 import { id as idFromFingerprint, random, SIZE } from "./core/suite.ts";
 import { asKept, readState, replaceFile, turn } from "./exec/state.ts";
-import { Chat, FIRST_RULES, parseEntry, parseUnixModelUrl, Roster, RulesError } from "./core/log.ts";
+import { Chat, FIRST_RULES, parseEntry, parseUnixModelUrl, Roster, RULES, RulesError, statement } from "./core/log.ts";
 import { hardenProcess, readTokenFromStdin, takeEnvSecret, zeroBytes } from "./core/harden.ts";
 import { Follower, JournalLocked, openOwned, readJournal, readJournalHeader } from "./box/journal.ts";
 import { BoxServer } from "./box/box.ts";
@@ -101,7 +101,7 @@ import { hourly, INSIDE } from "./net/gateway.ts";
 import { doorClient, type DoorServices, serveDoor } from "./door/socket.ts";
 import { Tasks } from "./exec/tasks.ts";
 import { connectTokensText, Door, lastMark, type Mark, rootTrusted, stagedText } from "./exec/door.ts";
-import { forgetHistoryText } from "./exec/journal_keyring.ts";
+import { forgetHistoryText, JournalKeyring } from "./exec/journal_keyring.ts";
 import { Keeper } from "./exec/secrets.ts";
 import { TrialAsker } from "./exec/trial.ts";
 import { failedStart, Model, MODEL_URL, noAgent, type Probed, probedOf } from "./exec/model.ts";
@@ -257,10 +257,58 @@ async function unlock() {
     console.log("The vault was reset. The secrets it kept are gone, and so is the model's key if it was there: give the key again in the app's settings, where the model is set. Encrypted conversation history was preserved in door/journal.json.");
   }
   if (forgetHist) {
+    // 1. Commit root-signed rules:6 (if needed) + history.reset into box.log BEFORE wiping the keyring so Box archives
+    //    chat.log and Door, RootDoor, and paired devices transition cleanly without granting Door write access to $M/box.
+    let resetOnline = false;
+    try {
+      const { c } = await atConsole();
+      try {
+        await c.resetHistory();
+        resetOnline = true;
+      } finally {
+        c.close();
+      }
+    } catch (e) {
+      const msg = (e as Error).message ?? "";
+      if (!msg.includes("did not answer")) throw e;
+    }
+    if (!resetOnline) {
+      const logs = await Logs.open(`${dir()}/box`, pin.box, undefined, { allowLockedChat: true });
+      try {
+        if (logs.roster.rules < RULES) {
+          const r6 = await statement(root, pin.box, { type: "rules", v: RULES });
+          await logs.append("box", { kind: "computer" }, r6.text, r6.sig);
+        }
+        const reset = await statement(root, pin.box, {
+          type: "history.reset",
+          n: logs.roster.historyResets + 1,
+          after: logs.roster.after,
+          at: Date.now(),
+        });
+        await logs.append("box", { kind: "computer" }, reset.text, reset.sig);
+      } finally {
+        await logs.close();
+      }
+    }
+    // 2. Retire Door's encrypted journal keyring (via door.sock if running, or directly on disk if stopped).
     const keyring = await readJson<{ active?: string }>(`${dir()}/door/journal.json`).catch(() => ({ active: "" }));
     const active = typeof keyring.active === "string" ? keyring.active : "";
-    await doorClient(`${dir()}/run/door.sock`).forgetHistory!(active, await sign(root, "journal", forgetHistoryText(pin.box, active)));
-    console.log("Encrypted conversation history keyring was reset.");
+    const sig = await sign(root, "journal", forgetHistoryText(pin.box, active));
+    try {
+      await doorClient(`${dir()}/run/door.sock`).forgetHistory!(active, sig);
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound || e instanceof Deno.errors.ConnectionRefused) {
+        const kr = await JournalKeyring.open(`${dir()}/door/journal.json`, pin.box, root);
+        try {
+          await kr.forgetHistory(sig);
+        } finally {
+          await kr.lock();
+        }
+      } else {
+        throw e;
+      }
+    }
+    console.log("Encrypted conversation history was reset. Paired devices and root scripts will transition cleanly on their next connection.");
   }
 }
 

@@ -473,6 +473,7 @@ Deno.test("Revision 6 over loopback HTTP, WebSockets, and the Door socket", asyn
         assert(again.chain?.n === 2 && again.chain.full === moved.chain.full && !again.chain.next);
         await ch.send({ t: "ready" });
         assert((await within(ch.recv(), "box hello") as { t: string }).t === "hello");
+        assert((await within(ch.recv(), "box caps") as { t: string }).t === "caps");
         const nonce = b64(random(SIZE.id)), sig = await sign(first, "stop", stopText(root.id, "lead", nonce));
         for (
           const [i, change] of [{ target: "lead/other", sig }, { target: "lead", sig: b64(flip(unb64(sig))) }].entries()

@@ -46,14 +46,26 @@ function answered(op: FilesOp, body: string, from = 0, rev?: string): unknown {
       ? { zip: a.zip, name: a.name, size: a.size, count: a.count, rev: a.rev }
       : undefined;
   }
-  if (!Array.isArray(a) || a.length > ENTRIES) return undefined;
-  const entries: { name: string; dir: boolean; size: number }[] = [];
-  for (const e of a) {
-    const ok = nameOk(e?.name) && typeof e.dir === "boolean" && Number.isSafeInteger(e.size) && e.size >= 0;
+  const parseEntries = (rows: unknown): { name: string; dir: boolean; size: number }[] | undefined => {
+    if (!Array.isArray(rows) || rows.length > ENTRIES) return undefined;
+    const entries: { name: string; dir: boolean; size: number }[] = [];
+    for (const e of rows) {
+      const ok = nameOk(e?.name) && typeof e.dir === "boolean" && Number.isSafeInteger(e.size) && e.size >= 0;
+      if (!ok) return undefined;
+      entries.push({ name: e.name, dir: e.dir, size: e.size });
+    }
+    return entries;
+  };
+  if (Array.isArray(a)) return parseEntries(a);
+  if (a && typeof a === "object" && Array.isArray(a.entries)) {
+    const entries = parseEntries(a.entries);
+    const ok = entries !== undefined && typeof a.truncated === "boolean" &&
+      (a.nextOffset === null || a.nextOffset === undefined || (Number.isSafeInteger(a.nextOffset) && a.nextOffset >= 0)) &&
+      Number.isSafeInteger(a.total) && a.total >= 0;
     if (!ok) return undefined;
-    entries.push({ name: e.name, dir: e.dir, size: e.size });
+    return { entries, truncated: a.truncated, nextOffset: a.nextOffset ?? null, total: a.total };
   }
-  return entries;
+  return undefined;
 }
 
 /**
