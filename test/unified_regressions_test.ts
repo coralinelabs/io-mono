@@ -1356,3 +1356,45 @@ Deno.test("Logs: mustEncryptChat refuses plaintext chat.log downgrade while lock
     }
   });
 });
+
+Deno.test("journal: mustEncrypt cleanly upgrades a 0-record empty v5 header without locking out history", async () => {
+  await inTempDir(async (dir) => {
+    const path = `${dir}/chat.log`, key = random(SIZE.secret);
+    const plain = await Journal.open(path);
+    plain.close(); // 13-byte empty `io journal 5\n` header, 0 records
+    const enc = await Journal.open(path, { key, mustEncrypt: true });
+    try {
+      assertEquals(enc.version, 7);
+      await enc.append("fresh encrypted record");
+    } finally {
+      enc.close();
+    }
+    assertEquals(await readJournal(path, { key }), ["fresh encrypted record"]);
+  });
+});
+
+Deno.test("vault: --forget-history while locked permanently retires legacy journalKey", async () => {
+  await inTempDir(async (dir) => {
+    const path = `${dir}/vault.json`, chat = `${dir}/chat.log`;
+    const { keys: { root }, member: device } = await testKeys();
+    const doorKeyD = random(SIZE.hash), vaultSecretV = random(SIZE.secret), legacyKey = random(SIZE.secret);
+    await appendJournal(chat, { key: legacyKey }, "forgotten legacy secret");
+    const legacy = utf8.encode(JSON.stringify({ v: 1, kept: [], taken: [], journalKey: b64(legacyKey) }));
+    const { record, dek } = await rotateVault(root.party.fp, legacy, new Map([[device.fp, vaultSecretV]]));
+    dek.fill(0);
+    await Deno.writeTextFile(path, JSON.stringify(record));
+
+    // Forget history WHILE LOCKED (before the legacy key was ever migrated).
+    const v = await Vault.open({ path, root, boxId: root.id, bootId: random(SIZE.id) });
+    assertEquals(v.locked, true);
+    await v.forgetHistory(await sign(root, "journal", forgetHistoryText(root.id, v.journalEpoch)));
+    // Now unlock: legacy journalKey must NOT be re-imported and must be scrubbed from vault.json.
+    const asked = await v.request(device.id, device.party.fp, doorKeyD);
+    const grant = await answerVault(device, root.pub, doorKeyD, vaultSecretV, asked);
+    assert(grant);
+    await v.unlock(device.id, device.pub, grant, doorKeyD);
+    const nextKey = await v.ensureJournalKey();
+    await assertRejects(() => readJournal(chat, { key: nextKey }), "damaged");
+    await v.lock();
+  });
+});

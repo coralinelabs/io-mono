@@ -603,17 +603,17 @@ export class Vault implements SecretStore {
         }
         this.#devices.get(fingerprint)?.fill(0);
         this.#devices.set(fingerprint, vaultSecretV.slice());
-        let migratedLegacy = false;
         try {
-          migratedLegacy = await this.#keyring.unlockWithDevice(fp, vaultSecretV, legacyJournalKey);
+          await this.#keyring.unlockWithDevice(fp, vaultSecretV, legacyJournalKey);
         } finally {
           legacyJournalKey?.fill(0);
         }
-        // F2 + M4: once legacy journalKey is durably migrated to door/journal.json, scrub it from vault.json,
-        // and upgrade pre-MAC legacy vaults to `metaSigned: true` on first unlock so metadata MAC stripping is rejected.
-        if (this.#key && this.#held && ((migratedLegacy && this.#held.journalKey !== undefined) || !this.#held.metaSigned)) {
+        // F2 + S1 + M4: whenever legacy journalKey is retired (migrated or forgotten while locked), scrub it from
+        // vault.json, and upgrade pre-MAC legacy vaults to `metaSigned: true` on first unlock.
+        const scrubLegacy = this.#held?.journalKey !== undefined && this.#keyring.legacyRetired;
+        if (this.#key && this.#held && (scrubLegacy || !this.#held.metaSigned)) {
           const { journalKey: _legacy, ...rest } = this.#held;
-          const upgraded: Held = { ...(migratedLegacy ? rest : this.#held), metaSigned: true };
+          const upgraded: Held = { ...(scrubLegacy ? rest : this.#held), metaSigned: true };
           this.#kept = await this.#sealed(this.#key, this.#kept, upgraded);
           this.#held = upgraded;
         }

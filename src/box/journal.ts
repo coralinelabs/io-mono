@@ -636,7 +636,7 @@ export class Journal {
         s.fileKey?.fill(0);
         throw new Error(`${path}: damaged at byte ${s.end}; refusing to open (repair needs a person)`);
       }
-      if (o.mustEncrypt && s.end > 0 && !s.encrypted) {
+      if (o.mustEncrypt && s.records.length > 0 && !s.encrypted) {
         s.fileKey?.fill(0);
         throw new Error(`${path}: plaintext journal refused because encryption is required`);
       }
@@ -648,7 +648,8 @@ export class Journal {
       // What was read here is built on from here: it is made durable first. (A whole last record whose own writer
       // never heard that it was durable is kept: someone who follows this file may have read it, and made it so.)
       if (s.end > 0) await file.syncData();
-      if (s.end === 0) { // a new journal: its header first, and the folder's record of the file
+      if (s.end === 0 || (o.mustEncrypt && s.records.length === 0 && !s.encrypted)) { // a new or empty-header journal
+        if (s.end > 0) await file.truncate(0);
         await file.seek(0, Deno.SeekMode.Start);
         if (o.key || o.fileKey) {
           const salt = o.fileSalt ? o.fileSalt.slice() : random(SIZE.secret);

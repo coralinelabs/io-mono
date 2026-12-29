@@ -26,6 +26,8 @@ export interface JournalKeyringRecord {
   box: string;
   active: string;
   epochs: JournalEpochRecord[];
+  /** Permanently blocks re-importing pre-keyring legacy `vault.json` `held.journalKey` after migration or forget-history. */
+  legacyRetired?: true;
 }
 
 export const forgetHistoryText = (boxId: string, activeEpoch: string): Uint8Array =>
@@ -47,8 +49,12 @@ function validateWrap(value: unknown): DeviceWrap {
 }
 
 export function validateJournalKeyring(v: unknown, expectedBoxFp?: Uint8Array): JournalKeyringRecord {
-  const fields = exactFields(v, ["v", "box", "active", "epochs"]);
+  const hasRetired = typeof v === "object" && v !== null && Object.hasOwn(v, "legacyRetired");
+  const fields = exactFields(v, hasRetired ? ["v", "box", "active", "epochs", "legacyRetired"] : ["v", "box", "active", "epochs"]);
   if (fields.v !== KEYRING_VERSION) throw new Error("journal keyring: invalid version");
+  if (hasRetired && fields.legacyRetired !== true) {
+    throw new Error("journal keyring: invalid legacyRetired flag");
+  }
   if (typeof fields.box !== "string" || !HASH.test(fields.box)) throw new Error("journal keyring: invalid box fingerprint");
   const boxFp = unb64(fields.box, SIZE.hash);
   if (expectedBoxFp !== undefined && !same(boxFp, requireBytes(expectedBoxFp, SIZE.hash, "box fingerprint"))) {
@@ -88,7 +94,13 @@ export function validateJournalKeyring(v: unknown, expectedBoxFp?: Uint8Array): 
   if (epochs.length === 0 && fields.active !== "") {
     throw new Error("journal keyring: unexpected active epoch on empty keyring");
   }
-  return { v: KEYRING_VERSION, box: fields.box, active: fields.active, epochs };
+  return {
+    v: KEYRING_VERSION,
+    box: fields.box,
+    active: fields.active,
+    epochs,
+    ...(fields.legacyRetired === true ? { legacyRetired: true as const } : {}),
+  };
 }
 
 async function wrapJournalKey(
@@ -171,6 +183,11 @@ export class JournalKeyring {
     return this.#record.epochs.length > 0;
   }
 
+  /** Whether legacy `vault.json` `held.journalKey` import is permanently retired (migrated or explicitly forgotten). */
+  get legacyRetired(): boolean {
+    return this.#record.epochs.length > 0 || this.#record.legacyRetired === true;
+  }
+
   /** Whether the active epoch is currently unwrapped in memory. */
   get unlocked(): boolean {
     return this.#record.active !== "" && this.#keys.has(this.#record.active);
@@ -230,8 +247,8 @@ export class JournalKeyring {
           }
         }
 
-        // 2. Seamless one-time migration from legacy vault.json `held.journalKey` when keyring is empty.
-        if (this.#record.epochs.length === 0 && legacy) {
+        // 2. Seamless one-time migration from legacy vault.json `held.journalKey` when keyring is empty and not retired.
+        if (this.#record.epochs.length === 0 && !this.#record.legacyRetired && legacy) {
           const epochId = b64(random(SIZE.id));
           const wraps = await this.#wrapAllDevices(epochId, legacy);
           const next: JournalKeyringRecord = {
@@ -239,6 +256,7 @@ export class JournalKeyring {
             box: this.#root.fp,
             active: epochId,
             epochs: [{ id: epochId, createdAt: Math.max(0, clock.now()), wraps }],
+            legacyRetired: true,
           };
           await this.#store(next);
           this.#keys.set(epochId, legacy.slice());
@@ -280,6 +298,7 @@ export class JournalKeyring {
           box: this.#root.fp,
           active: epochId,
           epochs: [{ id: epochId, createdAt: Math.max(0, clock.now()), wraps }],
+          legacyRetired: true,
         };
         await this.#store(next);
         this.#keys.set(epochId, key.slice());
@@ -367,6 +386,7 @@ export class JournalKeyring {
         box: this.#root.fp,
         active: "",
         epochs: [],
+        legacyRetired: true,
       };
       await this.#store(empty);
     });
