@@ -3,9 +3,10 @@
 import { assert, assertEquals } from "./assert.ts";
 import { appPath, localeFromPath, localePath, LOCALES } from "../site/i18n/locales.ts";
 import { languagePicker } from "../site/i18n/picker.ts";
-import { appAddress } from "../app/ext/address.ts";
+import { appAddress, appLanguage } from "../app/ext/address.ts";
 import { NAME } from "../src/core/setup.ts";
 import {
+  escapeAttrValue,
   extractAllEnglish,
   processHtml,
   renderMasked,
@@ -58,18 +59,20 @@ Deno.test("i18n: localized claims still open the right extension and carry the c
   for (const next of [false, true]) {
     const site = { home: "io.example", name: NAME.source, next };
     const origin = next ? "https://next.io.example" : "https://io.example";
-    for (const { code, prefix } of LOCALES) {
+    for (const { code } of LOCALES) {
       const url = new URL(appPath(code, next), origin);
-      assertEquals(url.searchParams.get("lang"), prefix ? code : null);
+      assertEquals(url.searchParams.get("lang"), code);
       assertEquals(appAddress(url.href, site), "");
       url.searchParams.set("name", "ada");
       assertEquals(appAddress(url.href, site), "ada");
+      assertEquals(appLanguage(url.href, site), code);
       assertEquals(appAddress(url.href, { ...site, next: !next }), undefined);
     }
   }
 });
 
 Deno.test("i18n: HTML extraction, masked tag re-hydration, and strict XSS/placeholder validation", async () => {
+  assertEquals(escapeAttrValue("a<>'\"&b"), "a&lt;&gt;&#39;&quot;&amp;b");
   const sample = `<!--
 title: {{client}} · An agent of your own
 description: Keep the project private.

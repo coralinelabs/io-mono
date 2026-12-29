@@ -4,6 +4,7 @@
 //   deno run --allow-read --allow-write site/i18n/sync.ts apply <lang> <f>  # validate & merge a translations JSON map into <lang>.json
 //   deno run --allow-read site/i18n/sync.ts check                           # CI check: 0 missing, 0 stale, 0 broken tags/placeholders
 import { DEFAULT_LOCALE, localeByCode, TARGET_LOCALES } from "./locales.ts";
+import { checkAppCatalogs } from "../../app/src/i18n.ts";
 import {
   extractAllEnglish,
   type LocaleCatalog,
@@ -109,6 +110,7 @@ async function cmdApply(lang: string, inputPath: string): Promise<void> {
 }
 
 async function cmdCheck(): Promise<void> {
+  checkAppCatalogs();
   const enSegments = await extractAllEnglish(siteIoDir);
   const savedEn = await readJson<{ segments?: Record<string, { hash: string }> }>(`${i18nDir}/en.json`);
   const problems: string[] = [];

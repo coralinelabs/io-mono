@@ -10,26 +10,29 @@ description: Where your data lives, how Io protects it and what you still have t
   <ul class="short">
     <li><strong>Your computer stores your conversation and files.</strong> You decide where to run Io.</li>
     <li><strong>Your connection is encrypted end to end.</strong> Our relay can see when your devices connect and how much data passes. It can't read your messages.</li>
-    <li><strong>Cora works in a virtual machine.</strong> To run commands outside it, she needs your approval. You can grant access for a single command or a limited time.</li>
+    <li><strong>Standard setup isolates Cora in a virtual machine.</strong> You can approve a host script once or grant timed access. <a href="#systems">Check what your operating system protects.</a></li>
     <li><strong>Your computer approves new browsers.</strong> Connected browsers can approve scripts and manage devices. If you lose a device, remove it and review the access it granted.</li>
     <li><strong>The model reads what Cora sends it.</strong> This includes our welcome model if you use it. You can connect your own model in Settings.</li>
   </ul>
 
-  <p>Io is in pre-alpha. This page describes the design we're building toward. See <a href="{{root}}privacy/">Privacy</a> for what our services see and keep today. Last updated December 22, 2026.</p>
+  <p>Io is in pre-alpha. See <a href="{{root}}privacy/">Privacy</a> for what our services see and keep.</p>
 
   <h2 id="where">Where your data lives</h2>
   <div class="table where card"><table>
     <thead><tr><th>What</th><th>Where</th><th>Who can read it</th></tr></thead>
     <tbody>
-      <tr><td>Your conversation</td><td>On your computer, in Io's folder: every message, step, script and what it printed.</td><td>Your account on that computer. The folder is closed to its other users.</td></tr>
-      <tr><td>Your files and projects</td><td>On your computer, inside the workspace.</td><td>You and Cora.</td></tr>
+      <tr><td>Your conversation</td><td>The conversation log on your computer.</td><td>Connected browsers and processes with access to unlocked data.</td></tr>
+      <tr><td>Your files and projects</td><td>On your computer, inside the workspace.</td><td>You, Cora and any agents you share with. All agents can access Shared.</td></tr>
       <tr><td>Each device's keys</td><td>In Io's extension in that browser's profile.</td><td>The browser keeps web pages out of the extension's storage. Protect your browser profile from programs running as you.</td></tr>
       <tr><td>Your computer's own keys</td><td>On your computer.</td><td>Your account on that computer.</td></tr>
       <tr><td>Your name's entry</td><td>On our names service.</td><td>Anyone can look up public keys, signatures, the relay address and the signed history of changes.</td></tr>
       <tr><td>What Cora sends to the model</td><td>At the model you use.</td><td>Its provider. For our welcome model, our service and the computer running it.</td></tr>
     </tbody>
   </table></div>
-  <p>Turn on your system's disk encryption and back up your computer. Io stores conversation history and workspace files under your account. Saved secrets have a separate <a href="#secrets">encrypted vault</a>. Restoring an older backup can leave a browser with a newer history or a different pairing key. You may need to <a href="{{root}}extension/#link">approve the browser again</a>.</p>
+  <h3 id="storage">What Io encrypts on disk</h3>
+  <p>After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log on disk. The <a href="#secrets">encrypted vault</a> protects saved secrets, provider keys and the key for the log.</p>
+  <p>Pending agent messages, the device and approval record, and workspace files can remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.</p>
+  <p>Back up the computer. After restoring an older backup, you may need to <a href="{{root}}extension/#link">approve a browser again</a>.</p>
 
   <h2 id="see">What we can see, and what we can't</h2>
   <div class="card-grid">
@@ -42,24 +45,37 @@ description: Where your data lives, how Io protects it and what you still have t
   <h2 id="keys">Keys</h2>
   <ul>
     <li>Each device makes its own signing and encryption keys in the browser. Your computer has its own keys.</li>
-    <li>Your devices approve scripts and grant timed access. You can <a href="{{root}}extension/#link">connect another browser</a> from the computer running Io even if you can't reach your other devices.</li>
+    <li>Your devices approve scripts and grant timed access. You can <a href="{{root}}extension/#link">approve another browser</a> on the computer running Io. If the vault is locked, a previously paired browser with a usable vault key must unlock it before the new browser can open the conversation.</li>
     <li>Your computer's own key vouches for its network key, signs the door's actions and controls where your name points. It can add or remove devices locally. It can't approve scripts, open a window or grant root access.</li>
     <li>If you lose a device, remove it from another. Removal closes its connections and cancels pending approvals. Devices it added go with it unless you keep them. A removed key can't return. Check the model, secrets and devices it set up. Replace credentials it could have seen.</li>
     <li>You can remove lost devices on the computer running Io. If no devices remain, use <code>~/.io/bin/io pair</code> there to connect the first browser. A new browser can't restore a lost vault key.</li>
   </ul>
 
+  <h2 id="systems">Protection depends on the computer running Io</h2>
+  <p>The browser can run on another operating system. This table describes the host computer. Its operating system or runtime can deny the requested protections.</p>
+  <div class="table systems card"><table aria-labelledby="systems">
+    <thead><tr><th scope="col">Operating system</th><th scope="col">Process memory</th><th scope="col">Workspace and containers</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Linux</th><td>Io requests <code>PR_SET_DUMPABLE=0</code> to protect the host Door process in the initial user namespace. A host process running as the same user can still inspect the network daemon and gateway in their bubblewrap user namespaces. Door keeps the long-lived master keys out of the daemon.</td><td>Standard setup uses a KVM virtual machine and Linux containers built with bubblewrap. Explicit bare-metal mode removes those boundaries.</td></tr>
+      <tr><th scope="row">macOS</th><td>Io requests <code>PT_DENY_ATTACH</code> to restrict debugger attachment.</td><td>The macOS virtual machine is unavailable for ordinary use. In bare-metal mode Cora runs as your user without Linux isolation.</td></tr>
+      <tr><th scope="row">Windows</th><td><code>SetErrorMode</code> changes error dialogs. It provides no equivalent memory isolation.</td><td>Native Windows installation is unavailable. Running Io inside WSL2 requires the Linux prerequisites, including working KVM for standard isolation.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note warm">Protect the account running Io. An administrator or software with sufficient access can reach sensitive data while Io is running. In bare-metal mode Cora has the access of your operating-system account.</p>
+
   <h2 id="wall">Workspace isolation</h2>
+  <p>The isolation guarantees below describe the standard Linux installation.</p>
   <ul>
-    <li><strong>The workspace is a sandbox: a small virtual machine on your computer, with a Linux of its own</strong>, where Cora lives and works and is the administrator. It has its own kernel, its own disk and its own network; its programs are a stock Debian's, and nothing of your system's is in it. Everything else on this page that is Io's (your conversation, the list of your devices, the door) is kept on your computer outside it. Each of Io's own programs in the workspace runs as the user it is for: its desktop, whose browser reads the open web, runs as a user of its own that can read neither Cora's projects nor the way to the door, and whose screen, keyboard and mouse no other user of the workspace reaches but through Io. Workspace isolation is the machine itself: the workspace runs on a kernel of its own, not on your computer's. The program that runs the machine is kept in a container that holds nothing of yours, in a network that reaches Io's gateway and nothing else.</li>
-    <li><strong>The workspace has a network of its own.</strong> Nothing is in it but the workspace. Every connection it makes outward goes to a gateway on your computer, outside the workspace, which connects it to the public internet only: not to services listening on your computer, not to devices on your local network, nor to the address where a rented server's metadata service usually is. Nothing inside can change that, root or not. The public internet it does reach, all of it: what Cora holds in the workspace, Cora can send anywhere.</li>
+    <li><strong>Cora administers a Linux virtual machine.</strong> It has its own kernel, disk and network. The desktop runs under a separate account. Your conversation log, device list and Door stay on the host computer. A container limits which host resources the virtual machine can use.</li>
+    <li><strong>The gateway controls network access.</strong> It allows connections to public internet addresses and blocks private addresses and host services. Cora can send workspace data to public sites.</li>
     <li><strong>Each agent Cora installs gets its own Linux account.</strong> You can ask her to set up a tool like Neon and give it work. It runs as an unprivileged user with its own home and provider login. Cora sends a task and receives the result. The agent can use the network and the common Shared folder. Cora’s private home and projects are out of reach by default. <a href="{{root}}privacy/#other-agents">What can leave the computer</a></li>
     <li><strong>Visiting agents use the conversation and the Shared folder.</strong> Your own agent, when it goes into someone else's conversation, runs as a user of the workspace that is not Cora and cannot become Cora, and another person's agent that you invite is answered by one: not Cora's projects, not Cora's home, not the way to the door. What such an agent has of yours is what Cora put into the Shared folder or said in the conversation, much like the Shared folder on a Mac. They read and write that folder, which is a disk of its own, and no link in it is ever followed, by anyone: nothing they put there leads Cora to any other file. What an invited agent writes there is whole files of text, up to a measure for the folder, and each is noted in your conversation, under its name, before it is written. It is one boundary for all of them: no rule sets a guest apart.</li>
-    <li><strong>There is one door.</strong> A script runs on your computer only if one of your devices signed that exact script: its text, its folder, its deadline, and whether it asks for root. The card shows all four. The door is a small separate program with no network access; it reads the record itself and checks every signature.</li>
-    <li><strong>A yes can open a window</strong>: an hour for scripts that run as you, 15 minutes for root. While it is open, scripts at that level that are asked for after it run without asking, and each still shows in the conversation with what it printed. A window for root lets scripts that run as you through as well. Only Cora can ask for a script, and you. Be clear about what a window is: for that time, whatever asks through your computer's Io at that level runs. You can end it at any moment, and the door doesn't forget that you did. No window outlives a restart of your computer.</li>
+    <li><strong>Door checks approvals.</strong> This separate host process verifies signatures. The approval card identifies the script, working folder, deadline and requested privileges.</li>
+    <li><strong>Run once and timed access</strong> are different decisions. Run once approves one script. Timed access lets later scripts run without another prompt for up to one hour as you or 15 minutes as root. Root access also covers scripts run as you. Restarting the computer closes these windows.</li>
     <li><strong>An approval is for now.</strong> It is good for 15 minutes, and one that is held back and brought out later isn't run. The door never goes by the time of day, which can be set. It tells your device how long your computer has been running, signed; your yes names that, and the door counts from there by the same running time. So holding a yes back gains nothing, setting the computer's clock brings no old yes back and keeps no window open, and no yes outlives a restart of your computer.</li>
     <li><strong>Root takes a helper you install once</strong>, with your password. Confirm each trusted device by typing the fingerprint shown on its own screen. Those devices and devices they subsequently authorize can approve scripts for root. A browser added with <code>io connect</code> needs its own confirmation for root access.</li>
-    <li><strong>The part of Io that faces the network can't run programs on your computer.</strong> A flaw there breaks a conversation; it doesn't hand anyone your computer. It runs in a container of its own, which holds what it needs (its own folder and the sockets it speaks through) and not your home, not the computer's own key, not the door's folder, and nothing of the environment it was started from. Its network is its own too: through the same gateway it reaches the relay, the relay of any computer whose conversation Cora visits, and nothing else. Which places those are is the door's to say, read from where that part can't write: what it says of its own relay opens nothing. It can't reach your desktop's sockets or signal another program. It does hold the way into the workspace, which is how your devices use the terminal, the files and the screen: a flaw there has what the workspace has. And to your computer it is your user, as are the gateway and the small helper in each network: what keeps them from your files is their containers, not an account of their own.</li>
-    <li><strong>Io doesn't guess what an agent means to do.</strong> No second model stands between you and Cora, judging. The virtual machine enforces the same boundary regardless of Cora’s intentions.</li>
+    <li><strong>The network daemon runs in a separate container.</strong> It can access the workspace and relay connections. The container limits access to host files, desktop sockets and the Door process.</li>
+    <li><strong>The virtual machine enforces isolation.</strong> A second model does not review Cora’s intentions.</li>
   </ul>
 
   <h2 id="log">The record</h2>
@@ -93,8 +109,9 @@ description: Where your data lives, how Io protects it and what you still have t
   <p>A reply alone can't register the name. Only the browser that made the claim can sign the first entry. The computer checks that signature against the browser key in the setup note.</p>
   <ul>
     <li><strong>To <a href="{{root}}extension/#link">connect another browser</a>,</strong> the extension signs a request and encrypts it for your computer. The request expires in ten minutes. Check that <code>io connect</code> shows your workspace and browser. The check code is the fingerprint of the new browser's key. Approve only if the whole code matches.</li>
-    <li><strong>Choose an agent you trust.</strong> An agent running as you on the computer can add a browser. Cora works inside the virtual machine and can ask you to run the commands on your computer. Choose <strong>Run once</strong> to check the request, then review the approval command separately.</li>
-    <li><strong>Timed script access blocks browser approval.</strong> Io refuses <code>io connect</code> approvals while timed access is active for your account or root, or while a script started under that access is still running.</li>
+    <li><strong>Use Terminal on the computer running Io.</strong> If you choose a trusted agent running on that computer, remember it can add a browser. Keep the request out of other chats.</li>
+    <li><strong>Timed script access blocks browser approval.</strong> Io blocks <code>io connect</code> approvals while a timed window is open, a script covered by that window is running or Io detects remaining processes in its group from the current boot.</li>
+    <li><strong>End now</strong> stops new automatic approvals. Running work continues. The check can miss detached jobs, processes left by the root helper and processes on systems without <code>/proc</code>.</li>
     <li><strong>The recovery key controls the name.</strong> You can <a href="{{root}}recover/">move the name to a new computer</a> or replace the key immediately. Your computer can request a replacement that takes effect after a week. If the computer releases the name, the key can reclaim it for 30 days. Recovery starts a new workspace. Use the terminal to approve the first browser's enrollment note.</li>
     <li>The note's install line asks our server for the installer by its checksum and checks it, and the installer does the same with the runtime and with Io's package. Each is checked before any of it runs, so the server that hands them out can't swap one. Where the server says no, the line prints what it said, as plain text, and runs nothing. What that leaves is whoever wrote the note: the <a href="#app">extension you installed</a>. The page for recovering a name gives its line the same way, and is a page we serve, on the day you use it. Io's package itself is no secret: it is handed to a note that is under way, to a computer asking for its own update, and to anyone who names a name that is set up, which is how a new computer gets it to recover one. No release is signed with a key of ours that your computer checks.</li>
   </ul>
@@ -107,7 +124,7 @@ description: Where your data lives, how Io protects it and what you still have t
   <p>The <a href="{{root}}privacy/#homepage-questions">homepage chat</a> and the recovery instructions are still web pages we serve. Prompts you type on the homepage go to our service.</p>
 
   <h3>Using the extension</h3>
-  <p>When you <a href="{{root}}extension/#lend">lend Cora your browser</a>, signed-in pages may expose private information. In Firefox, Io asks for access to sites the first time you lend it. In Chrome, you grant broad permissions at installation. End the session with <strong>Stop access</strong>.</p>
+  <p>When you <a href="{{root}}extension/#lend">lend Cora your browser</a>, signed-in pages may expose private information. In Firefox, Io asks for access to sites the first time you lend it. In Chrome, you grant broad permissions at installation. End the session with <strong>Stop browser access</strong>.</p>
   <p>Open Io from its toolbar button before copying a connection request or checking its number. Another extension could lead you to a look-alike page. After name recovery, paste the pairing link only in <strong>Recover a workspace</strong> and return the first enrollment note only to the terminal that gave you the link.</p>
   <p>The extension loads its own scripts and styles. It blocks other pages from framing it and treats workspace output as data on the approval screen. That last one is checked twice, on your computer and again in the page. A script is shown whole before you sign for it, with every character that can't be seen marked. And a press on a button that signs counts only if that button had been at rest for half a second: one that has just moved under your pointer signs nothing.</p>
 
@@ -125,14 +142,15 @@ description: Where your data lives, how Io protects it and what you still have t
   <ul>
     <li><strong>Use the secret field.</strong> Cora can ask for a password, token or key by name. Enter it on the card. Typing it into the conversation sends it to the model.</li>
     <li><strong>Your device seals it for the door.</strong> The door on your computer signs a fresh set of keys for that request. The relay and network-facing part of Io pass along the encrypted secret. The door discards the temporary keys after opening it.</li>
-    <li><strong>Your computer keeps an encrypted vault outside the workspace.</strong> It holds saved secrets and the model's key. The record names the secret and the device that saved it. The vault key has a separate encrypted copy for each device that can unlock it.</li>
-    <li><strong>After a restart, a device unlocks the vault.</strong> A paired device with a valid copy opens it automatically on connection. Until then, saved secrets are unavailable. If your model needs its key, Cora waits. Losing all usable copies of the vault key can cost you every saved secret. Your name's recovery key can't open the vault.</li>
+    <li><strong>The vault holds saved secrets, provider keys and the conversation-log key.</strong> Each browser that can unlock the vault has a separate encrypted copy of its key.</li>
+    <li><strong>After a restart, reconnect a paired browser that holds the vault key.</strong> Losing the last usable key can cost you your secrets and encrypted history. Your Io name’s recovery key cannot unlock the vault. Recovering the name starts a fresh workspace.</li>
     <li><strong>A secret for a service goes to that service only.</strong> The card names the host. Cora sends the request without the credential, and the gateway adds it on the way out, over an encrypted connection to that host and no other. Cora can use it there and can't read it.</li>
     <li><strong>Any other secret is handed to a command when Cora names it.</strong> A command that is given a secret can read it, and the card says so before you type. What the command printed comes back to Cora with the secret masked.</li>
     <li><strong>You can review and remove saved secrets.</strong> Settings lists them by name. Once you save one, Cora can use it again without asking each time.</li>
   </ul>
 
   <h2 id="against">If something goes wrong</h2>
+  <p>The workspace and container boundaries in this table apply to standard Linux setup.</p>
   <div class="table against card"><table>
     <thead><tr><th>Part</th><th>It can</th><th>It can't</th></tr></thead>
     <tbody>
@@ -155,15 +173,15 @@ description: Where your data lives, how Io protects it and what you still have t
   <h2 id="limits">What you trust</h2>
   <p>Where Io's design places its trust, and what each part could do if it turned against you.</p>
   <ul>
-    <li><strong>Isolation depends on the virtual machine and the program that runs it.</strong> A flaw in that program (cloud-hypervisor), or in the part of your computer's kernel that runs machines, is a way out of the workspace. It lands in a container that holds nothing of yours, as your user. A computer that cannot run a virtual machine cannot hold a workspace.</li>
-    <li><strong>The workspace reaches the whole public internet.</strong> The gateway keeps it from your computer and your local network, not from any public address: what Cora holds there, Cora can send anywhere, and fetch from anywhere. It tells the two apart by the address alone: a local network that uses public addresses is the internet to it. Only what the gateway refused is written down. Its network carries ordinary connections (TCP over IPv4) and name lookups, and nothing else.</li>
-    <li><strong>The workspace has one measure of memory, processors and disk, for everything in it.</strong> Runaway work inside can use all of it (half your computer's memory up to 8 GiB and a disk of up to 64 GiB, unless you say otherwise), and what the workspace deletes is not given back to your disk. Memory it lets go of comes back to your computer, and when your computer runs short, so does what it keeps in memory of the files it read, down to a quarter of its memory (2 GiB at the least). What another agent's task prints waits for the conversation to record it, in bounded pipes, so it cannot fill your computer's memory. Its use of the model has a ceiling in questions an hour, not in what they cost; the count is one for everything in the workspace, and starts anew when Io's gateway does.</li>
-    <li><strong>The network-facing part holds the way into the workspace.</strong> That is how your devices use the terminal, the files and the screen. A flaw in that part can run programs in the workspace, read and change its files, and through it reach the public internet and the model. What the wall keeps from it is your computer. On your computer that part runs as your user, inside its container: the container is the one wall between a flaw in it and your files.</li>
+    <li><strong>Standard Linux isolation depends on KVM and cloud-hypervisor.</strong> A flaw in either can allow an escape from the virtual machine. The host container adds another boundary.</li>
+    <li><strong>The gateway classifies destinations by address.</strong> A local network using public addresses can be reachable. The standard workspace supports IPv4 TCP connections and name lookups.</li>
+    <li><strong>Workspace programs share memory, processors and disk.</strong> Demanding tasks can exhaust these resources. How much memory the virtual machine returns to the host depends on host capacity and workload.</li>
+    <li><strong>The network daemon can run programs inside the workspace.</strong> In standard setup, a container separates it from your host files. Protect your host account against other software running as you.</li>
     <li><strong>A relay is where its name is answered to be.</strong> The network-facing part reaches the addresses your computer's own name lookups give for its relay, and for the relay of a computer Cora visits. Whoever answers there decides where its connections go, and can read nothing of them. And where a relay shares its addresses with other sites, as one hosted at Cloudflare does, that part reaches those sites too.</li>
     <li><strong>Bare-metal is your choice.</strong> With <code>--dangerously-bare-metal</code>, which Io never chooses by itself, there is no wall: Cora runs as your user.</li>
     <li><strong>Another extension can lead a tab to a look-alike of Io.</strong> It can't reach Io's own pages, but it can show a page of its own that looks like them. Use Io's toolbar button to open the extension yourself before you connect a browser or recover a workspace.</li>
     <li><strong>Protect your browser profile.</strong> Someone with access to your profile or unlocked device may be able to act as you. Lock your device, encrypt its disk and remove devices you no longer trust.</li>
-    <li><strong>A window trusts your computer's Io for as long as it is open.</strong> Keep windows for work you are watching.</li>
+    <li><strong>Grant timed access only while you are watching.</strong> Any script within the granted scope can run until you end the window or it expires. Running scripts continue afterwards.</li>
     <li><strong>A browser you lend Cora trusts your computer's Io the same way, for as long as you lend it</strong>: an hour at most, or until Cora is done. What your browser does is judged in your browser, by that grant; what asks for it is your computer's Io. Stop ends it at once, in the browser first.</li>
     <li><strong>On Chromium, Io's extension can read and change any site.</strong> Browser use needs the browser's debugger, and Chromium says so when you install it. Io uses it only in the tabs Cora works in, and only while you lend your browser; a release that did otherwise would be public. On Firefox the extension asks for every site the first time you lend the browser and keeps that permission afterwards, as Chromium's keeps its own from the install: lending again asks the browser nothing. It works through the page's own events: what a site takes only from a real person, Cora hands to you. While nothing is lent, in either browser, that permission is all the extension holds of your sites (it lets an extension read and change pages, and see which are open), and Io uses none of it: the script that browser use puts into a page is registered for no site and runs in no tab.</li>
     <li><strong>A yes covers a script's text, where it runs and as whom.</strong> Files the script names are read when it runs, and Cora can still change one that lies inside the workspace.</li>
@@ -173,7 +191,7 @@ description: Where your data lives, how Io protects it and what you still have t
     <li><strong>Cora could read what you sign into on the workspace's desktop.</strong> The desktop is an account of its own that Io's other users can't reach, but Cora administers the workspace, and an administrator can read every account's files: a site's sign-in kept there among them. Sign in there only where you would let Cora act for you.</li>
     <li><strong>A device can unlock a stolen computer.</strong> A paired browser with a vault key can't tell a restart at home from someone starting your stolen computer elsewhere. The next connection can unlock it.</li>
     <li><strong>Protect your account on the computer.</strong> While the vault is open, someone with root access or a program running as you can reach its contents. The recovery code controls the name alone.</li>
-    <li><strong>Your conversation and your workspace are not encrypted by Io.</strong> Turn on your system's disk encryption: it covers them, and the swap your system may write memory to.</li>
+    <li><strong>Use disk encryption and protect your backups.</strong> See <a href="#storage">what Io encrypts on disk</a> for coverage and exceptions.</li>
     <li><strong>A secret handed to a command is the workspace's from then on.</strong> The command can keep it and send it anywhere the workspace reaches; masking covers what comes back to Cora, not what the command does. One that is bound to a service can be used, towards that service, by anything that runs in the workspace, and what the service answers is not looked into.</li>
   </ul>
 
@@ -192,6 +210,7 @@ description: Where your data lives, how Io protects it and what you still have t
   <li><a href="#where">Where your data lives</a></li>
   <li><a href="#see">What we can see</a></li>
   <li><a href="#keys">Keys</a></li>
+  <li><a href="#systems">Operating systems</a></li>
   <li><a href="#wall">Workspace isolation</a></li>
   <li><a href="#log">The record</a></li>
   <li><a href="#channel">The channel</a></li>

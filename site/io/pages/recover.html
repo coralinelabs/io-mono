@@ -5,7 +5,7 @@ description: Bring your Io name to a new computer with its recovery key, when th
 <div class="doc-page with-toc wrap"><article class="prose">
   <h1>Recover your name</h1>
   <p class="lede">Move your Io address to a new computer. You’ll get a fresh workspace. Your old conversation, files and saved secrets stay on the old computer.</p>
-  <p>Have your recovery key ready. Enter it only in the installer on your new Linux computer. To <a href="{{root}}extension/#link">connect another browser</a> to your existing workspace, you don't need this key.</p>
+  <p>Have your recovery key ready. Enter it only in the installer on your new Linux computer. To <a href="{{root}}extension/#link">connect another browser</a> to your existing workspace, you don't need this key. A locked vault still needs a previously paired browser with its vault key.</p>
 
   <h2 id="how">On the new computer</h2>
   <ol class="steps-of">
@@ -14,7 +14,7 @@ description: Bring your Io name to a new computer with its recovery key, when th
       <p class="manual">Replace <code>you</code> with your Io name in the command below before you run it.</p>
       <form class="recover" data-recover novalidate>
         <label class="recover-field"><span>Your name</span><input type="text" name="name" inputmode="url" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" placeholder="you" aria-describedby="hint-recover"></label>
-        <button class="btn solid" type="submit" data-copy disabled>Copy the line</button>
+        <button class="btn solid" type="submit" data-copy disabled>Copy command</button>
       </form>
       <p class="hint left" id="hint-recover" data-hint aria-live="polite"></p>
       <pre class="line" data-line>{{recoverLine}}</pre>

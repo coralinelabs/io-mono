@@ -33,7 +33,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
   </div>
   <div class="hero wrap">
     <h1 id="intro">An agent of your own.</h1>
-    <p>Cora coordinates your AI agents. You decide what to share. <span>Reach her from anywhere at</span></p>
+    <p>Cora coordinates your AI agents. Tell her what to share. <span>Reach her from anywhere at</span></p>
     {{> access}}
   </div>
   <div class="tear" aria-hidden="true"></div>
@@ -67,7 +67,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
       </details>
       <details name="access" data-chapter="agents">
         <summary>Other agents</summary>
-        <p>Ask Cora to install an agent like Neon. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora assigns the work and brings the results back to your conversation.</p>
+        <p>Ask Cora to install an agent like Neon. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora sends the task and returns the results. If you ask her to check with you before sharing, that depends on her following your instructions.</p>
       </details>
       <details name="access" data-chapter="browser">
         <summary>Your browser</summary>
@@ -79,7 +79,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
       </details>
     </div>
   </div>
-  <div class="lab" role="group" aria-label="Permission examples">
+  <div class="lab" id="palette-demo" role="group" aria-label="Permission examples">
     <div data-scene="desktop" class="desk glass">
       <div class="desk-head"><svg class="glyph" aria-hidden="true"><use href="#screen"/></svg> Cora’s computer</div>
       <div class="guide-slot" inert>{{> guide}}</div>
@@ -96,17 +96,18 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
     <div data-scene="browser" class="permission glass" hidden>
       <div class="permission-title"><svg class="glyph" aria-hidden="true"><use href="#screen"/></svg> Let Cora open the design brief in your browser?</div>
       <div data-prompt>
-        <p>Cora can use open tabs and act as you on sites where you’re signed in. Access lasts up to an hour.</p>
+        <p>Cora can use open tabs, open new ones and act as you on sites where you’re signed in. Page text and screenshots can reach your model.</p>
+        <p><strong>For this task</strong> ends when the task finishes or after one hour, whichever comes first.</p>
         <div class="decisions"><button data-lend="task" class="small-btn">For this task</button><button data-lend="hour">For an hour</button><button data-lend="no">Not now</button></div>
       </div>
-      <div data-result hidden><p role="status"></p><button class="small-btn" data-end>Stop access</button></div>
+      <div data-result hidden><p role="status"></p><button class="small-btn" data-end>Stop browser access</button></div>
     </div>
     <div data-scene="host" class="permission glass" hidden>
       <div class="permission-title"><svg class="glyph" aria-hidden="true"><use href="#screen"/></svg> Let Cora check the size of your renders folder?</div>
       <p>This script will run as you on your computer.</p>
       <pre>du -sh ~/Pictures/Renders</pre>
       <div data-prompt>
-        <label><input type="checkbox" data-hour> Allow scripts as you for an hour</label>
+        <label><input type="checkbox" data-hour> Also allow new scripts to run as you for 1 hour without asking.</label>
         <div class="decisions"><button class="small-btn" data-run>Run once</button><button data-decline>Decline</button></div>
       </div>
       <div data-result hidden><p role="status"></p><button class="small-btn" data-end>End now</button></div>

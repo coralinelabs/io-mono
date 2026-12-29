@@ -1,7 +1,7 @@
 // The workspace is illustrative. Only the prompt field talks to the model.
 // Public palette metadata comes from the same sampler as the example.
 function ioText(key, fallback, vars) {
-  const dict = window.__IO_I18N__ || {};
+  const dict = globalThis.__IO_I18N__ || {};
   let s = typeof dict[key] === "string" && dict[key] ? dict[key] : fallback;
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll("{{" + k + "}}", String(v));
   return s;
@@ -13,6 +13,8 @@ function enablePreviewChat(readPage) {
   const thread = document.querySelector(".thread");
   const suggestion = form.querySelector("[data-suggest]");
   const reset = form.querySelector("[data-new-chat]");
+  const warning = form.querySelector("[data-sensitive]");
+  const lang = document.documentElement.lang.split("-")[0];
   const example = thread.firstElementChild;
   const examples = [
     ioText("home.examples.0", "How can I use Neon without sharing my whole project?"),
@@ -25,6 +27,21 @@ function enablePreviewChat(readPage) {
   const heading = form.querySelector("#prompt-heading");
   const welcome = heading.textContent;
   let pending = false, index = 0, context, turns = 0, expires = 0, timer;
+  let composing = false, draft = "";
+  function blocked(value) {
+    if (!globalThis.ioSensitive(value, true)) return false;
+    warning.hidden = false;
+    return true;
+  }
+  // Check the untruncated transfer before a 500-character field can keep just part of a private note.
+  for (const name of ["paste", "drop", "beforeinput"]) {
+    input.addEventListener(name, (event) => {
+      const text = (event.clipboardData ?? event.dataTransfer)?.getData("text/plain") ?? event.data;
+      if (!text || !event.cancelable || event.isComposing) return;
+      const proposed = input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd);
+      if (blocked(text) || blocked(proposed)) event.preventDefault();
+    });
+  }
   function clearChat(message) {
     clearTimeout(timer);
     expires = turns = 0;
@@ -44,6 +61,7 @@ function enablePreviewChat(readPage) {
   reset.onclick = () => {
     if (pending) return;
     input.value = "";
+    warning.hidden = true;
     clearChat(welcome);
     input.focus({ preventScroll: true });
   };
@@ -55,6 +73,7 @@ function enablePreviewChat(readPage) {
     input.setSelectionRange(input.value.length, input.value.length);
   };
   const update = () => {
+    if (!composing && !globalThis.ioSensitive(input.value, true)) draft = input.value;
     const chatting = thread.hasAttribute("tabindex");
     suggestion.hidden = chatting || pending || !!input.value;
     reset.hidden = !chatting || pending;
@@ -63,9 +82,17 @@ function enablePreviewChat(readPage) {
     input.style.height = "auto";
     input.style.height = input.scrollHeight + "px";
   };
-  input.addEventListener("input", update);
+  const validate = () => {
+    if (composing) return;
+    if (blocked(input.value)) input.value = draft;
+    else warning.hidden = true;
+    update();
+  };
+  input.addEventListener("compositionstart", () => composing = true);
+  input.addEventListener("compositionend", () => { composing = false; validate(); });
+  input.addEventListener("input", validate);
   input.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing || composing || event.keyCode === 229) return;
     event.preventDefault();
     if (!send.disabled) form.requestSubmit();
   });
@@ -78,7 +105,13 @@ function enablePreviewChat(readPage) {
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const question = input.value;
-    if (pending || !question.trim()) return;
+    if (pending || composing || !question.trim()) return;
+    if (blocked(question)) {
+      input.value = draft;
+      update();
+      return;
+    }
+    warning.hidden = true;
     expire();
     // Leave the fourth answer readable until the visitor sends a new prompt.
     if (turns === 4) clearChat(welcome);
@@ -101,7 +134,7 @@ function enablePreviewChat(readPage) {
       const response = await fetch("/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, context, page }),
+        body: JSON.stringify({ question, context, page, lang }),
         signal: AbortSignal.timeout(19000),
         credentials: "omit",
         referrerPolicy: "origin",
@@ -148,7 +181,8 @@ function enablePreviewChat(readPage) {
       }
       if (result.label && result.href && new URL(result.href, location.href).origin === location.origin) {
         const link = document.createElement("a");
-        link.href = result.href;
+        // Next uses the same public guide but has its own extension opener.
+        link.href = new URL(result.href, location.href).pathname === "/app/" ? document.querySelector("[data-claim]").dataset.app : result.href;
         link.textContent = result.label;
         answer.append(link);
       }
@@ -162,6 +196,7 @@ function enablePreviewChat(readPage) {
       if (answer.isConnected) thread.scrollTop = Math.min(thread.scrollHeight, answer.offsetTop - 4);
     }
   });
+  if (typeof globalThis.ioSensitive !== "function") return;
   form.hidden = false;
   update();
 }
@@ -445,7 +480,7 @@ function enablePreviewChat(readPage) {
       result(browser,text[grant],grant !== "no");
     };
   }
-  hour.onchange = () => { $("[data-run]").textContent = hour.checked ? ioText("home.host.runAllow", "Run & allow") : ioText("home.host.runOnce", "Run once"); };
+  hour.onchange = () => { $("[data-run]").textContent = hour.checked ? ioText("home.host.runAllow", "Run and allow for 1 hour") : ioText("home.host.runOnce", "Run once"); };
   $("[data-run]").onclick = () => result(host, hour.checked ? ioText("home.host.resultHour", "The Renders folder uses 2.4 GB. Scripts can run as you for one hour.") : ioText("home.host.resultOnce", "The Renders folder uses 2.4 GB. Future scripts still need approval."), hour.checked);
   $("[data-decline]").onclick = () => result(host, ioText("home.host.declined", "Declined. The script didn’t run."));
   $("[data-reset-lab]").onclick = () => {
@@ -454,4 +489,11 @@ function enablePreviewChat(readPage) {
     showChapter($("[data-chapter][open]").dataset.chapter);
   };
   showChapter($("[data-chapter][open]").dataset.chapter);
+  for (const sample of document.querySelectorAll("[data-sample]")) {
+    sample.addEventListener("click", () => {
+      $('[data-chapter="desktop"]').open = true;
+      showChapter("desktop");
+      $("[data-control]").focus({ preventScroll: true });
+    });
+  }
 })();

@@ -59,7 +59,7 @@ export const EN_STRINGS = {
     "We recommend the {{browser}} extension for this browser. Cora’s workspace needs a Linux computer with KVM, which can be a different machine.",
   "site.copy.copied": "Copied",
   "site.copy.manualUrl": "Copy the selected address manually",
-  "site.recover.copyLine": "Copy the line",
+  "site.recover.copyLine": "Copy command",
   "site.recover.pasteHint": "Paste the line into your terminal on the new computer.",
   "site.recover.manualHint": "Clipboard unavailable. Copy the selected line manually.",
 
@@ -104,7 +104,7 @@ export const EN_STRINGS = {
   "home.chapter.browserCaption": "Example only. No tabs are shared.",
   "home.chapter.hostCaption": "Example only. No commands run.",
   "home.host.runOnce": "Run once",
-  "home.host.runAllow": "Run & allow",
+  "home.host.runAllow": "Run and allow for 1 hour",
   "home.host.ended": "Access ended.",
   "home.browser.task": "Access lasts until this task ends or one hour passes, whichever comes first.",
   "home.browser.hour": "Cora can use the browser for one hour.",

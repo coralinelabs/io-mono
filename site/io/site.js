@@ -3,7 +3,7 @@
   "use strict";
   const root = document.documentElement, $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
   root.classList.add("js");
-  const DICT = window.__IO_I18N__ || {};
+  const DICT = globalThis.__IO_I18N__ || {};
   const t = (key, fallback, vars) => {
     let s = typeof DICT[key] === "string" && DICT[key] ? DICT[key] : fallback;
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll("{{" + k + "}}", String(v));
@@ -89,13 +89,15 @@
       const name = address.slice(0, -suffix.length);
       return address.endsWith(suffix) && NAME.test(name) ? name : raw;
     }
+    const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(root.lang, { granularity: "grapheme" }) : undefined;
     function preview(name) {
       const label = name || "you";
       for (const address of addresses) {
         address.textContent = label + "." + address.dataset.address;
         address.title = address.textContent;
       }
-      for (const avatar of initials) avatar.textContent = Array.from(label)[0].toUpperCase();
+      const initial = graphemes?.segment(label).containing(0)?.segment ?? Array.from(label)[0];
+      for (const avatar of initials) avatar.textContent = initial.toLocaleUpperCase(root.lang);
     }
     const disable = (value) => claims.forEach(({ go }) => go.disabled = value);
     function say(text, result = "") {
@@ -150,7 +152,8 @@
         event.preventDefault();
         change(raw);
       });
-      input.addEventListener("input", () => change(input.value));
+      input.addEventListener("input", (e) => { if (!e.isComposing) change(input.value); });
+      input.addEventListener("compositionend", () => change(input.value));
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const name = input.value;
@@ -260,6 +263,29 @@
     : /Mac/i.test(platform) ? "apple" : /Win/i.test(platform) ? "windows" : /Linux/i.test(platform) ? "linux" : "device";
   for (const icon of $$("[data-os]")) icon.setAttribute("href", "#os-" + os);
 
+  // Copy a public, localized guide address only. The current URL can contain a private pairing fragment.
+  for (const button of $$("[data-setup-link], [data-command]")) {
+    const setup = button.hasAttribute("data-setup-link");
+    const box = button.parentElement;
+    const source = setup ? box.querySelector("code") : button.previousElementSibling;
+    const status = setup ? box.querySelector("[role=status]") : button.nextElementSibling;
+    if (setup) box.hidden = false;
+    else button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(source.textContent);
+        if (setup) source.hidden = true;
+        status.textContent = t("site.copy.copied", "Copied");
+      } catch {
+        source.hidden = false;
+        selectText(source);
+        status.textContent = setup
+          ? t("site.copy.manualUrl", "Copy the selected address manually")
+          : t("site.recover.manualHint", "Clipboard unavailable. Copy the selected line manually.");
+      }
+    });
+  }
+
   const downloads = document.querySelector(".downloads");
   if (downloads) {
     const note = document.querySelector("[data-recommend]");
@@ -341,7 +367,7 @@
     let copied;
     const show = () => {
       clearTimeout(copied);
-      copy.textContent = t("site.recover.copyLine", "Copy the line");
+      copy.textContent = t("site.recover.copyLine", "Copy command");
       input.value = input.value.toLowerCase().trim();
       const ok = NAME.test(input.value);
       name.textContent = ok ? input.value : input.placeholder;
@@ -359,7 +385,7 @@
         copy.textContent = t("site.copy.copied", "Copied");
         hint.textContent = t("site.recover.pasteHint", "Paste the line into your terminal on the new computer.");
         clearTimeout(copied);
-        copied = setTimeout(() => (copy.textContent = t("site.recover.copyLine", "Copy the line")), 1800);
+        copied = setTimeout(() => (copy.textContent = t("site.recover.copyLine", "Copy command")), 1800);
       } catch {
         if (line.textContent !== command) return;
         selectText(line);

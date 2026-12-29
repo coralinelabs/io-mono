@@ -58,6 +58,24 @@ button{cursor:pointer}
 .inner .clouds{height:900px;opacity:.5}
 .inner .night{background:linear-gradient(180deg,rgba(10,13,26,.58) 0,rgba(10,12,24,.80) 420px,rgba(9,10,19,.92) 900px)}
 .inner .dawn{display:none}
+.inner{--fill:#ffffff16;--acc:#b6e8ff;--t3:#c4cee4;--rule:#becfea29;--solid:#f7f9ff;--inverse:#141829}
+@media(prefers-color-scheme:light){
+  :root:has(.inner){color-scheme:light}
+  .inner{color-scheme:light;--t1:#152b44;--t2:#344c63;--t3:#4a5e73;--acc:#105374;--warn:#7b4510;--ok:#16633f;
+    --rule:#152b4430;--ring:var(--rule);--fill:#17365a0e;--glass-hi:#ffffffcc;--pane:#ffffffb8;--pane-hi:#ffffffd4;
+    --pane-ring:var(--rule);--solid:#162e47;--inverse:#fff;--lift:0 20px 48px -32px #17365a5e;background:#f8f8f4}
+  .inner .backdrop{background:linear-gradient(#e1edf9,#faf7f4 36rem,#f8f8f4 65rem)}
+  .inner .night,.inner .sky{display:none}
+  .inner .clouds{opacity:.65}
+  .inner .install,.inner .line-card,.inner .recover-field{background:var(--pane);box-shadow:inset 0 0 0 1px var(--ring),var(--lift)}
+  .inner .browser-tabs,.inner pre.line,.inner .btn:not(.solid){background:var(--fill);box-shadow:inset 0 0 0 1px var(--ring)}
+  .inner .browser-tabs button:hover,.inner .btn:not(.solid):hover{color:var(--acc);background:#d7e5f1}
+  .inner .browser-tabs button[aria-selected=true]{background:#fff;color:var(--t1);box-shadow:0 1px 4px #17365a33}
+}
+.inner :focus-visible,.recover-field:focus-within{outline:2px solid var(--acc);outline-offset:3px}
+.inner .btn{height:auto;min-height:44px;max-width:100%;padding-block:9px;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+.inner .btn.solid{background:var(--solid);color:var(--inverse)}
+.inner .btn.solid:hover{background:color-mix(in srgb,var(--solid) 86%,var(--inverse))}
 @media (prefers-reduced-motion:no-preference){
   .clouds{animation:drift 80s ease-in-out infinite alternate}
   @keyframes drift{from{transform:translate3d(-3%,1%,0) scale(1)}to{transform:translate3d(4%,-2%,0) scale(1.06)}}
@@ -163,7 +181,7 @@ html:not(.js) :is([data-claim],[data-recover]),.js .manual{display:none}
 
 /* ---- the pages of words ---- */
 .doc-page{padding:42px 0 128px}
-.prose{max-width:720px;overflow-wrap:anywhere}
+.prose{max-width:min(720px,74ch);overflow-wrap:anywhere}
 .prose h1{margin:0;font:400 clamp(40px,5vw,62px)/1.05 var(--serif);letter-spacing:-.022em;text-wrap:balance}
 :lang(zh) .prose h1,:lang(zh) .prose h2{letter-spacing:0;line-height:1.22}
 .prose .lede{margin:20px 0 0;max-width:none;text-align:left;font-size:19px;line-height:1.55;color:var(--t2);text-wrap:pretty}
@@ -171,16 +189,16 @@ html:not(.js) :is([data-claim],[data-recover]),.js .manual{display:none}
 .prose .draft::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--warn)}
 .prose h2{margin:64px 0 0;font:400 30px/1.15 var(--serif);letter-spacing:-.014em;scroll-margin-top:24px}
 .prose h3{margin:34px 0 0;font:500 17px/1.4 var(--sans)}
-.prose p,.prose li{font-size:16.5px;line-height:1.68;color:rgba(255,255,255,.82)}
+.prose p,.prose li{font-size:16.5px;line-height:1.68;color:var(--t2)}
 .prose p{margin:14px 0 0}
 .prose :is(.table,.card-grid,.line-card,ol.steps-of) + p{margin-top:24px}
 .prose ul,.prose ol{margin:14px 0 0;padding-left:1.25em;display:grid;gap:10px}
 .prose li::marker{color:var(--t3)}
 .prose strong,.prose b{font-weight:500;color:var(--t1)}
-.prose a{color:var(--t1);text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4);transition:text-decoration-color .18s}
-.prose a:hover{text-decoration-color:#fff}
+.prose a{color:var(--t1);text-underline-offset:3px;text-decoration-color:var(--t3);transition:text-decoration-color .18s}
+.prose a:hover{text-decoration-color:currentColor}
 .prose a.btn{text-decoration:none}
-.prose code{font:400 .86em/1 var(--mono);padding:.15em .42em;border-radius:6px;background:rgba(255,255,255,.10);color:var(--t1);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.prose code{font:400 .86em/1 var(--mono);padding:.15em .42em;border-radius:6px;background:var(--fill);color:var(--t1);-webkit-box-decoration-break:slice;box-decoration-break:slice}
 .prose .small{font-size:14px;line-height:1.6;color:var(--t3)}
 .prose .small code{font-size:.92em;color:var(--t2);overflow-wrap:anywhere}
 /* the few things a page says first, ticked */
@@ -235,10 +253,22 @@ summary{cursor:pointer;font:500 15px/1.5 var(--sans)}
 summary::marker{color:var(--t3)}
 .install{margin-top:22px;border-radius:26px;background:linear-gradient(145deg,rgba(220,231,255,.11),rgba(230,214,245,.056));box-shadow:inset 0 0 0 1px var(--ring),inset 0 1px 0 var(--glass-hi),var(--lift);--pad:clamp(18px,4vw,30px)}
 .install,.browser-guide{scroll-margin-top:24px}
-.browser-choice{display:flex;align-items:center;justify-content:space-between;padding:22px var(--pad) 0}
+.install-intro{padding:22px var(--pad) 0;color:var(--t2)}
+.browser-choice{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:16px var(--pad) 0}
+.setup-link{display:none}
+@media(max-width:720px),(pointer:coarse){
+  .setup-link{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:18px}
+}
+.setup-link code{user-select:all}
+.prose .copy-command{margin-top:12px}
+.prose [role=status]{font-size:14px;color:var(--t2)}
+.inner .foot,.inner .toc{border-color:var(--rule)}
+.inner .sums{box-shadow:inset 0 0 0 1px var(--rule)}
+.inner .foot a,.inner .top-nav > a{display:inline-flex;align-items:center;min-height:44px}
+.inner .prose summary,.inner .prose .contents a{padding-block:10px}
 .build-no{font-size:13.5px;color:var(--t2);font-variant-numeric:tabular-nums}
 .browser-tabs{display:inline-flex;align-items:center;gap:2px;border-radius:99px;background:rgba(12,16,32,.44);padding:4px;box-shadow:inset 0 0 0 1px var(--ring)}
-.browser-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:36px;border:0;padding:0 16px;border-radius:99px;font:500 14px/1 var(--sans);color:var(--t2);background:none;transition:background .18s}
+.browser-tabs button{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border:0;padding:0 16px;border-radius:99px;font:500 14px/1 var(--sans);color:var(--t2);background:none;transition:background .18s}
 .browser-tabs button:hover{color:white;background:rgba(255,255,255,.10)}
 .browser-tabs [aria-selected="true"]{color:white;background:rgba(255,255,255,.18);box-shadow:inset 0 1px 0 var(--glass-hi)}
 .browser-tabs button{min-width:96px}
@@ -246,11 +276,11 @@ summary::marker{color:var(--t3)}
 .browser-guide[role="tabpanel"] h2{display:none}
 .browser-guide h2{margin:0 0 18px}
 .browser-guide p{font-size:15px;line-height:1.55;text-wrap:pretty}
-.prose .btn.solid{color:#141829}
+
 .prose .install-steps{padding:0;list-style:none;counter-reset:guide;gap:12px;margin-top:20px}
 .install-steps li{position:relative;padding-left:36px;font-size:15.5px;line-height:1.55;counter-increment:guide}
 .install-steps li::before{content:counter(guide);position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.10);font-size:13px}
-.copy-url{padding:0;border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.4);color:var(--t1);font-size:14px}
+.copy-url{padding:0;border:0;background:transparent;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--t3);color:var(--t1);font-size:14px}
 .copy-url:hover{text-decoration-color:currentColor}
 .next-up{border-top:1px solid var(--ring);padding:16px var(--pad) 20px;font-size:15px;line-height:1.6;color:var(--t2)}
 .next-up[data-continue]{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px}
@@ -265,10 +295,13 @@ summary::marker{color:var(--t3)}
 .sums dd{margin:0;font:400 12px/1.5 var(--mono);color:var(--t2);overflow-wrap:anywhere}
 .table{margin:24px 0 0;border-radius:var(--r-m);overflow:hidden}
 .table table{width:100%;border-collapse:collapse;font-size:14.5px;line-height:1.55}
-.table th,.table td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid rgba(255,255,255,.07)}
+.table th,.table td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}
 .table tr:last-child td{border-bottom:0}
 .table th{font-weight:500;font-size:12.5px;letter-spacing:.02em;color:var(--t3);background:rgba(255,255,255,.03)}
-.table td:first-child{font-weight:500;color:var(--t1);width:24%}
+.table tbody :is(th,td):first-child{font-weight:550;color:var(--t1);width:24%;letter-spacing:0;font-size:inherit;background:none}
+.table thead th{background:var(--fill)}
+@media(min-width:721px){.systems thead th:first-child,.systems tbody th:first-child{width:18%}.systems thead th:nth-child(2){width:44%}}
+.table tbody tr:last-child th{border-bottom:0}
 .table td{color:var(--t2)}
 /* a long page lists its sections beside the text, and the list keeps in view, with where you are */
 .with-toc{display:grid;grid-template-columns:minmax(0,720px) 210px;justify-content:space-between;gap:64px;align-items:start}
@@ -300,14 +333,14 @@ summary::marker{color:var(--t3)}
   .prose ol.steps-of > li{padding:16px 18px 16px 58px}
   .prose ol.steps-of > li::before{left:16px;top:15px}
   /* a row becomes a block: what it is about, then each cell under its own small heading */
-  .table table,.table tbody,.table tr,.table td{display:block;width:auto}
-  .table thead{display:none}
-  .table tr{padding:14px 16px 16px;border-bottom:1px solid rgba(255,255,255,.07)}
+  .table table,.table tbody,.table tr,.table tbody :is(th,td){display:block;width:auto}
+  .table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .table tr{padding:14px 16px 16px;border-bottom:1px solid var(--rule)}
   .table tr:last-child{border-bottom:0}
-  .table td,.table td:first-child{padding:0;border:0;width:auto}
-  .table td:first-child{font-size:15.5px;margin-bottom:8px}
-  .table td + td{margin-top:8px}
-  .table td + td::before{display:block;font:500 11.5px/1.5 var(--sans);letter-spacing:.03em;color:var(--t3);content:attr(data-label)}
+  .table tbody :is(th,td){padding:0;border:0}
+  .table tbody :is(th,td):first-child{width:auto;font-size:16px;margin-bottom:8px}
+  .table :is(th,td) + td{margin-top:10px}
+  .table :is(th,td) + td::before{display:block;font:550 13px/1.5 var(--sans);letter-spacing:.03em;color:var(--t3);content:attr(data-label)}
   .prose h2{margin-top:52px;font-size:27px}
   .doc-page{padding-top:36px}
   .foot{flex-direction:column;align-items:flex-start}
@@ -362,7 +395,7 @@ summary::marker{color:var(--t3)}
 .downloads section>span,.downloads p{color:var(--t2);font-size:15px;margin:0}
 .downloads p{grid-column:1}
 .packages{display:flex;gap:8px;grid-column:2;grid-row:1/3}
-.packages .btn{font-size:15px;padding:0 15px}
+.packages .btn{font-size:15px;padding-inline:15px}
 .packages span{font-size:11px;opacity:.76}
-.prose .packages .solid{color:#151821}
+.packages{flex-wrap:wrap}
 @media(max-width:700px){.packages{grid-row:auto;grid-column:1/-1;margin-top:8px}.downloads p{grid-column:1/-1}}
