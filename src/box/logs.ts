@@ -7,7 +7,7 @@
 import { utf8 } from "../core/bytes.ts";
 import { type BoxPublic, idOf } from "../core/keys.ts";
 import { type Author, type Body, Chat, type Entry, FIRST_RULES, type LogName, makeEntry, parseEntry, Roster, spell } from "../core/log.ts";
-import { Journal, JournalLocked, RECORD_OVERHEAD, syncDir } from "./journal.ts";
+import { Journal, type JournalKeyOptions, JournalLocked, RECORD_OVERHEAD, syncDir } from "./journal.ts";
 
 /** A source that is neither the person nor the door: Cora/Tier 1 agents, Tier 2 subsubagents, one guest box, the box's own notes. */
 type Kind = "agents" | "subsub" | "guest" | "box";
@@ -102,7 +102,10 @@ export class Logs {
   readonly boxId: string;
   /** The folds as far as the disk holds them: what anyone here reads, and decides by. */
   readonly roster: Roster;
-  readonly chat: Chat;
+  #chat: Chat;
+  get chat(): Chat {
+    return this.#chat;
+  }
   /** Settles, with the reason, if a write ever fails. From then on nothing more is stored; whoever owns the store says so and stops. */
   readonly failed: Promise<Error>;
   #fail!: (why: Error) => void;
@@ -114,6 +117,8 @@ export class Logs {
   #first: Job[] = []; // what a device signed or said, and what the door signed
   #after: Job[] = []; // what agents, guests and the box itself have to say
   #storing = false;
+  #exclusive = false; // held across live unlock/migration/lock so concurrent appends queue cleanly and never race
+  #exclusiveWait: Promise<void> = Promise.resolve();
   #idle: (() => void)[] = [];
   #closed = false;
   #count: Record<LogName, number> = { box: 0, chat: 0 }; // how many entries of each log count (are stored, and announced)
@@ -128,19 +133,36 @@ export class Logs {
   private constructor(dir: string, boxId: string, folds: { roster: Roster; chat: Chat }[], journals: { box: Journal; chat?: Journal }) {
     this.dir = dir;
     this.boxId = boxId;
-    [{ roster: this.roster, chat: this.chat }, this.#staged] = folds;
+    [{ roster: this.roster, chat: this.#chat }, this.#staged] = folds;
     this.#journals = journals;
     this.failed = new Promise((r) => this.#fail = r);
   }
 
-  /** Whether `chat.log` is encrypted (`io journal 6`) and awaiting vault unlock before it can be read or written. */
+  /** Whether `chat.log` is encrypted and awaiting unlock before it can be read or written. */
   get chatLocked(): boolean {
     return this.#journals.chat === undefined;
   }
 
-  /** Whether `chat.log` is currently open with `io journal 6` encryption active. */
+  /** Whether `chat.log` is currently open with current per-record salted encryption (`io journal 7`). */
   get chatEncrypted(): boolean {
-    return this.#journals.chat?.encrypted === true;
+    return this.#journals.chat?.version === 7;
+  }
+
+  /** Serializes exclusive lifecycle transitions (`unlockChat`, `lockChat`, `close`) with `#run` so no append ever races migration or reopen. */
+  async #withExclusive<T>(fn: () => Promise<T>): Promise<T> {
+    let release!: () => void;
+    const prev = this.#exclusiveWait;
+    this.#exclusiveWait = new Promise<void>((r) => release = r);
+    await prev;
+    this.#exclusive = true;
+    try {
+      if (this.#storing) await new Promise<void>((r) => this.#idle.push(r));
+      return await fn();
+    } finally {
+      this.#exclusive = false;
+      release();
+      if (!this.#closed && !this.#broken && (this.#first.length || this.#after.length)) void this.#run();
+    }
   }
 
   /**
@@ -154,10 +176,16 @@ export class Logs {
     dir: string,
     boxId: string,
     journal?: (path: string) => Promise<Journal>,
-    opts: { chatKey?: Uint8Array; allowLockedChat?: boolean } = {},
+    opts: { chatKey?: Uint8Array; chatFileKey?: Uint8Array; chatFileSalt?: Uint8Array; allowLockedChat?: boolean; mustEncryptChat?: boolean } = {},
   ): Promise<Logs> {
     const openBox = journal ?? ((path: string) => Journal.open(path));
-    const openChat = journal ?? ((path: string) => Journal.open(path, opts.chatKey ? { key: opts.chatKey } : {}));
+    const chatKeyOpts: JournalKeyOptions & { mustEncrypt?: boolean } = {
+      ...(opts.chatKey ? { key: opts.chatKey } : {}),
+      ...(opts.chatFileKey ? { fileKey: opts.chatFileKey } : {}),
+      ...(opts.chatFileSalt ? { fileSalt: opts.chatFileSalt } : {}),
+      ...(opts.mustEncryptChat ? { mustEncrypt: true } : {}),
+    };
+    const openChat = journal ?? ((path: string) => Journal.open(path, chatKeyOpts));
     let boxJournal: Journal | undefined;
     let chatJournal: Journal | undefined;
     try {
@@ -194,67 +222,107 @@ export class Logs {
   }
 
   /**
-   * Unlocks an encrypted `chat.log` (or migrates an open plaintext v5 `chat.log` to encrypted `io journal 6` when
-   * `opts.migrateV5` is true). Folds all stored chat entries into memory and returns them.
+   * Unlocks an encrypted `chat.log` (or migrates an open plaintext v5 / legacy v6 `chat.log` to per-record salted
+   * `io journal 7` when `opts.migrateV5` is true). Serialized against `#run` so no concurrent append can ever be lost
+   * during atomic rewrite/rename (A06). Accepts either a 32-byte master key (`Uint8Array`) or `JournalKeyOptions`
+   * (including a pre-derived 64-byte `fileKey` + `fileSalt` so master K_j stays in Door).
    */
-  async unlockChat(key: Uint8Array, opts: { migrateV5?: boolean } = {}): Promise<Entry[]> {
-    if (this.#closed) throw new Error("the logs are closed");
-    if (this.#broken) throw this.#broken;
-    if (this.#storing) await new Promise<void>((r) => this.#idle.push(r));
-    const chatPath = `${this.dir}/chat.log`;
-    if (this.#journals.chat) {
-      if (this.#journals.chat.encrypted || !opts.migrateV5) return [];
-      // Atomically re-encrypt existing plaintext v5 chat.log into io journal 6 on disk.
-      const records = [...this.#journals.chat.records];
-      const tempPath = `${chatPath}.enc.${crypto.randomUUID().slice(0, 8)}`;
-      const fresh = await Journal.open(tempPath, { key });
+  unlockChat(
+    keyOrOpts: Uint8Array | JournalKeyOptions,
+    opts: { migrateV5?: boolean; migrateFileKey?: Uint8Array; migrateFileSalt?: Uint8Array } = {},
+  ): Promise<Entry[]> {
+    const keyOpts: JournalKeyOptions = keyOrOpts instanceof Uint8Array ? { key: keyOrOpts } : keyOrOpts;
+    return this.#withExclusive(async () => {
+      if (this.#closed) throw new Error("the logs are closed");
+      if (this.#broken) throw this.#broken;
+      const chatPath = `${this.dir}/chat.log`;
+      const migrate = async (current: Journal): Promise<void> => {
+        const records = [...current.records];
+        const tempPath = `${chatPath}.enc.${crypto.randomUUID().slice(0, 8)}`;
+        const writeOpts: JournalKeyOptions & { mustEncrypt: true } = opts.migrateFileKey
+          ? { fileKey: opts.migrateFileKey, fileSalt: opts.migrateFileSalt, mustEncrypt: true }
+          : { ...keyOpts, mustEncrypt: true };
+        const fresh = await Journal.open(tempPath, writeOpts);
+        try {
+          for (const r of records) await fresh.append(r);
+          if (fresh.records.length !== records.length) {
+            throw new Error("chat migration record count mismatch");
+          }
+          fresh.close();
+          current.close();
+          this.#journals.chat = undefined;
+          await Deno.rename(tempPath, chatPath);
+          await syncDir(this.dir);
+          this.#journals.chat = await Journal.open(chatPath, writeOpts);
+          if (this.#journals.chat.records.length !== records.length) {
+            throw new Error("chat migration verification mismatch after reopen");
+          }
+        } catch (e) {
+          fresh.close();
+          await Deno.remove(tempPath).catch(() => {});
+          if (!this.#journals.chat) {
+            this.#journals.chat = await Journal.open(chatPath, keyOpts).catch(() => Journal.open(chatPath).catch(() => undefined));
+          }
+          throw e;
+        }
+      };
+
+      if (this.#journals.chat) {
+        if (this.#journals.chat.version === 7 || !opts.migrateV5) return [];
+        await migrate(this.#journals.chat);
+        return [];
+      }
+
+      const chatJournal = await Journal.open(chatPath, keyOpts);
+      const loaded: Entry[] = [];
       try {
-        for (const r of records) await fresh.append(r);
-        fresh.close();
-        this.#journals.chat.close();
-        this.#journals.chat = undefined;
-        await Deno.rename(tempPath, chatPath);
-        await syncDir(this.dir);
-        this.#journals.chat = await Journal.open(chatPath, { key });
+        // Always rebuild fresh chat folds from scratch so unlock after lockChat never double-applies entries.
+        const freshMain = await Chat.create(this.boxId);
+        const freshStaged = await Chat.create(this.boxId);
+        const folds = [{ roster: this.roster, chat: freshMain }, { roster: this.#staged.roster, chat: freshStaged }];
+        this.#views = [];
+        this.#count.chat = 0;
+        this.#open.clear();
+        this.#kept.clear();
+        this.#said.clear();
+        for (const raw of chatJournal.records) {
+          const e = await parseEntry(raw);
+          for (const f of folds) await f.chat.apply(e, f.roster);
+          this.#counted("chat", e);
+          loaded.push(e);
+        }
+        this.#chat = freshMain;
+        this.#staged.chat = freshStaged;
+        for (const r of this.#chat.requests.values()) {
+          if (r.by.kind === "agent" && !r.result && !r.over && !r.started && !r.stopped && !this.roster.decisions.has(r.hash)) this.#open.add(r.hash);
+        }
+        this.#journals.chat = chatJournal;
+        if (chatJournal.version < 7 && opts.migrateV5) {
+          await migrate(chatJournal);
+        }
+        return loaded;
       } catch (e) {
-        fresh.close();
-        await Deno.remove(tempPath).catch(() => {});
-        if (!this.#journals.chat) this.#journals.chat = await Journal.open(chatPath).catch(() => undefined);
+        chatJournal.close();
         throw e;
       }
-      return [];
-    }
-    const chatJournal = await Journal.open(chatPath, { key });
-    const loaded: Entry[] = [];
-    try {
-      const folds = [{ roster: this.roster, chat: this.chat }, this.#staged];
-      for (const raw of chatJournal.records) {
-        const e = await parseEntry(raw);
-        for (const f of folds) await f.chat.apply(e, f.roster);
-        this.#counted("chat", e);
-        loaded.push(e);
-      }
-      for (const r of this.chat.requests.values()) {
-        if (r.by.kind === "agent" && !r.result && !r.over && !r.started && !r.stopped && !this.roster.decisions.has(r.hash)) this.#open.add(r.hash);
-      }
-      this.#journals.chat = chatJournal;
-      return loaded;
-    } catch (e) {
-      chatJournal.close();
-      throw e;
-    }
+    });
   }
 
-  /** Closes and zeroes the in-memory `chat.log` encryption key while keeping `box.log` readable. */
-  async lockChat(): Promise<void> {
-    if (this.#storing) await new Promise<void>((r) => this.#idle.push(r));
-    if (this.#journals.chat) {
-      this.#journals.chat.close();
-      this.#journals.chat = undefined;
-    }
-    this.#views = [];
-    this.#count.chat = 0;
-    this.#open.clear();
+  /** Closes and zeroes the in-memory `chat.log` encryption key and resets chat folds cleanly while keeping `box.log` readable. */
+  lockChat(): Promise<void> {
+    return this.#withExclusive(async () => {
+      if (this.#journals.chat) {
+        this.#journals.chat.close();
+        this.#journals.chat = undefined;
+      }
+      this.#chat = await Chat.create(this.boxId);
+      this.#staged.chat = await Chat.create(this.boxId);
+      this.#views = [];
+      this.#count.chat = 0;
+      this.#open.clear();
+      this.#kept.clear();
+      this.#said.clear();
+    });
   }
 
   /**
@@ -389,18 +457,22 @@ export class Logs {
 
   /** One entry at a time, the person's and the door's before anyone else's. */
   async #run(): Promise<void> {
-    if (this.#storing) return;
+    if (this.#storing || this.#exclusive) return;
     this.#storing = true;
-    for (let job = this.#first.shift() ?? this.#after.shift(); job; job = this.#first.shift() ?? this.#after.shift()) {
-      if (job.from) {
-        const w = this.#waiting.get(job.from.key)!;
-        if (w.entries <= 1) this.#waiting.delete(job.from.key);
-        else this.#waiting.set(job.from.key, { bytes: w.bytes - job.text.length, entries: w.entries - 1 });
+    try {
+      for (let job = this.#first.shift() ?? this.#after.shift(); job; job = this.#first.shift() ?? this.#after.shift()) {
+        if (job.from) {
+          const w = this.#waiting.get(job.from.key)!;
+          if (w.entries <= 1) this.#waiting.delete(job.from.key);
+          else this.#waiting.set(job.from.key, { bytes: w.bytes - job.text.length, entries: w.entries - 1 });
+        }
+        await this.#store(job).then(job.done, job.fail);
+        if (this.#exclusive) break;
       }
-      await this.#store(job).then(job.done, job.fail);
+    } finally {
+      this.#storing = false;
+      for (const f of this.#idle.splice(0)) f();
     }
-    this.#storing = false;
-    for (const f of this.#idle.splice(0)) f();
   }
 
   async #store({ log, by, text, sig, from, placed }: Job): Promise<Entry> {
@@ -450,9 +522,11 @@ export class Logs {
 
   /** Closes after what is already waiting has been stored; later appends are refused. */
   async close(): Promise<void> {
-    this.#closed = true;
-    if (this.#storing) await new Promise<void>((r) => this.#idle.push(r));
-    this.#journals.box.close();
-    this.#journals.chat?.close();
+    await this.#withExclusive(() => {
+      this.#closed = true;
+      this.#journals.box.close();
+      this.#journals.chat?.close();
+      return Promise.resolve();
+    });
   }
 }
