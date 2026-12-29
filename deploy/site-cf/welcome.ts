@@ -1,6 +1,8 @@
 // Anonymous homepage chat. All replies are plain text.
 // Only the published guide can supply link targets and labels.
 import documents from "../../site/io/answers.json" with { type: "json" };
+import { appPath, localePath } from "../../site/i18n/locales.ts";
+import "../../app/src/sensitive.js";
 import { isPage, type Page } from "../welcome/page.ts";
 
 interface State {
@@ -34,6 +36,7 @@ const json = (data: object, status = 200, retry?: number) =>
   });
 const busy = () => json({ error: "offline" }, 503, 3);
 const invalid = () => json({ error: "invalid" }, 400);
+const { ioSensitive } = globalThis as typeof globalThis & { ioSensitive: (value: string, publicPage: boolean) => string };
 
 export function network(ip: string) {
   // Only accept the edge's CF-Connecting-IP, never a forwarded list.
@@ -47,6 +50,7 @@ export function network(ip: string) {
 
 interface Prompt {
   question: string;
+  lang?: "en" | "ru" | "zh";
   context?: string;
   page?: Page;
 }
@@ -73,7 +77,8 @@ async function questionOf(request: Request): Promise<Prompt | null> {
     const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, offset)));
     if (
       typeof data?.question !== "string" ||
-      Object.keys(data).some((k) => k !== "question" && k !== "context" && k !== "page")
+      (data.lang !== undefined && !["en", "ru", "zh"].includes(data.lang)) ||
+      Object.keys(data).some((k) => k !== "question" && k !== "context" && k !== "page" && k !== "lang")
     ) {
       return null;
     }
@@ -81,8 +86,8 @@ async function questionOf(request: Request): Promise<Prompt | null> {
     if (data.page !== undefined && !isPage(data.page)) return null;
     if (offset - (data.context?.length ?? 0) > 3072 + (data.page ? 192 : 0)) return null;
     const q = data.question;
-    return q.trim() && q.length <= 500 && !q.includes("\0")
-      ? { question: q, context: data.context, page: data.page }
+    return q.trim() && q.length <= 500 && !q.includes("\0") && !ioSensitive(q, true)
+      ? { question: q, context: data.context, page: data.page, lang: data.lang }
       : null;
   } catch {
     return null;
@@ -142,6 +147,7 @@ interface Queued extends Job {
 }
 interface Pending extends Job {
   started: number;
+  lang: Prompt["lang"];
 }
 
 const maxQueue = 8, waitMs = 3500;
@@ -245,8 +251,9 @@ export class Homepage {
       try {
         this.count(tag, now, first);
         const timer = setTimeout(() => this.finish(id, busy()), 13000);
-        this.active.set(id, { tag, socket, resolve, timer, started: now });
-        socket.send(JSON.stringify({ id, ...prompt }));
+        const { lang, ...inference } = prompt;
+        this.active.set(id, { tag, socket, resolve, timer, started: now, lang });
+        socket.send(JSON.stringify({ id, ...inference }));
       } catch {
         if (this.active.has(id)) this.finish(id, busy());
         else resolve(busy());
@@ -314,7 +321,10 @@ export class Homepage {
     if (typeof answer !== "string" || !answer.trim() || answer.length > 1600 || answer.includes("\0")) {
       return this.finish(data.id, busy());
     }
-    this.finish(data.id, json({ answer, href: doc?.href, label: doc?.label, context: data.context, turn: data.turn }));
+    const lang = task.lang ?? "en";
+    const href = doc && (doc.href === "/app/" && task.lang ? appPath(lang, false) : localePath(lang, doc.href));
+    const label = doc && (lang === "en" ? doc.label : doc.labels[lang]);
+    this.finish(data.id, json({ answer, href, label, context: data.context, turn: data.turn }));
   }
 
   webSocketClose(socket: WebSocket) {

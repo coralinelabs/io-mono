@@ -54,13 +54,20 @@ export class Locked extends Error {
 /** A store that is locked after each start until one of the person's devices opens it: the vault (src/exec/vault.ts). */
 export interface Lockable extends SecretStore {
   readonly locked: boolean;
+  readonly openable?: boolean;
   readonly id: string;
+  readonly journalEpoch?: string;
   state(): VaultState;
   request(device: string, fp: Uint8Array, doorKeyD: Uint8Array): Promise<UnlockRequest | "open">;
   unlock(device: string, signer: Public, g: Grant, doorKeyD: Uint8Array): Promise<boolean>;
   review(devices: Map<string, Public>): Promise<void>;
   forget(sig: string): Promise<void>;
   model(): string | undefined;
+  journalKey?(): Uint8Array | undefined;
+  ensureJournalKey?(): Promise<Uint8Array>;
+  journalFileKey?(fileSalt: Uint8Array, version?: 6 | 7): Promise<Uint8Array | undefined>;
+  forgetHistory?(sig: string): Promise<void>;
+  lock?(): Promise<void>;
 }
 const lockable = (s: SecretStore): s is Lockable => typeof (s as Lockable).request === "function";
 /** The devices that are in, by their ids, as the device list names their keys. */
@@ -269,6 +276,12 @@ export class Keeper {
     return k ? { value: k.value, request: k.request, bound: k.host !== undefined } : undefined;
   }
 
+  /** Names of non-host-bound kept secrets when the vault is unlocked; undefined while locked (never returns values). */
+  unboundNames(): string[] | undefined {
+    if (this.locked) return undefined;
+    return [...this.#kept.values()].filter((k) => k.host === undefined).map((k) => k.name).sort();
+  }
+
   /** `fn` is told when what the vault holds has changed in a way the model may depend on: a secret was let go of, the vault was given up. */
   changed(fn: () => unknown): void {
     this.#changes.add(fn);
@@ -283,9 +296,83 @@ export class Keeper {
     return lockable(this.#store) ? this.#store.model() : undefined;
   }
 
-  /** `fn` is told each time the vault opens, once what is bound has gone to whoever watches it. */
-  opened(fn: () => unknown): void {
+  /** `fn` is told each time the vault opens (or becomes openable with its first device wrap). Returns an unsubscribe callback. */
+  opened(fn: () => unknown): () => void {
     this.#openers.add(fn);
+    return () => {
+      this.#openers.delete(fn);
+    };
+  }
+  #tellOpened(): void {
+    for (const fn of this.#openers) void Promise.resolve().then(fn).catch(() => {});
+  }
+
+  /**
+   * Returns the 32-byte encrypted-journal key while the vault is unlocked and has at least one device wrap
+   * (`openable`), or `undefined` when no device wrap is registered yet; throws `Locked` while locked.
+   */
+  journalKey(): Promise<Uint8Array | undefined> {
+    return this.#serial(async () => {
+      if (this.locked) throw new Locked();
+      const v = this.#vault();
+      if (!v.ensureJournalKey) return undefined;
+      if (v.openable === false) return undefined;
+      return await v.ensureJournalKey();
+    });
+  }
+
+  /** Whether encrypted journal history has an active epoch in Door's keyring (readable even while locked). */
+  get journalEncrypted(): boolean {
+    try {
+      return (this.#vault().journalEpoch ?? "") !== "";
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Derives a 64-byte per-file key inside Door for `(fileSalt, version)` so master `K_j` never leaves Door.
+   * Throws `Locked` while locked, or returns `undefined` when no device wrap exists yet.
+   */
+  journalFileKey(fileSalt: Uint8Array, version: 6 | 7 = 7): Promise<Uint8Array | undefined> {
+    return this.#serial(async () => {
+      if (this.locked) throw new Locked();
+      const v = this.#vault();
+      if (!v.journalFileKey) return undefined;
+      if (v.openable === false) return undefined;
+      return await v.journalFileKey(fileSalt, version);
+    });
+  }
+
+  /** Explicitly resets encrypted chat history epochs (`io unlock --forget-history`), separate from `forgetVault`. */
+  forgetHistory(epoch: unknown, sig: unknown): Promise<void> {
+    if (
+      (epoch !== "" && (typeof epoch !== "string" || !ID.test(epoch))) ||
+      typeof sig !== "string" || !SIG.test(sig)
+    ) {
+      return Promise.reject(new Error("not the computer's word to reset chat history"));
+    }
+    return this.#serial(async () => {
+      const v = this.#vault();
+      if (!v.forgetHistory) throw new Error("this door keeps no encrypted journal keyring");
+      if (epoch !== (v.journalEpoch ?? "")) {
+        throw new Error("That is not this computer's active journal epoch.");
+      }
+      await v.forgetHistory(sig);
+    });
+  }
+
+  /** Zeroes in-memory secrets, bound-secret routes, and the underlying vault DEK (zero-on-lock). */
+  lock(): Promise<void> {
+    return this.#serial(async () => {
+      const hadBound = this.bound().length > 0;
+      this.#kept.clear();
+      this.#taken.clear();
+      this.#open = false;
+      if (lockable(this.#store) && this.#store.lock) await this.#store.lock();
+      if (hadBound) this.#told = Promise.all([...this.#watchers].map((fn) => Promise.resolve().then(() => fn([])).catch(() => {})));
+      this.#tellChanged();
+    });
   }
 
   vaultKey(device: unknown): Promise<UnlockRequest | "open"> {
@@ -306,6 +393,8 @@ export class Keeper {
     if (typeof device !== "string" || !ID.test(device) || !isGrant(g)) return Promise.reject(new Error("invalid sealed vault key"));
     return this.#serial(async () => {
       const v = this.#vault(), { roster } = await this.#reading();
+      const isOpenable = () => v.openable === true;
+      const wasOpenable = isOpenable();
       const { member, door } = await this.#auth().credential(roster, device);
       try {
         return await v.unlock(device, member.key, g, door);
@@ -314,6 +403,7 @@ export class Keeper {
         // (what the vault holds is what is kept from the moment it is open, however the opening ended: a keeper that
         // went on with what it held while it was locked would save that, nothing, over all of it)
         if (!v.locked && !this.#open) await this.#reopen(roster);
+        else if (!v.locked && this.#open && !wasOpenable && isOpenable()) this.#tellOpened();
       }
     });
   }
@@ -360,7 +450,7 @@ export class Keeper {
     } catch { /* (the next review says why, in the door's log, until it can) */ }
     const now = this.bound();
     if (JSON.stringify(now) !== was) this.#told = Promise.all([...this.#watchers].map((fn) => Promise.resolve().then(() => fn(now)).catch(() => {})));
-    for (const fn of this.#openers) await Promise.resolve().then(fn).catch(() => {});
+    this.#tellOpened();
   }
 
   /**

@@ -14,7 +14,8 @@
 import { sameToken } from "./env.ts";
 //   the person's:  GET  /frame?after=N  the newest picture after N (waits up to 25 s): {n, jpeg, w, h, url, title, down?}
 //                  POST /input          a step (below), or {type: "take"} (the desktop is theirs, and nothing is done)
-//                                       or {type: "release"} (handed back)
+//                                       or {type: "release"} (handed back); or, of the box's own and never a device's,
+//                                       {type: "letgo"} (the device that had a button down has left: the button is let go)
 //   the agent's:   GET  /shot           a picture now: {jpeg, w, h}
 //                  GET  /look           the desktop as text: {windows: [{app, title, active}], items: [{n, role, name, x, y}], text}
 //                  POST /input          a step
@@ -28,7 +29,6 @@ import { sameToken } from "./env.ts";
 // else); without it, only the programs this service started.
 const arg = (n: string, d = "") => (Deno.args.indexOf(`--${n}`) >= 0 ? Deno.args[Deno.args.indexOf(`--${n}`) + 1] : d);
 const PERSON_SOCK = arg("person"), AGENT_SOCK = arg("agent"), LOOK = arg("look", "/opt/io/look.py");
-if (!PERSON_SOCK.startsWith("/") || !AGENT_SOCK.startsWith("/")) throw new Error("usage: screen.ts --person <socket> --agent <socket>");
 /** The desktop's own folder: its cookie, the RFB server's socket, its buses. desk's alone (the door makes it so). */
 const DIR = PERSON_SOCK.slice(0, PERSON_SOCK.lastIndexOf("/"));
 const HOME = Deno.env.get("HOME") ?? "/home/desk", PATH = Deno.env.get("PATH") ?? "/usr/local/bin:/usr/bin:/bin";
@@ -218,6 +218,11 @@ function charSym(c: string): number {
   return (cp >= 0x20 && cp <= 0x7e) || (cp >= 0xa0 && cp <= 0xff) ? cp : 0x01000000 + cp;
 }
 
+/** Paste CRLF as a single Return. Skip a half character at the size limit. */
+export function* pastedKeys(text: string): Generator<number> {
+  for (const c of text.replaceAll("\r\n", "\n").slice(0, 4096)) if (c.isWellFormed()) yield charSym(c);
+}
+
 /** "Control+l", "ctrl+shift+t", "Return", "a": the keys held, in order, and the one pressed. Undefined: no such key. */
 function keysOf(said: string): number[] | undefined {
   if (!said || said.length > 40) return undefined;
@@ -356,6 +361,7 @@ function up(): Promise<Desktop> {
   starting.then((d) => {
     if (desktop !== starting) return; // (it was ended while it started: that end takes it)
     (current = d, wanted = Date.now()); // (it was wanted until it was there)
+    pointer = { ...pointer, mask: 0 }; // (a button that was down on the desktop before is not down on this one)
     down = undefined;
     frame = { ...frame, down: undefined };
   }, (e) => {
@@ -606,7 +612,15 @@ const ARROW = [
   "1", "11", "121", "1221", "12221", "122221", "1222221", "12222221", "122222221", "1222222221", "12222211111", "1221221",
   "121 1221", "11  1221", "1    1221", "     1221", "      11",
 ];
-let pointer = { x: W >> 1, y: H >> 1, mask: 0 };
+// (as the X server was last told it: a step that is refused moves nothing here. `person`: whose step that was)
+let pointer = { x: W >> 1, y: H >> 1, mask: 0, person: false };
+
+/** Whatever button is down is let go, where the pointer is. */
+async function letGo(): Promise<void> {
+  if (!pointer.mask) return;
+  pointer = { ...pointer, mask: 0 };
+  await current?.rfb.pointer(0, pointer.x, pointer.y).catch(() => {});
+}
 
 /** The screen as RGB, with the pointer on it. */
 function pixels(r: Rfb): Uint8Array {
@@ -710,40 +724,52 @@ async function open(d: Desktop, app: string, url: string, step: () => void): Pro
 // and each thing it would be told, is let through only while the count is still that one and nobody holds the
 // desktop. So what the agent was in the middle of when the person took the desktop does not go on, and tells the
 // agent nothing of it.
-let held = 0, taken = 0;
+let held = 0, taken = 0, over: ReturnType<typeof setTimeout> | undefined;
+/** The desktop is the person's for a minute from now. When that is over, a button they left down is let go: the agent's next step is no drag of theirs. */
+function hold(): void {
+  held = Date.now() + HOLD;
+  clearTimeout(over);
+  over = setTimeout(() => void (Date.now() >= held && pointer.person && letGo()), HOLD + 20);
+  Deno.unrefTimer(over);
+}
 const HELD = "the person has taken over the desktop; wait until they hand it back, then look again";
 class Held extends Error {}
 const json = (v: unknown, status = 200) => Response.json(v, { status });
 const BUTTONS: Record<string, number> = { "1": 1, "2": 2, "3": 4, left: 1, middle: 2, right: 4 };
 const clamp = (v: unknown, most: number) => Math.max(0, Math.min(most - 1, Math.round(Number(v)) || 0));
 
-/** A step on the desktop, as RFB events: each one is sent only while `still` lets it. */
-async function input(d: Desktop, b: Record<string, unknown>, still: () => void): Promise<void> {
+/** A step on the desktop (`person`: theirs, or the agent's), as RFB events: each one is sent only while `still` lets it. */
+async function input(d: Desktop, b: Record<string, unknown>, still: () => void, person: boolean): Promise<void> {
   const r = d.rfb, send = async (f: () => Promise<unknown>) => (still(), await f());
   if (["click", "move", "down", "up", "scroll"].includes(String(b.type))) {
     // (at a place, or on thing n of the agent's last look)
     const item = b.n === undefined ? undefined : items.find((i) => i.n === Number(b.n));
     if (b.n !== undefined && !item) throw new Error(`there is no thing ${String(b.n).slice(0, 10)} in the last look: look again`);
     const x = clamp(item?.x ?? b.x ?? pointer.x, r.w), y = clamp(item?.y ?? b.y ?? pointer.y, r.h), button = BUTTONS[String(b.button ?? 1)] ?? 1;
-    pointer = { ...pointer, x, y };
-    await send(() => r.pointer(pointer.mask, x, y));
-    if (b.type === "down") await send(() => r.pointer(pointer.mask |= button, x, y));
-    else if (b.type === "up") await send(() => r.pointer(pointer.mask &= ~button, x, y));
+    // (where the pointer is and what is down change with the event that is sent, and only then: a step that is refused
+    // leaves the place where a button is let go as it was, and one cut off after its press leaves the press on record)
+    const point = (mask: () => number) => send(() => (pointer = { x, y, mask: mask(), person }, r.pointer(pointer.mask, x, y)));
+    const press = (which: number) => point(() => pointer.mask | which), lift = (which: number) => point(() => pointer.mask & ~which);
+    // (a button the other one left down is not carried along: a hold that ran out this very moment)
+    if (pointer.mask && pointer.person !== person) await send(letGo);
+    await point(() => pointer.mask);
+    if (b.type === "down") await press(button);
+    else if (b.type === "up") await lift(button);
     else if (b.type === "click") {
       // Give the X server / dock (tint2) a brief moment to process hover and press before release.
       await later(20);
       for (let i = 0; i < (b.double === true ? 2 : 1); i++) {
-        await send(() => r.pointer(pointer.mask | button, x, y));
+        await press(button);
         await later(35);
-        await send(() => r.pointer(pointer.mask & ~button, x, y));
+        await lift(button);
         if (b.double === true && i === 0) await later(50);
       }
     } else if (b.type === "scroll") {
       // a notch is 100 (as a mouse's wheel says in a browser): down is the wheel's fifth button, up its fourth
       const dy = Math.round(Number(b.dy) || 0), notches = Math.min(15, Math.max(dy ? 1 : 0, Math.round(Math.abs(dy) / 100)));
       for (let i = 0; i < notches; i++) {
-        await send(() => r.pointer(pointer.mask | (dy > 0 ? 16 : 8), x, y));
-        await send(() => r.pointer(pointer.mask, x, y));
+        await press(dy > 0 ? 16 : 8);
+        await lift(dy > 0 ? 16 : 8);
       }
     }
   } else if (b.type === "key") {
@@ -752,8 +778,7 @@ async function input(d: Desktop, b: Record<string, unknown>, still: () => void):
     for (const s of syms) await send(() => r.key(true, s));
     for (const s of [...syms].reverse()) await send(() => r.key(false, s));
   } else if (b.type === "text") {
-    for (const c of String(b.text ?? "").slice(0, 4096)) {
-      const s = charSym(c);
+    for (const s of pastedKeys(String(b.text ?? ""))) {
       await send(() => r.key(true, s));
       await send(() => r.key(false, s));
     }
@@ -771,7 +796,7 @@ async function serve(req: Request, person: boolean): Promise<Response> {
   };
   // a person who still looks at what they took keeps it: their minute counts from their last look as from their last step
   const looked = () => {
-    if (person && Date.now() < held) held = Date.now() + HOLD;
+    if (person && Date.now() < held) hold();
   };
   try {
     still();
@@ -800,15 +825,24 @@ async function serve(req: Request, person: boolean): Promise<Response> {
         // the person hands the desktop back, or does something on it: then it is theirs, from this step on
         if (b?.type === "release") {
           held = 0;
+          clearTimeout(over);
+          over = undefined;
           // (a button they still held is let go: the desktop is handed back as it rests)
-          if (pointer.mask && current) await current.rfb.pointer(pointer.mask = 0, pointer.x, pointer.y).catch(() => {});
+          await letGo();
           return json({ ok: true });
         }
-        held = Date.now() + HOLD;
+        if (b?.type === "letgo") {
+          // (nobody did anything: whose the desktop is stays as it is)
+          if (pointer.person) await letGo();
+          return json({ ok: true });
+        }
+        hold();
         taken++;
+        // (what the agent had down is let go where it was, before the person's own step)
+        if (!pointer.person) await letGo();
         if (b?.type === "take") return json({ ok: true });
       }
-      await input(await up(), b ?? {}, still);
+      await input(await up(), b ?? {}, still, person);
       still();
       return json({ ok: true });
     }
@@ -840,26 +874,29 @@ async function serve(req: Request, person: boolean): Promise<Response> {
   }
 }
 
-// The desktop is ended when nobody has watched it, the agent has not called and nobody holds it, for a while.
-setInterval(() => {
-  if (desktop && !ending && Date.now() >= held && Date.now() - Math.max(wanted, watched) > IDLE) void end("not wanted");
-}, Math.min(15_000, IDLE));
+if (import.meta.main) {
+  if (!PERSON_SOCK.startsWith("/") || !AGENT_SOCK.startsWith("/")) throw new Error("usage: screen.ts --person <socket> --agent <socket>");
+  // The desktop is ended when nobody has watched it, the agent has not called and nobody holds it, for a while.
+  setInterval(() => {
+    if (desktop && !ending && Date.now() >= held && Date.now() - Math.max(wanted, watched) > IDLE) void end("not wanted");
+  }, Math.min(15_000, IDLE));
 
-// When the machine runs short of memory, the desktop's programs are the first its kernel ends: this service's mark,
-// which every program it starts takes on (a user may raise its own; the runtime does not open /proc to it itself).
-await new Deno.Command("/bin/sh", { args: ["-c", "echo 500 > /proc/$PPID/oom_score_adj"], clearEnv: true, stdout: "null", stderr: "null" }).output().catch(() => {});
-for (const s of [PERSON_SOCK, AGENT_SOCK]) await Deno.remove(s).catch(() => {});
-// Told to stop (by the guest agent, or a test): the desktop's programs end with this service, and are never left
-// running after it with nobody to end them.
-for (const sig of ["SIGTERM", "SIGINT"] as const) {
-  Deno.addSignalListener(sig, () => void end("this service was told to stop").catch(() => {}).finally(() => Deno.exit(0)));
+  // When the machine runs short of memory, the desktop's programs are the first its kernel ends: this service's mark,
+  // which every program it starts takes on (a user may raise its own; the runtime does not open /proc to it itself).
+  await new Deno.Command("/bin/sh", { args: ["-c", "echo 500 > /proc/$PPID/oom_score_adj"], clearEnv: true, stdout: "null", stderr: "null" }).output().catch(() => {});
+  for (const s of [PERSON_SOCK, AGENT_SOCK]) await Deno.remove(s).catch(() => {});
+  // Told to stop (by the guest agent, or a test): the desktop's programs end with this service, and are never left
+  // running after it with nobody to end them.
+  for (const sig of ["SIGTERM", "SIGINT"] as const) {
+    Deno.addSignalListener(sig, () => void end("this service was told to stop").catch(() => {}).finally(() => Deno.exit(0)));
+  }
+  let listening = 0;
+  const listened = async (path: string, mode: number) => {
+    await Deno.chmod(path, mode);
+    if (++listening === 2) console.log(`io-screen: unix:${PERSON_SOCK}`);
+  };
+  // (the person's: desk's own folder, opened only by Io's agent for the door; the agent's: its folder's group is the
+  // person's own agent's, and the socket is that group's to call)
+  Deno.serve({ path: PERSON_SOCK, onListen: () => void listened(PERSON_SOCK, 0o600) }, (req) => serve(req, true));
+  Deno.serve({ path: AGENT_SOCK, onListen: () => void listened(AGENT_SOCK, 0o660) }, (req) => serve(req, false));
 }
-let listening = 0;
-const listened = async (path: string, mode: number) => {
-  await Deno.chmod(path, mode);
-  if (++listening === 2) console.log(`io-screen: unix:${PERSON_SOCK}`);
-};
-// (the person's: desk's own folder, opened only by Io's agent for the door; the agent's: its folder's group is the
-// person's own agent's, and the socket is that group's to call)
-Deno.serve({ path: PERSON_SOCK, onListen: () => void listened(PERSON_SOCK, 0o600) }, (req) => serve(req, true));
-Deno.serve({ path: AGENT_SOCK, onListen: () => void listened(AGENT_SOCK, 0o660) }, (req) => serve(req, false));

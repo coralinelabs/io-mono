@@ -105,20 +105,20 @@ Deno.test({
       // (whoever keeps the harness attached looks, as it does twice a minute: one is coming, and nothing waits yet)
       await d.box.expect();
       await until(() => d.lists.length > 0);
-      assertEquals(d.lists.at(-1), [{ name: "lead", state: "gone", coming: true }]);
+      assertEquals(d.lists.at(-1), [{ name: "lead", state: "gone", coming: true, tier: 0 }]);
       await d.c.say("Hello Cora");
       await d.c.say("And a second thing");
       await until(() => d.lines().includes(`lead activity: ${READY}`));
       await sleep(100);
       // (said once, behind the first of them; no note of the box's: these turns are owed their answers)
       assertEquals([...d.lines()].sort(), ["you say: Hello Cora", "you say: And a second thing", `lead activity: ${READY}`].sort());
-      assertEquals(d.lists.at(-1), [{ name: "lead", state: "working", coming: true }]);
+      assertEquals(d.lists.at(-1), [{ name: "lead", state: "working", coming: true, tier: 0 }]);
       // the agent is there: a new session, which is given the two as the person's own messages, in their order, and is
       // not told them as the conversation so far (nothing else was said: nothing is told)
       await d.box.attach(d.harness());
       await until(() => d.given.length === 2);
       assertEquals(d.given, [{ to: "lead", text: "Hello Cora" }, { to: "lead", text: "And a second thing" }]);
-      assertEquals(d.lists.at(-1), [{ name: "lead", state: "idle" }]);
+      assertEquals(d.lists.at(-1), [{ name: "lead", state: "idle", tier: 0 }]);
       // (and what is said now goes to it as ever)
       await d.c.say("Thanks");
       await until(() => d.given.length === 3);
@@ -147,7 +147,7 @@ Deno.test({
       await d.c.say("And a third, after the restart");
       await sleep(200);
       assertEquals(d.lines().filter((l) => l === `lead activity: ${READY}`).length, 1, "said once");
-      assertEquals(d.lists.at(-1), [{ name: "lead", state: "working", coming: true }]);
+      assertEquals(d.lists.at(-1), [{ name: "lead", state: "working", coming: true, tier: 0 }]);
       await d.box.attach(d.harness());
       await until(() => d.given.length === 3);
       assertEquals(d.given.map((g) => g.text), ["Hello Cora", "And a second thing", "And a third, after the restart"]);

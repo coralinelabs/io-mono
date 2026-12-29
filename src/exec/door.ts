@@ -4,9 +4,11 @@
 // computer's own key, which it was given at install; runs a script at most once (it records the start before
 // running), and only the exact script that was requested and signed; and signs what it did with the computer's own
 // key, so a device can tell the door's account from anything the daemon might write.
-import { Follower, Journal, syncDir } from "../box/journal.ts";
-import { b64, hash2, unb64, utf8 } from "../core/bytes.ts";
-import { HASH, type Identity, type Public, sameKey, sign, verify } from "../core/keys.ts";
+import { Follower, Journal, JournalLocked, readJournal, syncDir } from "../box/journal.ts";
+import { b64, unb64, unutf8, utf8 } from "../core/bytes.ts";
+import { HASH, ID, type Identity, isPublic, type Public, publicBytes, sameKey, SIG, sign, verify } from "../core/keys.ts";
+import { aead2Open, aead2Seal, encodeTuple, kdf2, random, SIZE } from "../core/suite.ts";
+import { extractBrowserRequests } from "../connect_cli.ts";
 import {
   APPROVAL_MINUTES,
   Chat,
@@ -32,11 +34,35 @@ import { Authority, doorBoot } from "./authority.ts";
 import { ReplayCache } from "../core/handshake.ts";
 import { type ToBox, stopText } from "../core/wire.ts";
 import { checkLook } from "../core/seal.ts";
+import {
+  bootMark,
+  clock,
+  DEFAULT_TIMEOUT,
+  execute,
+  lastMark,
+  lives,
+  MAX_RUNNING,
+  MAX_TIMEOUT,
+  type Mark,
+  permitBytes,
+  processes,
+  Refusal,
+  type Result,
+  type RootPermit,
+  rootTrusted,
+} from "./root_door.ts";
 
-/** A place in a log: an entry's number and its hash. */
-export interface Mark {
-  seq: number;
-  hash: string;
+export { bootMark, clock, lastMark, MAX_RUNNING, type Mark, permitBytes, Refusal, type Result, type RootPermit, rootTrusted };
+
+/** Signed bytes for checking whether a specific browser enrollment is currently staged (root.key CLI only). */
+export function stagedText(boxId: string, device: Public, requestId: string): Uint8Array {
+  const pub = publicBytes(device);
+  return encodeTuple("staged-enrollment", utf8.encode(boxId), utf8.encode(requestId), pub.sign, pub.agree);
+}
+
+/** Signed bytes for requesting sealed `io-connect1.` tokens from live member chat entries (root.key CLI only). */
+export function connectTokensText(boxId: string, nonce: string): Uint8Array {
+  return encodeTuple("connect-tokens", utf8.encode(boxId), utf8.encode(nonce));
 }
 
 export interface DoorConfig {
@@ -66,31 +92,10 @@ export interface DoorConfig {
   pinned?: Mark;
   owner?: number;
   permit?: RootPermit;
+  /** Optional 32-byte encryption key for following an encrypted (`io journal 6`) chat.log. */
+  chatKey?: Uint8Array;
   /** Called when the door can no longer go on (an entry of the logs was refused): its owner stops what runs and ends it. */
   broken?: (why: Error) => void;
-}
-
-export interface RootPermit {
-  request: string;
-  decision: string;
-  boot: string;
-  until: number;
-  sig: string;
-}
-
-/** What the door signs for root's helper (SPEC §6.7), and the helper checks; exported for the vectors' generator alone. */
-export const permitBytes = (box: string, p: Omit<RootPermit, "sig">): Uint8Array =>
-  utf8.encode(`${box}\n${p.request}\n${p.decision}\n${p.boot}\n${p.until}`);
-
-export interface Result {
-  outcome: Outcome;
-  exit?: number;
-  output?: string;
-  ms?: number;
-  bytes?: number; // how much the script printed, when not all of it is kept
-  left?: true; // something it started was still running when its shell ended
-  lost?: true; // the door was restarted before the output was kept
-  note?: string; // the door's own sentence about the run: why it could not be started, or not all of it ended
 }
 
 /** What the door signed: the exact text that goes into the chat log, and the door's signature over it. */
@@ -102,22 +107,6 @@ export interface Signed {
 /** What the door answers when it is asked to run something: its signed start (the result follows), or its signed refusal. */
 export type Begun = { started: Signed } | { declined: Signed };
 
-/**
- * The door would not run it, for a reason the person should read (an approval that came too late, a window that had
- * closed): said in the chat as the door's own word. `over`: the request is finished by this (it had an approval of
- * its own, or root would not run it): the door keeps that on record and never runs it. Anything else that goes wrong
- * is an error for whoever asked.
- */
-export class Refusal extends Error {
-  constructor(message: string, readonly over: boolean) {
-    super(message);
-  }
-}
-
-const MAX_OUTPUT = 64 << 10;
-const DEFAULT_TIMEOUT = 600, MAX_TIMEOUT = 3600;
-/** Scripts at once. One more is not refused for good: whoever asked asks again. */
-export const MAX_RUNNING = 16;
 const GONE = "no longer contains what the door verified before; refusing everything";
 const CLOSED = "The window it was asked under has closed.";
 const STOPPED = "The conversation says it was stopped before it began.";
@@ -127,58 +116,11 @@ const STALE = "The approval is no longer good: it was too old when this computer
 const ROOT_RUNS = "Root's helper is running this script already: it was asked directly, not by Io's door, which has no word on how it ends.";
 
 /**
- * The clocks the door goes by (SPEC §6.2). The time of day (`now`) dates what it writes and signs, and is what a time
- * made elsewhere is measured against (a note's `expires`, a trial's end): anyone who can set the computer's clock, or
- * answer for its time service, can move it, so nothing the door holds for a while ends by it alone. That ends by a
- * clock nobody sets: how long the computer has been up (time asleep included), in this start of it. The door signs
- * that running time into every answer it gives a device, and a yes names the one its device was given last: the yes
- * is at most as old as the computer has been running since.
- */
-export const clock = {
-  now: (): number => Date.now(),
-  /** How long the computer has been up, in milliseconds (whole seconds; the door needs --allow-sys=osUptime). */
-  up: (): number => Deno.osUptime() * 1000,
-  /** This start of the computer: a name the kernel makes anew each time, which nobody sets. */
-  boot: async (): Promise<string> => (await proc("/proc/sys/kernel/random/boot_id")).trim(),
-};
-
-/** The first half of the Door boot ID identifies the host boot to the independent helper. */
-export async function bootMark(boot: string): Promise<string> {
-  return b64((await hash2(utf8.encode(`io/5 boot\0${boot}`))).slice(0, 16));
-}
-
-/**
  * The time of day as the door writes it into what it signs. The records take it only as a time, and take none before
  * 1970: a clock that was set back that far while a script ran must not make its result one the chat cannot store.
  * (Nothing is begun under such a clock: see `run`. Nothing is decided by this number anywhere.)
  */
 const stamp = (): number => Math.max(0, clock.now());
-
-/**
- * A file under /proc, read by `cat`: this runtime keeps /proc closed to a program that lacks any permission at all,
- * and the door (which may run programs, and little else) is one. `what` is only ever a path written in this file.
- */
-async function proc(what: string): Promise<string> {
-  const out = await new Deno.Command("/bin/sh", {
-    args: ["-c", `exec cat ${what} 2>/dev/null`],
-    clearEnv: true,
-    env: { PATH: "/usr/bin:/bin" },
-    stdin: "null",
-    stdout: "piped",
-    stderr: "null",
-  }).output().catch(() => undefined);
-  return out ? new TextDecoder().decode(out.stdout) : "";
-}
-
-/** Processes by number: each one's group, and when it started (the kernel's own count since the computer came up). */
-async function processes(which = "[0-9]*"): Promise<Map<number, { group: number; started: string }>> {
-  const all = new Map<number, { group: number; started: string }>();
-  for (const line of (await proc(`/proc/${which}/stat`)).split("\n")) {
-    const rest = line.slice(line.lastIndexOf(")") + 2).split(" "); // (after the name, which may hold anything)
-    if (rest.length > 19) all.set(parseInt(line), { group: +rest[2], started: rest[19] });
-  }
-  return all;
-}
 
 /** The kinds of record in the door's own journal. One this door does not know stops it: another Io wrote there. */
 type Record_ =
@@ -218,6 +160,8 @@ export class Door {
   #chat?: Chat;
   #boxLog: Follower;
   #chatLog: Follower;
+  #chatKey?: Uint8Array;
+  #chatLocked = false;
   #queue: Promise<unknown> = Promise.resolve();
   #broken?: Error;
   #closing = false;
@@ -232,7 +176,8 @@ export class Door {
     this.#journal = journal;
     // (what it reads is made durable before it counts: a power cut does not take back what the door acted on)
     this.#boxLog = new Follower(`${cfg.logs}/box.log`, { durable: true, owner: cfg.owner });
-    this.#chatLog = new Follower(`${cfg.logs}/chat.log`, { durable: true, owner: cfg.owner });
+    this.#chatLog = new Follower(`${cfg.logs}/chat.log`, { durable: true, owner: cfg.owner, key: cfg.chatKey });
+    if (cfg.chatKey) this.#chatKey = cfg.chatKey.slice();
     for (const r of journal.records) {
       const x = JSON.parse(r) as Record_;
       if (x.k === "start") this.#started.set(x.request, { at: x.at, head: x.head, grant: x.grant });
@@ -278,17 +223,14 @@ export class Door {
   /**
    * A door that was killed outright (not stopped) may have left a script running with nobody to stop it. At its
    * next start the door ends what is still there of it, before it says the script was interrupted: on the same boot,
-   * and only the very group it started. That is the group whose first process is still the one that was started
-   * (a number that was given out again has another start); or, when that one is gone, the group as long as any of
-   * it lives (a group's number is not given out again while one does).
+   * and only the very group it started (see lives).
    */
   async #leftovers(): Promise<void> {
     const left = [...this.#groups].filter(([hash, g]) => !this.#finished.has(hash) && g.boot === this.#boot);
     if (!left.length) return;
     const all = await processes();
     for (const [hash, g] of left) {
-      const first = all.get(g.pid), others = [...all.values()].some((p) => p.group === g.pid);
-      if (!(first ? first.started === g.started : others)) continue;
+      if (!lives(g, all)) continue;
       try {
         Deno.kill(-g.pid, "SIGKILL");
         console.error(`door: ended what an earlier door left running (request ${hash.slice(0, 8)})`);
@@ -301,6 +243,47 @@ export class Door {
     const p = this.#queue.then(job);
     this.#queue = p.catch(() => {});
     return p;
+  }
+
+  /** Supplies or clears the 32-byte encryption key for following an encrypted (`io journal 6`) chat.log. */
+  setChatKey(key: Uint8Array | undefined): void {
+    this.#chatKey?.fill(0);
+    this.#chatKey = key ? key.slice() : undefined;
+    this.#chatLog.setKey(key);
+  }
+
+  /**
+   * Coordinated reset for `io unlock --forget-history` (F1): drops the Door's chat key, archives the unopenable
+   * `chat.log` out of the way, resets the in-memory chat fold and follower, clears the chat pin in `door.log`,
+   * and discards stale outbox entries sealed under the forgotten chat history so the next unlock starts cleanly.
+   */
+  resetChatHistory(): Promise<void> {
+    return this.#serial(async () => {
+      this.#chatKey?.fill(0);
+      this.#chatKey = undefined;
+      this.#chatLocked = false;
+      this.#chatLog.close();
+      const chatPath = `${this.#cfg.logs}/chat.log`;
+      const archived = `${chatPath}.forgotten-${Date.now()}`;
+      await Deno.rename(chatPath, archived).catch((e) => {
+        if (!(e instanceof Deno.errors.NotFound)) throw e;
+      });
+      this.#chatLog = new Follower(chatPath, { durable: true, owner: this.#cfg.owner });
+      this.#chat = await Chat.create(this.#cfg.boxId);
+      if (this.#pin?.chat !== undefined) {
+        const next = { box: this.#pin.box };
+        await this.#note({ k: "pin", ...next });
+        this.#pin = next;
+      }
+      const outboxDir = `${this.#cfg.own}/outbox`;
+      try {
+        for await (const e of Deno.readDir(outboxDir)) {
+          if (e.isFile && e.name.endsWith(".json")) {
+            await Deno.remove(`${outboxDir}/${e.name}`).catch(() => {});
+          }
+        }
+      } catch { /* no outbox dir */ }
+    });
   }
 
   /**
@@ -331,10 +314,74 @@ export class Door {
   async authorizeStop(device: string, frame: Extract<ToBox, { t: "stop" }>): Promise<void> {
     const { roster } = await this.reading();
     const member = roster.devices.get(device);
-    if (!member || !await verify(member.key, "stop", stopText(this.#cfg.boxId, frame.target, frame.nonce), frame.sig) ||
-      !roster.devices.has(device) || !this.#stops.reserve(unb64(device, 32), unb64(frame.nonce, 32), clock.up())) {
+    if (frame.boot !== undefined && frame.boot !== this.#mark) {
+      throw new Error("stop request is from another Door boot");
+    }
+    if (
+      !member || !await verify(member.key, "stop", stopText(this.#cfg.boxId, frame.target, frame.nonce, frame.boot), frame.sig) ||
+      !roster.devices.has(device) || !this.#stops.reserve(unb64(device, 32), unb64(frame.nonce, 32), clock.up())
+    ) {
       throw new Error("invalid or repeated stop request");
     }
+  }
+
+  async authorizeStudio(device: string, payloadBytes: Uint8Array, grant: unknown): Promise<void> {
+    if (!this.authority) throw new Error("door has no grant authority");
+    const { roster } = await this.reading();
+    await this.authority.studio(roster, device, payloadBytes, grant);
+  }
+
+  /**
+   * Root-signed check whether an enrollment is currently staged for `(device, requestId)`.
+   * Returns a boolean only — never exposes the pairing `channel` key over unauthenticated `door.sock` callers.
+   */
+  async verifyStaged(device: unknown, requestId: unknown, sig: unknown): Promise<boolean> {
+    if (!this.authority) throw new Error("this Door has no authority");
+    if (!isPublic(device) || typeof requestId !== "string" || !ID.test(requestId) || typeof sig !== "string" || !SIG.test(sig)) {
+      throw new Error("invalid staged enrollment check");
+    }
+    if (!await verify(this.#cfg.root, "staged enrollment", stagedText(this.#cfg.boxId, device, requestId), sig)) {
+      throw new Error("invalid staged enrollment signature");
+    }
+    const { roster } = await this.reading();
+    try {
+      this.authority.admission(device, requestId, roster);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Root-signed query returning sealed `io-connect1.` ciphertexts found in verified live member `say` entries
+   * when `chat.log` is encrypted on disk. Never returns any other conversation text.
+   */
+  async connectTokens(nonce: unknown, sig: unknown): Promise<string[]> {
+    if (typeof nonce !== "string" || !ID.test(nonce) || typeof sig !== "string" || !SIG.test(sig)) {
+      throw new Error("invalid connect tokens request");
+    }
+    if (!await verify(this.#cfg.root, "connect tokens", connectTokensText(this.#cfg.boxId, nonce), sig)) {
+      throw new Error("invalid connect tokens signature");
+    }
+    const { roster } = await this.reading();
+    if (!this.#chatKey) return [];
+    const rows = await readJournal(`${this.#cfg.logs}/chat.log`, { key: this.#chatKey }).catch(() => [] as string[]);
+    const chat = await Chat.create(this.#cfg.boxId);
+    const seen = new Set<string>();
+    const tokens: string[] = [];
+    for (const raw of rows) {
+      const e = await parseEntry(raw);
+      await chat.apply(e, roster);
+      if (e.by.kind === "you" && roster.devices.has(e.by.device) && e.body.type === "say" && e.body.text.includes("io-connect1.")) {
+        for (const tok of extractBrowserRequests(e.body.text)) {
+          if (!seen.has(tok)) {
+            seen.add(tok);
+            tokens.push(tok);
+          }
+        }
+      }
+    }
+    return tokens.slice(-64);
   }
 
   /**
@@ -346,6 +393,7 @@ export class Door {
   async modelStated(hash: string): Promise<{ s: ModelStated; in: boolean; current: boolean; fresh: boolean; card?: { model: ModelAsked; open: boolean } } | undefined> {
     const { roster, chat } = await this.reading(), s = roster.models.get(hash);
     if (!s) return undefined;
+    if (s.ask !== undefined && this.#chatLocked) return undefined;
     const age = clock.up() - s.time.up;
     const fresh = s.time.boot === this.#mark && age >= 0 && age <= FRESH && await verifyRunning(roster.root!.key, this.#cfg.boxId, s.time);
     const a = s.ask !== undefined ? chat.asks.get(s.ask) : undefined;
@@ -432,7 +480,26 @@ export class Door {
       });
     };
     await readBox();
-    const pin = this.#pin, said = await rows(this.#chatLog);
+    const pin = this.#pin;
+    let said: string[];
+    try {
+      said = await rows(this.#chatLog);
+      this.#chatLocked = false;
+    } catch (e) {
+      if (e instanceof JournalLocked) {
+        this.#chatLocked = true;
+        // Encrypted chat.log awaits vault unlock; still verify box.log decision timestamps BEFORE returning so
+        // timedWindowActive() accurately enforces timed-window guards while chat.log is locked (A04).
+        await this.#judged(() => this.#times());
+        if (this.#vaultReviewDue && this.onDeviceRemoval) {
+          await this.onDeviceRemoval(roster);
+          this.#vaultReviewDue = false;
+        }
+        if (this.#untold) this.tellHelper();
+        return;
+      }
+      throw e;
+    }
     await this.#judged(async () => {
       if (said.length && roster.seq < 0) throw new Error("the conversation has entries, and the box's own log has none");
       const kept: string[] = [];
@@ -556,6 +623,46 @@ export class Door {
     })();
   }
 
+  /**
+   * Whether a timed script window is open, or something a script left from one is still seen to run: a script that
+   * opened a window or ran under one, until it ends, and from then on for as long as its process group has anything
+   * alive in it (the group is on the door's own record: a door started again on the same boot looks for it as well).
+   * Owner browser enrollment is refused while any of that holds, so that an unattended window does not admit a
+   * browser by itself; a one-time approval carries no window, and passes.
+   *
+   * It sees no more than the system tells it. Not covered: a program that left its group (`setsid`, a service, a timer
+   * or a job it set up), what a script for root left running (the helper's groups are not on this record), and a
+   * computer without /proc. Such a program runs as the person, or as root, and can read the computer's own key: this
+   * guards against a window that admits more than was meant, and is no wall around what was let run on the computer.
+   */
+  async timedWindowActive(): Promise<boolean> {
+    if (this.#windowNow()) return true;
+    const left = [...this.#finished].filter(([hash, r]) => r.left && this.#ofWindow(hash))
+      .flatMap(([hash]) => this.#groups.get(hash) ?? []).filter((g) => g.boot === this.#boot);
+    if (!left.length) return false;
+    const all = await processes();
+    // (and once more: a window may have been opened while the processes were read)
+    return left.some((g) => lives(g, all)) || this.#windowNow();
+  }
+
+  /** Whether a script ran under a window, or its own approval opened one (whatever became of that window since). */
+  #ofWindow(hash: string): boolean {
+    return this.#started.get(hash)?.grant !== undefined || this.#roster?.decisions.get(hash)?.grant !== undefined;
+  }
+
+  /** Whether a window is open, or a script of one is running, being checked or being signed for. */
+  #windowNow(): boolean {
+    for (const hash of this.#claimed) if (this.#ofWindow(hash)) return true;
+    const roster = this.#roster;
+    if (!roster) return false;
+    for (const d of roster.decisions.values()) {
+      if (d.grant && d.run && d.grant.revoked === undefined && roster.devices.has(d.by) && this.#good(d, "open")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Stops everything that is running (the door is being stopped: nothing it started outlives it unwatched). */
   stopAll(): void {
     for (const stop of this.#running.values()) stop();
@@ -577,6 +684,7 @@ export class Door {
    * finds it itself). Reads nothing: it judges the logs as far as this door has read them.
    */
   #check(hash: string): { req: Request; grant?: string } {
+    if (this.#chatLocked) throw new JournalLocked("the conversation log is locked");
     const roster = this.#roster!, chat = this.#chat!;
     const req = chat.requests.get(hash);
     if (!req) throw new Error("no such request");
@@ -840,12 +948,26 @@ export class Door {
     return () => this.#followers.delete(fn);
   }
 
-  /** Keeps what the door signed for a request until the chat shows it: written whole, and there after a power cut. */
+  /** Keeps what the door signed for a request until the chat shows it: sealed under chatKey when encrypted mode is active, written whole, and durable after a power cut. */
   async #keep(request: string, signed: Signed): Promise<Signed> {
     const dir = `${this.#cfg.own}/outbox`, path = `${dir}/${request}.json`, tmp = `${path}.${crypto.randomUUID()}.tmp`;
+    let payload: string;
+    if (this.#chatKey) {
+      const salt = random(SIZE.secret);
+      const ad = encodeTuple("outbox-ad", utf8.encode(this.#cfg.boxId), utf8.encode(request), salt);
+      const outKey = await kdf2(this.#chatKey, encodeTuple("outbox-key", utf8.encode(this.#cfg.boxId), utf8.encode(request), salt), "io/7 outbox", 64);
+      try {
+        const ct = await aead2Seal(outKey, 0n, ad, utf8.encode(JSON.stringify(signed)));
+        payload = JSON.stringify({ v: 7, salt: b64(salt), ct: b64(ct) });
+      } finally {
+        outKey.fill(0);
+      }
+    } else {
+      payload = JSON.stringify(signed);
+    }
     const file = await Deno.open(tmp, { write: true, createNew: true, mode: 0o600 });
     try {
-      const bytes = new TextEncoder().encode(JSON.stringify(signed));
+      const bytes = utf8.encode(payload);
       for (let at = 0; at < bytes.length;) at += await file.write(bytes.subarray(at));
       await file.syncData();
     } finally {
@@ -859,7 +981,24 @@ export class Door {
   /** What is kept for a request, if it is there and whole (a file that is not is as good as none). */
   async #kept(request: string): Promise<Signed | undefined> {
     try {
-      const s = JSON.parse(await Deno.readTextFile(`${this.#cfg.own}/outbox/${request}.json`)) as Signed;
+      const raw = JSON.parse(await Deno.readTextFile(`${this.#cfg.own}/outbox/${request}.json`)) as Record<string, unknown>;
+      let s: Signed;
+      if (raw?.v === 7 && typeof raw.salt === "string" && ID.test(raw.salt) && typeof raw.ct === "string") {
+        if (!this.#chatKey) return undefined;
+        const salt = unb64(raw.salt, SIZE.secret);
+        const ad = encodeTuple("outbox-ad", utf8.encode(this.#cfg.boxId), utf8.encode(request), salt);
+        const outKey = await kdf2(this.#chatKey, encodeTuple("outbox-key", utf8.encode(this.#cfg.boxId), utf8.encode(request), salt), "io/7 outbox", 64);
+        let plain: Uint8Array | undefined;
+        try {
+          plain = await aead2Open(outKey, 0n, ad, unb64(raw.ct));
+          s = JSON.parse(unutf8.decode(plain)) as Signed;
+        } finally {
+          outKey.fill(0);
+          plain?.fill(0);
+        }
+      } else {
+        s = raw as unknown as Signed;
+      }
       if (typeof s?.text !== "string" || typeof s.sig !== "string") return undefined;
       // (the door's own signature over it, for this request: a file that was damaged is not handed on for ever)
       return (await verifyDoor(this.#cfg.root, this.#cfg.boxId, s))?.request === request ? { text: s.text, sig: s.sig } : undefined;
@@ -957,14 +1096,49 @@ export class Door {
       return { refused: STOPPED, over: true };
     }
     let child: Deno.ChildProcess;
+    const pipeChat = !!this.#chatKey;
+    const chatLines = pipeChat ? await readJournal(`${this.#cfg.logs}/chat.log`, { key: this.#chatKey }) : undefined;
+    if (this.#stopped.has(hash)) {
+      if (again) throw new Error("it was stopped, and the sudo helper did not say whether it had begun it");
+      return { refused: STOPPED, over: true };
+    }
     try {
-      child = new Deno.Command(helper[0], { args: [...helper.slice(1), "--request", hash, "--permit", b64(utf8.encode(JSON.stringify(permit)))], stdin: "piped", stdout: "piped", stderr: "null" }).spawn();
+      child = new Deno.Command(helper[0], {
+        args: [
+          ...helper.slice(1),
+          "--request",
+          hash,
+          "--permit",
+          b64(utf8.encode(JSON.stringify(permit))),
+          ...(pipeChat ? ["--chat-stdin"] : []),
+        ],
+        stdin: "piped",
+        stdout: "piped",
+        stderr: "null",
+      }).spawn();
     } catch (e) {
       throw new Error(`the sudo helper could not be started: ${(e as Error).message}`); // (trouble, not a refusal: asked again)
     }
     const input = child.stdin.getWriter();
     const hangUp = () => void input.close().catch(() => {});
     this.#running.set(hash, hangUp);
+    if (chatLines) {
+      let stoppedDuringPipe = false;
+      for (const rec of chatLines) {
+        if (this.#stopped.has(hash)) { stoppedDuringPipe = true; break; }
+        await input.write(utf8.encode(`${rec}\n`)).catch(() => {});
+      }
+      if (stoppedDuringPipe || this.#stopped.has(hash)) {
+        // Closing stdin before the empty sentinel aborts sudo helper cleanly before execution.
+        hangUp();
+      } else {
+        // Empty sentinel line ends the piped chat stream; stdin remains open for stop-on-EOF.
+        await input.write(new Uint8Array([10])).catch(() => {});
+        if (this.#stopped.has(hash)) hangUp();
+      }
+    } else if (this.#stopped.has(hash)) {
+      hangUp();
+    }
     // Its answers are lines of JSON, the last one around at most 64 KiB of output: read up to a size that always
     // holds them. The helper's own deadline is the script's; the door's bounds the wait for a helper that says
     // nothing more (its input is closed then, and half a minute later it is not waited on any longer).
@@ -1008,6 +1182,7 @@ export class Door {
       }
       // root's own record of a script it ran before the door asked (someone called the helper directly): that is how it ended
       if (out?.already && typeof out.already === "object") return { result: Promise.resolve({ ...out.already, output: undefined, lost: true as const }) };
+      if (this.#stopped.has(hash) && !again) return { refused: STOPPED, over: true };
       // Anything else is trouble, and nothing is known from it (the helper could not work, or its answer was lost
       // on the way: it may have begun). It is asked once more: its own record says what became of the script.
       if (!again) return await this.#asRoot(hash, timeout, grant, true);
@@ -1071,152 +1246,9 @@ export class Door {
   }
 
   close(): void {
+    this.#chatKey?.fill(0);
+    this.#chatKey = undefined;
+    this.#chatLog.close();
     this.#journal.close();
   }
-}
-
-/**
- * What a script on the host starts with: the person's home and name, a plain search path, their language. Never the
- * door's own environment, which holds whatever the door was started with (a model's key, say). As root: root's own,
- * and a search path that holds nothing the person's account can write.
- */
-function scriptEnv(asRoot: boolean): Record<string, string> {
-  const system = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-  if (asRoot) return { HOME: "/root", USER: "root", LOGNAME: "root", PATH: system, LANG: Deno.env.get("LANG") ?? "C.UTF-8", SHELL: "/bin/sh" };
-  const home = Deno.env.get("HOME") ?? "/", user = Deno.env.get("USER") ?? Deno.env.get("LOGNAME") ?? "";
-  const env: Record<string, string> = { HOME: home, PATH: `${home}/.local/bin:${system}`, LANG: Deno.env.get("LANG") ?? "C.UTF-8", SHELL: "/bin/sh" };
-  if (user) env.USER = env.LOGNAME = user;
-  const runtime = Deno.env.get("XDG_RUNTIME_DIR"); // the person's session (systemctl --user and the like)
-  if (runtime) env.XDG_RUNTIME_DIR = runtime;
-  return env;
-}
-
-/**
- * `timeout` by its full path: which program starts a script is never left to a search path someone could add to.
- * It puts the script in a process group of its own and ends that group at the deadline even if the door is gone by
- * then (the door's own timer comes first, and says so in the result).
- */
-let timeoutBin: string | undefined;
-async function findTimeout(): Promise<string> {
-  for (const p of ["/usr/bin/timeout", "/bin/timeout"]) {
-    if (await Deno.stat(p).then((s) => s.isFile, () => false)) return p;
-  }
-  throw new Error("timeout is not installed on this computer (it is part of coreutils)");
-}
-
-let draining = 0; // pipes of scripts that are over, still read (and thrown away) for what they left running
-
-async function execute(
-  command: string,
-  cwd: string | undefined,
-  timeout: number,
-  running: (stop: () => void) => void,
-  asRoot = false,
-  spawned?: (pid: number) => void,
-  stopped?: () => boolean,
-): Promise<Result> {
-  // (how long it took is counted on a clock that only goes forward, whatever is done to the time of day meanwhile)
-  const t0 = performance.now(), took = () => Math.round(performance.now() - t0);
-  let child: Deno.ChildProcess;
-  try {
-    const bin = timeoutBin ??= await findTimeout();
-    // (stopped since it was judged: it does not begin. Nothing is waited for from here until its stop is in place, so
-    // a stop comes before this look, or finds it running)
-    if (stopped?.()) return { outcome: "stopped", ms: took() };
-    child = new Deno.Command(bin, {
-      args: ["-s", "KILL", String(timeout + 5), "/bin/sh", "-c", `exec 2>&1\n${command}`], // one stream, in the order it was written
-      cwd: cwd || Deno.env.get("HOME") || "/",
-      clearEnv: true,
-      env: scriptEnv(asRoot),
-      stdin: "null",
-      stdout: "piped",
-      stderr: "null",
-    }).spawn();
-  } catch (e) {
-    return { outcome: "failed", note: `It could not be started: ${String((e as Error)?.message ?? e)}`, ms: took() };
-  }
-  spawned?.(child.pid);
-  // only the first 64 KiB are kept, however much it prints
-  let kept: Uint8Array[] | undefined = [], size = 0;
-  const reader = child.stdout.getReader();
-  const output = (async () => {
-    for (let r = await reader.read(); !r.done; r = await reader.read()) {
-      if (kept && size < MAX_OUTPUT) kept.push(r.value.subarray(0, MAX_OUTPUT - size));
-      size += r.value.length;
-    }
-  })().catch(() => {});
-  let ended: "timeout" | "stopped" | undefined, over!: () => void, unstopped = "", exited = false;
-  const killed = new Promise<void>((r) => over = r);
-  const end = (why: "timeout" | "stopped") => {
-    if (exited) return; // its shell has ended by itself: the script is over, and what it left running is not this stop's to end
-    ended ??= why;
-    try {
-      Deno.kill(-child.pid, "SIGKILL"); // the whole group: the shell and everything it started
-    } catch (e) {
-      // anything but "no such group" means the door cannot do its job, and says so. No such group: it is gone, or
-      // (stopped in its first instant) it has not made its own group yet: then the process itself is all there is
-      if (!(e instanceof Deno.errors.NotFound)) unstopped = (e as Error).message;
-      try {
-        child.kill("SIGKILL");
-      } catch { /* gone */ }
-    }
-    over();
-  };
-  running(() => end("stopped"));
-  const timer = setTimeout(() => end("timeout"), timeout * 1000);
-  // done when the script's own shell has exited; or at the deadline, or when you stop it
-  const status = child.status.then((s) => (ended || (exited = true), s));
-  await Promise.race([status, killed]);
-  clearTimeout(timer);
-  let code: number | undefined, left = false;
-  if (ended) {
-    // What was killed is gone at once; the output so far is taken and the pipe let go. Output still held by then is
-    // held by something the script started that the kill did not reach (one in a session of its own): `left` says so.
-    left = !await Promise.race([output.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 500))]);
-    reader.cancel().catch(() => {});
-    await Promise.race([status, new Promise((r) => setTimeout(r, 5000))]);
-  } else {
-    code = (await status).code;
-    // The script is over. Something it started and left running (a server, say) may keep its output open: that goes
-    // on, as the script meant it to. The door takes what was printed so far and reads the rest away (a pipe nobody
-    // reads would end the program at its next line); only so many at once.
-    const open = !await Promise.race([output.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 300))]);
-    if (open && draining < 32) (draining++, output.finally(() => draining--));
-    else if (open) reader.cancel().catch(() => {});
-    // (something still holds its output, or, when it let go of that too, something of its group still runs)
-    left = open || [...(await processes()).values()].some((p) => p.group === child.pid);
-  }
-  const bytes = new Uint8Array(await new Blob(kept as BlobPart[]).arrayBuffer());
-  kept = undefined; // (what comes from here on is thrown away)
-  const r: Result = { outcome: ended ?? (code === 0 ? "ran" : "failed"), output: new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes), ms: took() };
-  if (!ended && code !== undefined && code >= 0 && code <= 255) r.exit = code;
-  if (size > MAX_OUTPUT) r.bytes = size;
-  if (left) r.left = true;
-  if (unstopped) r.note = `Not everything it started could be stopped: ${unstopped}`;
-  return r;
-}
-
-/** The last place in the box log that a door's own record commits to: whoever installs the helper shows a log that holds it. */
-export function lastMark(records: string[]): Mark | undefined {
-  let mark: Mark | undefined;
-  for (const r of records) {
-    const x = JSON.parse(r) as Record_;
-    if (x.k === "pin") mark = x.box;
-  }
-  return mark;
-}
-
-/**
- * The devices whose yes counts for root: those confirmed when the helper was installed that are still devices, and
- * every device one of them vouches for since (and theirs). The computer's own key is a file any program running as
- * the person can read, so neither it nor a device it added after the install is among them.
- */
-export function rootTrusted(roster: Roster, pinned: Public[]): Set<string> {
-  // (the keys the person confirmed, whole: a device counts if it is one of them, not if it merely shares an id)
-  const trusted = new Set([...roster.devices.values()].filter((d) => pinned.some((p) => sameKey(p, d.key))).map((d) => d.id));
-  for (let more = true; more;) {
-    more = false;
-    for (const d of roster.devices.values()) if (!trusted.has(d.id) && d.by && trusted.has(d.by)) (trusted.add(d.id), more = true);
-  }
-  return trusted;
 }

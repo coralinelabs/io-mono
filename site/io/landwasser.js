@@ -16,7 +16,7 @@ play(async (host, night, signal) => {
 // own frame. Each body is a chord, supported by two bogies on the 100 m arc.
 async function train(host, night, signal) {
   const image = new Image()
-  image.src = night ? "./img/landwasser-cars-night.webp" : "./img/landwasser-cars-day.webp"
+  image.src = new URL(night ? "./img/landwasser-cars-night.webp" : "./img/landwasser-cars-day.webp", import.meta.url).href
   await image.decode()
   if (signal.aborted) return () => {}
 

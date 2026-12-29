@@ -5,19 +5,23 @@
 // a server. Nothing moves this browser without a press: a pairing link only ever becomes a question.
 // Everything that signs goes through here, and takes a press (press.ts). There is no page in this file: it says
 // which stage this browser is at, and the page draws that.
+import { locale, t } from "./i18n.ts";
+import { sensitive } from "./sensitive.ts";
 import { deviceLabel, stepped } from "../../src/core/channel.ts";
 import { Changed, type Client, type ClientEvents, Decided, DoorSilent, type Heads, NoAnswer, NotSent, Said, Unfit } from "../../src/core/client.ts";
 import { b64, equal, random, UNSEEN } from "../../src/core/bytes.ts";
 import { checkPublic, fingerprint, generate, type Identity, idOf, publicBytes, safetyCode, sign } from "../../src/core/keys.ts";
+import { BROWSER_REQUEST_MS, sealBrowserRequest } from "../../src/core/connect.ts";
 import { typedNumbers } from "../../src/core/setup.ts";
 import { decodeLetNote, encodeLetNote } from "../../src/core/note.ts";
 import type { Entry, LogName } from "../../src/core/log.ts";
 import type { KeptSecret, ModelSaid, VaultState } from "../../src/core/seal.ts";
+import { type AgentGraph, type ModelStudioState, type ProviderInput, StudioError } from "../../src/core/studio.ts";
 import { type AgentInfo, type BrowserInfo, type ModelAnswer, pairLink, type PairLink, parsePairLink, type ScreenFrame } from "../../src/core/wire.ts";
 import { boxKeys, letTarget, Link, type LinkEnd, type LinkState, Moved, Parted, provision, type Saved, Stepped, Unkept } from "./link.ts";
 import { mergeHeads, whatLinkDoes } from "./model.ts";
 import { type Press, spend } from "./press.ts";
-import { type Answer, bindName, giveUp, isPending, newClaim, numbersOf, type Pending, sendClaim, type SetupView, setupView, waitForBox } from "./setup.ts";
+import { type Answer, bindName, giveUp, isPending, newClaim, numbersOf, type Pending, sendClaim, type SetupView, setupView, waitForBox, workspaceAddress } from "./setup.ts";
 import * as store from "./store.ts";
 
 /** What this browser keeps of itself. A key is CryptoKeys the page can use and cannot read. */
@@ -32,7 +36,13 @@ export interface Kept {
   confirmed?: number; // how far the door has confirmed reading the device list
   parted?: string; // the history parted: this browser stopped for good, and why
   setup?: Pending; // a name claimed, waiting for its computer (with `box`: the workspace of the answer it went on with, not yet the name's)
-  joining?: { me: Identity; link: PairLink; box: Saved; note: { requestId: Uint8Array; expires: number; label: string; token: Uint8Array } };
+  joining?: {
+    approvedLocked?: boolean;
+    me: Identity; link: PairLink; box: Saved;
+    note: { requestId: Uint8Array; expires: number; label: string; token: Uint8Array };
+    // The same sealed request and check code survive background suspension or a reload.
+    owner?: { name: string; request: string; code: string };
+  };
   pairing?: { code: string; until: number }; // an invitation address for the new device
 }
 
@@ -46,9 +56,11 @@ export type Stage =
   | { at: "cannot"; why: string } // what it kept cannot be read or written: nothing is done on a guess
   // (`several`: more than one computer answered the note; `answers` are theirs, by their six numbers, for the person to choose)
   | { at: "claiming"; pending: SetupView; state: "waiting" | "expired" | "taken" | "several"; answers?: { digest: string; numbers: string }[] }
-  | { at: "asked"; does: "join" | "again" | "reach" | "move"; link: PairLink } // a link in hand: the person decides
+  | { at: "asked"; does: "join" | "again" | "reach" | "move"; link: PairLink; name?: string } // a named handoff or a recovery link
+  | { at: "connecting"; name: string; label: string; request: string; code: string; expires: number; nonce: string }
+  | { at: "approvedLocked"; name?: string }
   | { at: "joining"; fp: string; safety: string; note: string; waiting: boolean } // `waiting`: the box has the code; a device has yet to let this one in
-  | { at: "failed"; why: string } // a join that did not work
+  | { at: "failed"; why: string; expired?: "checking" | "ended" } // a join that did not work
   | { at: "member"; link: LinkState }
   // (`cleared`: not by the box's word; what this browser kept is gone from it. `own`: by this browser's own sign-out)
   | { at: "removed"; cleared?: boolean; own?: boolean }
@@ -61,6 +73,8 @@ export type Stage =
  * Client is one; in the extension's pages it is a mirror of the background's (remote.ts).
  */
 export type Shown = Pick<Client, "boxId" | "roster" | "chat" | "entries" | "agents" | "standing" | "removal" | "say" | "stop" | "answer" | "files" | "watchScreen" | "screenInput"> & {
+  unlockingDevices?: readonly string[];
+  freshContext?: boolean;
   readonly me: { id: string };
 };
 
@@ -73,13 +87,14 @@ export interface SessionLike {
   readonly opened?: { raw: string; until: number };
   readonly name: string;
   readonly client?: Shown;
+  readonly hasStudio?: boolean;
   doorNow(): number;
   quiet(): number;
   wake(used: boolean): void;
   load(): Promise<void>;
-  offer(text: string): void;
+  offer(text: string, name?: string): void;
   stay(): void;
-  go(p: Press): Promise<void>;
+  go(p: Press, name?: string): Promise<void>;
   again(): void;
   back(): Promise<void>;
   claim(name: string): Promise<void>;
@@ -93,8 +108,14 @@ export interface SessionLike {
   giveSecret(p: Press, request: string, value: string): Promise<void>;
   secrets(): Promise<{ at: number; vault: VaultState; model?: ModelSaid; secrets: KeptSecret[] }>;
   forgetSecret(p: Press, name: string): Promise<{ at: number; vault: VaultState; secrets: KeptSecret[] }>;
-  model(p: Press, q: ModelPress, shown?: number): Promise<ModelAnswer>;
-  lookModel(q: { url: string; name?: string }): Promise<ModelAnswer>;
+  model(p: Press, q: ModelPress, shown?: number, fresh?: boolean): Promise<ModelAnswer>;
+  lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer>;
+  studio(): Promise<ModelStudioState>;
+  saveProvider(p: Press, input: ProviderInput, shown: number, fresh?: boolean): Promise<ModelStudioState>;
+  removeProvider(p: Press, providerId: string, shown: number): Promise<ModelStudioState>;
+  saveGraph(p: Press, graph: AgentGraph, opts: { activate?: boolean; shown: number; fresh?: boolean }): Promise<ModelStudioState>;
+  activateGraph(p: Press, graphId: string, shown: number, fresh?: boolean): Promise<ModelStudioState>;
+  deleteGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState>;
   remove(p: Press, id: string): Promise<void>;
   pair(p: Press): Promise<void>;
   submitLetNote(p: Press, text: string): Promise<void>;
@@ -104,7 +125,7 @@ export interface SessionEvents {
   stage(s: Stage): void;
   open(c: Shown): void | Promise<void>; // a connection is in: both logs read and checked
   entry(c: Shown, log: LogName, e: Entry): void; // a new entry (one of the device list: after it was kept)
-  delta(agent: string, text: string): void;
+  delta(agent: string, text: string, generation?: number, reset?: boolean): void;
   agents(list: AgentInfo[]): void;
   screen(f: ScreenFrame): void;
   refused(text: string): void; // the box's own no to something that carried no number (a step on the desktop)
@@ -117,6 +138,8 @@ export interface SessionEvents {
   browse?(call: Parameters<NonNullable<ClientEvents["browse"]>>[0]): void;
   browser?(m: Parameters<NonNullable<ClientEvents["browser"]>>[0]): void;
   browsers?(list: BrowserInfo[]): void;
+  /** Another device updated Agent Graph Studio state to version `n`. */
+  studio?(n: number): void;
 }
 
 /** A sentence of the page's own, for the person. */
@@ -135,25 +158,30 @@ export function explain(e: unknown, signed = false, until?: string): string {
   const m = e instanceof Error ? e.message : String(e);
   // (someone else's words, for showing: on one line, nothing unseen, and not much of it)
   const words = m.replace(UNSEEN_ALL, " ").replace(/\s+/g, " ").trim().slice(0, 160);
-  if (e instanceof Local || e instanceof Unfit) return m; // (Io's own sentences)
+  if (e instanceof Local || e instanceof Unfit || e instanceof StudioError) return m; // (Io's own sentences)
   if (e instanceof DoorSilent) {
-    return e.stored ? "Io saved your request. The computer running Io hasn’t confirmed it yet, so it may not be in effect."
-      : e.behind ? "This tab is missing recent changes. Nothing was signed. Wait for it to sync and try again."
-      : "The computer running Io didn’t respond. Nothing was signed. Try again in a moment.";
+    return e.stored ? t("Io saved your request. The computer running Io hasn’t confirmed it yet, so it may not be in effect.")
+      : e.behind ? t("This tab is missing recent changes. Nothing was signed. Wait for it to sync and try again.")
+      : t("The computer running Io didn’t respond. Nothing was signed. Try again in a moment.");
   }
-  if (e instanceof Decided) return "This request has already been answered.";
-  if (e instanceof Changed) return "The request changed. Nothing was signed. Review it again.";
-  if (e instanceof NotSent) return "Not sent. Enter it again.";
-  if (e instanceof NoAnswer) return `No response from the computer running Io.${signed ? ` Your signed request may still go through${until ? ` until ${until}` : ""}.` : ""}`;
+  if (e instanceof Decided) return t("This request has already been answered.");
+  if (e instanceof Changed) return t("The request changed. Nothing was signed. Review it again.");
+  if (e instanceof NotSent) return t("Not sent. Enter it again.");
+  if (e instanceof NoAnswer) {
+    if (!signed) return t("No response from the computer running Io.");
+    return until
+      ? t("No response from the computer running Io. Your signed request may still go through until {until}.", { until })
+      : t("No response from the computer running Io. Your signed request may still go through.");
+  }
   // (a message that is too long for one: the two numbers are the computer's, the sentence is the page's own)
   if (e instanceof Said && e.long) {
-    const n = (v: number) => v.toLocaleString("en-US");
+    const n = (v: number) => v.toLocaleString(locale);
     // (the two numbers count as JavaScript does, where an emoji is two or more: the sentence says how much is too much)
-    return `That message is too long: shorten it by about ${n(e.long.size - e.long.limit)} characters (an emoji counts as two or more), or attach it as a file.`;
+    return t("That message is too long: shorten it by about {count} characters (an emoji counts as two or more), or attach it as a file.", { count: n(e.long.size - e.long.limit) });
   }
   // the box's own no is the box's: said as its words, never as Io's
-  if (e instanceof Said) return `Your workspace said: ${words}`;
-  return `That didn't work: ${words}`;
+  if (e instanceof Said) return t("Your workspace said: {words}", { words });
+  return t("That didn't work: {words}", { words });
 }
 
 /** A name for this browser that a person recognises on another screen: "Chrome on Mac". */
@@ -189,6 +217,9 @@ export class Session implements SessionLike {
 
   get client(): Client | undefined {
     return this.#link?.client;
+  }
+  get hasStudio(): boolean | undefined {
+    return this.client?.hasStudio;
   }
   /** Where this browser is, whatever question about a link stands over it (the stage that is shown is the question then). */
   get under(): Stage {
@@ -239,7 +270,7 @@ export class Session implements SessionLike {
       }
     } catch (e) {
       await this.#change(() => before ?? null).catch(() => {});
-      throw new Local(`This browser can't keep a key for Io the safe way (${(e as Error).message}). Use a current Chrome, Edge, Firefox or Safari, outside a private window.`);
+      throw new Local(t("This browser can't keep a key for Io the safe way ({reason}). Use a current Chrome, Edge, Firefox or Safari, outside a private window.", { reason: (e as Error).message }));
     }
   }
 
@@ -264,7 +295,7 @@ export class Session implements SessionLike {
   // ---- stages ----
   #set(s: Stage): void {
     this.#under = s;
-    if (this.stage.at === "asked") return;
+    if (this.stage.at === "asked" && s.at !== "approvedLocked") return;
     this.stage = s;
     this.ev.stage(s);
   }
@@ -272,6 +303,7 @@ export class Session implements SessionLike {
   /** Stops everything, for a stage this browser stays at. */
   #halt(s: Stage): void {
     this.#stop();
+    if (s.at === "removed") this.#own = false; // a later device in this browser has its own sign-out
     this.stage = this.#under = s;
     this.ev.stage(s);
   }
@@ -292,7 +324,7 @@ export class Session implements SessionLike {
     const r = this.rec;
     this.#stop();
     if (!r) return this.#set({ at: "none" });
-    if (r.v !== 5) return this.#set({ at: "cannot", why: "it was kept by another version of Io" });
+    if (r.v !== 5) return this.#set({ at: "cannot", why: t("it was kept by another version of Io") });
     if (r.joining) return void this.#join(r.joining).catch((e) => this.#lost(e));
     if (r.parted) return this.#set({ at: "parted", why: r.parted });
     if (r.me && r.box && !r.setup) return this.#connect(r.me, r.box);
@@ -310,6 +342,14 @@ export class Session implements SessionLike {
   // ---- the connection ----
   #connect(me: Identity, saved: Saved, joining?: Extract<Stage, { at: "joining" }>, expires?: number): void {
     const link: Link = this.#link = new Link(me, saved, this.name, {
+      approvedLocked: async () => {
+        if (this.#link !== link || this.rec?.joining?.me.id !== me.id) return;
+        await this.#change((was) => was?.joining?.me.id === me.id
+          ? { ...was, joining: { ...was.joining, approvedLocked: true } } : undefined);
+        if (this.#link === link && this.rec?.joining?.approvedLocked) {
+          this.#set({ at: "approvedLocked", name: this.rec.joining.owner?.name });
+        }
+      },
       seen: async () => (await this.#fresh()).joining ? undefined : this.rec?.heads,
       saved: async () => {
         const r = await this.#fresh(), at = r.joining?.box ?? r.box;
@@ -331,7 +371,7 @@ export class Session implements SessionLike {
         // this browser is on the link's box from here, with the key that joined; what it kept of another box goes
         const left = this.rec?.box?.boxId;
         // (the pairing as it is kept now: the connection that joined has moved its key on already)
-        await this.#change((was) => was?.box?.boxId === saved.boxId && !was.joining ? undefined : { v: 5, me, box: was?.joining?.box.boxId === saved.boxId ? was.joining.box : saved, how: { link: Date.now() }, heads: c.heads(), confirmed: c.confirmed.box });
+        await this.#change((was) => was?.box?.boxId === saved.boxId && !was.joining ? undefined : { v: 5, me, box: was?.joining?.box.boxId === saved.boxId ? was.joining.box : saved, how: was?.joining?.owner ? { name: was.joining.owner.name } : { link: Date.now() }, heads: c.heads(), confirmed: c.confirmed.box });
         joining = undefined;
         if (left && left !== saved.boxId) await store.forget(`lines:${left}:`).catch(() => {});
         await this.#keep(c);
@@ -339,7 +379,7 @@ export class Session implements SessionLike {
       state: (s) => {
         if (this.#link !== link || (this.rec?.setup && !this.rec.joining)) return;
         if (!this.rec?.joining) this.#set({ at: "member", link: s });
-        else if (joining) this.#set({ ...joining, waiting: s === "waiting" });
+        else if (joining && !this.rec.joining.approvedLocked) this.#set({ ...joining, waiting: s === "waiting" });
       },
       open: async (c) => {
         this.#silent = c.standing === "level" ? 0 : Date.now(); // (its first question is on its way)
@@ -348,13 +388,14 @@ export class Session implements SessionLike {
         await this.ev.open(c);
       },
       entry: (c, log, e) => this.#entry(c, log, e),
-      delta: (a, t) => this.ev.delta(a, t),
+      delta: (a, text, generation, reset) => this.ev.delta(a, text, generation, reset),
       agents: (l) => this.ev.agents(l),
       screen: (f) => this.ev.screen(f),
       error: (text) => this.ev.refused(text),
       browse: (m) => this.ev.browse?.(m),
       browser: (m) => this.ev.browser?.(m),
       browsers: (l) => this.ev.browsers?.(l),
+      studio: (n) => this.ev.studio?.(n),
       confirmed: () => this.#door(true),
       standing: () => this.#door(false),
       ended: (end) => void (this.#link === link && this.#ended(end)),
@@ -426,12 +467,20 @@ export class Session implements SessionLike {
     if (end.why === "removed") {
       // it forgets its key and what it kept of the box: nothing here can sign as that device again
       this.#stop();
-      await this.#change(() => null).catch(() => {});
+      try {
+        await this.#change(() => null);
+      } catch (e) {
+        // Never offer to reconnect using the removed identity if storage changed or couldn't clear it.
+        return this.#lost(e);
+      }
       if (boxId) await store.forget(`lines:${boxId}:`).catch(() => {});
       return this.#halt({ at: "removed", own: this.#own });
     }
-    if (end.why === "refused") return this.#halt({ at: "failed", why: "The enrollment note expired. Go back and open the invitation again to make a fresh note." });
-    if (end.why === "parted" && joining) return this.#halt({ at: "failed", why: "That workspace's records do not agree with each other." });
+    if (end.why === "refused" && this.rec?.joining?.approvedLocked) return this.#halt({ at: "approvedLocked", name: this.rec.joining.owner?.name });
+    if (end.why === "refused") return this.#halt({
+      at: "failed", expired: "ended", why: t("If you already approved this browser, check the connection. Otherwise, start over."),
+    });
+    if (end.why === "parted" && joining) return this.#halt({ at: "failed", why: t("That workspace's records do not agree with each other.") });
     if (end.why === "parted") {
       // remembered: a reload, or another tab, does not dial a box whose history parted
       await this.#change((was) => was && { ...was, parted: end.text }).catch(() => {});
@@ -454,7 +503,7 @@ export class Session implements SessionLike {
    */
   async claim(name: string): Promise<void> {
     const was = this.rec;
-    if (was && (was.joining || (was.box && !was.setup))) throw new Local("This browser is in a workspace already. Reload this page.");
+    if (was && (was.joining || (was.box && !was.setup))) throw new Local(t("This browser is in a workspace already. Reload this page."));
     const old = was?.me && was.setup?.name === name ? { me: was.me, setup: was.setup } : undefined;
     if (old && !old.setup.offer && Date.now() + old.setup.ahead < old.setup.until - 2 * 60_000 && this.stage.at === "claiming" && this.stage.state === "waiting") return this.#settle();
     const me = await generate({ wrapping: await store.wrapping() });
@@ -632,19 +681,20 @@ export class Session implements SessionLike {
 
   // ---- a pairing link ----
   /** A pairing link, pasted or opened as an address. It does nothing by itself: it becomes a question, or nothing. */
-  offer(text: string): void {
+  offer(text: string, name?: string): void {
     let link: PairLink;
     try {
       link = parsePairLink(text.includes("#pair=") ? decodeURIComponent(text.split("#pair=")[1]) : text.trim());
     } catch {
-      return this.ev.said("That isn't a pairing link.");
+      return this.ev.said(t("That isn't a pairing link."));
     }
     // (while what this browser kept cannot be read, nothing is known of where it is: no link moves it then)
-    if (["loading", "cannot", "moved"].includes(this.#under.at)) return;
+    // (nor from a request the computer's owner may still approve; one that expired is no reason to turn a fresh link away)
     const rec = this.rec;
+    if (rec?.joining?.approvedLocked || ["loading", "cannot", "moved"].includes(this.#under.at) || (rec?.joining?.owner && rec.joining.note.expires > Date.now())) return;
     const does = whatLinkDoes(rec?.joining && rec.joining.note.expires <= Date.now() ? { ...rec, joining: undefined } : rec, link);
-    if (does === "in") return this.ev.said("This browser is in that workspace already.");
-    this.ev.stage(this.stage = { at: "asked", does, link });
+    if (does === "in") return this.ev.said(t("This browser is already connected to that workspace."));
+    this.ev.stage(this.stage = { at: "asked", does, link, name });
   }
 
   /** The answer to a link is no: it is dropped, and nothing changed. */
@@ -654,38 +704,57 @@ export class Session implements SessionLike {
   }
 
   /** The answer is yes, by a press: a new key for the link's computer (or its new address), kept before anything is dialed. */
-  async go(p: Press): Promise<void> {
+  async go(p: Press, name?: string): Promise<void> {
     spend(p);
     const q = this.stage;
     if (q.at !== "asked") return;
+    if (this.rec?.joining?.approvedLocked) return this.#settle();
+    if (q.name !== undefined && name !== q.name) throw new Changed();
+    // A named connection is only for a fresh browser. Never replace an existing
+    // identity, a recovery in progress or another request via this route.
+    if (name !== undefined && (q.does !== "join" || this.#under.at !== "none" || this.rec)) throw new Changed();
     this.stage = this.#under;
     try {
-      if (q.does === "reach") await this.#change((was) => was?.box ? { ...was, box: { ...was.box, relay: q.link.relay } } : undefined);
+      if (q.does === "reach") await this.#change((was) => was?.box && !was.joining?.approvedLocked ? { ...was, box: { ...was.box, relay: q.link.relay } } : undefined);
       else {
         const existing = this.rec?.joining;
         if (existing?.link.box === q.link.box && existing.note.expires > Date.now()) {
-          await this.#change((was) => was?.joining && {
+          await this.#change((was) => was?.joining && !was.joining.approvedLocked ? {
             ...was,
             joining: { ...was.joining, link: q.link, box: { ...was.joining.box, relay: q.link.relay } },
-          });
+          } : undefined);
         } else {
           const { relay, box: boxId } = q.link;
-          const box = await boxKeys(relay, boxId);
+          // The signed name record must still match the exact address the page displayed.
+          const address = name === undefined ? undefined : await workspaceAddress(name);
+          if (address && (address.boxId !== boxId || address.relay !== relay)) throw new Changed();
+          const box = address?.box ?? await boxKeys(relay, boxId);
           const me = await generate({ wrapping: await store.wrapping() });
           const requestId = random(32), token = random(32);
           try {
             const saved = await provision(me, { relay, box, boxId }, token, requestId);
             const note = {
               requestId, token: await store.protect("let-token", me.id, token, boxId),
-              label: deviceLabel(this.name), expires: Date.now() + 10 * 60_000,
+              label: deviceLabel(this.name), expires: Date.now() + BROWSER_REQUEST_MS,
             };
-            await this.#keepKey((was) => ({ ...(was ?? { v: 5 }), joining: { me, link: q.link, box: saved, note } }), (r) => r.joining?.me);
+            const owner = name === undefined ? undefined : {
+              name,
+              ...await sealBrowserRequest(me, box.root, name, relay, encodeLetNote({
+                ...note, target: letTarget(boxId), public: publicBytes(me.pub), token,
+              })),
+            };
+            if (owner && (this.rec || this.stage.at !== "none")) throw new Changed();
+            await this.#keepKey((was) => {
+              if (was?.joining?.approvedLocked || (owner && was)) throw new Changed();
+              return { ...(was ?? { v: 5 }), joining: { me, link: q.link, box: saved, note, owner } };
+            }, (r) => r.joining?.me);
           } finally {
             token.fill(0);
           }
         }
       }
     } catch (e) {
+      if (this.rec?.joining?.approvedLocked) return this.#settle();
       return e instanceof Moved ? this.#lost(e) : this.#halt({ at: "failed", why: (e as Error).message });
     }
     this.#settle();
@@ -694,8 +763,24 @@ export class Session implements SessionLike {
   async #join(joining: NonNullable<Kept["joining"]>): Promise<void> {
     const run = this.#joining = { stopped: false };
     const { me, box, note } = joining;
+    if (joining.approvedLocked) {
+      this.#set({ at: "approvedLocked", name: joining.owner?.name });
+      this.#connect(me, box, undefined, Infinity);
+      return;
+    }
     if (note.expires <= Date.now()) {
-      this.#set({ at: "failed", why: "This enrollment note expired. Reopen the invitation for a fresh note." });
+      // The browser may already have been approved. Check with the existing key without showing the expired note.
+      this.#set({ at: "failed", expired: "checking", why: t("Checking whether this browser was approved…") });
+      this.#connect(me, box, undefined, note.expires);
+      return;
+    }
+    if (joining.owner) {
+      // No plaintext note crosses into the app window on this path.
+      // (the check code is this key's own fingerprint, as the computer shows it: made anew from the key and never read
+      // back, since an Io before this one may have kept a code of another form, six digits, beside the same request)
+      const code = await fingerprint(me.pub);
+      if (run.stopped || this.rec?.joining?.me.id !== me.id) return;
+      this.#set({ at: "connecting", ...joining.owner, code, label: note.label, expires: note.expires, nonce: joining.link.code });
       this.#connect(me, box, undefined, note.expires);
       return;
     }
@@ -723,10 +808,11 @@ export class Session implements SessionLike {
    * the name's yet goes with it.
    */
   async back(): Promise<void> {
+    if (this.rec?.joining?.approvedLocked) return;
     this.stage = this.#under;
     const r = this.rec, claim = r?.joining ? undefined : r?.setup;
     if (claim && r?.me) (this.#stop(), await giveUp(r.me, claim));
-    await this.#change((was) => was?.joining ? (was.me ? { ...was, joining: undefined } : null) : was?.setup ? null : undefined).catch(() => {});
+    await this.#change((was) => was?.joining?.approvedLocked ? undefined : was?.joining ? (was.me ? { ...was, joining: undefined } : null) : was?.setup ? null : undefined).catch(() => {});
     this.#settle();
   }
 
@@ -746,7 +832,7 @@ export class Session implements SessionLike {
   // ---- what signs: each takes a press, and its facts from the verified logs ----
   #live(): Client {
     const c = this.client;
-    if (!c) throw new Local("Io is offline. Try again once it reconnects.");
+    if (!c) throw new Local(t("Io is offline. Try again once it reconnects."));
     return c;
   }
 
@@ -769,6 +855,8 @@ export class Session implements SessionLike {
    */
   async giveSecret(p: Press, request: string, value: string): Promise<void> {
     spend(p);
+    const why = sensitive(value);
+    if (why) throw new Local(why);
     await this.#live().giveSecret(request, value);
   }
 
@@ -784,17 +872,66 @@ export class Session implements SessionLike {
    * spent on it. `shown`: the number of the choice the page showed as in effect (the settings' line): nothing is
    * signed where it is another by now.
    */
-  async model(p: Press, q: ModelPress, shown?: number): Promise<ModelAnswer> {
+  // Never silently fall back to replaying history with an older host.
+  #destination(fresh?: boolean): Client & {
+    model(q: ModelPress, shown?: number, fresh?: boolean): Promise<ModelAnswer>;
+    saveProvider(input: ProviderInput, shown: number, fresh?: boolean): Promise<ModelStudioState>;
+    activateGraph(id: string, shown: number, fresh?: boolean): Promise<ModelStudioState>;
+  } {
+    const c = this.#live();
+    if (fresh && !(c as Shown).freshContext) throw new Local(t("Update Io to start without sharing recent history."));
+    return c;
+  }
+
+  async model(p: Press, q: ModelPress, shown?: number, fresh?: boolean): Promise<ModelAnswer> {
     spend(p);
-    return await this.#live().model(q, shown);
+    const why = "url" in q && q.key && sensitive(q.key);
+    if (why) throw new Local(why);
+    return await this.#destination(fresh).model(q, shown, fresh);
   }
 
   /**
-   * What an address lists, asked of the door without a key (§18): it changes nothing and takes no press. Made of
-   * its two named fields: whatever else was handed over with them is left out (a look sets nothing, the trial neither).
+   * What an address or saved provider lists, asked of the door (§18): it changes nothing and takes no press.
+   * `url` and `providerId` are mutually exclusive; whatever else was handed over is left out.
    */
-  async lookModel(q: { url: string; name?: string }): Promise<ModelAnswer> {
-    return await this.#live().lookModel({ url: String(q?.url ?? ""), ...(typeof q?.name === "string" && q.name ? { name: q.name } : {}) });
+  async lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer> {
+    return await this.#live().lookModel({
+      ...(typeof q?.url === "string" && q.url ? { url: q.url } : {}),
+      ...(typeof q?.providerId === "string" && q.providerId ? { providerId: q.providerId } : {}),
+      ...(typeof q?.name === "string" && q.name ? { name: q.name } : {}),
+    });
+  }
+
+  /** Complete authenticated Agent Graph Studio snapshot (read-only; takes no press). */
+  async studio(): Promise<ModelStudioState> {
+    return await this.#live().studio();
+  }
+
+  async saveProvider(p: Press, input: ProviderInput, shown: number, fresh?: boolean): Promise<ModelStudioState> {
+    spend(p);
+    const why = input.key && sensitive(input.key);
+    if (why) throw new Local(why);
+    return await this.#destination(fresh).saveProvider(input, shown, fresh);
+  }
+
+  async removeProvider(p: Press, providerId: string, shown: number): Promise<ModelStudioState> {
+    spend(p);
+    return await this.#live().removeProvider(providerId, shown);
+  }
+
+  async saveGraph(p: Press, graph: AgentGraph, opts: { activate?: boolean; shown: number; fresh?: boolean }): Promise<ModelStudioState> {
+    spend(p);
+    return await this.#destination(opts.fresh).saveGraph(graph, opts);
+  }
+
+  async activateGraph(p: Press, graphId: string, shown: number, fresh?: boolean): Promise<ModelStudioState> {
+    spend(p);
+    return await this.#destination(fresh).activateGraph(graphId, shown, fresh);
+  }
+
+  async deleteGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState> {
+    spend(p);
+    return await this.#live().deleteGraph(graphId, shown);
   }
 
   /** Has the door let go of the secret of that name; resolves with what it keeps after. */
@@ -831,7 +968,7 @@ export class Session implements SessionLike {
     const note = decodeLetNote(text);
     note.token.fill(0);
     if (note.target !== letTarget(client.boxId) || !checkPublic({ sign: b64(note.public.sign), agree: b64(note.public.agree) })) {
-      throw new Local("This enrollment note belongs to another workspace or has an invalid device key.");
+      throw new Local(t("This enrollment note belongs to another workspace or has an invalid device key."));
     }
     await client.submitLetNote(text);
   }

@@ -23,6 +23,10 @@
 /app/dist-ext-firefox/
 /app/dist-ext-firefox.zip
 /deploy/site-cf/dist/
+/deploy/next-cf/dist/
+/deploy/next-cf/.ext/
+/deploy/next-cf/.host/
+/deploy/next-cf/wrangler.deploy.json
 /deploy/*/wrangler.deploy.toml
 .wrangler/
 /vm/
@@ -44,6 +48,7 @@ __pycache__/
 /app/ext/icons/*.png
 /app/fonts/*.woff2
 /app/places/
+/site/io/fonts/*.woff2
 /site/io/img/
 /site/io/places/
 

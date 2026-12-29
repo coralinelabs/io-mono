@@ -67,8 +67,9 @@ export interface Driver {
    * the person granted).
    */
   tabs(): Promise<Map<number, { url: string; title: string }>>;
-  /** Whether the browser gave what browser use takes (Firefox: every site, which the person grants at the first lend). */
-  granted(): Promise<boolean>;
+  /** A restore never waits for or requests new consent. */
+  granted(waitForPress?: boolean): Promise<boolean>;
+  onRevoked?(stop: () => void): void;
 }
 
 /** What happened in a tab of the agent's, as its driver tells it. */
@@ -132,6 +133,7 @@ export interface Lender {
 
 export class Browse {
   #grant?: Grant;
+  #generation = 0;
   #want?: { agent: string; doing: string };
   #steps: string[] = [];
   #name = "Cora";
@@ -159,6 +161,7 @@ export class Browse {
    */
   constructor(readonly driver: Driver, private o: { site: { home: string; origin?: string }; box: () => Lender | undefined; open: () => boolean; told: () => void }) {
     this.#ready = this.#load();
+    driver.onRevoked?.(() => void this.stop("permission"));
     api.tabs.onRemoved.addListener((id) => void this.#forget(id));
     api.tabs.onCreated.addListener((t) => void this.#opened(t));
   }
@@ -172,7 +175,7 @@ export class Browse {
   get lending(): Lending {
     const g = this.#live(), now = g?.tabs.find((t) => t.id === g.now);
     return {
-      can: true,
+      can: this.o.open() && !!this.o.box(),
       want: this.#want,
       grant: g && { until: g.until, task: g.task },
       tab: now && this.#titles.get(now.id) ? { ...this.#titles.get(now.id)!, taken: g!.taken.includes(now.id) } : undefined,
@@ -196,7 +199,9 @@ export class Browse {
     const kept = await read("grant") as Grant | undefined, names = await read("names") as Names | undefined, name = await read("name");
     if (typeof name === "string" && name) this.#name = name;
     if (names && Array.isArray(names.tabs)) this.#names = names;
-    if (kept && typeof kept.box === "string" && Array.isArray(kept.tabs)) {
+    if (kept && typeof kept.box === "string" && Array.isArray(kept.tabs) &&
+      Number.isFinite(kept.until) && kept.until <= Date.now() + HOUR &&
+      await this.driver.granted(false).catch(() => false)) {
       this.#grant = kept;
       // (one whose time went by while the background was stopped is ended now, as its timer would have ended it)
       if (kept.until <= Date.now()) await this.#end(kept, "time");
@@ -233,6 +238,10 @@ export class Browse {
    * to another, or its history parted). A grant given on another workspace ends, and the handles it gave are forgotten.
    */
   at(box: string | undefined): void {
+    if (box !== this.#at) {
+      this.#generation++;
+      if (this.#want) this.want(null);
+    }
     this.#at = box;
     void this.#ready.then(async () => {
       const g = this.#grant;
@@ -255,20 +264,33 @@ export class Browse {
    * browser is connected to now, to the agent that asks (the workspace's own), and dated in the door's time.
    */
   async lend(task: boolean): Promise<void> {
-    await this.#ready;
     const by = this.o.open() ? this.o.box() : undefined;
     if (!by) throw new Error("Not connected to your workspace right now: this browser can be lent while it is.");
-    if (!(await this.driver.granted())) throw new Error("Firefox did not give Io the sites it asked for: without them it cannot use this browser.");
-    // (a grant whose time is over, or one given on another workspace, is ended first: the new one begins from what it left)
-    const old = this.#grant;
-    if (old && old.until <= Date.now()) await this.stop("time", old);
-    else if (old && old.box !== by.box) await this.stop("left", old);
+    // Capture before the first await. A replacement, even an identical-looking request, requires a new press.
+    const generation = ++this.#generation, box = by.box, request = this.#want, previous = this.#grant;
+    const active = previous?.box === box && previous.until > Date.now() ? previous : undefined;
+    const agent = request?.agent ?? active?.agent ?? "lead";
+    const current = () => {
+      if (generation !== this.#generation || request !== this.#want || this.#at !== box ||
+        !this.o.open() || this.o.box()?.box !== box) throw new Error("Browser access changed. Review the current request and try again.");
+    };
+    await this.#ready;
+    current();
+    // If the old grant was already over at the time of the press, retire it before granting anew.
+    if (previous && !active && previous === this.#grant) {
+      await this.#end(previous, previous.box === box ? "time" : "left");
+      current();
+    }
+    if (!(await this.driver.granted(true).catch(() => false))) throw new Error("Firefox did not give Io the sites and data permissions needed to use this browser.");
+    current();
+    if (this.#grant !== active) throw new Error("Browser access changed. Review the current request and try again.");
     // lent again while one stands: it goes on, with a new hour and a new date; otherwise a new grant, which knows the
     // handles the last one gave on this workspace and holds no tab yet (but the one the agent was in when its hour ran out)
     const was = this.#live(), names = this.#names.box === by.box ? this.#names : { tabs: [], next: 1 } as Names;
+    current();
     this.#grant = {
-      box: by.box,
-      agent: this.#want?.agent ?? was?.agent ?? "lead",
+      box,
+      agent,
       given: by.now(),
       until: Date.now() + HOUR,
       task,
@@ -298,6 +320,8 @@ export class Browse {
    * workspace). `only`: that grant, and no other given since. With none standing, nothing is done.
    */
   async stop(why: string, only?: Grant): Promise<void> {
+    // Stop cancels a pending permission dialog too, even when no grant is currently active.
+    if (!only || this.#grant === only) this.#generation++;
     await this.#ready;
     const g = this.#grant;
     if (!g || (only && g !== only)) return;
@@ -383,6 +407,7 @@ export class Browse {
    * over, and nothing is lent on a card nobody is known to wait on).
    */
   want(w: { agent: string; doing: string } | null): void {
+    this.#generation++;
     const was = this.#want;
     this.#want = w ?? undefined;
     if (w && !this.#live()) {
@@ -627,9 +652,10 @@ export class Browse {
           let did = `Typed into [${c.n}].`;
           check();
           await this.#guard(tab);
+          if (await d.call(tab, "focusField", c.n) !== true) throw new Error("The requested field could not receive focus. Nothing was typed.");
+          await this.#guard(tab);
+          check();
           if (d.trusted) {
-            await d.call(tab, "focusField", c.n);
-            await this.#guard(tab);
             await d.type(tab, c.text ?? "");
           } else if ((await d.call<string>(tab, "fill", c.n, c.text ?? "")).startsWith("chose")) did = `Chose an option of [${c.n}].`;
           return { text: await this.#after(tab, h, did, events) };

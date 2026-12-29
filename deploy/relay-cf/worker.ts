@@ -120,15 +120,25 @@ async function lend(req: Request, env: Env, a: Extract<Asked, { what: "trial" }>
     case "api": {
       const key = keyOf(req.headers);
       if (!key) return refusal(a.api, "key", WORDS.key);
+      const cl = Number(req.headers.get("content-length"));
+      if (Number.isFinite(cl) && cl > BODY) {
+        return refusal(a.api, "big", `The request is larger than the trial takes (${BODY >> 20} MiB).`);
+      }
+      const hash = await keyHash(key);
+      // Verify the trial key exists before buffering up to 4 MiB in the edge isolate.
+      const check = await hub.fetch(new Request(`${url.origin}${PREFIX}/model/check`, { method: "POST", headers: { "x-io-key": hash } }));
+      if (!check.ok) return refusal(a.api, "key", WORDS.key);
       let bytes: Uint8Array;
       try {
-        bytes = await readCapped(req.body, BODY);
-      } catch {
+        bytes = await readCapped(req.body, BODY, { timeoutMs: 30_000, signal: req.signal });
+      } catch (e) {
+        const msg = String((e as Error)?.message ?? "");
+        if (msg.includes("timed out")) return refusal(a.api, "bad", "The request body took too long to arrive.");
         return refusal(a.api, "big", `The request is larger than the trial takes (${BODY >> 20} MiB).`);
       }
       const c = contain(a.api, bytes, t);
       if ("why" in c) return refusal(a.api, c.status === 413 ? "big" : "bad", c.why);
-      const told = { "x-io-key": await keyHash(key), "x-io-api": a.api, "x-io-stream": c.stream ? "1" : "", "x-io-bound": String(c.bound), "x-io-bytes": String(bytes.length), "x-io-source": who(req) };
+      const told = { "x-io-key": hash, "x-io-api": a.api, "x-io-stream": c.stream ? "1" : "", "x-io-bound": String(c.bound), "x-io-bytes": String(bytes.length), "x-io-source": who(req) };
       return hub.fetch(new Request(`${url.origin}${PREFIX}/model/ask`, { method: "POST", headers: { ...passOn(req.headers), ...told }, body: c.body as BodyInit, signal: req.signal }));
     }
   }
@@ -421,6 +431,9 @@ export class TrialModel extends DurableObject<Env> {
       const [client, server] = Object.values(new WebSocketPair());
       hub.open(server, url.host);
       return new Response(null, { status: 101, webSocket: client });
+    }
+    if (path === "/model/check") {
+      return new Response(null, { status: hub.hasKey(req.headers.get("x-io-key") ?? "") ? 204 : 401 });
     }
     if (path === "/model/issue") {
       const r = await hub.issue(await req.json());

@@ -49,7 +49,11 @@ async function runIn(home: string, name: string, env: Record<string, string> = {
   }).output();
   assert(ran.success, new TextDecoder().decode(ran.stderr));
   assert(!await Deno.stat(home + "/wrong-path").catch(() => null));
-  if (name === "dsh.sh") assert((await Deno.readTextFile(home + "/launch")).startsWith(`--no-global-search-paths ${home}/runtime/node_modules/@deepseek-ai/dsh/lib/bin.js web `));
+  if (name === "dsh.sh") {
+    const launch = await Deno.readTextFile(home + "/launch");
+    assert(launch.startsWith(`--no-global-search-paths ${home}/runtime/node_modules/@deepseek-ai/dsh/lib/bin.js web `));
+    assert(launch.includes("--host 10.0.2.100 --port 0"), launch);
+  }
 }
 
 /**
@@ -135,8 +139,12 @@ Deno.test("recipe: both dsh recipes give dsh's model the entry it brings, withou
         "      - { id: deepseek-v4-pro, name: DeepSeek-V4-Pro, contextWindow: 1048576 }\n";
       assert(patch.includes(entry), `${name}:\n${patch}`);
       assert(!/toolUpdate|systemPromptUpdate/.test(patch), name);
-      // and what each wrote before stays: its question tool off, dsh.sh's tools and its log off
-      assert(name === "dsh.sh" ? patch.startsWith("- insert:\n    - id: mcp-io\n") && patch.includes("- id: session-log-deepseek\n  disabled: true\n") : patch.startsWith("- id: tool-ask-user\n  disabled: true\n"), patch);
+      if (name === "dsh.sh") assert(patch.startsWith("- insert:\n    - id: mcp-io\n"), patch);
+      for (const id of ["session-title-llm", "plugin-manager", "tool-plugin-manager"]) {
+        assert(patch.includes(`- id: ${id}\n  disabled: true\n`), patch);
+      }
+      // Neither profile has a session log exporter to the model. ACP has no question tool.
+      assert(!/id: (session-log-deepseek|tool-ask-user)\b/.test(patch), patch);
     }
   } finally {
     await Deno.remove(dir, { recursive: true });
@@ -309,9 +317,9 @@ Deno.test("model: the model an address serves, its only or else its first, with 
     assertEquals(await at("/small"), { id: "m", images: false });
     assertEquals(await at("/huge"), { id: "m", images: false });
     for (const none of ["/none", "/empty", "/badid", "/quote", "/number", "/junk"]) assertEquals(await at(none), undefined, none);
-    // of several, the one the person chose (IO_MODEL_NAME), where the list names it; else the first, as before
+    // of several, the one the person chose (IO_MODEL_NAME), where the list names it; an unlisted choice keeps its name without another model's sizes
     assertEquals(await modelAt(`${s.url}/several`, "the-word", fetch, "b"), { id: "b", window: 8192, images: false });
-    assertEquals(await modelAt(`${s.url}/several`, "the-word", fetch, "c"), { id: "a", window: 4096, images: false });
+    assertEquals(await modelAt(`${s.url}/several`, "the-word", fetch, "c"), { id: "c", images: false });
     assertEquals(await at("/several"), { id: "a", window: 4096, images: false });
     assertEquals(await modelAt("not an address", "k"), undefined);
     // asked as OpenAI's clients ask, with the word in the key's place; the server's own words only where needed
@@ -344,10 +352,11 @@ Deno.test("recipe: dsh's presets are stated again without dsh's own question too
   const s = serving(SERVERS);
   const dir = await Deno.makeTempDir({ prefix: "io-r-" });
   try {
-    // a preset as dsh 0.2.2-rc.3 ships them (dsh-web-app/presets/*.patch.yml), its rows cut to the few that matter
+    // A shortened dsh 0.4.0-rc.1 web preset.
     const preset = "# Agent preset standard\n- insert:\n    - id: preset-standard\n      name: '@deepseek-ai/dsh-agent-preset'\n      config:\n" +
       "        id: standard\n        plugins:\n          - id: tool-ask-user\n            name: '@deepseek-ai/dsh-tool-ask-user'\n" +
       "          - id: tool-plugin-manager\n            name: '@deepseek-ai/dsh-plugin-manager/tools'\n" +
+      "          - id: tool-plugin-market\n            name: '@deepseek-ai/dsh-plugin-market/tools'\n            disabled: true\n" +
       "          - id: compaction\n            name: cordis:group\n            group: true\n            config:\n" +
       "              - id: compaction-basic\n                name: '@deepseek-ai/dsh-compaction-basic'\n" +
       "              - id: command-compact\n                name: '@deepseek-ai/dsh-command-compact'\n";
@@ -396,8 +405,7 @@ Deno.test("recipe: each of the two sizes its program by the model its address se
         "- id: compaction-basic\n  name: '@deepseek-ai/dsh-compaction-basic'\n  config:\n    headroomTokens: 4096\n";
       assert(patch.includes(rows), `${name}:\n${patch}`);
       assert(!/deepseek-flash|toolUpdate|systemPromptUpdate/.test(patch) && (name === "dsh.sh" || !patch.includes("agent-default-model")), name);
-      // (and neither sends dsh's own record of a session to DeepSeek)
-      assert(patch.includes("- id: session-log-deepseek\n  disabled: true\n"), name);
+      assert(patch.includes("- id: session-title-llm\n  disabled: true\n"), name);
       // a model the address names without a window: its id, and dsh's own sizes
       const named = `${dir}/named-${name}`;
       await Deno.mkdir(named);

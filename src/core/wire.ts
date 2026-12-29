@@ -8,6 +8,7 @@ import { type BoxPublic, HASH, ID, isPublic, SIG } from "./keys.ts";
 import { type Checkpoint, isRequestId, isRunning, type LogName, MODEL_AS, MODEL_URL, NONCE, RELAY, type Running, SECRET_NAME, parseStatement } from "./log.ts";
 import { decodeDoorOffer, isSealed, type Sealed, type SealKey, type SealPurpose } from "./seal.ts";
 import { relayOk } from "./setup.ts";
+import { type AgentGraph, isModelStudioState, isStudioErrorCode, type ModelStudioState, type ProviderInput, type StudioErrorCode } from "./studio.ts";
 import { encodeTuple, SIZE } from "./suite.ts";
 import { type Grant, isGrant as isUnlockGrant, isUnlockRequest, type UnlockRequest } from "./vault.ts";
 import { exactFields } from "./vault5.ts";
@@ -45,9 +46,11 @@ export async function letRequest(requestId: string): Promise<string> {
   return b64(await hash2(encodeTuple("let-request", unb64(requestId))));
 }
 
-/** The signed bytes for a stop request, scoped to one box, target and nonce. */
-export function stopText(boxId: string, target: string, nonce: string): Uint8Array {
-  return encodeTuple("stop", unb64(boxId, SIZE.id), utf8.encode(target), unb64(nonce, SIZE.id));
+/** The signed bytes for a stop request, scoped to one box, target, nonce, and (when present) Door boot ID. */
+export function stopText(boxId: string, target: string, nonce: string, boot?: string): Uint8Array {
+  return boot === undefined
+    ? encodeTuple("stop", unb64(boxId, SIZE.id), utf8.encode(target), unb64(nonce, SIZE.id))
+    : encodeTuple("stop", unb64(boxId, SIZE.id), utf8.encode(target), unb64(nonce, SIZE.id), unb64(boot, SIZE.id));
 }
 
 export { RELAY };
@@ -61,7 +64,7 @@ export type ToBox =
   | { t: "sync"; log: LogName; from: number } // send me this log from entry `from` on, then live
   // to: participants (default the lead); as: a guest's agent; ref: a mark of the device's, so sending again is harmless
   | { t: "say"; id?: number; text: string; to?: string[]; as?: string; ref?: string }
-  | { t: "stop"; id?: number; target: string; nonce: string; sig: string } // stop an agent's (or a worker's) current work, or a running script
+  | { t: "stop"; id?: number; target: string; nonce: string; boot?: string; sig: string } // stop an agent's (or a worker's) current work, or a running script
   | { t: "ask"; id?: number; command: string; cwd?: string; timeout?: number; sudo?: boolean; ref?: string } // you ask for a host script yourself
   | { t: "sign"; id?: number; text: string; sig: string }
   | { t: "decide"; id?: number; text: string; sig: string; grant?: SignedGrantWire }
@@ -98,7 +101,23 @@ export type ToBox =
   // look`) with the door's running time it was given. `set`: the device's statement that names the model is in the
   // box log (`sign`, its entry here): the door is to judge and make it; `sealed`: the key its seal names, sealed for
   // the door's key for that one seal and for that address. Answered with `model`. Nothing else sets a model.
-  | { t: "model"; id: number; look?: { url: string; name?: string; time: Running; sig: string }; set?: string; sealed?: Sealed<"model-key">; grant?: SignedGrantWire }
+  | { t: "model"; id: number; look?: { url?: string; providerId?: string; name?: string; time: Running; sig: string }; set?: string; sealed?: Sealed<"model-key">; grant?: SignedGrantWire; fresh?: true }
+  // Multi-provider & 3-tier Agent Graph Studio RPCs (SPEC: Agent Graph Studio).
+  | {
+    t: "studio";
+    id: number;
+    op: "get" | "saveProvider" | "removeProvider" | "saveGraph" | "activateGraph" | "deleteGraph";
+    input?: ProviderInput;
+    providerId?: string;
+    graph?: AgentGraph;
+    activate?: boolean;
+    graphId?: string;
+    shown?: number;
+    sealed?: Sealed<"model-key">;
+    secretRequest?: string;
+    grant?: SignedGrantWire;
+    fresh?: true;
+  }
   // the box's records are to follow the rules this Io reads (§5.2), before a model is first stated: the door signs
   // the computer's statement, the box stores it; answered `done`
   | { t: "rules"; id: number }
@@ -165,6 +184,14 @@ export type ScreenInput =
   | { type: "take" } // the desktop is the person's from here, before they do anything on it
   | { type: "release" }; // the person hands the desktop back to the agent
 
+/** The most text one step on the desktop types, in UTF-16 code units: what every check of it counts. */
+export const SCREEN_TEXT = 4096;
+/** What one step types of a text: all of it, or as much as fits, cut between two characters (half of one has no key). */
+export function screenText(text: string): string {
+  if (text.length <= SCREEN_TEXT) return text;
+  return text.slice(0, text.codePointAt(SCREEN_TEXT - 1)! > 0xffff ? SCREEN_TEXT - 1 : SCREEN_TEXT);
+}
+
 /**
  * One picture of the workspace's desktop: a JPEG (base64) and its size (`url` and `title` are empty: a desktop names no
  * page). Or, with `down`, no picture: the desktop is not running, and why, in one of the desktop service's two words
@@ -185,7 +212,7 @@ export const SCREEN_DOWN = /^(install|start)$/;
 export type FromBox =
   // `member`: one of the box's devices (or the computer's own key). `removed`: this key was a device and was removed:
   // it may still read the box log, where the removal is, signed
-  | { t: "hello"; you: string; member: boolean; removed?: boolean }
+  | { t: "hello"; you: string; member: boolean; removed?: boolean; studio?: true; freshContext?: true }
   // the box's last word before it closes the connection, said inside the channel (whoever carries the connection
   // cannot say it): why. Another reason than these is a plain close.
   | { t: "bye"; why: "replaced" | "removed" | "uninvited" | "behind" | "refused" }
@@ -215,6 +242,7 @@ export type FromBox =
   // what the door said of the model (§18): what it set (in effect once the agent is done with what it is doing), what
   // the address lists (the first 64, and how many), or why not
   | ({ t: "model"; id: number } & ModelAnswer)
+  | { t: "studio"; id?: number; state?: ModelStudioState; n?: number; error?: string; code?: StudioErrorCode }
   // Browser use (SPEC §7, §11). To the device that lends its browser: one call of the agent's, which that device judges
   // by its own grant and does or refuses. To the devices that can lend theirs: the agent asks for a browser (`want`,
   // with what it would do there), or no longer (null). To the device that lends: its grant is to end, and why
@@ -245,6 +273,7 @@ export interface ModelAnswer {
   wants?: true;
   as?: string;
   n?: number;
+  sig?: string;
   refused?: string;
 }
 
@@ -262,19 +291,26 @@ const isListed = (v: unknown) => Array.isArray(v) && v.length <= 64 && v.every((
 export function modelAnswer(r: Record<string, unknown>): ModelAnswer {
   if (typeof r.refused === "string") return { refused: r.refused.slice(0, 4000) };
   if (isModelMade(r.ok)) return { ok: { to: r.ok.to, ...(r.ok.name !== undefined ? { name: r.ok.name } : {}), ...(r.ok.as !== undefined ? { as: r.ok.as } : {}), n: r.ok.n, by: r.ok.by, at: r.ok.at } };
+  const sig = typeof r.sig === "string" && SIG.test(r.sig) ? { sig: r.sig } : {};
   const looked = typeof r.as === "string" && MODEL_AS.test(r.as) && int(r.n, 0, BIG) ? { as: r.as, n: r.n as number } : undefined;
-  if (looked && r.wants === true) return { wants: true, ...looked };
-  if (looked && isListed(r.models)) return { models: r.models as ModelAnswer["models"], ...(Number.isSafeInteger(r.count) ? { count: r.count as number } : {}), ...looked };
+  if (looked && r.wants === true) return { wants: true, ...looked, ...sig };
+  if (looked && isListed(r.models)) return { models: r.models as ModelAnswer["models"], ...(Number.isSafeInteger(r.count) ? { count: r.count as number } : {}), ...looked, ...sig };
   return { refused: "your computer's door answered something else" };
 }
 
 export interface AgentInfo {
-  name: string; // "lead", or a worker such as "lead/tests"
+  name: string; // "lead", a worker such as "lead/tests", Tier 1 Linux user, or Tier 2 "<tier1>/sub-1"
   state: "working" | "idle" | "gone"; // gone: its software went away (Io attaches to it again)
   note?: string;
   // (the person's own agent, while none is attached: it is being set up, started or connected, SPEC §13. `gone`
   // while nothing waits for it, `working` while what the person said does)
   coming?: true;
+  tier?: 0 | 1 | 2;
+  graphId?: string;
+  seatId?: string;
+  parent?: string;
+  subsubActive?: number;
+  subsubMax?: number;
 }
 
 /** The most characters a message holds (the log's own rule, §5.3): a longer `say` is told so, with this number. */
@@ -320,24 +356,25 @@ function isOffer(offer: unknown, purpose: SealPurpose): boolean {
 const opt = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
 
 const FROM_FIELDS: Record<string, string> = {
-  hello: "t you member removed", bye: "t why", entries: "t log from records more prev", done: "t id hash",
+  hello: "t you member removed studio freshContext", bye: "t why", entries: "t log from records more prev", done: "t id hash",
   error: "t id message size limit", checkpoint: "t box chat at nonce sig time locked", pong: "t",
   delta: "t agent text", agents: "t agents",
   files: "t id result error", term: "t id data closed", screen: "t n jpeg w h url title down",
   secrets: "t id text sig", sealkey: "t id request offer", modelkey: "t id request offer",
   letkey: "t id request offer", "door.challenge": "t id action challenge bootId expiresMs",
-  model: "t id ok models count wants as n refused", vaultkey: "t id open epoch wrap offer",
+  model: "t id ok models count wants as n sig refused", studio: "t id state n error code", vaultkey: "t id open epoch wrap offer",
   browse: "t id agent action n x y text key dy url tab", browser: "t want end", browsers: "t list",
 };
 
 const TO_FIELDS: Record<string, string> = {
-  sync: "t log from", say: "t id text to as ref", stop: "t id target nonce sig", ask: "t id command cwd timeout sudo ref",
+  sync: "t log from", say: "t id text to as ref", stop: "t id target nonce boot sig", ask: "t id command cwd timeout sudo ref",
   sign: "t id text sig", decide: "t id text sig grant", "device.add": "t id text sig grant",
   "door.challenge": "t id action", files: "t id op path text rev as offset len",
   term: "t id op cmd data", screen: "t op input", ping: "t", attest: "t nonce", answer: "t id question picked",
   sealkey: "t id request", letkey: "t id request", secret: "t id request purpose envelope",
   let: "t id request requestId purpose envelope grant", secrets: "t id nonce forget", vaultkey: "t id",
-  unlock: "t id envelope", model: "t id look set sealed grant", rules: "t id", modelkey: "t id",
+  unlock: "t id envelope", model: "t id look set sealed grant fresh", studio: "t id op input providerId graph activate graphId shown sealed secretRequest grant fresh",
+  rules: "t id", modelkey: "t id",
   browser: "t can grant no stop", browsed: "t id text image error", ready: "t",
 };
 
@@ -357,7 +394,7 @@ export function fromBox(m: unknown): FromBox | null {
   let ok = false;
   switch (x.t) {
     case "hello":
-      ok = identity(x.you) && typeof x.member === "boolean" && opt(x.removed, (v) => typeof v === "boolean");
+      ok = identity(x.you) && typeof x.member === "boolean" && opt(x.removed, (v) => typeof v === "boolean") && opt(x.studio, (v) => v === true) && opt(x.freshContext, (v) => v === true);
       break;
     case "bye":
       ok = ["replaced", "removed", "uninvited", "behind", "refused"].includes(x.why as string);
@@ -383,9 +420,15 @@ export function fromBox(m: unknown): FromBox | null {
       ok = str(x.agent, 200) && PLAIN.test(x.agent) && str(x.text, 64 << 10);
       break;
     case "agents":
-      ok = Array.isArray(x.agents) && x.agents.length <= 64 && x.agents.every((a) =>
-        fields(a, "name state note coming") && str(a.name, 130) && PLAIN.test(a.name) &&
-        (a.state === "working" || a.state === "idle" || a.state === "gone") && opt(a.note, (v) => str(v, 200)) && opt(a.coming, (v) => v === true)
+      ok = Array.isArray(x.agents) && x.agents.length <= 128 && x.agents.every((a) =>
+        fields(a, "name state note coming tier graphId seatId parent subsubActive subsubMax") && str(a.name, 130) && PLAIN.test(a.name) &&
+        (a.state === "working" || a.state === "idle" || a.state === "gone") && opt(a.note, (v) => str(v, 200)) && opt(a.coming, (v) => v === true) &&
+        opt(a.tier, (v) => v === 0 || v === 1 || v === 2) &&
+        opt(a.graphId, (v) => str(v, 64) && PLAIN.test(v)) &&
+        opt(a.seatId, (v) => str(v, 64) && PLAIN.test(v)) &&
+        opt(a.parent, (v) => str(v, 130) && PLAIN.test(v)) &&
+        opt(a.subsubActive, (v) => int(v, 0, 64)) &&
+        opt(a.subsubMax, (v) => int(v, 0, 64))
       );
       break;
     case "files":
@@ -413,8 +456,20 @@ export function fromBox(m: unknown): FromBox | null {
       // (one of the three, and each in its shape: what a device shows of it is a line and a list in the settings)
       ok = int(x.id, 0, BIG) && [x.ok, x.models, x.wants, x.refused].filter((v) => v !== undefined).length === 1 && opt(x.ok, isModelMade) &&
         opt(x.models, isListed) && opt(x.count, (v) => int(v, 0, BIG)) && opt(x.wants, (v) => v === true) && opt(x.refused, (v) => str(v, 4000)) &&
-        // (what an address is, and the number in effect: with what a look found, and only then)
-        (x.models !== undefined || x.wants !== undefined ? str(x.as, 45) && MODEL_AS.test(x.as as string) && int(x.n, 0, BIG) : x.as === undefined && x.n === undefined);
+        // (what an address is, and the number in effect: with what a look found, and only then; optional Door signature on look)
+        (x.models !== undefined || x.wants !== undefined
+          ? str(x.as, 45) && MODEL_AS.test(x.as as string) && int(x.n, 0, BIG) && opt(x.sig, signature)
+          : x.as === undefined && x.n === undefined && x.sig === undefined);
+      break;
+    case "studio":
+      if (x.id === undefined) {
+        ok = int(x.n, 0, BIG) && x.state === undefined && x.error === undefined && x.code === undefined;
+      } else {
+        ok = int(x.id, 0, BIG) && x.n === undefined && (
+          (x.state !== undefined && x.error === undefined && x.code === undefined && isModelStudioState(x.state)) ||
+          (x.state === undefined && str(x.error, 4000) && opt(x.code, isStudioErrorCode))
+        );
+      }
       break;
     case "vaultkey":
       ok = int(x.id, 0, BIG) && (x.open === true ? fields(x, "t id open") : isUnlockRequest({ epoch: x.epoch, wrap: x.wrap, offer: x.offer }) && x.open === undefined);
@@ -468,7 +523,7 @@ export function toBox(m: unknown): ToBox | null {
         opt(x.as, (v) => str(v, 40));
       break;
     case "stop":
-      ok = id && str(x.target, 200) && (STOP_TARGET.test(x.target) || hash(x.target)) && identity(x.nonce) && signature(x.sig);
+      ok = id && str(x.target, 200) && (STOP_TARGET.test(x.target) || hash(x.target)) && identity(x.nonce) && opt(x.boot, identity) && signature(x.sig);
       break;
     case "ask":
       ok = id && ref && str(x.command, 8192) && opt(x.cwd, (v) => str(v, 4096)) && opt(x.timeout, (v) => int(v, 1, 3600)) &&
@@ -543,10 +598,26 @@ export function toBox(m: unknown): ToBox | null {
     case "model": {
       const l = x.look as Record<string, unknown> | undefined;
       ok = int(x.id, 0, BIG) && (x.look === undefined
-        ? hash(x.set) && opt(x.sealed, (v) => isSealed(v, "model-key")) && opt(x.grant, (v) => isGrant(v, "model"))
-        : fields(l, "url name time sig") && str(l.url, 2000) && MODEL_URL.test(l.url) &&
+        ? hash(x.set) && opt(x.sealed, (v) => isSealed(v, "model-key")) && opt(x.grant, (v) => isGrant(v, "model")) && opt(x.fresh, (v) => v === true)
+        : fields(l, "url providerId name time sig") &&
+          ((l.url !== undefined) !== (l.providerId !== undefined)) &&
+          opt(l.url, (v) => str(v, 2000) && MODEL_URL.test(v)) &&
+          opt(l.providerId, (v) => str(v, 64) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v)) &&
           opt(l.name, (v) => str(v, 200) && MODEL_ID.test(v)) && isRunning(l.time) && signature(l.sig) &&
-          x.set === undefined && x.sealed === undefined && x.grant === undefined);
+          x.set === undefined && x.sealed === undefined && x.grant === undefined && x.fresh === undefined);
+      break;
+    }
+    case "studio": {
+      const op = x.op;
+      const validSlug = (v: unknown) => str(v, 64) && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v);
+      ok = int(x.id, 0, BIG) && (
+        (op === "get" && x.input === undefined && x.providerId === undefined && x.graph === undefined && x.activate === undefined && x.graphId === undefined && x.shown === undefined && x.sealed === undefined && x.secretRequest === undefined && x.grant === undefined && x.fresh === undefined) ||
+        (op === "saveProvider" && int(x.shown, 0, BIG) && !!x.input && typeof x.input === "object" && !Array.isArray(x.input) && (x.input as Record<string, unknown>).key === undefined && opt(x.sealed, (v) => isSealed(v, "model-key")) && opt(x.secretRequest, hash) && opt(x.grant, (v) => isGrant(v, "model")) && opt(x.fresh, (v) => v === true)) ||
+        (op === "removeProvider" && int(x.shown, 0, BIG) && validSlug(x.providerId) && opt(x.grant, (v) => isGrant(v, "model")) && x.fresh === undefined) ||
+        (op === "saveGraph" && int(x.shown, 0, BIG) && !!x.graph && typeof x.graph === "object" && !Array.isArray(x.graph) && opt(x.activate, (v) => typeof v === "boolean") && opt(x.grant, (v) => isGrant(v, "model")) && opt(x.fresh, (v) => v === true)) ||
+        (op === "activateGraph" && int(x.shown, 0, BIG) && validSlug(x.graphId) && opt(x.grant, (v) => isGrant(v, "model")) && opt(x.fresh, (v) => v === true)) ||
+        (op === "deleteGraph" && int(x.shown, 0, BIG) && validSlug(x.graphId) && opt(x.grant, (v) => isGrant(v, "model")) && x.fresh === undefined)
+      );
       break;
     }
     case "rules":
@@ -583,7 +654,7 @@ function screenInput(v: unknown): boolean {
   if (i.type === "click" || i.type === "move" || i.type === "down" || i.type === "up") return fields(i, "type x y button") && at && opt(i.button, (b) => int(b, 1, 3));
   if (i.type === "scroll") return fields(i, "type x y dy") && at && int(i.dy, -100_000, 100_000);
   if (i.type === "key") return fields(i, "type key") && str(i.key, 40);
-  if (i.type === "text") return fields(i, "type text") && str(i.text, 4096);
+  if (i.type === "text") return fields(i, "type text") && str(i.text, SCREEN_TEXT);
   return fields(i, "type") && (i.type === "release" || i.type === "take");
 }
 

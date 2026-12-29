@@ -16,6 +16,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <grp.h>
+#include <limits.h>
 #include <linux/vm_sockets.h>
 #include <poll.h>
 #include <pthread.h>
@@ -25,9 +26,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/random.h>
 #include <sys/reboot.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/un.h>
 #include <sys/wait.h>
@@ -44,9 +47,13 @@
 #define TAKEN_MS     10000
 #define AGENTS_FIRST 2000
 #define AGENTS_LAST  2999
+#define POOL_FIRST   3000
+#define POOL_LAST    3031
 #define MAX_GROUPS   64
 #define MAX_ARGV     512
 #define MAX_ENV      512
+#define STDIN_BUF_MAX (256 * 1024)
+#define SUN_PATH_MAX (sizeof(((struct sockaddr_un *)0)->sun_path))
 
 typedef struct {
   char name[64];
@@ -60,8 +67,9 @@ typedef struct {
 
 typedef struct {
   char name[32];
-  char path[256];
+  char path[108];
   char user[64];
+  char group[64];
 } EndpointSpec;
 
 typedef struct {
@@ -103,15 +111,46 @@ static int write_all(int fd, const void *buf, size_t len) {
   return 0;
 }
 
-static void gen_uuid(char out[37]) {
+static void close_fds_from(int first, int keep1, int keep2) {
+  if (keep1 < first && keep2 < first) {
+#ifdef __NR_close_range
+    if (syscall(__NR_close_range, (unsigned int)first, ~0U, 0U) == 0) return;
+#endif
+  }
+  long lim = sysconf(_SC_OPEN_MAX);
+  if (lim < 0 || lim > 65536) lim = 4096;
+  for (int fd = first; fd < (int)lim; fd++) {
+    if (fd != keep1 && fd != keep2) close(fd);
+  }
+}
+
+static bool gen_uuid(char out[37]) {
   uint8_t b[16];
-  int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
-  if (fd >= 0) {
-    ssize_t r = read(fd, b, 16);
-    (void)r;
+  memset(b, 0, sizeof(b));
+  size_t off = 0;
+  while (off < sizeof(b)) {
+    ssize_t r = getrandom(b + off, sizeof(b) - off, 0);
+    if (r < 0) {
+      if (errno == EINTR) continue;
+      break;
+    }
+    if (r == 0) break;
+    off += (size_t)r;
+  }
+  if (off < sizeof(b)) {
+    int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return false;
+    while (off < sizeof(b)) {
+      ssize_t r = read(fd, b + off, sizeof(b) - off);
+      if (r < 0) {
+        if (errno == EINTR) continue;
+        close(fd);
+        return false;
+      }
+      if (r == 0) { close(fd); return false; }
+      off += (size_t)r;
+    }
     close(fd);
-  } else {
-    for (int i = 0; i < 16; i++) b[i] = (uint8_t)(rand() & 0xff);
   }
   b[6] = (b[6] & 0x0f) | 0x40;
   b[8] = (b[8] & 0x3f) | 0x80;
@@ -119,6 +158,7 @@ static void gen_uuid(char out[37]) {
            "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
            b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
+  return true;
 }
 
 // --- Base64 ---
@@ -367,15 +407,26 @@ static int json_get_str_array(const char *obj, const char *key, char **arr, int 
   p = skip_ws(p + 1);
   int n = 0;
   while (*p && *p != ']') {
-    if (n >= max_n) return -1;
+    if (n >= max_n) {
+      for (int i = 0; i < n; i++) free(arr[i]);
+      return -1;
+    }
     char *s = NULL;
     p = parse_json_str(p, &s);
-    if (!p || !s) { free(s); return -1; }
+    if (!p || !s) {
+      free(s);
+      for (int i = 0; i < n; i++) free(arr[i]);
+      return -1;
+    }
     arr[n++] = s;
     p = skip_ws(p);
     if (*p == ',') p = skip_ws(p + 1);
   }
-  return *p == ']' ? n : -1;
+  if (*p != ']') {
+    for (int i = 0; i < n; i++) free(arr[i]);
+    return -1;
+  }
+  return n;
 }
 
 static int json_get_str_map(const char *obj, const char *key, char **keys, char **vals, int max_n) {
@@ -386,21 +437,40 @@ static int json_get_str_map(const char *obj, const char *key, char **keys, char 
   p = skip_ws(p + 1);
   int n = 0;
   while (*p && *p != '}') {
-    if (n >= max_n) return -1;
+    if (n >= max_n) {
+      for (int i = 0; i < n; i++) { free(keys[i]); free(vals[i]); }
+      return -1;
+    }
     char *k = NULL, *v = NULL;
     p = parse_json_str(p, &k);
-    if (!p || !k) { free(k); return -1; }
+    if (!p || !k) {
+      free(k);
+      for (int i = 0; i < n; i++) { free(keys[i]); free(vals[i]); }
+      return -1;
+    }
     p = skip_ws(p);
-    if (*p != ':') { free(k); return -1; }
+    if (*p != ':') {
+      free(k);
+      for (int i = 0; i < n; i++) { free(keys[i]); free(vals[i]); }
+      return -1;
+    }
     p = parse_json_str(p + 1, &v);
-    if (!p || !v) { free(k); free(v); return -1; }
+    if (!p || !v) {
+      free(k); free(v);
+      for (int i = 0; i < n; i++) { free(keys[i]); free(vals[i]); }
+      return -1;
+    }
     keys[n] = k;
     vals[n] = v;
     n++;
     p = skip_ws(p);
     if (*p == ',') p = skip_ws(p + 1);
   }
-  return *p == '}' ? n : -1;
+  if (*p != '}') {
+    for (int i = 0; i < n; i++) { free(keys[i]); free(vals[i]); }
+    return -1;
+  }
+  return n;
 }
 
 // --- Direct /etc/passwd and /etc/group lookup (zero NSS/glibc dependency!) ---
@@ -413,9 +483,28 @@ static bool valid_username(const char *s) {
   return true;
 }
 
+static bool lookup_group(const char *name, gid_t *out) {
+  if (!valid_username(name)) return false;
+  FILE *gf = fopen("/etc/group", "re");
+  if (!gf) return false;
+  char line[1024];
+  bool found = false;
+  while (fgets(line, sizeof(line), gf)) {
+    char *c1 = strchr(line, ':'); if (!c1) continue;
+    *c1 = '\0';
+    if (strcmp(line, name) != 0) continue;
+    char *c2 = strchr(c1 + 1, ':'); if (!c2) continue;
+    *out = (gid_t)strtoul(c2 + 1, NULL, 10);
+    found = true;
+    break;
+  }
+  fclose(gf);
+  return found;
+}
+
 static bool lookup_user(const char *name, UserInfo *u) {
   if (!valid_username(name)) return false;
-  FILE *f = fopen("/etc/passwd", "r");
+  FILE *f = fopen("/etc/passwd", "re");
   if (!f) return false;
   char line[1024];
   bool found = false;
@@ -449,7 +538,7 @@ static bool lookup_user(const char *name, UserInfo *u) {
 
   u->ngroups = 0;
   u->groups[u->ngroups++] = u->gid;
-  FILE *gf = fopen("/etc/group", "r");
+  FILE *gf = fopen("/etc/group", "re");
   if (gf) {
     while (fgets(line, sizeof(line), gf) && u->ngroups < MAX_GROUPS) {
       char *nl = strchr(line, '\n');
@@ -478,14 +567,14 @@ static bool lookup_user(const char *name, UserInfo *u) {
 
 static int count_user_procs(uid_t uid) {
   DIR *d = opendir("/proc");
-  if (!d) return 0;
+  if (!d) return -1;
   int count = 0;
   struct dirent *e;
   while ((e = readdir(d)) != NULL) {
     if (!isdigit((unsigned char)e->d_name[0])) continue;
-    char p[64];
+    char p[300];
     snprintf(p, sizeof(p), "/proc/%s/status", e->d_name);
-    FILE *f = fopen(p, "r");
+    FILE *f = fopen(p, "re");
     if (!f) continue;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
@@ -499,6 +588,86 @@ static int count_user_procs(uid_t uid) {
   }
   closedir(d);
   return count;
+}
+
+// Descriptor-relative recursive removal using O_NOFOLLOW + unlinkat so no worker-planted symlink can ever
+// redirect root deletions outside the target directory (A1).
+static void rm_tree_at(int parent_fd, const char *name, int depth) {
+  if (depth > 64 || !name || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return;
+  struct stat st;
+  if (fstatat(parent_fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0) return;
+  if (!S_ISDIR(st.st_mode)) {
+    unlinkat(parent_fd, name, 0);
+    return;
+  }
+  int dfd = openat(parent_fd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (dfd >= 0) {
+    DIR *d = fdopendir(dfd);
+    if (d) {
+      struct dirent *e;
+      while ((e = readdir(d)) != NULL) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+        rm_tree_at(dfd, e->d_name, depth + 1);
+      }
+      closedir(d); // also closes dfd
+    } else {
+      close(dfd);
+    }
+  }
+  unlinkat(parent_fd, name, AT_REMOVEDIR);
+}
+
+static void rm_dir_contents_fd(int dir_fd) {
+  int dup_fd = fcntl(dir_fd, F_DUPFD_CLOEXEC, 3);
+  if (dup_fd < 0) return;
+  DIR *d = fdopendir(dup_fd);
+  if (!d) { close(dup_fd); return; }
+  struct dirent *e;
+  while ((e = readdir(d)) != NULL) {
+    if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+    rm_tree_at(dir_fd, e->d_name, 0);
+  }
+  closedir(d);
+}
+
+// Recursively remove every entry owned by `uid` at any depth under `dir_fd`, descending only through O_NOFOLLOW
+// directories and staying on the same filesystem (dev) to mirror `find -P -xdev -uid <uid> -delete`.
+static void rm_owned_at(int dir_fd, dev_t root_dev, uid_t uid, int depth) {
+  if (depth > 64) return;
+  int dup_fd = fcntl(dir_fd, F_DUPFD_CLOEXEC, 3);
+  if (dup_fd < 0) return;
+  DIR *d = fdopendir(dup_fd);
+  if (!d) { close(dup_fd); return; }
+  struct dirent *e;
+  while ((e = readdir(d)) != NULL) {
+    if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+    struct stat st;
+    if (fstatat(dir_fd, e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
+    if (st.st_dev != root_dev) continue;
+    if (st.st_uid == uid) {
+      rm_tree_at(dir_fd, e->d_name, depth + 1);
+    } else if (S_ISDIR(st.st_mode)) {
+      int child_fd = openat(dir_fd, e->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+      if (child_fd >= 0) {
+        struct stat cst;
+        if (fstat(child_fd, &cst) == 0 && cst.st_dev == root_dev) {
+          rm_owned_at(child_fd, root_dev, uid, depth + 1);
+        }
+        close(child_fd);
+      }
+    }
+  }
+  closedir(d);
+}
+
+static void rm_owned_in_root(const char *root_path, uid_t uid) {
+  int fd = open(root_path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (fd < 0) return;
+  struct stat st;
+  if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
+    rm_owned_at(fd, st.st_dev, uid, 0);
+  }
+  close(fd);
 }
 
 static void send_json_line(int fd, const char *json) {
@@ -562,11 +731,12 @@ typedef struct {
   size_t cap;
 } LineReader;
 
-static void lr_init(LineReader *lr, int fd) {
+static bool lr_init(LineReader *lr, int fd) {
   lr->fd = fd;
   lr->cap = 65536;
   lr->buf = malloc(lr->cap);
   lr->len = 0;
+  return lr->buf != NULL;
 }
 
 static void lr_free(LineReader *lr) {
@@ -662,7 +832,9 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
     return;
   }
   bool agent = json_get_bool(req, "agent", false);
-  if (agent && !(u.uid >= AGENTS_FIRST && u.uid <= AGENTS_LAST)) {
+  bool is_tier1 = u.uid >= AGENTS_FIRST && u.uid <= AGENTS_LAST;
+  bool is_tier2 = u.uid >= POOL_FIRST && u.uid <= POOL_LAST;
+  if (agent && !(is_tier1 || is_tier2)) {
     send_error(conn, "not an agent's user");
     return;
   }
@@ -686,7 +858,7 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
   char *cwd_in = json_get_str(req, "cwd");
   const char *cwd = (cwd_in && cwd_in[0]) ? cwd_in : u.home;
 
-  // Build final envp: default base env + overrides from request
+  // Build final envp: default base env + overrides from request (unconditionally force DENO_DIR for agent runs).
   const char *def_k[] = {"HOME", "USER", "LOGNAME", "SHELL", "LANG", "PATH"};
   const char *def_v[] = {u.home, u.name, u.name, u.shell, "C.UTF-8", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"};
   char *envp[MAX_ENV + 16];
@@ -701,26 +873,26 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
     if (!overridden) {
       size_t sz = strlen(def_k[i]) + 1 + strlen(def_v[i]) + 1;
       char *entry = malloc(sz);
+      if (!entry) { send_error(conn, "out of memory"); goto cleanup; }
       snprintf(entry, sz, "%s=%s", def_k[i], def_v[i]);
       envp[ep++] = entry;
     }
   }
   if (agent) {
-    bool has_dd = false;
-    for (int j = 0; j < nenv; j++) if (strcmp(ekeys[j], "DENO_DIR") == 0) has_dd = true;
-    if (!has_dd) {
-      const char *dd = getenv("DENO_DIR");
-      if (!dd || !*dd) dd = "/var/cache/io-deno";
-      size_t sz = 10 + strlen(dd);
-      char *entry = malloc(sz);
-      snprintf(entry, sz, "DENO_DIR=%s", dd);
-      envp[ep++] = entry;
-    }
+    const char *dd = getenv("DENO_DIR");
+    if (!dd || !*dd) dd = "/var/cache/io-deno";
+    size_t sz = 10 + strlen(dd);
+    char *entry = malloc(sz);
+    if (!entry) { send_error(conn, "out of memory"); goto cleanup; }
+    snprintf(entry, sz, "DENO_DIR=%s", dd);
+    envp[ep++] = entry;
   }
   for (int j = 0; j < nenv; j++) {
+    if (agent && strcmp(ekeys[j], "DENO_DIR") == 0) continue;
     if (strcmp(ekeys[j], "PATH") == 0) path_val = evals[j];
     size_t sz = strlen(ekeys[j]) + 1 + strlen(evals[j]) + 1;
     char *entry = malloc(sz);
+    if (!entry) { send_error(conn, "out of memory"); goto cleanup; }
     snprintf(entry, sz, "%s=%s", ekeys[j], evals[j]);
     envp[ep++] = entry;
   }
@@ -729,8 +901,24 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
   char exec_path[1024];
   resolve_exec(argv[0], path_val, exec_path, sizeof(exec_path));
 
-  int pin[2], pout[2], perr[2];
+  // Prebuild child error strings in parent so the fork child invokes only async-signal-safe syscalls.
+  char chdir_err[512];
+  int chdir_err_len = snprintf(chdir_err, sizeof(chdir_err), "io: %s may not enter %s\n", u.name, cwd);
+  if (chdir_err_len < 0) chdir_err_len = 0;
+  if ((size_t)chdir_err_len >= sizeof(chdir_err)) chdir_err_len = (int)sizeof(chdir_err) - 1;
+  char exec_err[256];
+  int exec_err_len = snprintf(exec_err, sizeof(exec_err), "io-guest: exec %s failed\n", argv[0]);
+  if (exec_err_len < 0) exec_err_len = 0;
+  if ((size_t)exec_err_len >= sizeof(exec_err)) exec_err_len = (int)sizeof(exec_err) - 1;
+
+  int pin[2] = {-1, -1}, pout[2] = {-1, -1}, perr[2] = {-1, -1};
   if (pipe2(pin, O_CLOEXEC) < 0 || pipe2(pout, O_CLOEXEC) < 0 || pipe2(perr, O_CLOEXEC) < 0) {
+    if (pin[0] >= 0) close(pin[0]);
+    if (pin[1] >= 0) close(pin[1]);
+    if (pout[0] >= 0) close(pout[0]);
+    if (pout[1] >= 0) close(pout[1]);
+    if (perr[0] >= 0) close(perr[0]);
+    if (perr[1] >= 0) close(perr[1]);
     send_error(conn, "pipe failed");
     goto cleanup;
   }
@@ -742,46 +930,34 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
     goto cleanup;
   }
   if (pid == 0) {
-    // Child: new session/pgrp, normal OOM score, drop privileges, chdir, execve
+    // Child: strictly async-signal-safe setup -> new session/pgrp, OOM score, stdio, fd close, privilege drop, chdir, execve.
     setsid();
     int ofd = open("/proc/self/oom_score_adj", O_WRONLY);
     if (ofd >= 0) { ssize_t r = write(ofd, "0\n", 2); (void)r; close(ofd); }
     dup2(pin[0], 0);
     dup2(pout[1], 1);
     dup2(perr[1], 2);
-    close(pin[0]); close(pin[1]);
-    close(pout[0]); close(pout[1]);
-    close(perr[0]); close(perr[1]);
-    // Reset signals to default
+    close_fds_from(3, -1, -1);
     signal(SIGPIPE, SIG_DFL);
     signal(SIGTERM, SIG_DFL);
     signal(SIGINT, SIG_DFL);
 
-    if (u.uid != getuid() || u.gid != getgid()) {
-      if (setgroups((size_t)u.ngroups, u.groups) != 0) _exit(126);
-      if (setgid(u.gid) != 0) _exit(126);
-      if (setuid(u.uid) != 0) _exit(126);
-    } else if (getuid() == 0 && u.uid != 0) {
+    if (u.uid != getuid() || u.gid != getgid() || (getuid() == 0 && u.uid != 0)) {
       if (setgroups((size_t)u.ngroups, u.groups) != 0) _exit(126);
       if (setgid(u.gid) != 0) _exit(126);
       if (setuid(u.uid) != 0) _exit(126);
     }
     if (chdir(cwd) != 0) {
       if (agent) {
-        char msg[512];
-        int mn = snprintf(msg, sizeof(msg), "io: %s may not enter %s\n", u.name, cwd);
-        ssize_t r = write(2, msg, (size_t)mn);
+        ssize_t r = write(2, chdir_err, (size_t)chdir_err_len);
         (void)r;
         _exit(126);
       }
       if (chdir("/") != 0) _exit(126);
     }
     execve(exec_path, argv, envp);
-    // Fallback: try raw argv[0] in case exec_path failed
     execve(argv[0], argv, envp);
-    char emsg[256];
-    int en = snprintf(emsg, sizeof(emsg), "io-guest: exec %s: %s\n", argv[0], strerror(errno));
-    ssize_t r = write(2, emsg, (size_t)en);
+    ssize_t r = write(2, exec_err, (size_t)exec_err_len);
     (void)r;
     _exit(127);
   }
@@ -790,61 +966,105 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
   close(pin[0]);
   close(pout[1]);
   close(perr[1]);
+  int pflags = fcntl(pin[1], F_GETFL, 0);
+  if (pflags >= 0) fcntl(pin[1], F_SETFL, pflags | O_NONBLOCK);
 
   char started_msg[64];
   snprintf(started_msg, sizeof(started_msg), "{\"started\":%d}", (int)pid);
-  send_json_line(conn, started_msg);
+  bool conn_open = (write_all(conn, started_msg, strlen(started_msg)) == 0 && write_all(conn, "\n", 1) == 0);
 
-  // Set stdout/stderr pipes non-blocking? Blocking read after poll is fine and simple
-  bool out_open = true, err_open = true, conn_open = true, stdin_open = true;
+  bool out_open = true, err_open = true, stdin_open = true, stdin_eof_pending = false, child_exited = false;
+  int wstatus = 0;
   uint8_t rbuf[PIECE_BYTES];
   char b64buf[PIECE_BYTES * 2 + 32];
   int64_t kill_deadline = 0;
 
-  // First process any already-buffered lines in lr (e.g. client pipelined input+eof)
+  uint8_t *in_q = NULL;
+  size_t in_len = 0, in_cap = 0;
+
+  if (!conn_open) {
+    close(pin[1]); stdin_open = false;
+    kill(-pid, SIGTERM);
+    kill_deadline = now_ms() + 5000;
+  }
+
+  // Helper macro to enqueue decoded stdin bytes or close stdin on EOF (non-blocking, bounded).
+  #define QUEUE_STDIN_LINE(LINEPTR) do { \
+    char *inp_ = json_get_str((LINEPTR), "i"); \
+    if (inp_) { \
+      if (stdin_open && !stdin_eof_pending) { \
+        size_t ilen_ = strlen(inp_); \
+        uint8_t *dec_ = malloc(ilen_ + 4); \
+        if (dec_) { \
+          ssize_t dn_ = b64_decode(inp_, ilen_, dec_, ilen_ + 4); \
+          if (dn_ > 0) { \
+            size_t add_ = (size_t)dn_; \
+            if (in_len + add_ <= STDIN_BUF_MAX) { \
+              if (in_len + add_ > in_cap) { \
+                size_t ncap_ = in_cap ? in_cap * 2 : 8192; \
+                while (ncap_ < in_len + add_) ncap_ *= 2; \
+                if (ncap_ > STDIN_BUF_MAX) ncap_ = STDIN_BUF_MAX; \
+                uint8_t *nq_ = realloc(in_q, ncap_); \
+                if (nq_) { in_q = nq_; in_cap = ncap_; } \
+              } \
+              if (in_q && in_len + add_ <= in_cap) { \
+                memcpy(in_q + in_len, dec_, add_); \
+                in_len += add_; \
+              } \
+            } \
+          } \
+          free(dec_); \
+        } \
+      } \
+      free(inp_); \
+    } else if (json_get_bool((LINEPTR), "eof", false)) { \
+      stdin_eof_pending = true; \
+      if (stdin_open && in_len == 0) { close(pin[1]); stdin_open = false; } \
+    } else { \
+      char *ks_ = json_get_str((LINEPTR), "kill"); \
+      if (ks_) { \
+        int s_ = parse_signal_name(ks_); \
+        if (s_) kill(-pid, s_); \
+        free(ks_); \
+      } \
+    } \
+  } while (0)
+
+  // Process any already-buffered lines in lr (e.g. client pipelined input+eof).
   while (conn_open) {
     uint8_t *nl = memchr(lr->buf, '\n', lr->len);
     if (!nl) break;
     size_t llen = (size_t)(nl - lr->buf);
     char *line = malloc(llen + 1);
+    if (!line) break;
     memcpy(line, lr->buf, llen);
     line[llen] = '\0';
     size_t rem = lr->len - (llen + 1);
     memmove(lr->buf, nl + 1, rem);
     lr->len = rem;
-    char *inp = json_get_str(line, "i");
-    if (inp) {
-      if (stdin_open) {
-        uint8_t *dec = malloc(strlen(inp) + 4);
-        ssize_t dn = b64_decode(inp, strlen(inp), dec, strlen(inp) + 4);
-        if (dn > 0) write_all(pin[1], dec, (size_t)dn);
-        free(dec);
-      }
-      free(inp);
-    } else if (json_get_bool(line, "eof", false)) {
-      if (stdin_open) { close(pin[1]); stdin_open = false; }
-    } else {
-      char *ks = json_get_str(line, "kill");
-      if (ks) {
-        int s = parse_signal_name(ks);
-        if (s) kill(-pid, s);
-        free(ks);
-      }
-    }
+    QUEUE_STDIN_LINE(line);
     free(line);
   }
 
-  while (out_open || err_open) {
-    struct pollfd pfds[3];
+  while (!child_exited || out_open || err_open) {
+    if (!child_exited) {
+      pid_t wr = waitpid(pid, &wstatus, WNOHANG);
+      if (wr == pid) child_exited = true;
+    }
+    if (child_exited && !out_open && !err_open) break;
+
+    struct pollfd pfds[4];
     pfds[0].fd = out_open ? pout[0] : -1;
     pfds[0].events = POLLIN;
     pfds[1].fd = err_open ? perr[0] : -1;
     pfds[1].events = POLLIN;
     pfds[2].fd = conn_open ? conn : -1;
     pfds[2].events = POLLIN;
+    pfds[3].fd = (stdin_open && in_len > 0) ? pin[1] : -1;
+    pfds[3].events = POLLOUT;
 
-    int timeout = kill_deadline ? 200 : 1000;
-    int pr = poll(pfds, 3, timeout);
+    int timeout = kill_deadline ? 100 : (!out_open && !err_open ? 50 : 200);
+    int pr = poll(pfds, 4, timeout);
     if (pr < 0) {
       if (errno == EINTR) continue;
       break;
@@ -852,6 +1072,17 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
     if (kill_deadline && now_ms() >= kill_deadline) {
       kill(-pid, SIGKILL);
       kill_deadline = 0;
+    }
+    if (stdin_open && in_len > 0 && (pfds[3].revents & (POLLOUT | POLLERR | POLLHUP))) {
+      ssize_t wn = write(pin[1], in_q, in_len);
+      if (wn > 0) {
+        size_t rem = in_len - (size_t)wn;
+        if (rem > 0) memmove(in_q, in_q + wn, rem);
+        in_len = rem;
+        if (in_len == 0 && stdin_eof_pending) { close(pin[1]); stdin_open = false; }
+      } else if (wn < 0 && errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
+        close(pin[1]); stdin_open = false; in_len = 0;
+      }
     }
     if (out_open && (pfds[0].revents & (POLLIN | POLLHUP | POLLERR))) {
       ssize_t n = read(pout[0], rbuf, sizeof(rbuf));
@@ -863,7 +1094,12 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
         sb_puts(&sb, "{\"o\":\"");
         sb_puts(&sb, b64buf);
         sb_puts(&sb, "\"}\n");
-        if (write_all(conn, sb.buf, sb.len) < 0) conn_open = false;
+        if (write_all(conn, sb.buf, sb.len) < 0) {
+          conn_open = false;
+          if (stdin_open) { close(pin[1]); stdin_open = false; }
+          kill(-pid, SIGTERM);
+          if (!kill_deadline) kill_deadline = now_ms() + 5000;
+        }
         free(sb.buf);
       }
     }
@@ -877,7 +1113,12 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
         sb_puts(&sb, "{\"e\":\"");
         sb_puts(&sb, b64buf);
         sb_puts(&sb, "\"}\n");
-        if (write_all(conn, sb.buf, sb.len) < 0) conn_open = false;
+        if (write_all(conn, sb.buf, sb.len) < 0) {
+          conn_open = false;
+          if (stdin_open) { close(pin[1]); stdin_open = false; }
+          kill(-pid, SIGTERM);
+          if (!kill_deadline) kill_deadline = now_ms() + 5000;
+        }
         free(sb.buf);
       }
     }
@@ -888,56 +1129,43 @@ static void handle_run(int conn, const char *req, LineReader *lr) {
         uint8_t *nb = realloc(lr->buf, nc);
         if (nb) { lr->buf = nb; lr->cap = nc; }
       }
-      ssize_t n = read(conn, lr->buf + lr->len, lr->cap - lr->len);
+      ssize_t n = lr->cap > lr->len ? read(conn, lr->buf + lr->len, lr->cap - lr->len) : -1;
       if (n <= 0) {
         conn_open = false;
         if (stdin_open) { close(pin[1]); stdin_open = false; }
         kill(-pid, SIGTERM);
-        kill_deadline = now_ms() + 5000;
+        if (!kill_deadline) kill_deadline = now_ms() + 5000;
       } else {
         lr->len += (size_t)n;
         uint8_t *nl;
         while ((nl = memchr(lr->buf, '\n', lr->len)) != NULL) {
           size_t llen = (size_t)(nl - lr->buf);
           char *line = malloc(llen + 1);
+          if (!line) { conn_open = false; break; }
           memcpy(line, lr->buf, llen);
           line[llen] = '\0';
           size_t rem = lr->len - (llen + 1);
           memmove(lr->buf, nl + 1, rem);
           lr->len = rem;
-
-          char *inp = json_get_str(line, "i");
-          if (inp) {
-            if (stdin_open) {
-              uint8_t *dec = malloc(strlen(inp) + 4);
-              ssize_t dn = b64_decode(inp, strlen(inp), dec, strlen(inp) + 4);
-              if (dn > 0) write_all(pin[1], dec, (size_t)dn);
-              free(dec);
-            }
-            free(inp);
-          } else if (json_get_bool(line, "eof", false)) {
-            if (stdin_open) { close(pin[1]); stdin_open = false; }
-          } else {
-            char *ks = json_get_str(line, "kill");
-            if (ks) {
-              int s = parse_signal_name(ks);
-              if (s) kill(-pid, s);
-              free(ks);
-            }
-          }
+          QUEUE_STDIN_LINE(line);
           free(line);
         }
       }
     }
   }
+  #undef QUEUE_STDIN_LINE
 
+  free(in_q);
   if (stdin_open) close(pin[1]);
   if (out_open) close(pout[0]);
   if (err_open) close(perr[0]);
 
-  int wstatus = 0;
-  while (waitpid(pid, &wstatus, 0) < 0 && errno == EINTR) {}
-  kill(-pid, SIGKILL);
+  if (!child_exited) {
+    kill(-pid, SIGKILL);
+    while (waitpid(pid, &wstatus, 0) < 0 && errno == EINTR) {}
+  } else {
+    kill(-pid, SIGKILL);
+  }
 
   if (conn_open) {
     char end_msg[128];
@@ -970,11 +1198,18 @@ static void handle_end(int conn, const char *req) {
     return;
   }
   int had = count_user_procs(u.uid);
-  for (int i = 0; i < 50 && count_user_procs(u.uid) > 0; i++) {
+  if (had < 0) {
+    send_error(conn, "cannot inspect /proc");
+    return;
+  }
+  for (int i = 0; i < 50; i++) {
+    int cur = count_user_procs(u.uid);
+    if (cur <= 0) break;
     pid_t p = fork();
     if (p == 0) {
       int ofd = open("/proc/self/oom_score_adj", O_WRONLY);
       if (ofd >= 0) { ssize_t r = write(ofd, "0\n", 2); (void)r; close(ofd); }
+      close_fds_from(3, -1, -1);
       gid_t empty = u.gid;
       if (setgroups(0, &empty) != 0) _exit(1);
       if (setgid(u.gid) != 0) _exit(1);
@@ -986,6 +1221,57 @@ static void handle_end(int conn, const char *req) {
       waitpid(p, &st, 0);
     }
     usleep(50000);
+  }
+  int left = count_user_procs(u.uid);
+  if (left != 0) {
+    send_error(conn, left < 0 ? "cannot inspect /proc" : "user still has processes running");
+    return;
+  }
+  // Wipe reusable Tier-2 pool slot (sub01..sub32) home, transcripts, and scratch files only after 0 processes remain.
+  // All removals use descriptor-relative O_NOFOLLOW + unlinkat so worker-planted symlinks are never followed.
+  if (u.uid >= POOL_FIRST && u.uid <= POOL_LAST) {
+    char expected_home[96];
+    snprintf(expected_home, sizeof(expected_home), "/home/%s", u.name);
+    if (strchr(u.name, '/') != NULL || strcmp(u.home, expected_home) != 0) {
+      send_error(conn, "invalid pool slot home directory");
+      return;
+    }
+    int home_root = open("/home", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (home_root >= 0) {
+      int hfd = openat(home_root, u.name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+      if (hfd >= 0) {
+        rm_dir_contents_fd(hfd);
+        if (fchown(hfd, u.uid, u.gid) != 0) { /* ignore if non-root test */ }
+        fchmod(hfd, 0700);
+        close(hfd);
+      } else {
+        rm_tree_at(home_root, u.name, 0);
+        if (mkdirat(home_root, u.name, 0700) == 0) {
+          if (fchownat(home_root, u.name, u.uid, u.gid, AT_SYMLINK_NOFOLLOW) != 0) { /* ignore */ }
+          fchmodat(home_root, u.name, 0700, 0);
+        }
+      }
+      close(home_root);
+    }
+    int agents_root = open("/var/lib/io-agents", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (agents_root >= 0) {
+      int slot_fd = openat(agents_root, u.name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+      if (slot_fd >= 0) {
+        // Worker owns /var/lib/io-agents/subNN and may have replaced `runs` with a symlink; remove entry itself!
+        rm_tree_at(slot_fd, "runs", 0);
+        if (mkdirat(slot_fd, "runs", 0750) == 0) {
+          UserInfo cora_u;
+          gid_t runs_gid = lookup_user("cora", &cora_u) ? cora_u.gid : u.gid;
+          if (fchownat(slot_fd, "runs", u.uid, runs_gid, AT_SYMLINK_NOFOLLOW) != 0) { /* ignore */ }
+          fchmodat(slot_fd, "runs", 0750, 0);
+        }
+        close(slot_fd);
+      }
+      close(agents_root);
+    }
+    rm_owned_in_root("/tmp", u.uid);
+    rm_owned_in_root("/var/tmp", u.uid);
+    rm_owned_in_root("/dev/shm", u.uid);
   }
   char resp[64];
   snprintf(resp, sizeof(resp), "{\"ended\":%d}", had);
@@ -1013,6 +1299,8 @@ static void handle_dial(int conn, const char *req, const uint8_t *rest, size_t r
   if (p == 0) {
     int ofd = open("/proc/self/oom_score_adj", O_WRONLY);
     if (ofd >= 0) { ssize_t r = write(ofd, "0\n", 2); (void)r; close(ofd); }
+    // Close all unrelated daemon/listener/waiting fds before dropping privileges and splicing.
+    close_fds_from(3, conn, -1);
     gid_t empty = u.gid;
     if (u.uid != getuid() || u.gid != getgid()) {
       if (setgroups(0, &empty) != 0) _exit(1);
@@ -1024,7 +1312,8 @@ static void handle_dial(int conn, const char *req, const uint8_t *rest, size_t r
     struct sockaddr_un sa;
     memset(&sa, 0, sizeof(sa));
     sa.sun_family = AF_UNIX;
-    snprintf(sa.sun_path, sizeof(sa.sun_path), "%s", found->path);
+    if (strlen(found->path) >= sizeof(sa.sun_path)) _exit(1);
+    memcpy(sa.sun_path, found->path, strlen(found->path) + 1);
     if (connect(sfd, (struct sockaddr *)&sa, sizeof(sa)) < 0) _exit(1);
     splice_bidi(conn, sfd, rest, rest_len);
     close(sfd);
@@ -1054,30 +1343,59 @@ static void *way_listener_thread(void *arg) {
     fprintf(stderr, "io-guest: way %s: unknown user %s\n", sp->name, sp->user);
     return NULL;
   }
-  char dir[256];
+  bool has_group = sp->group[0] != '\0';
+  gid_t group_gid = u.gid;
+  if (has_group && !lookup_group(sp->group, &group_gid)) {
+    fprintf(stderr, "io-guest: way %s: unknown group %s\n", sp->name, sp->group);
+    return NULL;
+  }
+  if (strlen(sp->path) >= SUN_PATH_MAX) {
+    fprintf(stderr, "io-guest: way %s: socket path exceeds sun_path limit\n", sp->name);
+    return NULL;
+  }
+  char dir[128];
   snprintf(dir, sizeof(dir), "%s", sp->path);
   char *slash = strrchr(dir, '/');
   if (!slash || slash == dir) return NULL;
   *slash = '\0';
 
+  struct stat dst;
+  if (lstat(dir, &dst) == 0) {
+    if (S_ISLNK(dst.st_mode) || !S_ISDIR(dst.st_mode)) {
+      fprintf(stderr, "io-guest: way %s: refusing non-directory/symlink parent %s\n", sp->name, dir);
+      return NULL;
+    }
+  } else if (mkdir(dir, 0700) != 0 && errno != EEXIST) {
+    fprintf(stderr, "io-guest: way %s mkdir(%s): %s\n", sp->name, dir, strerror(errno));
+    return NULL;
+  }
   unlink(sp->path);
-  mkdir(dir, 0700);
-  if (chown(dir, 0, u.gid) != 0) { /* ignore if non-root test */ }
-  chmod(dir, 0710);
+  if (has_group) {
+    if (chown(dir, 0, group_gid) != 0) { /* ignore if non-root test */ }
+    chmod(dir, 0750);
+  } else {
+    if (chown(dir, 0, u.gid) != 0) { /* ignore if non-root test */ }
+    chmod(dir, 0710);
+  }
 
   int lfd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
   if (lfd < 0) return NULL;
   struct sockaddr_un sa;
   memset(&sa, 0, sizeof(sa));
   sa.sun_family = AF_UNIX;
-  snprintf(sa.sun_path, sizeof(sa.sun_path), "%s", sp->path);
+  memcpy(sa.sun_path, sp->path, strlen(sp->path) + 1);
   if (bind(lfd, (struct sockaddr *)&sa, sizeof(sa)) < 0 || listen(lfd, 64) < 0) {
     fprintf(stderr, "io-guest: way %s bind(%s): %s\n", sp->name, sp->path, strerror(errno));
     close(lfd);
     return NULL;
   }
-  if (chown(sp->path, u.uid, u.gid) != 0) { /* ignore if non-root test */ }
-  chmod(sp->path, 0600);
+  if (has_group) {
+    if (chown(sp->path, 0, group_gid) != 0) { /* ignore if non-root test */ }
+    chmod(sp->path, 0660);
+  } else {
+    if (chown(sp->path, u.uid, u.gid) != 0) { /* ignore if non-root test */ }
+    chmod(sp->path, 0600);
+  }
 
   time_t sec = 0;
   int said = 0;
@@ -1102,8 +1420,13 @@ static void *way_listener_thread(void *arg) {
       close(cfd);
       continue;
     }
-    WaitingConn *wc = &g_waiting[g_nwaiting++];
-    gen_uuid(wc->id);
+    WaitingConn *wc = &g_waiting[g_nwaiting];
+    if (!gen_uuid(wc->id)) {
+      pthread_mutex_unlock(&g_ways_mu);
+      close(cfd);
+      continue;
+    }
+    g_nwaiting++;
     snprintf(wc->way, sizeof(wc->way), "%s", sp->name);
     wc->fd = cfd;
     wc->expires_ms = t + TAKEN_MS;
@@ -1122,7 +1445,7 @@ static void *way_listener_thread(void *arg) {
 static void *conn_thread(void *arg) {
   int conn = (int)(intptr_t)arg;
   LineReader lr;
-  lr_init(&lr, conn);
+  if (!lr_init(&lr, conn)) { close(conn); return NULL; }
   char *line = lr_read_line(&lr);
   if (!line) goto done;
 
@@ -1148,11 +1471,15 @@ static void *conn_thread(void *arg) {
   } else if (strcmp(op, "off") == 0) {
     send_json_line(conn, "{\"ok\":true}");
     sync();
+    static char *const a_sys[] = {"systemctl", "poweroff", NULL};
+    static char *const a_pwr[] = {"poweroff", NULL};
+    static char *const a_env[] = {"PATH=/usr/sbin:/usr/bin:/sbin:/bin", NULL};
     pid_t p = fork();
     if (p == 0) {
-      execl("/usr/bin/systemctl", "systemctl", "poweroff", (char *)NULL);
-      execl("/sbin/poweroff", "poweroff", (char *)NULL);
-      execl("/usr/sbin/poweroff", "poweroff", (char *)NULL);
+      close_fds_from(3, -1, -1);
+      execve("/usr/bin/systemctl", a_sys, a_env);
+      execve("/sbin/poweroff", a_pwr, a_env);
+      execve("/usr/sbin/poweroff", a_pwr, a_env);
       reboot(RB_POWER_OFF);
       _exit(0);
     }
@@ -1203,20 +1530,31 @@ done:
 }
 
 static bool parse_spec(const char *s, EndpointSpec *out) {
+  memset(out, 0, sizeof(*out));
   const char *c1 = strchr(s, ':');
   if (!c1) return false;
   const char *c2 = strchr(c1 + 1, ':');
   if (!c2) return false;
+  const char *c3 = strchr(c2 + 1, ':');
   size_t nlen = (size_t)(c1 - s);
   size_t plen = (size_t)(c2 - (c1 + 1));
-  if (nlen == 0 || nlen >= sizeof(out->name) || plen == 0 || plen >= sizeof(out->path) || !c2[1]) return false;
+  size_t ulen = c3 ? (size_t)(c3 - (c2 + 1)) : strlen(c2 + 1);
+  if (nlen == 0 || nlen >= sizeof(out->name) || plen == 0 || plen >= sizeof(out->path) || plen >= SUN_PATH_MAX || ulen == 0 || ulen >= sizeof(out->user)) {
+    return false;
+  }
   memcpy(out->name, s, nlen); out->name[nlen] = '\0';
   memcpy(out->path, c1 + 1, plen); out->path[plen] = '\0';
-  snprintf(out->user, sizeof(out->user), "%s", c2 + 1);
+  memcpy(out->user, c2 + 1, ulen); out->user[ulen] = '\0';
+  if (c3) {
+    size_t glen = strlen(c3 + 1);
+    if (glen == 0 || glen >= sizeof(out->group) || strchr(c3 + 1, ':')) return false;
+    memcpy(out->group, c3 + 1, glen + 1);
+  }
   return true;
 }
 
 int main(int argc, char **argv) {
+  umask(077);
   signal(SIGPIPE, SIG_IGN);
   int vsock_port = 0;
   const char *unix_path = NULL;
@@ -1237,7 +1575,11 @@ int main(int argc, char **argv) {
   }
 
   if (!unix_path && (vsock_port < 1 || vsock_port > 1023)) {
-    fprintf(stderr, "usage: io-guest (--port 1..1023 | --unix /path/to.sock) [--way name:path:user] [--service name:path:user]\n");
+    fprintf(stderr, "usage: io-guest (--port 1..1023 | --unix /path/to.sock) [--way name:path:user[:group]] [--service name:path:user]\n");
+    return 2;
+  }
+  if (unix_path && strlen(unix_path) >= SUN_PATH_MAX) {
+    fprintf(stderr, "io-guest: --unix socket path exceeds sun_path limit\n");
     return 2;
   }
 
@@ -1258,7 +1600,7 @@ int main(int argc, char **argv) {
     struct sockaddr_un sa;
     memset(&sa, 0, sizeof(sa));
     sa.sun_family = AF_UNIX;
-    snprintf(sa.sun_path, sizeof(sa.sun_path), "%s", unix_path);
+    memcpy(sa.sun_path, unix_path, strlen(unix_path) + 1);
     if (bind(lfd, (struct sockaddr *)&sa, sizeof(sa)) < 0 || listen(lfd, 128) < 0) {
       perror("bind/listen unix");
       return 1;

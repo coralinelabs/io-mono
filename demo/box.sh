@@ -9,11 +9,12 @@
 #   demo/box.sh status D
 #   demo/box.sh pair D                       at the computer: the box's first device, let in by the enrollment note it
 #                                            made (asked for, or given on the input or in IO_LET_NOTE), while the box
-#                                            has no device; every later one is let in by a device that is in (SPEC §10)
+#                                            has no device; every later browser connects through `io connect`
+#   demo/box.sh connect D [--inspect | --approve CODE]  at the computer: inspect or approve a new browser's sealed request
 #   demo/box.sh devices D [list | remove ID [--keep ID,ID]]   at the computer: the device list, removing a device
 #   demo/box.sh name D …                     at the computer: the box's name (io name)
 #   demo/box.sh unlock D --forget             at the computer: the vault given up (io unlock)
-#   demo/box.sh console D pair|devices|name|unlock …   the same in this terminal, as the installed `io` command runs them
+#   demo/box.sh console D pair|connect|devices|name|unlock …  the same in this terminal, as the installed `io` command runs them
 #   demo/box.sh door D | box D               one of the two in the foreground, as started (for a service unit)
 #   demo/box.sh inside D program [args]      a program in the daemon's container (test/container_test.ts looks around there)
 # A harness is no part of Io: it is a recipe, a shell script the door runs in the sandbox, which says in a line of its
@@ -39,7 +40,7 @@ umask 077 # the box's files are the person's alone: its logs hold the conversati
 HERE=$(pwd)
 cd "$(dirname "$0")/.."
 APP=$(pwd -P)
-cmd=${1:?start, stop, restart, status, pair, devices, name, door, box, autostart or uninstall}
+cmd=${1:?start, stop, restart, status, pair, connect, devices, name, door, box, autostart or uninstall}
 here() {
   case $1 in /*) p=$1 ;; *) p=$HERE/$1 ;; esac
   realpath -m -- "$p" 2>/dev/null || {
@@ -94,6 +95,7 @@ if [ -z "${DENO:-}" ]; then
     DENO=$(command -v deno || true)
   fi
 fi
+[ -z "${DENO_DIR:-}" ] || export DENO_DIR
 export DENO_NO_UPDATE_CHECK=1 # (none of Io's processes asks the runtime's maker whether there is a newer one)
 # (nor the person, at a terminal, for what a program was not given: that is refused there as everywhere, SPEC §14)
 export DENO_NO_PROMPT=1
@@ -197,21 +199,27 @@ door() {
   set -a
   . "$D/env"
   set +a
-  mkdir -p "$M/run"
+  mkdir -p "$M/run" "$M/models"
+  chmod 700 "$M/run" "$M/models"
   ulimit -n "$(ulimit -Hn)" 2>/dev/null || true # as many files as the computer allows: connections are files
   ulimit -c 0 # no core of the door, or of anything it starts: they hold the vault's key and what it opens (SPEC §6.9)
   # (in place of this shell, so that the number noted for it is the door's own; "$@": how it is put in the background)
   # (--allow-ffi: one call, to make itself non-dumpable; it may write `env`, to take the model's key out of it once
   # the vault holds it)
-  net_allow="unix:$M/run/door.sock,unix:$M/sandbox/run/vsock.sock,unix:$M/sandbox/run/api.sock,unix:$M/agents/host.sock,unix:$M/abroad/shared.sock,unix:$M/run/reach/sandbox/screen.sock"
+  net_allow="unix:$M/run/door.sock,unix:$M/sandbox/run/vsock.sock,unix:$M/sandbox/run/api.sock,unix:$M/agents/host.sock,unix:$M/agents/delegate.sock,unix:$M/abroad/shared.sock,unix:$M/run/reach/sandbox/screen.sock"
   bare_flag=
   if bare_metal; then
     net_allow="127.0.0.1,$net_allow"
     bare_flag="--dangerously-bare-metal"
   fi
-  exec "$@" "$DENO" run --quiet --allow-read --allow-ffi --allow-write="$M/door,$M/run,$M/net,$M/sandbox,$M/abroad,$M/gateway,$M/agents/host.sock,$D/env,$D/env.door" --allow-net="$net_allow" \
+  sup_write=
+  if [ -n "${SUPERVISE_BOX:-}" ]; then
+    sup_write=",$D/box.pid,$D/box.log,$D/box.log.1"
+  fi
+  exec "$@" "$DENO" run --quiet --allow-read --allow-ffi --allow-write="$M/door,$M/run,$M/models,$M/net,$M/sandbox,$M/abroad,$M/gateway,$M/agents/host.sock,$M/agents/delegate.sock,$D/env,$D/env.door$sup_write" --allow-net="$net_allow" \
     --allow-run --allow-env --allow-sys=osUptime,uid,systemMemoryInfo src/main.ts door --dir "$M" --env "$D/env" --harness "$recipe" --vm "${IO_VM:-$APP/vm}" \
-    ${bare_flag:+"$bare_flag"} ${vrecipe:+--visit-harness "$vrecipe"}
+    ${bare_flag:+"$bare_flag"} ${vrecipe:+--visit-harness "$vrecipe"} \
+    ${SUPERVISE_BOX:+--supervise-box --box-home "$D" --box-script "$APP/demo/box.sh" --box-log "$D/box.log" --box-pid "$D/box.pid"}
 }
 # The daemon: the one process strangers reach. It runs in a container of its own (bubblewrap) that holds its folder,
 # the folder of the host tool's socket, the folder of the door's socket (read-only: it calls there, and makes nothing;
@@ -262,20 +270,22 @@ contained() {
   mkdir -p "$M/run" "$M/net/daemon" "$M/abroad" "$M/box/.deno/npm/registry.npmjs.org/@noble"
   chmod 700 "$M/abroad"
   ulimit -n "$(ulimit -Hn)" 2>/dev/null || true
+  ulimit -c 0
   if bare_metal || [ "$(uname -s)" != Linux ]; then
     # Explicit --dangerously-bare-metal (or non-Linux host without bwrap/nft): runs directly under Deno's own narrow
-    # read/write/env flags, with no bubblewrap or network namespace wall.
+    # read/write/env flags, with no bubblewrap or network namespace wall. Door token arrives on stdin, never in env.
     exec $BEFORE env -i HOME="$M/box" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 "$@"
   fi
   # (of the runtime's cache it is shown that library's own folder, which holds it and the two it stands on, and
   # nothing else the person has ever fetched)
   # (the container ends with the supervisor, and the supervisor with its own process group, which is how `stop`
   # ends them, or with the service that started it)
+  # Always run bwrap with --clearenv; when Door supervises the daemon, the per-boot token flows over stdin only.
   BWRAP=$(command -v bwrap || echo /usr/bin/bwrap)
   exec $BEFORE env -i HOME="$HOME" PATH=/usr/bin:/bin DENO_DIR="$cache" DENO_NO_UPDATE_CHECK=1 \
-    "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-run \
+    "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-run --allow-ffi \
     --allow-read="/usr,/bin,/sbin,$M/net/daemon,$APP/tools" --allow-write="$M/net/daemon" \
-    "$APP/src/main.ts" net --dir "$M" --name daemon -- \
+    "$APP/src/main.ts" net --dir "$M" --name daemon ${NET_TOKEN_STDIN:+--door-token-stdin} -- \
     "$BWRAP" --die-with-parent --unshare-user --disable-userns --uid "$(id -u)" --gid "$(id -g)" --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup \
     --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --symlink usr/sbin /sbin \
     --ro-bind "$M/net/daemon/resolv.conf" /etc/resolv.conf --ro-bind "$M/net/daemon/hosts" /etc/hosts --ro-bind-try /etc/ssl/certs /etc/ssl/certs \
@@ -301,9 +311,11 @@ box() {
   # address that adds a bound secret to a request)
   bare_flag=
   if bare_metal; then bare_flag="--dangerously-bare-metal"; fi
-  contained "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-net \
+  token_flag=
+  if [ -n "${BOX_TOKEN_STDIN:-}" ]; then token_flag="--door-token-stdin"; fi
+  contained "$DENO" run --quiet --cached-only --frozen --config "$APP/deno.json" --allow-net --allow-ffi \
     --allow-read="$M/box,$M/run,$M/agents,$M/abroad" --allow-write="$M/box,$M/agents,$M/abroad,$M/run/door.sock,$M/run/reach" --allow-env=HOME,HTTP_PROXY,HTTPS_PROXY,ALL_PROXY,http_proxy,https_proxy,all_proxy \
-    src/main.ts box --dir "$M" --harness "$protocol" ${vprotocol:+--visit-harness "$vprotocol"} ${bare_flag:+"$bare_flag"}
+    src/main.ts box --dir "$M" --harness "$protocol" ${vprotocol:+--visit-harness "$vprotocol"} ${bare_flag:+"$bare_flag"} ${token_flag:+"$token_flag"}
 }
 start() {
   needs_deno
@@ -315,13 +327,22 @@ start() {
     [ -n "$relay" ] || { echo "a new box is made for one relay: name it (demo/box.sh start D [harness] <relay>)"; exit 2; }
     run --allow-read="$D" --allow-write="$D" --allow-env=HOME src/main.ts init --dir "$M" --relay "$relay"
   fi
+  # If door is running without box (or box without door), restart both cleanly so Door parents the daemon and
+  # delivers the per-boot door.sock authentication token exclusively over an anonymous stdin pipe (zero env/disk).
+  if { alive door && ! alive box; } || { ! alive door && alive box; }; then
+    stop >/dev/null
+  fi
   alive door || {
     # (what the door of the run before said is kept, one run back: it is where a box that would not start says why)
     [ ! -s "$D/door.log" ] || mv "$D/door.log" "$D/door.log.1"
     : > "$D/door.log"
+    [ ! -s "$D/box.log" ] || mv "$D/box.log" "$D/box.log.1"
+    : > "$D/box.log"
+    SUPERVISE_BOX=1
     # shellcheck disable=SC2046
     door $(detach) > "$D/door.log" 2>&1 &
     echo $! > "$D/door.pid"
+    SUPERVISE_BOX=
     became door
   }
   # (its own line, said when its socket is there: the gateway it starts first says a line of its own before that)
@@ -335,17 +356,9 @@ start() {
     tail -n 3 "$D/door.log" 2>/dev/null
     exit 1
   fi
-  alive box || {
-    [ ! -s "$D/box.log" ] || mv "$D/box.log" "$D/box.log.1"
-    : > "$D/box.log"
-    # shellcheck disable=SC2046
-    box $(detach) > "$D/box.log" 2>&1 &
-    echo $! > "$D/box.pid"
-    became box
-  }
   for _ in $(seq 1 150); do
     grep -q "^box: reachable" "$D/box.log" 2>/dev/null && break
-    alive box || break
+    alive door || break
     sleep 0.2
   done
   # (said to whoever started it, in a person's words: what Io's parts are called is the runbook's own business)
@@ -369,12 +382,21 @@ start() {
 UNIT=io.service
 unit_file() { printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$UNIT"; }
 systemd_user() { command -v systemctl > /dev/null && systemctl --user show-environment > /dev/null 2>&1; }
+xml_escape() {
+  printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g'
+}
 autostart() {
   mkdir -p "$D"
   case ${1:-} in
   on)
     [ ! -s "$D/autostart" ] || { echo "it starts by itself already ($(cat "$D/autostart"))"; return 0; }
-    case $D$APP$DENO in *[\'\"\\%\$]*) echo "Io's folder holds a character a unit cannot name: it is not started by itself here; start it with $D/bin/io start"; return 0 ;; esac
+    nl=$(printf '\n_') nl=${nl%_} tab=$(printf '\t') cr=$(printf '\r')
+    case "$D$APP$DENO${DENO_DIR:-}" in
+      *[\'\"\\%\$\`\&\<\>\;\|"$nl""$tab""$cr"]*)
+        echo "Io's folder holds a character a unit cannot name: it is not started by itself here; start it with $D/bin/io start"
+        return 0
+        ;;
+    esac
     if systemd_user; then
       f=$(unit_file)
       if [ -f "$f" ] && ! grep -qF -- "$D" "$f"; then echo "another Io starts by itself for this account ($f): this one does not"; return 0; fi
@@ -409,13 +431,17 @@ autostart() {
     elif [ "$(uname -s)" = Darwin ] && command -v launchctl > /dev/null; then
       plist="$HOME/Library/LaunchAgents/local.io.box.plist"
       mkdir -p "$HOME/Library/LaunchAgents"
+      xapp=$(xml_escape "$APP/demo/box.sh")
+      xd=$(xml_escape "$D")
+      xdeno=$(xml_escape "$DENO")
+      xdir=$(xml_escape "${DENO_DIR:-$D/deno-cache}")
       cat > "$plist.new" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>local.io.box</string>
-  <key>ProgramArguments</key><array><string>/bin/sh</string><string>$APP/demo/box.sh</string><string>start</string><string>$D</string></array>
-  <key>EnvironmentVariables</key><dict><key>DENO</key><string>$DENO</string><key>DENO_DIR</key><string>${DENO_DIR:-$D/deno-cache}</string></dict>
+  <key>ProgramArguments</key><array><string>/bin/sh</string><string>$xapp</string><string>start</string><string>$xd</string></array>
+  <key>EnvironmentVariables</key><dict><key>DENO</key><string>$xdeno</string><key>DENO_DIR</key><string>$xdir</string></dict>
   <key>RunAtLoad</key><true/>
 </dict></plist>
 PLIST
@@ -424,8 +450,21 @@ PLIST
       how=launchd
     elif command -v crontab > /dev/null; then
       # (with the runtime it was installed with, as the unit has it: cron's PATH has none)
-      { crontab -l 2> /dev/null | grep -vF "# io autostart $D" || true; printf '@reboot DENO="%s" DENO_DIR="%s" /bin/sh "%s/demo/box.sh" start "%s" # io autostart %s\n' "$DENO" "${DENO_DIR:-$D/deno-cache}" "$APP" "$D" "$D"; } |
-        crontab - || { echo "crontab did not take the line: Io does not start by itself"; return 0; }
+      ctmp=$(mktemp "$D/.crontab.XXXXXXXX") || { echo "crontab did not take the line: Io does not start by itself"; return 0; }
+      cerr=$(mktemp "$D/.crontab.err.XXXXXXXX") || { rm -f "$ctmp"; echo "crontab did not take the line: Io does not start by itself"; return 0; }
+      if crontab -l > "$ctmp" 2> "$cerr"; then
+        :
+      elif grep -qiE 'no crontab for|can.?t open' "$cerr" || [ ! -s "$cerr" ]; then
+        : > "$ctmp"
+      else
+        rm -f "$ctmp" "$cerr"
+        echo "crontab did not take the line: Io does not start by itself"
+        return 0
+      fi
+      rm -f "$cerr"
+      { grep -vF "# io autostart $D" "$ctmp" || true; printf '@reboot DENO="%s" DENO_DIR="%s" /bin/sh "%s/demo/box.sh" start "%s" # io autostart %s\n' "$DENO" "${DENO_DIR:-$D/deno-cache}" "$APP" "$D" "$D"; } |
+        crontab - || { rm -f "$ctmp"; echo "crontab did not take the line: Io does not start by itself"; return 0; }
+      rm -f "$ctmp"
       how=cron
     else
       echo "this computer has neither systemd for you nor cron: Io does not start by itself after a restart; start it with $D/bin/io start"
@@ -448,7 +487,15 @@ PLIST
       launchctl unload -w "$plist" > /dev/null 2>&1 || true
       rm -f "$plist"
       ;;
-    cron) { crontab -l 2> /dev/null | grep -vF "# io autostart $D" || true; } | crontab - ;;
+    cron)
+      ctmp=$(mktemp "$D/.crontab.XXXXXXXX") || ctmp=
+      if [ -n "$ctmp" ]; then
+        if crontab -l > "$ctmp" 2> /dev/null; then
+          { grep -vF "# io autostart $D" "$ctmp" || true; } | crontab -
+        fi
+        rm -f "$ctmp"
+      fi
+      ;;
     esac
     rm -f "$D/autostart"
     [ -z "$how" ] || echo "Io does not start by itself any more after a restart of the computer"
@@ -486,6 +533,51 @@ console() { run --allow-read="$M" --allow-write="$M" --allow-net=unix:"$M/box/co
 # door's socket, and takes the note from IO_LET_NOTE where it is not typed or given on its input. A variable the
 # program may not read is no variable that is unset: the runtime stops, or asks the person at the terminal.)
 pairing() { run --allow-read="$M" --allow-write="$M" --allow-net=unix:"$M/box/console.sock",unix:"$M/run/door.sock" --allow-env=HOME,IO_LET_NOTE "$@"; }
+# The pasted here-document contains only ciphertext. Keep it off argv and separate from
+# interactive approval. On an interactive terminal, open /dev/tty for live [y/N] confirmation;
+# non-interactive callers (host agents or explicit one-time host escalations) run with /dev/null
+# and default to read-only inspection unless --approve <check code> is passed (in one word, or as its four groups).
+connecting() {
+  shift
+  group='[0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z][0-9A-Za-z]'
+  case "$#" in
+  0)
+    if [ -t 0 ]; then echo "Copy the command from the new browser and run it here." >&2; return 2; fi
+    ;;
+  1)
+    [ "$1" = "--inspect" ] || { echo "Run the command copied from the new browser without extra options." >&2; return 2; }
+    ;;
+  2)
+    [ "$1" = "--approve" ] && [ -n "$2" ] || { echo "Run the command copied from the new browser without extra options." >&2; return 2; }
+    ;;
+  5)
+    case "$1:$2:$3:$4:$5" in
+    --approve:$group:$group:$group:$group) set -- --approve "$2-$3-$4-$5" ;;
+    *) echo "Run the command copied from the new browser without extra options." >&2; return 2 ;;
+    esac
+    ;;
+  *)
+    echo "Run the command copied from the new browser without extra options." >&2; return 2
+    ;;
+  esac
+  # At most 32 KiB plus line endings. The extra byte detects overflow. Base64 preserves
+  # exactly what was pasted, including NUL and trailing newlines, through a shell variable.
+  # When stdin is a terminal (e.g. `io connect --inspect` or `--approve CODE`), leave it empty
+  # so connect can look up a recent verified request from the workspace's own chat log.
+  if [ -t 0 ]; then
+    IO_CONNECT_INPUT=""
+  else
+    IO_CONNECT_INPUT=$(head -c 33025 | base64)
+  fi
+  export IO_CONNECT_INPUT
+  if [ -t 1 ] && [ -t 2 ] && ( : < /dev/tty ) 2>/dev/null; then
+    run --allow-read="$M" --allow-write="$M" --allow-net=unix:"$M/box/console.sock",unix:"$M/run/door.sock" \
+      --allow-env=HOME,IO_CONNECT_INPUT src/main.ts connect "$@" --dir "$M" < /dev/tty
+  else
+    run --allow-read="$M" --allow-write="$M" --allow-net=unix:"$M/box/console.sock",unix:"$M/run/door.sock" \
+      --allow-env=HOME,IO_CONNECT_INPUT src/main.ts connect "$@" --dir "$M" < /dev/null
+  fi
+}
 # (`io name` talks to no daemon: it signs with the computer's key by itself and asks the names service, wherever
 # that is. A new recovery key's code goes to the terminal, or into the one new file named with --code-file: that
 # file's folder is all it may write beside the box's.)
@@ -500,11 +592,21 @@ named() {
 }
 # (`io unlock` asks the door through its socket, which it may write to: a socket is connected to so.)
 unlocking() { run --allow-read="$M" --allow-write="$M/run/door.sock,$M/door" --allow-net --allow-env=HOME src/main.ts "$@" --dir "$M"; }
+# (`io model` without arguments reads at the console; with an address it loads ~/.io-device/device.json and talks over the relay.)
+modeling() {
+  if [ "$#" -gt 1 ]; then
+    run --allow-read="$M,$HOME/.io-device" --allow-write="$M,$HOME/.io-device" --allow-net --allow-env=HOME src/main.ts "$@" --dir "$M"
+  else
+    console src/main.ts "$@" --dir "$M"
+  fi
+}
 start_args() {
-  s1= s2=
+  s1= s2= SUPERVISE_BOX=
   for a in "$@"; do
     if [ "$a" = "--dangerously-bare-metal" ]; then
       export IO_BARE_METAL=1
+    elif [ "$a" = "--supervise-box" ]; then
+      SUPERVISE_BOX=1
     elif [ -z "$s1" ]; then
       s1=$a
     elif [ -z "$s2" ]; then
@@ -540,6 +642,15 @@ box)
   settings "$s1"
   box
   ;;
+box-child)
+  shift 2
+  start_args "$@"
+  needs_deno
+  settings "$s1"
+  NET_TOKEN_STDIN=1
+  BOX_TOKEN_STDIN=1
+  box
+  ;;
 inside) # a program of your choosing in the daemon's container, in this terminal: to see what the daemon is given
   needs_deno
   [ -d "$M/box" ] || { echo "no box in $D"; exit 1; }
@@ -551,16 +662,23 @@ pair) # at the computer: the first device, by its enrollment note (io pair)
   shift 2
   pairing src/main.ts pair "$@" --dir "$M"
   ;;
-console) # at the computer, in this terminal: io pair, io devices …, io model …, io name … (what the installed `io` command calls)
+connect)
+  needs_deno
+  shift 2
+  connecting connect "$@"
+  ;;
+console) # at the computer, in this terminal: io pair, io connect, io devices …, io model …, io name … (what the installed `io` command calls)
   needs_deno
   shift 2
   case ${1:-} in
   pair) pairing src/main.ts "$@" --dir "$M" ;;
-  devices | model) console src/main.ts "$@" --dir "$M" ;;
+  connect) connecting "$@" ;;
+  devices) console src/main.ts "$@" --dir "$M" ;;
+  model) modeling "$@" ;;
   name) named src/main.ts "$@" --dir "$M" ;;
   unlock) unlocking "$@" ;;
   *)
-    echo "pair, devices, model, name or unlock"
+    echo "pair, connect, devices, model, name or unlock"
     exit 2
     ;;
   esac
@@ -601,7 +719,7 @@ uninstall) # Io stopped, and started by itself no more: what is left, and how it
   [ -z "$name" ] || echo "  the name $name, still yours (its recovery code points it at another computer): $D/bin/io name release $name gives it up"
   ;;
 *)
-  echo "start, stop, restart, status, pair, devices, name, door, box, autostart or uninstall"
+  echo "start, stop, restart, status, pair, connect, devices, name, door, box, autostart or uninstall"
   exit 2
   ;;
 esac

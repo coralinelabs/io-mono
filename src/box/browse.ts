@@ -125,6 +125,10 @@ export class Browse {
       this.#paused = true;
       this.#ended("stopped");
       this.#refuse("The person stopped browser use for now. Continue without their browser, or ask them in the conversation.");
+      for (const [id, w] of [...this.#answers]) {
+        this.#answers.delete(id);
+        w.done({ error: "The person stopped browser use for now." });
+      }
       return this.#tell();
     }
     if ("no" in m) return void (this.#asked && this.#refuse("The person said not now: their browser is not lent to you."));
@@ -260,6 +264,8 @@ export class Browse {
     // (a no that came while this call waited behind another is its answer too)
     if (epoch !== this.#epoch) throw new Error(this.#said);
     if (!this.#holder) await this.#want(agent, c, gone);
+    // (lent, and stopped again before this call went on: the Stop is its answer, also where another grant stands by now)
+    if (epoch !== this.#epoch) throw new Error(this.#said);
     const h = this.#holder;
     if (!h) throw new Error(NONE);
     const id = this.#id = this.#id >= 0x7fffffff ? 1 : this.#id + 1, most = this.o.most?.();

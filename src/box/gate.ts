@@ -10,6 +10,7 @@ import { accept, type AcceptOptions, type Channel, MAX_BEHIND, type Pipe } from 
 import { fpOf, HASH, idOf, type Identity, type Public, sameKey, verify } from "../core/keys.ts";
 import { type Author, type Checkpoint, type Entry, hashOf, type LogName, type Roster } from "../core/log.ts";
 import type { SealKey } from "../core/seal.ts";
+import type { ModelStudioState, StudioErrorCode } from "../core/studio.ts";
 import { type AgentInfo, type BrowserInfo, type FromBox, modelAnswer, SAY_MAX, stopText, type DoorChallenge, toBox, type ToBox } from "../core/wire.ts";
 import { OUT_OF_FORM } from "./browse.ts";
 import type { Logs } from "./logs.ts";
@@ -37,7 +38,7 @@ const SESSIONS = { device: 8, console: 8, removed: 2, guest: 2 };
 /** File requests of one connection that may be under way at once, and questions for the door it may have open. */
 const FILES = 16, ATTESTS = 4;
 /** The requests that are answered `done` or `error` under the number their device gave them (`secrets`: with the door's list, or `error`). */
-const ASKS = ["say", "stop", "ask", "sign", "decide", "device.add", "let", "letkey", "door.challenge", "answer", "sealkey", "secret", "secrets", "vaultkey", "unlock", "model", "modelkey", "rules"];
+const ASKS = ["say", "stop", "ask", "sign", "decide", "device.add", "let", "letkey", "door.challenge", "answer", "sealkey", "secret", "secrets", "vaultkey", "unlock", "model", "studio", "modelkey", "rules"];
 /** How long a removed device has to read its removal. */
 const REMOVED_MS = 60_000;
 
@@ -92,6 +93,8 @@ export interface Asks {
   secrets(m: Extract<ToBox, { t: "secrets" }>): Promise<{ text: string; sig: string }>;
   /** The box's model, as `device` sets it, or looks at what an address lists (§18): the door's answer. */
   model(device: string, m: Extract<ToBox, { t: "model" }>): Promise<Record<string, unknown>>;
+  /** Multi-provider & 3-tier Agent Graph Studio operations. */
+  studio?(device: string, m: Extract<ToBox, { t: "studio" }>): Promise<{ state?: ModelStudioState; error?: string; code?: StudioErrorCode }>;
   /** The box's records are moved to the rules this Io reads, by the computer's own statement (§5.2). */
   rules(): Promise<void>;
   /** The key the door made for one seal of the model's key, as it signed it (domain `model key`). */
@@ -131,6 +134,7 @@ class Session implements Port {
   role: Role;
   guest?: { box: string; agents: string[]; since: number };
   live: Partial<Record<LogName, boolean>> = {}; // the logs whose new entries it is sent as they come (it has read up to them)
+  pendingChatSync?: number; // chat sync offset held while an encrypted chat.log awaits vault unlock
   late?: ReturnType<typeof setTimeout>; // a removed device's time to read its removal
   stale = false; // it missed an agents list while it was behind
   told = false; // it has read to the end once, and was told what is no entry: who the agents are, and who waits to be let in
@@ -236,7 +240,9 @@ export class Gate {
   #sessions = new Set<Session>();
   #shaking = new Set<Pipe>();
   #gates = new ReplayCache();
+  #consoleGates = new ReplayCache({ maxEntries: 512, maxPerSlot: 512 });
   #accepted = new ReplayCache();
+  #consoleAccepted = new ReplayCache({ maxEntries: 512, maxPerSlot: 512 });
   #stops = new ReplayCache();
   #pending = new WeakMap<Uint8Array, AcceptOptions>();
   #slots = new Map<string, string>();
@@ -290,7 +296,7 @@ export class Gate {
     const roster = this.#logs.roster;
     if (!header || !roster.root || !rootFp) return [];
     const { slot } = header, slotText = b64(slot);
-    const base = { first, key: this.#me, rootFp, slot, replay: this.#accepted };
+    const base = { first, key: this.#me, rootFp, slot, replay: local ? this.#consoleAccepted : this.#accepted };
     if (local) {
       return this.#console && slotText === this.#logs.boxId
         ? [{ ...base, ...this.#console, peer: roster.root.key }]
@@ -330,10 +336,11 @@ export class Gate {
 
   async allowM1(first: Uint8Array, local = false): Promise<boolean> {
     if (this.#closed) return false;
+    const cache = local ? this.#consoleGates : this.#gates;
     for (const options of await this.#options(first, local)) {
       const gate = await verifyM1Gate(first, options);
       if (!gate.ok) continue;
-      if (!this.#gates.reserve(options.slot, gate.nonce)) return false;
+      if (!cache.reserve(options.slot, gate.nonce)) return false;
       // (a key of an exchange the device was not yet seen to keep: it keeps it, and the one before is dropped here;
       // where that cannot be written down now, the call is answered all the same and the key stands as it was)
       await options.promote?.().catch(() => {});
@@ -387,7 +394,14 @@ export class Gate {
       old.bye("replaced");
     }
     this.#sessions.add(s);
-    s.send({ t: "hello", you: s.id, member: role === "device" || role === "console", removed: role === "removed" || undefined });
+    s.send({
+      t: "hello",
+      you: s.id,
+      member: role === "device" || role === "console",
+      removed: role === "removed" || undefined,
+      ...(role === "device" && this.#asks.studio ? { studio: true as const } : {}),
+      ...(role === "device" ? { freshContext: true as const } : {}),
+    });
     // Agent state is sent after the device reads its logs.
     if (role === "removed") s.late = setTimeout(() => s.bye("removed"), REMOVED_MS);
     try {
@@ -465,7 +479,7 @@ export class Gate {
       case "say":
         return void done(await this.#asks.say(s.id, m));
       case "stop":
-        if (!await verify(s.ch.peer, "stop", stopText(this.#logs.boxId, m.target, m.nonce), m.sig) ||
+        if (!await verify(s.ch.peer, "stop", stopText(this.#logs.boxId, m.target, m.nonce, m.boot), m.sig) ||
           !this.#stops.reserve(unb64(s.id, SIZE.id), unb64(m.nonce, SIZE.id))) throw new Error("invalid or repeated stop request");
         if (s.left || !this.#logs.roster.devices.has(s.id)) throw new Error("device removed");
         return void done(await this.#asks.stop(s.id, m));
@@ -496,14 +510,18 @@ export class Gate {
       }
       case "rules":
       case "model":
+      case "studio":
       case "modelkey": {
-        // the box's model (§18): the door's to set, as for the secrets; a key typed in the settings is sealed for a key
-        // of the door's own for that one seal, which it signs as its own
+        // the box's model (§18) and Multi-Provider Agent Graph Studio
         if (s.attests >= ATTESTS) throw new Error("too much is asked of your computer's door at once");
         s.attests++;
         const asked = m.t === "rules" ? this.#asks.rules().then(() => done())
           : m.t === "modelkey"
           ? this.#asks.modelkey(s.id).then((k) => s.send({ t: "modelkey", id: m.id, ...k }))
+          : m.t === "studio"
+          ? (this.#asks.studio
+            ? this.#asks.studio(s.id, m).then((r) => s.send({ t: "studio", id: m.id, ...r }))
+            : Promise.resolve(s.send({ t: "studio", id: m.id, error: "this computer does not support Agent Graph Studio", code: "unsupported" })))
           : this.#asks.model(s.id, m).then((r) => s.send({ t: "model", id: m.id, ...modelAnswer(r) }));
         return void asked.catch((e) => this.#refuse(s, m, e)).finally(() => s.attests--);
       }
@@ -572,6 +590,14 @@ export class Gate {
    * and so "nothing new" is this box's word about the device's own last entry. (Not to a guest: it reads its part.)
    */
   #page(s: Session, log: LogName, from: number, end = this.#logs.length(log), prev?: string): boolean {
+    if (log === "chat" && this.#logs.chatLocked) {
+      s.pendingChatSync = s.role === "guest" && s.guest ? Math.max(from, s.guest.since) : from;
+      if (s.role === "device" && s.attests < ATTESTS) {
+        s.attests++;
+        void this.#asks.attest("").then((c) => s.send({ t: "checkpoint", ...c }), () => {}).finally(() => s.attests--);
+      }
+      return false;
+    }
     const row = (i: number) => i >= end ? undefined : s.role === "guest" ? this.#logs.guestRecord(i) : this.#logs.record(log, i);
     const page: string[] = [];
     let size = 0;
@@ -606,6 +632,27 @@ export class Gate {
     return !more;
   }
 
+  /** Resumes any device or guest chat sync requests that waited while an encrypted chat.log was locked. */
+  chatUnlocked(): void {
+    for (const s of this.#sessions) {
+      if (s.left || s.role === "removed" || s.role === "console") {
+        s.pendingChatSync = undefined;
+        continue;
+      }
+      if (s.pendingChatSync !== undefined) {
+        const from = s.pendingChatSync;
+        s.pendingChatSync = undefined;
+        const before = s.role !== "guest" ? this.#logs.record("chat", from - 1) : undefined;
+        void (before === undefined ? Promise.resolve(undefined) : hashOf(before)).then((prev) => {
+          if (!s.left && s.role !== "removed" && s.role !== "console") this.#page(s, "chat", from, undefined, prev);
+        });
+      } else if (s.live.chat && this.#logs.length("chat") > 0) {
+        s.live.chat = false;
+        s.send({ t: "entries", log: "chat", from: 0, records: [], more: true });
+      }
+    }
+  }
+
   /** An entry counts: it goes to every session that reads that log; then, if it changed who is in, everyone is looked at again. */
   #entry(log: LogName, e: Entry): void {
     for (const s of this.#sessions) {
@@ -635,6 +682,9 @@ export class Gate {
       const role = admit(roster, s.ch.peer, s.id, { console: s.role === "console" }); // (who came in at the computer's own socket is the console, and nobody else is)
       if (role === "guest") s.guest = roster.guestOf(s.ch.peer);
       if (role === s.role) continue;
+      // Clear any deferred chat sync immediately on every role transition so a removed/downgraded session can never
+      // receive chat history if the vault unlocks during the grace window.
+      s.pendingChatSync = undefined;
       // A device that was removed stops by the entry that removed it, in a member's own signed words, and by nothing
       // said beside it. One that has been sent that entry is let go now. One that has not (it was still reading the
       // list, or had fallen behind) is from this moment what its key now is: a reader of the list up to its removal
@@ -709,6 +759,11 @@ export class Gate {
       s.stale = s.ch.behind >= LAG;
       if (!s.stale) s.send({ t: "agents", agents: list });
     }
+  }
+
+  /** Notifies all connected devices that Agent Graph Studio state advanced to version `n`. */
+  studio(n: number): void {
+    this.#tell({ t: "studio", n }, { told: true });
   }
 
   /** Who lends a browser to the agent now (browse.ts): state, for every device that has read its logs. */

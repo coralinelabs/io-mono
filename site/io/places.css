@@ -1,10 +1,5 @@
 /* Align each landscape to the window. Only the scenery moves. */
 .coast-film{--framing:50% 50%}
-[data-view="great-wall"] .coast-film{
-  --plate:max(126vw,207vh);
-  inset:calc(34vh - .1875 * var(--plate)) auto auto clamp(calc(100vw - var(--plate)),calc(10vw - .29 * var(--plate)),0px);
-  width:var(--plate);aspect-ratio:16/9
-}
 [data-view="landwasser"] .coast-film{
   --plate:max(100vw,212vh);
   inset:min(0px,calc(var(--reveal,36vh) - .178 * var(--plate))) auto auto calc(46vw - .46 * var(--plate));
@@ -23,19 +18,6 @@
 }
 [data-view="mont-saint-michel"] .coast::after{
   background:linear-gradient(light-dark(#bed7f45c,#10183dcc),transparent 53%)
-}
-@media(max-aspect-ratio:1/1){
-  [data-view="great-wall"] .coast::after{
-    background:radial-gradient(ellipse 67% 32% at 50% 20%,light-dark(#e3edfbd9,#03132747) 32%,transparent 85%),
-      linear-gradient(light-dark(#d8eaff44,#08173441),transparent 45%)
-  }
-  /* The portrait camera extends the view down the hill. Its top left
-     maps to (0.2, 0), and its height is 15/8 of the landscape image. */
-  [data-view="great-wall"] .coast-film{
-    --plate:max(100vw,66.67vh,calc(1.128 * (100vh - var(--reveal,35vh) + 11px)));
-    aspect-ratio:2/3;left:calc(12vw - .12 * var(--plate));top:min(0px,calc(var(--reveal,35vh) - 11px - .6126 * var(--plate)))
-  }
-  [data-view="great-wall"] .scene-layer{left:-28.44444%;width:142.22222%;height:53.33333%}
 }
 @media(max-aspect-ratio:2/3){
   [data-view="landwasser"] .coast-film{--plate:92vh;aspect-ratio:2/3;left:calc(38vw - .38 * var(--plate));top:min(0px,calc(var(--reveal,36vh) - .48 * var(--plate)))}

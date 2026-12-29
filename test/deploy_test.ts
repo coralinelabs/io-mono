@@ -106,7 +106,10 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
       assert(guide.includes(`Io ${VERSION}`), "identify the current build on both installation pages");
       assert(guide.includes(`/releases/tag/v${VERSION}"`) && guide.includes("SHA256SUMS") && guide.includes("cyber/#app"));
       assert(!guide.includes("{{"), "all partials and deployment settings were resolved");
+      assert(guide.includes("Connect this browser") && !guide.includes("Create a pairing link"));
     }
+    assert(page.includes('id="link"') && page.includes("io connect") && add.includes('href="/extension/#link"'));
+    assert(recover.includes("Recover a workspace") && recover.includes("io pair") && recover.includes("Copy enrollment note"));
     const home = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/index.html`);
     assert(home.includes('data-view="mont-saint-michel"') && home.includes('href="./places/stone.json"'));
     const bridge = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/scenes/crossing.html`);
@@ -162,20 +165,27 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
       assert(page.includes("Reach her from anywhere at") && page.includes("Cora’s computer"));
       assert(page.includes("Try a prompt") && page.includes('aria-label="Send prompt"'));
       assert(page.includes("data-new-chat") && page.includes("data-hex") && page.includes(`id="agents"`));
-      assert(page.includes("Claude Code") && page.includes("separate Linux user") && page.includes("Shared folder"));
+      assert(page.includes("Neon") && !page.includes("Claude Code") && page.includes("separate Linux user") && page.includes("Shared folder"));
       assert(page.includes("data-swatches") && page.includes("data-source") && page.includes("data-strip"));
       for (const name of ["io-palette", "kiln-and-clay", "lisbon-trip", "taxes-2026", "Palette.html"]) {
         assert(page.includes(name), name);
       }
       assert(!/Point Reyes|mara\.|Field guide|workshops\.html|sourdough|Cora’s desktop|yourname/.test(page));
       const image = page.includes('data-view="crossing"') ? "golden-gate" : page.match(/data-view="([a-z-]+)"/)?.[1];
-      for (const hour of ["day", "night"]) assert(page.includes(`data-${hour}="img/${image}-${hour}.webp?v=`));
+      for (const hour of ["day", "night"]) assert(page.includes(`data-${hour}="./img/${image}-${hour}.webp?v=`));
       assert(page.includes("data-control") && page.includes("data-lend") && page.includes("data-run"));
       assert(!page.includes("{{"));
     };
     checkHomepage(bridge);
     const nav = home.match(/<nav class="top-nav".*?<\/nav>/s)?.[0] ?? "";
-    assertEquals([...nav.matchAll(/<a [^>]+>([^<]+)<\/a>/g)].map((m) => m[1]), ["Open Source", "Cyber"]);
+    const [links, picker] = nav.split('<div class="lang-switch"');
+    assertEquals([...links.matchAll(/<a [^>]+>([^<]+)<\/a>/g)].map((m) => m[1]), ["Open Source", "Cyber"]);
+    assert(picker?.includes('aria-current="true"') && picker.includes('lang="en"'));
+    for (const [path, lang] of [["ru", "ru"], ["zh", "zh-Hans"]]) {
+      assert(picker.includes(`href="./${path}/" hreflang="${lang}"`), lang);
+      const translated = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/${path}/index.html`);
+      assert(translated.includes(`<html lang="${lang}">`) && translated.includes('href="../" hreflang="en"'));
+    }
     assert(home.includes('href="./download/"') && home.includes('href="./privacy/#homepage-questions"') && home.includes("30 days"));
     const downloads = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/download/index.html`);
     const answers = await Deno.readTextFile(`${repo}/site/io/answers.json`);
@@ -203,9 +213,9 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
     }
     assert(downloads.includes('href="../open-source/#build"'));
     const privacy = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/privacy/index.html`);
-    assert(privacy.includes('id="other-agents"') && privacy.includes("four prompts") && privacy.includes("six colors") && privacy.includes("Qwen4-35B-A3B") && !privacy.includes("Each prompt stands alone"));
+    assert(privacy.includes('id="other-agents"') && privacy.includes("four prompts") && privacy.includes("six colors") && privacy.includes("Mistral 5 Nano") && !privacy.includes("Each prompt stands alone"));
     assert(privacy.includes('id="homepage-questions"') && privacy.includes("abuse classifier") && privacy.includes("Homepage prompts"));
-    for (const view of ["mont-saint-michel", "great-wall", "landwasser"]) {
+    for (const view of ["mont-saint-michel", "landwasser"]) {
       const preview = view === "mont-saint-michel" ? home : await Deno.readTextFile(`${repo}/deploy/site-cf/dist/scenes/${view}.html`);
       checkHomepage(preview);
       assert(preview.includes(`data-view="${view}"`) && preview.includes(`data-study="${view}"`));
@@ -232,6 +242,7 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
       for await (const e of Deno.readDir(d)) e.isDirectory ? await walk(`${d}/${e.name}`) : served.push(`${d}/${e.name}`.slice(`${repo}/deploy/site-cf/dist`.length));
     };
     await walk(`${repo}/deploy/site-cf/dist`);
+    assert(!served.some((f) => f.includes("great-wall")), "the retired scene is absent in every language");
     assert(!served.some((f) => /^\/home\/(?:[0-9]\.html|mount-fuji|places\/fujiyoshida|img\/(?:giza|oia|mount-fuji)-)/.test(f)), "retired previews");
     assert(!served.some((f) => f.startsWith("/home/img/scene-")), "the rendered workspace replaces the old screenshot assets");
     assert(!served.some((f) => f.startsWith("/app/") || /\/app\.(js|css)$/.test(f)), served.filter((f) => f.includes("app")).join(", "));

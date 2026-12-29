@@ -25,9 +25,45 @@ export type GrantLevel = "you" | "sudo";
 export type ModelKey = { secret: string; request: string } | { seal: string; hash: string } | { kept: true };
 /**
  * A model's address as Io takes one (SPEC §14): `http://` or `https://`, a host (a name, or an address, an IPv6 one in
- * brackets), a port if it has one, and a path; no user, no query, no fragment. In a statement it has no slash at its end.
+ * brackets), a port if it has one, and a path; or a local Unix domain socket `unix:///abs/path.sock[:/prefix]`;
+ * no user, no query, no fragment. In a statement it has no slash at its end.
  */
-export const MODEL_URL = /^https?:\/\/(?:[A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$/;
+export const MODEL_URL =
+  /^(?:https?:\/\/(?:[A-Za-z0-9.-]{1,253}|\[[0-9A-Fa-f:.]{2,45}\])(?::[0-9]{1,5})?(?:\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?|unix:\/\/(?:[a-z0-9][a-z0-9._-]{0,63}|\/[A-Za-z0-9._/-]{1,106})(?::\/[A-Za-z0-9._~!$&'()*+,;=@/-]*)?)$/;
+
+/**
+ * Parses a named local Unix-domain-socket model URL (`unix://NAME` or `unix://NAME:/v1`) resolved inside `$M/models`.
+ */
+export function parseNamedUnixModelUrl(url: string): { name: string; path: string } | null {
+  const m = /^unix:\/\/([a-z0-9][a-z0-9._-]{0,63})(?::(\/[A-Za-z0-9._~!$&'()*+,;=@/-]*))?$/.exec(url);
+  if (!m || m[1].includes("..")) return null;
+  const path = m[2] ?? "";
+  if (path.includes("//") || path.split("/").some((part) => part === "." || part === "..")) return null;
+  return { name: m[1], path: path.replace(/\/$/, "") };
+}
+
+/**
+ * Parses a local Unix-domain-socket model URL (`unix:///path/to/sock` or `unix:///path/to/sock:/v1`).
+ * Rejects path traversal (`..`), repeated slashes (`//`), percent-encoding, and paths exceeding `sun_path` (107 bytes).
+ */
+export function parseUnixModelUrl(url: string): { socket: string; path: string } | undefined {
+  if (!url.startsWith("unix:///")) return undefined;
+  const rest = url.slice("unix://".length);
+  const sep = rest.indexOf(":");
+  const socket = sep < 0 ? rest : rest.slice(0, sep);
+  const path = sep < 0 ? "" : rest.slice(sep + 1).replace(/\/+$/, "");
+  if (
+    !socket.startsWith("/") || socket.length > 107 || socket.includes("//") ||
+    !/^\/[A-Za-z0-9._/-]+$/.test(socket) || socket.split("/").some((p) => p === "." || p === "..")
+  ) return undefined;
+  if (
+    path !== "" && (
+      !path.startsWith("/") || path.includes("//") ||
+      !/^\/[A-Za-z0-9._~!$&'()*+,;=@/-]*$/.test(path) || path.split("/").some((p) => p === "." || p === "..")
+    )
+  ) return undefined;
+  return { socket, path };
+}
 /**
  * A model's address as a person wrote it (`192.168.2.5:18000`, `localhost:11434`, `api.example.com/v1`, or a whole
  * `http(s)://` one) as Io asks it (SPEC §18): without the slashes at its end, and, written with no scheme, given
@@ -47,8 +83,8 @@ export function normalizeModelUrl(raw: string): string {
     a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 || a === 169 && b === 254 || a === 100 && b >= 64 && b <= 127;
   return `${own ? "http" : "https"}://${s}`;
 }
-/** What an address was when it was looked at: `public`, or the one address it had (IPv4 in its one spelling, IPv6 in lowercase). */
-export const MODEL_AS = /^(?:public|(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}|[0-9a-f:]{2,39})$/;
+/** What an address was when it was looked at: `public`, `unix`, or the one address it had (IPv4 in its one spelling, IPv6 in lowercase). */
+export const MODEL_AS = /^(?:public|unix|(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}|[0-9a-f:]{2,39})$/;
 /** How long a window may stay open: an hour for scripts as you, a quarter of an hour for sudo. */
 export const GRANT_MINUTES: Record<GrantLevel, number> = { you: 60, sudo: 15 };
 
@@ -452,6 +488,14 @@ export async function statement(me: Identity, boxId: string, body: Body) {
 /** What only the door signs, each under a name of its own: none can pass for a statement, nor for another. */
 export type DoorBody = Extract<Body, { type: "start" | "result" | "declined" }>;
 
+/** Code-point-safe truncation that never splits a UTF-16 surrogate pair and guarantees a well-formed string. */
+function clipWellFormed(s: string, max: number): string {
+  const wf = s.toWellFormed();
+  if (wf.length <= max) return wf;
+  const end = max > 0 && wf.charCodeAt(max - 1) >= 0xd800 && wf.charCodeAt(max - 1) <= 0xdbff ? max - 1 : max;
+  return wf.slice(0, end);
+}
+
 /**
  * The door says what it did (it started a script, how one ended, or that it would not run one): signed with the
  * computer's own key. The text is the body exactly as the chat stores it.
@@ -459,8 +503,15 @@ export type DoorBody = Extract<Body, { type: "start" | "result" | "declined" }>;
 export async function signDoor(key: Identity, boxId: string, body: DoorBody) {
   // (cut to what the chat takes: the door never signs a text its own rules refuse)
   if (body.type === "result") {
-    body = { ...body, output: body.output?.slice(0, 70_000), ms: body.ms === undefined ? undefined : Math.max(0, Math.round(body.ms)), note: body.note?.replace(CONTROL_ALL, " ").slice(0, 200) || undefined };
-  } else if (body.type === "declined") body = { ...body, why: body.why.replace(CONTROL_ALL, " ").slice(0, 500) || "It was not run." };
+    body = {
+      ...body,
+      output: body.output === undefined ? undefined : clipWellFormed(body.output, 70_000),
+      ms: body.ms === undefined ? undefined : Math.max(0, Math.round(body.ms)),
+      note: body.note === undefined ? undefined : (clipWellFormed(body.note.replace(CONTROL_ALL, " "), 200) || undefined),
+    };
+  } else if (body.type === "declined") {
+    body = { ...body, why: clipWellFormed(body.why.replace(CONTROL_ALL, " "), 500) || "It was not run." };
+  }
   const text = spell(body);
   return { text, sig: await sign(key, body.type, signedBytes(boxId, "chat", text)) };
 }
@@ -1023,7 +1074,8 @@ function modelNamed(b: { to: unknown; name?: unknown; key?: unknown; as?: unknow
     return;
   }
   if (typeof b.to !== "string" || b.to.length > 2000 || !MODEL_URL.test(b.to) || b.to.endsWith("/")) fail("not a model's address");
-  if (b.name !== undefined && (typeof b.name !== "string" || !b.name.length || b.name.length > 200 || CONTROL.test(b.name) || b.name !== b.name.trim())) fail("bad name of a model");
+  if (b.to.startsWith("unix://") && !parseNamedUnixModelUrl(b.to) && !parseUnixModelUrl(b.to)) fail("not a model's address");
+  if (b.name !== undefined && (typeof b.name !== "string" || !b.name.length || b.name.length > 200 || !b.name.isWellFormed() || CONTROL_ALL.test(b.name) || b.name !== b.name.trim())) fail("bad name of a model");
   if (typeof b.as !== "string" || !MODEL_AS.test(b.as)) fail(`a model's ${what} says what its address was looked at as`);
   if (b.secret !== undefined && (typeof b.secret !== "string" || !SECRET_NAME.test(b.secret))) fail("bad secret of a model");
 }

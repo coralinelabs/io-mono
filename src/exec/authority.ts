@@ -3,6 +3,7 @@ import { ChallengeStore, type GrantAction, grantTuple, IntentJournal, verifyGran
 import { checkPublic, fpOf, type Identity, idOf, publicBytes, sameKey, verify } from "../core/keys.ts";
 import { parseStatement, type Roster } from "../core/log.ts";
 import { decodeLetNote, derivePairKeys } from "../core/note.ts";
+import { BROWSER_REQUEST_MS, enrollmentLabel, ownerIntent } from "../core/owner_enrollment.ts";
 import {
   type DoorRecipientPrivate,
   encodeDoorOffer,
@@ -20,7 +21,9 @@ import { encodeTuple, SIZE } from "../core/suite.ts";
 import type { Admission } from "../box/pairing.ts";
 import { clearReplaced, inTurn, readState, replaceFile } from "./state.ts";
 
-type Enrollment = Admission & { door: string; by: string };
+// A console approval for a later browser is specific to one roster. Only an authorization
+// accepted while live has a receipt in the intent journal, just as for device approvals.
+type Enrollment = Admission & { door: string; by: string; owner?: { after: string; label: string; intent?: string } };
 type Receipt = { intent: string; signature: string; device: string };
 type Saved = { journal: string; enrollments: Enrollment[]; receipts: Receipt[]; proofs: Record<string, string> };
 /** A key the door offered for a sealed envelope (§6.8): `expires`, the time of day the device holds it to; `upUntil`, the running time the door goes by. */
@@ -159,9 +162,9 @@ export class Authority {
     }
   }
 
-  hasStatement(device: string, signature: string): boolean {
+  hasStatement(device: string, signature: string, intent?: string): boolean {
     return this.#receipts.some((r) =>
-      r.device === device && r.signature === signature && this.#journal.has(unb64(r.intent, SIZE.hash))
+      r.device === device && r.signature === signature && (intent === undefined || r.intent === intent) && this.#journal.has(unb64(r.intent, SIZE.hash))
     );
   }
 
@@ -175,9 +178,13 @@ export class Authority {
     return this.#enrollments.find((e) => sameKey(e.public, key) && this.#open(e) && (requestId === undefined || e.requestId === requestId));
   }
 
-  admission(publicKey: Enrollment["public"], requestId?: string): Admission {
+  admission(publicKey: Enrollment["public"], requestId?: string, roster?: Roster): Admission {
     const row = this.#staged(publicKey, requestId);
     if (!row) throw new Error("the device has no prepared enrollment");
+    if (row.owner && (!row.owner.intent || !this.#journal.has(unb64(row.owner.intent, SIZE.hash)) ||
+      row.requestId !== requestId || roster?.after !== row.owner.after || !roster.devices.size)) {
+      throw new Error("no current owner approval for this browser");
+    }
     return this.#public(row);
   }
 
@@ -194,11 +201,31 @@ export class Authority {
       if (!signer || !await verify(signer.key, "statement", utf8.encode(`${this.#root.id}\nbox\n${text}`), sig)) {
         throw new Error("invalid statement signature");
       }
-      if (this.hasStatement(device, sig)) return;
-      if (body?.type === "device.add" && !this.#staged(body.key, body.requestId)) {
-        throw new Error("the device has no prepared enrollment");
+      if (device !== this.#root.id && this.hasStatement(device, sig)) return;
+      if (body?.type === "device.add") {
+        const row = this.#staged(body.key, body.requestId);
+        if (!row) throw new Error("the device has no prepared enrollment");
+        if (row.owner) {
+          if (device !== this.#root.id || wire !== undefined || !roster.devices.size || row.owner.after !== roster.after ||
+            body.after !== roster.after || row.requestId !== body.requestId || row.owner.label !== body.name) {
+            throw new Error("this addition does not match the owner approval");
+          }
+          if (row.owner.intent) {
+            if (!this.hasStatement(device, sig, row.owner.intent)) throw new Error("owner approval already used");
+            return;
+          }
+          // Keep the normal device.add journal record, with the actual computer fingerprint
+          // and its own intent domain. No remote challenge or device grant can stand for it.
+          const digest = await hash2(encodeTuple("owner device.add", utf8.encode(text))), intent = b64(digest);
+          const proof = b64(await hash2(encodeTuple("accepted owner statement", unb64(sig))));
+          if (!this.#open(row) || roster.after !== row.owner.after) throw new Error("owner approval is no longer current");
+          const approved = { ...row, owner: { ...row.owner, intent } };
+          await this.#save(this.#enrollments.map((e) => e === row ? approved : e),
+            { digest, fp: this.#root.party.fp, action: "device.add", proof }, { device, signature: sig, intent });
+          return;
+        }
+        if (device === this.#root.id && !roster.devices.size) return;
       }
-      if (device === this.#root.id && action === "device.add" && !roster.devices.size) return;
       const accepted = await this.#grant(roster, device, action, await grantArgs(action, utf8.encode(text)), wire);
       if (accepted.replay) throw new Error("grant belongs to another signed statement");
       await this.#save(this.#enrollments, accepted, { device, signature: sig, intent: b64(accepted.digest) });
@@ -206,11 +233,15 @@ export class Authority {
   }
 
   allowsEntry(roster: Roster, device: string, body: ReturnType<typeof parseStatement>, signature: string): boolean {
-    if (body?.type === "device.add" && device === this.#root.id && !roster.devices.size) {
-      // A completed enrollment must remain readable after the staging deadline.
-      return this.#enrollments.some((e) =>
-        sameKey(e.public, body.key) && (body.requestId === undefined || body.requestId === e.requestId)
-      );
+    if (body?.type === "device.add" && device === this.#root.id) {
+      // A completed enrollment must remain readable after the staging deadline. Bootstrap
+      // and owner approvals cannot substitute for each other, even if the list is now empty.
+      return this.#enrollments.some((e) => {
+        if (!sameKey(e.public, body.key)) return false;
+        if (!e.owner) return !roster.devices.size && (body.requestId === undefined || body.requestId === e.requestId);
+        return !!roster.devices.size && e.by === device && e.requestId === body.requestId && e.owner.label === body.name &&
+          e.owner.after === roster.after && body.after === roster.after && !!e.owner.intent && this.hasStatement(device, signature, e.owner.intent);
+      });
     }
     return this.hasStatement(device, signature);
   }
@@ -223,6 +254,15 @@ export class Authority {
       }
       const grant = await this.#grant(roster, device, "model", await grantArgs("model", unb64(hash, SIZE.hash)), wire);
       if (grant.replay) throw new Error("model intent already accepted");
+      await this.#save(this.#enrollments, grant);
+    });
+  }
+
+  /** Authorizes a mutating Agent Graph Studio operation bound to the device's rested Press grant. */
+  async studio(roster: Roster, device: string, payloadBytes: Uint8Array, wire: unknown): Promise<void> {
+    await this.#serial(async () => {
+      const grant = await this.#grant(roster, device, "model", await grantArgs("model", utf8.encode("studio"), payloadBytes), wire);
+      if (grant.replay) throw new Error("studio intent already accepted");
       await this.#save(this.#enrollments, grant);
     });
   }
@@ -303,12 +343,17 @@ export class Authority {
     text: string,
     expected?: string,
     accepted?: { digest: Uint8Array; fp: Uint8Array; action: GrantAction; proof: string },
+    ownerAfter?: string,
   ): Promise<Admission> {
     const now = Date.now(), note = decodeLetNote(text, now);
     try {
       const requestId = b64(note.requestId);
       if (!this.#targets.has(note.target) || (expected !== undefined && expected !== requestId)) {
         throw new Error("note names another enrollment");
+      }
+      if (ownerAfter !== undefined &&
+        (note.target !== hex(this.#root.party.id) || note.requestId.length !== SIZE.id || note.expires > now + BROWSER_REQUEST_MS)) {
+        throw new Error("invalid browser workspace, request or deadline");
       }
       const publicKey = { sign: b64(note.public.sign), agree: b64(note.public.agree) };
       if (!checkPublic(publicKey) || roster.known.has(await idOf(publicKey))) {
@@ -325,9 +370,13 @@ export class Authority {
         channel: b64(keys.channel),
         door: b64(keys.door),
         by: device,
+        ...(ownerAfter === undefined ? {} : { owner: { after: ownerAfter, label: enrollmentLabel(roster, note.label) } }),
       };
       keys.channel.fill(0);
       keys.door.fill(0);
+      if (ownerAfter !== undefined && (roster.after !== ownerAfter || !roster.devices.size || note.expires <= Date.now())) {
+        throw new Error("owner approval is no longer current");
+      }
       if (previous && JSON.stringify(previous) !== JSON.stringify(row)) {
         throw new Error("enrollment slot or key already used");
       }
@@ -376,6 +425,17 @@ export class Authority {
         throw new Error("bootstrap requires the computer's key and an empty roster");
       }
       return await this.#enroll(roster, this.#root.id, text);
+    });
+  }
+
+  /** Only called on the local socket. Staging never grants a device entry by itself. */
+  ownerEnrollment(roster: Roster, text: string, after: string, sig: string): Promise<void> {
+    return this.#serial(async () => {
+      if (typeof text !== "string" || text.trim() !== text || !roster.devices.size || after !== roster.after ||
+        !await verify(this.#root.pub, "owner enrollment", ownerIntent(after, text), sig)) {
+        throw new Error("owner approval requires this computer's signature and its current, nonempty device list");
+      }
+      await this.#enroll(roster, this.#root.id, text, undefined, undefined, after);
     });
   }
 }

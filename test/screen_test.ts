@@ -231,6 +231,84 @@ Deno.test({
   },
 });
 
+/** A step of the agent's whose call has come in and whose body follows only when the test says (`rest`): begun before, done after. */
+async function begun(path: string, step: unknown): Promise<{ rest: () => Promise<number> }> {
+  const body = JSON.stringify(step), conn = await Deno.connect({ transport: "unix", path });
+  const write = (text: string) => conn.write(new TextEncoder().encode(text));
+  await write(`POST /input HTTP/1.1\r\nhost: desktop\r\ncontent-length: ${body.length}\r\nconnection: close\r\n\r\n${body.slice(0, 1)}`);
+  return {
+    rest: async () => {
+      await write(body.slice(1));
+      return Number((await new Response(conn.readable).text()).split(" ")[1]);
+    },
+  };
+}
+
+Deno.test({
+  name: "screen: a button that is down is let go where the pointer was last let be: when its device leaves between down and up, when the hold runs out, and when the person takes over; a step that is refused moves that place nowhere",
+  ignore: noPython,
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const d = await desktop(["--hold", "1500"]);
+    let from = 0;
+    /** What the pointer was given since the last time this was asked, once it is `n` events (and no more come). */
+    const given = async (n: number) => {
+      const all = async () => (await d.events()).filter((l) => l.startsWith("pointer"));
+      for (let i = 0; i < 60 && (await all()).length < from + n; i++) await later(50);
+      await later(100);
+      const now = (await all()).slice(from);
+      from += now.length;
+      return now;
+    };
+    const person = async (step: unknown) => assertEquals((await d.call("person", "/input", step)).status, 200, JSON.stringify(step));
+    try {
+      assertEquals((await d.call("agent", "/look")).status, 200); // (the desktop is up)
+      // the device leaves between down and up (the box says so): let go where it was dragged to, and still the person's
+      await person({ type: "down", x: 5, y: 6 });
+      await person({ type: "move", x: 50, y: 60 });
+      await person({ type: "letgo" });
+      assertEquals((await d.call("agent", "/look")).status, 409, "a device that left has not handed the desktop back");
+      assertEquals(await given(4), ["pointer 0 5,6", "pointer 1 5,6", "pointer 1 50,60", "pointer 0 50,60"]);
+      await person({ type: "letgo" }); // (nothing is down: nothing is done)
+      assertEquals(await given(0), []);
+      // nobody says anything: it is let go when the hold runs out, before the agent does anything
+      await person({ type: "down", x: 7, y: 8, button: 3 });
+      await later(1800);
+      assertEquals(await given(3), ["pointer 0 7,8", "pointer 4 7,8", "pointer 0 7,8"]);
+      // the person takes over what the agent had down: let go where the agent had it, then their own step
+      assertEquals((await d.call("agent", "/input", { type: "down", x: 10, y: 20 })).status, 200);
+      const late = await begun(`${d.dir}/a/desktop.sock`, { type: "move", x: 900, y: 700 });
+      await later(200);
+      await person({ type: "down", x: 30, y: 40 });
+      assertEquals(await given(5), ["pointer 0 10,20", "pointer 1 10,20", "pointer 0 10,20", "pointer 0 30,40", "pointer 1 30,40"]);
+      // a move the agent had begun before that is refused, and the person's button is let go where it is, not there
+      assertEquals(await late.rest(), 409);
+      await person({ type: "release" });
+      assertEquals(await given(1), ["pointer 0 30,40"]);
+    } finally {
+      await d.stop();
+    }
+  },
+});
+
+Deno.test({
+  name: "screen: half a character in a text (where it was cut) is no key: what is around it is typed",
+  ignore: noPython,
+  sanitizeOps: false,
+  sanitizeResources: false,
+  async fn() {
+    const d = await desktop();
+    try {
+      assertEquals((await d.call("person", "/input", { type: "text", text: "a\ud83db" })).status, 200);
+      for (let i = 0; i < 60 && (await d.events()).length < 4; i++) await later(50);
+      assertEquals(await d.events(), ["key down 0x61", "key up 0x61", "key down 0x62", "key up 0x62"]);
+    } finally {
+      await d.stop();
+    }
+  },
+});
+
 Deno.test({
   name: "screen: a step reaches the desktop as it was made: keys held together, a character as itself, a key by its name, the right button, the wheel; and no other key as a letter",
   ignore: noPython,
@@ -239,7 +317,8 @@ Deno.test({
   async fn() {
     const d = await desktop();
     try {
-      for (const step of [{ type: "key", key: "Control+l" }, { type: "text", text: "é😀\n" }, { type: "key", key: "Enter" }, { type: "click", x: 10, y: 20, button: 3 }, { type: "scroll", x: 10, y: 20, dy: 200 }]) {
+      // Pasting a Windows line ending presses Return once.
+      for (const step of [{ type: "key", key: "Control+l" }, { type: "text", text: "é😀\r\n" }, { type: "key", key: "Enter" }, { type: "click", x: 10, y: 20, button: 3 }, { type: "scroll", x: 10, y: 20, dy: 200 }]) {
         assertEquals((await d.call("person", "/input", step)).status, 200, JSON.stringify(step));
       }
       for (const no of [{ type: "key", key: "Shiftt" }, { type: "key", key: "l+Control" }, { type: "dance" }]) assertEquals((await d.call("person", "/input", no)).status, 400, JSON.stringify(no));

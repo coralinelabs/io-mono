@@ -266,39 +266,64 @@ export async function verifyM1Gate(m1: Uint8Array, opts: GateOptions): Promise<G
 }
 
 export class ReplayCache {
-  #entries = new Map<string, number>();
+  #slots = new Map<string, Map<string, number>>();
+  #total = 0;
   #maxEntries: number;
+  #maxPerSlot: number;
   #ttlMs: number;
 
-  constructor(opts: { maxEntries?: number; ttlMs?: number } = {}) {
+  constructor(opts: { maxEntries?: number; maxPerSlot?: number; ttlMs?: number } = {}) {
     this.#maxEntries = opts.maxEntries ?? 4096;
+    this.#maxPerSlot = opts.maxPerSlot ?? Math.min(256, this.#maxEntries);
     this.#ttlMs = opts.ttlMs ?? 300_000;
     if (
       !Number.isSafeInteger(this.#maxEntries) || this.#maxEntries < 0 ||
+      !Number.isSafeInteger(this.#maxPerSlot) || this.#maxPerSlot < 0 ||
       !Number.isSafeInteger(this.#ttlMs) || this.#ttlMs < 0
     ) {
       throw new Error("handshake: invalid replay cache limits");
     }
   }
 
+  #prune(nowMs: number): void {
+    for (const [slotKey, nonces] of this.#slots) {
+      for (const [nonceKey, expiresAt] of nonces) {
+        if (expiresAt <= nowMs) {
+          nonces.delete(nonceKey);
+          this.#total--;
+        }
+      }
+      if (nonces.size === 0) this.#slots.delete(slotKey);
+    }
+  }
+
   reserve(slot: Uint8Array, nonce: Uint8Array, nowMs = Date.now()): boolean {
     if (!Number.isSafeInteger(nowMs)) return false;
-    for (const [key, expiresAt] of this.#entries) {
-      if (expiresAt <= nowMs) this.#entries.delete(key);
+    this.#prune(nowMs);
+    if (this.#total >= this.#maxEntries) return false;
+    const slotKey = toB64u(slot);
+    const nonceKey = toB64u(nonce);
+    let nonces = this.#slots.get(slotKey);
+    if (nonces) {
+      if (nonces.has(nonceKey)) return false;
+      if (nonces.size >= this.#maxPerSlot) return false;
+    } else {
+      if (this.#maxPerSlot <= 0) return false;
+      nonces = new Map();
+      this.#slots.set(slotKey, nonces);
     }
-    if (this.#entries.size >= this.#maxEntries) return false;
-    const key = `${toB64u(slot)}.${toB64u(nonce)}`;
-    if (this.#entries.has(key)) return false;
-    this.#entries.set(key, nowMs + this.#ttlMs);
+    nonces.set(nonceKey, nowMs + this.#ttlMs);
+    this.#total++;
     return true;
   }
 
   get size(): number {
-    return this.#entries.size;
+    return this.#total;
   }
 
   clear(): void {
-    this.#entries.clear();
+    this.#slots.clear();
+    this.#total = 0;
   }
 }
 

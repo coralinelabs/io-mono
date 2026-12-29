@@ -3,7 +3,7 @@
 // checked by the box the same way. And a pairing link is exactly one thing.
 import { assert, assertEquals } from "./assert.ts";
 import { generate } from "../src/core/keys.ts";
-import { fromBox, pairLink, parsePairLink, toBox } from "../src/core/wire.ts";
+import { fromBox, pairLink, parsePairLink, SCREEN_TEXT, screenText, toBox } from "../src/core/wire.ts";
 import { b64 } from "../src/core/bytes.ts";
 import { SEAL } from "../src/core/seal.ts";
 import { SIZE } from "../src/core/suite.ts";
@@ -214,6 +214,19 @@ Deno.test("wire: a box takes only well-formed messages from a device", () => {
     { t: "ready", proof: hash },
   ];
   for (const m of bad) assert(toBox(m) === null, `refused: ${JSON.stringify(m)?.slice(0, 60)}`);
+});
+
+Deno.test("wire: what one step types on the desktop is counted in UTF-16 code units, and a paste is cut to that between two characters", () => {
+  const types = (text: string) => toBox({ t: "screen", op: "input", input: { type: "text", text } }) !== null;
+  assertEquals(SCREEN_TEXT, 4096);
+  // (an emoji is two units: as many characters again are too many)
+  for (const [text, taken] of [["a".repeat(4096), true], ["a".repeat(4097), false], ["😀".repeat(2048), true], ["😀".repeat(2048) + "a", false]] as const) {
+    assertEquals([types(text), text.length <= SCREEN_TEXT], [taken, taken]);
+    assert(types(screenText(text)) && screenText(text).isWellFormed());
+    if (taken) assertEquals(screenText(text), text);
+  }
+  assertEquals(screenText("a".repeat(4095) + "😀"), "a".repeat(4095), "an emoji across the end is left out whole");
+  assertEquals(screenText("a".repeat(4094) + "😀b"), "a".repeat(4094) + "😀");
 });
 
 Deno.test("wire: a pairing link is one form and three fields, or it is not one; its relay is a relay's address by the one rule (SPEC §10), so a box made on a service at this computer, at a path, takes devices by link", () => {

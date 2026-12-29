@@ -10,7 +10,7 @@ import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { b64, random } from "../src/core/bytes.ts";
 import { type BoxAddress, pipePair } from "../src/core/channel.ts";
 import { Changed, Client, Decided, Unfit } from "../src/core/client.ts";
-import { generate, importSecret, verify } from "../src/core/keys.ts";
+import { generate, importSecret, sign, verify } from "../src/core/keys.ts";
 import { type ModelStated, statement } from "../src/core/log.ts";
 import { SEAL, seal, sealHash, type SealKey } from "../src/core/seal.ts";
 import { SIZE } from "../src/core/suite.ts";
@@ -514,7 +514,7 @@ Deno.test("model: the looks the daemon asks by itself are counted, thirty an hou
     const t0 = performance.now(), r = await d.model.ask({ look: { url: nothing } });
     assert(typeof r.refused === "string" && performance.now() - t0 >= 110, `${nothing}: ${performance.now() - t0}`);
   }
-  assertEquals(await d.model.ask({ look: { url: "ftp://x" } }), { refused: "That is not a model's address: http:// or https://, a host, a port if it has one, and a path, as in http://127.0.0.1:8000/v1." });
+  assertEquals(await d.model.ask({ look: { url: "ftp://x" } }), { refused: "That is not a model's address: http:// or https://, a host, a port if it has one, and a path, or a local socket like unix://local:/v1." });
   // the agent spends what is left of its thirty
   const quick = doorModel(), device = { device: DEVICE, time: { boot: "b", up: 1, sig: "s" } };
   quick.serves.set(url, { models: ["m1"], as: "127.0.0.1" });
@@ -659,6 +659,7 @@ async function pressWorld() {
     probe: (q) => gateway.probe(q).then(probedOf),
     stated: (hash) => door.modelStated(hash),
     lookSigned: (device, url, name, time, sig) => door.lookSigned(device, url, name, time, sig),
+    signLook: (payload) => sign(keys.root, "model-look", bytes.encode(`${keys.id}\n${payload}`)),
     secret: (name) => keeper.forModel(name),
     unseal: (device, sealed) => keeper.openModelKey(device, sealed),
     review: () => keeper.review(),

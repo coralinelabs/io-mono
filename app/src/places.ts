@@ -1,7 +1,6 @@
 // Same calendar as the homepage, with stable IDs for saved wallpaper choices.
 export const places = [
   { id: "mont-saint-michel", name: "Mont-Saint-Michel", region: "France" },
-  { id: "great-wall", name: "Great Wall", region: "Jinshanling, China" },
   { id: "golden-gate", name: "Golden Gate", region: "California" },
   { id: "landwasser", name: "Landwasser Viaduct", region: "Switzerland" },
 ] as const;

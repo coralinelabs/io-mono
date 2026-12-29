@@ -63,7 +63,7 @@ export function inProcess(door: Door, beat = 30_000): DoorLink {
       let: async (device, { request, purpose, envelope, requestId, grant }) =>
         authority.let((await door.reading()).roster, device, requestId, { request, purpose, envelope }, grant),
       bootstrap: async (text, sig) => { await authority.bootstrap((await door.reading()).roster, text, sig); },
-      admission: (key, requestId) => Promise.resolve(authority.admission(key, requestId)),
+      admission: async (key, requestId) => authority.admission(key, requestId, (await door.reading()).roster),
       authorize: async (device, { text, sig, grant }) => authority.authorize((await door.reading()).roster, device, text, sig, grant),
     } satisfies Partial<DoorLink> : {}),
 

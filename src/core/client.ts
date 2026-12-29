@@ -8,11 +8,12 @@
 // signed to take something away (a device, a window) is done when the door has read it, not when the daemon says so.
 import { answerVault, type UnlockRequest } from "./vault.ts";
 import type { VaultState } from "./seal.ts";
-import { b64, random, unb64, utf8 } from "./bytes.ts";
-import { type BoxAddress, type Channel, connect, type ConnectOptions, deviceLabel, type Pipe, type REVISION } from "./channel.ts";
+import { b64, hex, random, unb64, utf8 } from "./bytes.ts";
+import { type BoxAddress, type Channel, connect, type ConnectOptions, type Pipe, type REVISION } from "./channel.ts";
 import { type GrantAction, signGrant } from "./door_auth.ts";
-import { checkPublic, fpOf, HASH, type Identity, type Public, sameKey, sign } from "./keys.ts";
+import { checkPublic, fpOf, HASH, type Identity, idOf, type Public, sameKey, sign, verify } from "./keys.ts";
 import { decodeLetNote } from "./note.ts";
+import { enrollmentLabel, type OwnerConsole, ownerIntent } from "./owner_enrollment.ts";
 import { SIZE } from "./suite.ts";
 import {
   type Body,
@@ -34,6 +35,7 @@ import {
   verifyCheckpoint,
 } from "./log.ts";
 import { type KeptSecret, type ModelSaid, readList, seal, type SealContext, type Sealed, type SealPurpose, sealHash, type SealKey, signLook, unfit } from "./seal.ts";
+import { type AgentGraph, type ModelStudioState, type ProviderInput, StudioError, type StudioErrorCode, studioGrantBytes } from "./studio.ts";
 import { type AgentInfo, type BrowserCall, type BrowserGrant, type BrowserImage, type BrowserInfo, type DoorChallenge, encodeSignedGrant, fromBox, grantArgs, letRequest, type ModelAnswer, SAY_MAX, type ScreenFrame, type ScreenInput, type SignedGrantWire, stopText, type ToBox } from "./wire.ts";
 
 export type Heads = Partial<Record<LogName, { seq: number; hash: string }>>;
@@ -141,6 +143,8 @@ export interface ClientEvents {
   browser?(m: { want?: { agent: string; doing: string } | null; end?: "stopped" | "done" | "elsewhere" | "agent" }): void;
   /** Who lends a browser to the agent now. */
   browsers?(list: BrowserInfo[]): void;
+  /** Another device updated Agent Graph Studio state to version `n`. */
+  studio?(n: number): void;
 }
 
 /** How long a request to the box may go unanswered before it counts as failed. */
@@ -191,6 +195,8 @@ export class Client {
   #opening?: { resolve: () => void; reject: (e: Error) => void };
   #own: boolean; // the computer's own key: it reads the device list and nothing else
   #phase: "hello" | "box" | "chat" | "live" = "hello";
+  #hasStudio = false;
+  #freshContext = false;
   #stopped = false;
   #bye?: string;
   #keep = Infinity;
@@ -314,6 +320,16 @@ export class Client {
     return this.#ch.revision;
   }
 
+  /** Whether the connected box advertises Agent Graph Studio support. */
+  get hasStudio(): boolean {
+    return this.#hasStudio;
+  }
+
+  /** Whether the connected box supports starting a fresh context on model/provider/graph switch. */
+  get freshContext(): boolean {
+    return this.#freshContext;
+  }
+
   /** The last entry of each log this device has seen; keep it, and pass it as `seen` next time. */
   heads(): Heads {
     const h: Heads = {};
@@ -334,6 +350,8 @@ export class Client {
           if (msg.t === "hello") {
             // the device list first, whole: nothing in the conversation is read before it (a guest never sees it)
             if (this.#phase !== "hello") continue;
+            this.#hasStudio = msg.studio === true;
+            this.#freshContext = msg.freshContext === true;
             this.#phase = this.guest ? "chat" : "box";
             await this.#sync(this.guest ? "chat" : "box");
           } else if (msg.t === "entries") await this.#apply(msg.log, msg.from, msg.records, !!msg.more, msg.prev);
@@ -356,8 +374,11 @@ export class Client {
               time: { boot: msg.time.boot, up: msg.time.up, sig: msg.time.sig },
               sig: msg.sig,
             });
-            // Once level, register this device's vault secret or unlock the Door's vault after a restart.
-            if (this.#phase === "live" && (msg.locked === true || (msg.nonce && !this.#vaultReady))) void this.#openVault(msg.locked === true);
+            // Once level (or while chat.log awaits vault unlock after restart), register this device's vault secret or unlock the Door's vault.
+            if ((this.#phase === "live" || this.#phase === "chat") && (msg.locked === true || (this.#phase === "live" && msg.nonce && !this.#vaultReady))) void this.#openVault(msg.locked === true);
+          }
+          else if (msg.t === "vaultkey") {
+            this.#answers.get(msg.id)?.("open" in msg ? { open: true } : { epoch: msg.epoch, wrap: msg.wrap, offer: msg.offer });
           }
           else if (msg.t === "pong") this.#pongs.splice(0).forEach((f) => f());
           else if (this.#phase !== "live") continue; // nothing else means anything before the logs are in
@@ -385,9 +406,22 @@ export class Client {
             this.#answers.get(msg.id)?.({ request: msg.request, offer: msg.offer });
           } else if (msg.t === "door.challenge") {
             this.#answers.get(msg.id)?.({ action: msg.action, challenge: msg.challenge, bootId: msg.bootId, expiresMs: msg.expiresMs });
-          } else if (msg.t === "vaultkey") {
-            this.#answers.get(msg.id)?.("open" in msg ? { open: true } : { epoch: msg.epoch, wrap: msg.wrap, offer: msg.offer });
-          } else if (msg.t === "model") this.#answers.get(msg.id)?.({ ok: msg.ok, models: msg.models, count: msg.count, wants: msg.wants, as: msg.as, n: msg.n, refused: msg.refused });
+          } else if (msg.t === "model") {
+            this.#answers.get(msg.id)?.({
+              ...(msg.ok !== undefined ? { ok: msg.ok } : {}),
+              ...(msg.models !== undefined ? { models: msg.models } : {}),
+              ...(msg.count !== undefined ? { count: msg.count } : {}),
+              ...(msg.wants !== undefined ? { wants: msg.wants } : {}),
+              ...(msg.as !== undefined ? { as: msg.as } : {}),
+              ...(msg.n !== undefined ? { n: msg.n } : {}),
+              ...(msg.sig !== undefined ? { sig: msg.sig } : {}),
+              ...(msg.refused !== undefined ? { refused: msg.refused } : {}),
+            });
+          }
+          else if (msg.t === "studio") {
+            if (msg.id === undefined && typeof msg.n === "number") this.#tell("studio", msg.n);
+            else if (msg.id !== undefined) this.#answers.get(msg.id)?.({ state: msg.state, error: msg.error, code: msg.code });
+          }
         }
       } catch (e) {
         this.#opening?.reject(e as Error);
@@ -796,7 +830,14 @@ export class Client {
 
   async stop(target = "lead"): Promise<string | undefined> {
     const nonce = b64(random(SIZE.id));
-    return await this.#ask({ t: "stop", target, nonce, sig: await sign(this.me, "stop", stopText(this.boxId, target, nonce)) });
+    const boot = this.#door?.time.boot;
+    return await this.#ask({
+      t: "stop",
+      target,
+      nonce,
+      ...(boot ? { boot } : {}),
+      sig: await sign(this.me, "stop", stopText(this.boxId, target, nonce, boot)),
+    });
   }
 
   /** Asks for a script on the host yourself; resolves with the request it became (decide on that). */
@@ -884,8 +925,8 @@ export class Client {
     }
   }
 
-  /** Asks the door something through the box (`sealkey`, `secrets`, `vaultkey`): its answer under this request's number, or the box's no. */
-  #fromDoor<T>(m: Record<string, unknown> & { t: "sealkey" | "secrets" | "vaultkey" | "model" | "modelkey" | "letkey" | "door.challenge" }): Promise<T> {
+  /** Asks the door something through the box (`sealkey`, `secrets`, `vaultkey`, `studio`): its answer under this request's number, or the box's no. */
+  #fromDoor<T>(m: Record<string, unknown> & { t: "sealkey" | "secrets" | "vaultkey" | "model" | "modelkey" | "letkey" | "door.challenge" | "studio" }): Promise<T> {
     const id = ++this.#callId;
     return new Promise<T>((resolve, reject) => {
       if (this.#ch.closed) return reject(new NoAnswer("disconnected"));
@@ -904,12 +945,177 @@ export class Client {
    * look`), with the door's running time it was given, so that the door knows the question is the person's own and
    * does not count it against their agent's. Made from the two named fields and nothing else that was handed over.
    */
-  async lookModel(q: { url: string; name?: string }): Promise<ModelAnswer> {
-    const url = String(q?.url ?? "").trim().replace(/\/+$/, ""), name = typeof q?.name === "string" && q.name ? q.name : undefined;
+  async lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer> {
+    const rawUrl = typeof q?.url === "string" ? q.url.trim().replace(/\/+$/, "") : "";
+    const providerId = typeof q?.providerId === "string" ? q.providerId.trim() : "";
+    if ((rawUrl !== "") === (providerId !== "")) {
+      throw new Unfit("Specify either a server URL or a saved providerId, not both.");
+    }
+    const name = typeof q?.name === "string" && q.name ? q.name : undefined;
     const { time } = await this.#level();
     if (this.#ch.closed) throw new NoAnswer("disconnected");
-    const sig = await signLook(this.me, this.boxId, url, name, time);
-    return await this.#fromDoor<ModelAnswer>({ t: "model", look: { url, ...(name ? { name } : {}), time, sig } });
+    const target = providerId ? `provider:${providerId}` : rawUrl;
+    const sig = await signLook(this.me, this.boxId, target, name, time);
+    const res = await this.#fromDoor<ModelAnswer>({
+      t: "model",
+      look: {
+        ...(providerId ? { providerId } : { url: rawUrl }),
+        ...(name ? { name } : {}),
+        time,
+        sig,
+      },
+    });
+    // Verify the Door's root signature over the look result bound to our request signature (blocks daemon pin/list spoofing).
+    if (res.refused === undefined) {
+      if (!this.roster.root) {
+        throw new BoxError("cannot verify model look signature without workspace root key");
+      }
+      if (typeof res.sig !== "string") {
+        throw new BoxError("model look answer is missing Door signature");
+      }
+      const { sig: answerSig, ...unsigned } = res;
+      const payload = JSON.stringify({ request: sig, answer: unsigned });
+      if (!await verify(this.roster.root.key, "model-look", utf8.encode(`${this.boxId}\n${payload}`), answerSig)) {
+        throw new BoxError("model look answer has an invalid Door signature");
+      }
+      return unsigned;
+    }
+    return res;
+  }
+
+  #requireStudio(): void {
+    if (!this.#hasStudio) {
+      throw new StudioError("unsupported", "This computer runs an older Io that does not support Agent Graph Studio yet.");
+    }
+  }
+
+  async #studioCall(m: Record<string, unknown>): Promise<ModelStudioState> {
+    this.#requireStudio();
+    const res = await this.#fromDoor<{ state?: ModelStudioState; error?: string; code?: StudioErrorCode }>({ t: "studio", ...m });
+    if (res.state) {
+      // Verify the Door's root signature over the Studio snapshot so an untrusted daemon cannot spoof provider URLs.
+      if (!this.roster.root) {
+        throw new BoxError("cannot verify Studio state signature without workspace root key");
+      }
+      if (typeof res.state.sig !== "string") {
+        throw new BoxError("Studio state is missing Door signature");
+      }
+      const { sig: stateSig, ...unsigned } = res.state;
+      if (!await verify(this.roster.root.key, "studio-state", utf8.encode(`${this.boxId}\n${JSON.stringify(unsigned)}`), stateSig)) {
+        throw new BoxError("Studio state has an invalid Door signature");
+      }
+      return res.state;
+    }
+    const code: StudioErrorCode = res.code === "conflict" || res.code === "unsupported" || res.code === "locked" ? res.code : "invalid";
+    throw new StudioError(code, res.error || "Agent Graph Studio request failed.");
+  }
+
+  /** Fetches the complete authenticated Agent Graph Studio snapshot. */
+  studio(): Promise<ModelStudioState> {
+    return this.#studioCall({ op: "get" });
+  }
+
+  /** Creates or updates a provider, PQ-sealing any typed API key via `modelkey` and binding a Door grant. */
+  async saveProvider(input: ProviderInput, shown: number, fresh?: boolean): Promise<ModelStudioState> {
+    this.#requireStudio();
+    if ([input.key !== undefined && input.key !== "", input.secret !== undefined && input.secret !== "", input.clearKey === true].filter(Boolean).length > 1) {
+      throw new Unfit("Choose at most one of API key, saved secret, or clearKey.");
+    }
+    const typed = input.key ? input.key : undefined;
+    if (typed !== undefined) {
+      const why = unfit(typed, true);
+      if (why) throw new Unfit(why);
+    }
+    this.#requireDoorKey();
+    let sealed: Sealed<"model-key"> | undefined;
+    let sHash: string | undefined;
+    let secretRequest: string | undefined;
+    if (input.secret) {
+      const list = await this.secrets();
+      const k = list.secrets.find((x) => x.name === input.secret);
+      if (!k) {
+        throw new StudioError(
+          "locked" in list.vault ? "locked" : "invalid",
+          "locked" in list.vault
+            ? "Your computer's vault is locked: unlock it before using a saved secret."
+            : `No secret ${input.secret} is kept on your computer.`,
+        );
+      }
+      secretRequest = k.request;
+    } else if (typed !== undefined) {
+      const door = await this.#fromDoor<SealKey>({ t: "modelkey" });
+      await this.#level();
+      sealed = await seal(this.me, door, typed, this.#sealing("model-key"));
+      sHash = await sealHash(sealed);
+    }
+    const wireInput: ProviderInput = {
+      ...(input.id !== undefined ? { id: input.id } : {}),
+      label: input.label,
+      url: input.url,
+      ...(input.as !== undefined ? { as: input.as } : {}),
+      ...(input.secret !== undefined ? { secret: input.secret } : {}),
+      ...(input.clearKey === true ? { clearKey: true } : {}),
+    };
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "saveProvider", shown, input: wireInput, ...(sHash ? { sealHash: sHash } : {}), ...(secretRequest ? { secretRequest } : {}) });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({
+      op: "saveProvider",
+      input: wireInput,
+      shown,
+      ...(sealed ? { sealed } : {}),
+      ...(secretRequest ? { secretRequest } : {}),
+      grant,
+      ...(fresh ? { fresh: true as const } : {}),
+    });
+  }
+
+  async removeProvider(providerId: string, shown: number): Promise<ModelStudioState> {
+    this.#requireStudio();
+    this.#requireDoorKey();
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "removeProvider", shown, providerId });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({ op: "removeProvider", providerId, shown, grant });
+  }
+
+  async saveGraph(graph: AgentGraph, opts: { activate?: boolean; shown: number; fresh?: boolean }): Promise<ModelStudioState> {
+    this.#requireStudio();
+    this.#requireDoorKey();
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "saveGraph", shown: opts.shown, graph, ...(opts.activate !== undefined ? { activate: opts.activate } : {}) });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({
+      op: "saveGraph",
+      graph,
+      ...(opts.activate !== undefined ? { activate: opts.activate } : {}),
+      shown: opts.shown,
+      grant,
+      ...(opts.fresh ? { fresh: true as const } : {}),
+    });
+  }
+
+  async activateGraph(graphId: string, shown: number, fresh?: boolean): Promise<ModelStudioState> {
+    this.#requireStudio();
+    this.#requireDoorKey();
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "activateGraph", shown, graphId });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({ op: "activateGraph", graphId, shown, grant, ...(fresh ? { fresh: true as const } : {}) });
+  }
+
+  async deleteGraph(graphId: string, shown: number): Promise<ModelStudioState> {
+    this.#requireStudio();
+    this.#requireDoorKey();
+    const after = this.roster.after;
+    const { time } = await this.#level();
+    const bytes = studioGrantBytes({ op: "deleteGraph", shown, graphId });
+    const grant = await this.#grant("model", after, time.boot, utf8.encode("studio"), bytes);
+    return await this.#studioCall({ op: "deleteGraph", graphId, shown, grant });
   }
 
   /**
@@ -924,7 +1130,7 @@ export class Client {
    * nothing is signed (they look again). Resolves with the door's answer as the box passes it on: what it took, or
    * why not.
    */
-  async model(q: { ask: string } | { trial: true } | { url: string; name?: string; as: string; key?: string; secret?: string; kept?: boolean }, shown?: number): Promise<ModelAnswer> {
+  async model(q: { ask: string } | { trial: true } | { url: string; name?: string; as: string; key?: string; secret?: string; kept?: boolean }, shown?: number, fresh?: boolean): Promise<ModelAnswer> {
     const only = (...names: string[]) => Object.keys(q).every((k) => names.includes(k));
     let to: string, name: string | undefined, as: string | undefined, secret: string | undefined, typed: string | undefined, kept = false, ask: string | undefined;
     if ("ask" in q) {
@@ -968,7 +1174,7 @@ export class Client {
     });
     const { time } = await this.#level();
     const grant = await this.#grant("model", after, time.boot, unb64(hash!, SIZE.hash));
-    return await this.#fromDoor<ModelAnswer>({ t: "model", set: hash!, grant, ...(sealed ? { sealed } : {}) });
+    return await this.#fromDoor<ModelAnswer>({ t: "model", set: hash!, grant, ...(sealed ? { sealed } : {}), ...(fresh ? { fresh: true as const } : {}) });
   }
 
   /**
@@ -1042,6 +1248,34 @@ export class Client {
     return await this.#add(key, note.label, requestId);
   }
 
+  /** Owner at this computer, after reviewing this browser against a specific list. Only the
+   * local Door receives the private note. Wait for its signed checkpoint before reporting success. */
+  async enrollBrowser(text: string, after: string, door: OwnerConsole): Promise<string> {
+    if (!this.#own || this.me.id !== this.boxId || !this.roster.devices.size) {
+      throw new Unfit("Browser approval requires the owner console and an existing device.");
+    }
+    const note = decodeLetNote(text);
+    note.token.fill(0);
+    const key = { sign: b64(note.public.sign), agree: b64(note.public.agree) };
+    if (note.target !== hex(this.me.party.id) || !checkPublic(key)) throw new Unfit("Invalid browser request for this computer.");
+    const id = await idOf(key), requestId = b64(note.requestId);
+    const review = (at: number) => {
+      if (this.roster.after !== after) throw new Changed();
+      if (this.roster.known.has(id)) throw new Unfit("This browser key was already used.");
+      if (note.expires <= at) throw new Unfit("This browser request expired.");
+    };
+    review((await this.#level()).at);
+    const approval = await sign(this.me, "owner enrollment", ownerIntent(after, text));
+    review(this.#doorTime());
+    await door.ownerEnrollment(text, after, approval);
+    review((await this.#level()).at);
+    const name = enrollmentLabel(this.roster, note.label);
+    const signed = await statement(this.me, this.boxId, { type: "device.add", key, name, after, requestId });
+    review(this.#doorTime());
+    await this.#publish("device.add", signed, true);
+    return id;
+  }
+
   /**
    * Signs a statement and hands it to the box. A device signs only while it is level with the door, and `make` is
    * called then: it reads what is to be signed from this device's verified logs as they are after the wait (and
@@ -1059,6 +1293,10 @@ export class Client {
     const bootstrap = body.type === "device.add" && this.#own && this.me.id === this.boxId && this.roster.devices.size === 0;
     const grant = action && !bootstrap ? await this.#grant(action, after, time.boot, utf8.encode(s.text)) : undefined;
     const t = body.type === "decide" || body.type === "device.add" ? body.type : "sign";
+    return await this.#publish(t, s, effect, grant);
+  }
+
+  async #publish(t: "decide" | "device.add" | "sign", s: { text: string; sig: string }, effect: boolean, grant?: SignedGrantWire): Promise<string> {
     let seen!: (e: Entry) => void, grace: ReturnType<typeof setTimeout> | undefined;
     const stored = new Promise<Entry>((r) => seen = r);
     this.#mine.set(s.sig, seen);
@@ -1147,13 +1385,7 @@ export class Client {
   }
 
   #add(key: Public, name: string, requestId?: string): Promise<string | undefined> {
-    return this.#listed((after) => {
-      // (the name as the list is when it is signed: a name taken while this device waited is not signed for)
-      const taken = new Set([...this.roster.devices.values()].map((d) => d.name)), base = deviceLabel(name);
-      let label = base;
-      for (let n = 2; taken.has(label); n++) label = `${deviceLabel(base, 76)} ${n}`; // (cut before a whole character)
-      return { type: "device.add", key, name: label, after, requestId };
-    });
+    return this.#listed((after) => ({ type: "device.add", key, name: enrollmentLabel(this.roster, name), after, requestId }));
   }
 
   /**

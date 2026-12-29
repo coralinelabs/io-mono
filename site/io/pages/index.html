@@ -1,5 +1,5 @@
 <!--
-title: Io · An agent of your own
+title: {{client}} · An agent of your own
 description: Cora coordinates AI agents on a computer you control. Give a coding agent a task without handing over your whole project.
 -->
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -33,7 +33,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
   </div>
   <div class="hero wrap">
     <h1 id="intro">An agent of your own.</h1>
-    <p>Cora coordinates your AI agents. You decide what to share. <span>Reach her from anywhere at</span></p>
+    <p>Cora coordinates your AI agents. Tell her what to share. <span>Reach her from anywhere at</span></p>
     {{> access}}
   </div>
   <div class="tear" aria-hidden="true"></div>
@@ -44,13 +44,13 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
   <div class="explanation">
     <h2 id="agents-title">Share the task. <br>Keep the project.</h2>
     <p>Choose a local model for Cora or a provider with zero data retention. She can bring in a frontier agent for a specific job, even if its provider has different retention rules.</p>
-    <p>Take a design you haven’t launched yet. Cora samples the image, asks Claude Code to build a picker from six colors, then checks the result against the original.</p>
+    <p>Take a design you haven’t launched yet. Cora samples the image, asks Neon to build a picker from six colors, then checks the result against the original.</p>
   </div>
   <figure class="brief glass" hidden>
     <figcaption><svg class="glyph" aria-hidden="true"><use href="#folder"/></svg> Cora’s project <span>Original image</span></figcaption>
     <div class="original"><canvas width="960" height="540" role="img" aria-label="Six colors sampled from {{viewName}}"></canvas></div>
     <div class="dispatch">
-      <h3><svg class="glyph" aria-hidden="true"><use href="#arrow"/></svg> Sent to Claude Code</h3>
+      <h3><svg class="glyph" aria-hidden="true"><use href="#arrow"/></svg> Sent to Neon</h3>
       <p>Build a color picker with these starting colors. Let me click a swatch to copy its hex code.</p>
       <div data-hex></div>
     </div>
@@ -67,7 +67,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
       </details>
       <details name="access" data-chapter="agents">
         <summary>Other agents</summary>
-        <p>Ask Cora to install an agent like Claude Code. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora assigns the work and brings the results back to your conversation.</p>
+        <p>Ask Cora to install an agent like Neon. It runs as a separate Linux user with its own login and no admin rights. By default it can’t open Cora’s private projects. Cora sends the task and returns the results. If you ask her to check with you before sharing, that depends on her following your instructions.</p>
       </details>
       <details name="access" data-chapter="browser">
         <summary>Your browser</summary>
@@ -79,7 +79,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
       </details>
     </div>
   </div>
-  <div class="lab" role="group" aria-label="Permission examples">
+  <div class="lab" id="palette-demo" role="group" aria-label="Permission examples">
     <div data-scene="desktop" class="desk glass">
       <div class="desk-head"><svg class="glyph" aria-hidden="true"><use href="#screen"/></svg> Cora’s computer</div>
       <div class="guide-slot" inert>{{> guide}}</div>
@@ -89,24 +89,25 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
       <div class="permission-title"><svg class="glyph" aria-hidden="true"><use href="#folder"/></svg> What can each agent see?</div>
       <dl class="access-list">
         <dt>Cora’s projects</dt><dd>Original images, notes and private files stay here unless Cora shares them.</dd>
-        <dt>Claude Code’s task</dt><dd>Cora sends the brief and six hex codes directly to Claude Code.</dd>
+        <dt>Neon’s task</dt><dd>Cora sends the brief and six hex codes directly to Neon.</dd>
         <dt>The Shared folder</dt><dd>All agents can read and write here. Use it for files everyone needs, such as the finished Palette.html.</dd>
       </dl>
     </div>
     <div data-scene="browser" class="permission glass" hidden>
       <div class="permission-title"><svg class="glyph" aria-hidden="true"><use href="#screen"/></svg> Let Cora open the design brief in your browser?</div>
       <div data-prompt>
-        <p>Cora can use open tabs and act as you on sites where you’re signed in. Access lasts up to an hour.</p>
+        <p>Cora can use open tabs, open new ones and act as you on sites where you’re signed in. Page text and screenshots can reach your model.</p>
+        <p><strong>For this task</strong> ends when the task finishes or after one hour, whichever comes first.</p>
         <div class="decisions"><button data-lend="task" class="small-btn">For this task</button><button data-lend="hour">For an hour</button><button data-lend="no">Not now</button></div>
       </div>
-      <div data-result hidden><p role="status"></p><button class="small-btn" data-end>Stop access</button></div>
+      <div data-result hidden><p role="status"></p><button class="small-btn" data-end>Stop browser access</button></div>
     </div>
     <div data-scene="host" class="permission glass" hidden>
       <div class="permission-title"><svg class="glyph" aria-hidden="true"><use href="#screen"/></svg> Let Cora check the size of your renders folder?</div>
       <p>This script will run as you on your computer.</p>
       <pre>du -sh ~/Pictures/Renders</pre>
       <div data-prompt>
-        <label><input type="checkbox" data-hour> Allow scripts as you for an hour</label>
+        <label><input type="checkbox" data-hour> Also allow new scripts to run as you for 1 hour without asking.</label>
         <div class="decisions"><button class="small-btn" data-run>Run once</button><button data-decline>Decline</button></div>
       </div>
       <div data-result hidden><p role="status"></p><button class="small-btn" data-end>End now</button></div>
@@ -121,7 +122,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
     <h3>Choose how much to delegate</h3>
     <p>Tell Cora what she can share on her own, or ask her to show you the exact prompt and files first. For now, that check depends on Cora following your instructions. <a href="{{root}}privacy/#other-agents">How sharing works</a></p>
     <h3>Follow the work from anywhere</h3>
-    <p>See each agent’s steps under its name in one conversation. Stop a task or close the tab and let Cora keep working. You can pick up from any paired browser while the computer running Io stays online.</p>
+    <p>See each agent’s steps under its name in one conversation. Stop a task or close the tab and let Cora keep working. You can pick up from any connected browser while the computer running Io stays online.</p>
     <h3>Files on your machine</h3>
     <p>Your projects and chat history live on the computer running Io. The extension you install encrypts messages end to end, so our relay can’t read them. <a href="{{root}}cyber/#app">Why an extension?</a></p>
   </div>
@@ -131,7 +132,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
 <section class="start" aria-labelledby="start">
   <div class="wrap">
     <h2 id="start">Choose your Io address.</h2>
-    <p>Your address is public. Only browsers you pair can open your workspace.</p>
+    <p>Your address is public. Only browsers you approve can open your workspace.</p>
     {{> access}}
     <p class="requirements">Finish setup in Firefox or Chrome on desktop. During pre-alpha, you’ll also need a Linux computer with KVM. <a href="{{root}}extension/">Installation guide</a></p>
   </div>
@@ -139,7 +140,7 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
 <aside id="film-credits" popover class="inspector" aria-labelledby="film-title">
   <div class="inspector-head">
     <h2 id="film-title">{{viewName}}</h2>
-    <button type="button" popovertarget="film-credits" popovertargetaction="hide" aria-label="Close {{creditType}} credits"><svg class="glyph" aria-hidden="true"><use href="#close"/></svg></button>
+    <button type="button" popovertarget="film-credits" popovertargetaction="hide" aria-label="{{closeCredits}}"><svg class="glyph" aria-hidden="true"><use href="#close"/></svg></button>
   </div>
 {{viewCredits}}
 </aside>

@@ -59,7 +59,13 @@ const session = new Session({
     void watch();
   },
   entry: (_c, log, e) => tell({ t: "entry", log, raw: e.raw }),
-  delta: (agent, text) => tell({ t: "delta", agent, text }),
+  delta: (agent, text, generation, reset) => tell({
+    t: "delta",
+    agent,
+    text,
+    ...(generation !== undefined ? { generation } : {}),
+    ...(reset !== undefined ? { reset } : {}),
+  }),
   agents: (list) => tell({ t: "agents", list }),
   screen: (frame) => tell({ t: "screen", frame }),
   door: () => {
@@ -70,6 +76,7 @@ const session = new Session({
   changed: () => moved(),
   said: (text) => tell({ t: "said", text }),
   refused: (text) => tell({ t: "refused", text }),
+  studio: (n) => tell({ t: "studio", n }),
   // what the box says of browser use: a call of the agent's, the card that asks, the end of a grant, who lends one
   browse: (m) => browse.call(m.id, m),
   browser: (m) => {
@@ -144,7 +151,14 @@ async function showApp(): Promise<void> {
 }
 
 function door(c: Client): Door {
-  return { confirmed: { ...c.confirmed }, standing: c.standing, ahead: session.doorNow() - Date.now() };
+  const shown = c as Client & { unlockingDevices?: readonly string[]; freshContext?: boolean };
+  return {
+    confirmed: { ...c.confirmed },
+    standing: c.standing,
+    ...(shown.unlockingDevices ? { unlockingDevices: shown.unlockingDevices } : {}),
+    ...(shown.freshContext ? { freshContext: true } : {}),
+    ahead: session.doorNow() - Date.now(),
+  };
 }
 /** The records of an open connection cross in pages of about this many characters. */
 const PAGE = 1 << 20;
@@ -186,6 +200,7 @@ function state(): ToView {
     silent: quiet ? Date.now() - quiet : 0,
     name: session.name,
     connected: connected(),
+    hasStudio: session.hasStudio,
   };
   return { t: "state", state: now };
 }
@@ -233,20 +248,61 @@ const id: Is = (v) => typeof v === "string" && ID.test(v);
 const fields = (of: Record<string, Is>): Is => (v) => {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
-  return Object.keys(o).every((k) => k in of || `${k}?` in of) && Object.entries(of).every(([k, is]) => k.endsWith("?") ? o[k.slice(0, -1)] === undefined || is(o[k.slice(0, -1)]) : is(o[k]));
+  return Object.keys(o).every((k) => !k.endsWith("?") && (Object.hasOwn(of, k) || Object.hasOwn(of, `${k}?`))) && Object.entries(of).every(([k, is]) => k.endsWith("?") ? o[k.slice(0, -1)] === undefined || is(o[k.slice(0, -1)]) : is(o[k]));
 };
 const list = (is: Is, most: number): Is => (v) => Array.isArray(v) && v.length <= most && v.every(is);
 const either = (...of: Is[]): Is => (v) => of.some((is) => is(v));
 const point = { x: whole(-1, 32767), y: whole(-1, 32767) };
+const seatBinding = either(
+  fields({ kind: (v) => v === "own-login" }),
+  fields({ kind: (v) => v === "provider", providerId: text(64), model: text(200) }),
+);
+const subsubPool = fields({
+  count: whole(0, 64),
+  providerId: text(64),
+  model: text(200),
+  "harness?": (v) => v === "dsh" || v === "acp",
+  "label?": text(128),
+});
+const KNOWN_SEAT = new Set(["id", "agent", "label", "color", "binding", "subsub"]);
+const BAD_KEY = new Set(["__proto__", "constructor", "prototype"]);
+const seatShape: Is = (v) => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  if (!text(64)(o.id) || !text(64)(o.agent) || !maybe(text(128))(o.label) || !maybe(whole(0, 7))(o.color) || !seatBinding(o.binding) || !maybe(subsubPool)(o.subsub)) return false;
+  const extra: Record<string, unknown> = {};
+  let extraCount = 0;
+  for (const [k, val] of Object.entries(o)) {
+    if (KNOWN_SEAT.has(k) || val === undefined) continue;
+    if (BAD_KEY.has(k) || k.length > 64 || ++extraCount > 16) return false;
+    extra[k] = val;
+  }
+  if (extraCount > 0) {
+    try {
+      if (JSON.stringify(extra).length > 4096) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+};
+const graphShape = fields({
+  id: text(64),
+  name: text(128),
+  orchestrator: fields({ providerId: text(64), model: text(200) }),
+  subagents: list(seatShape, 16),
+  "updatedAt?": whole(0, Number.MAX_SAFE_INTEGER),
+  "updatedBy?": text(128),
+});
 /**
  * The arguments each call takes after its press, if it takes one: their kinds and bounds, and nothing beside them.
  * What the session and the client then make of them is theirs; nothing reaches either in another form.
  */
 const FORMS: Record<Call, Is[]> = {
   wake: [flag],
-  offer: [text(4096)],
+  offer: [text(4096), maybe(text(32))],
   stay: [],
-  go: [fields({ box: id, code: text(128) })], // the link the page showed its question for
+  go: [fields({ box: id, code: text(128), "name?": text(32) })], // the link the page showed its question for
   again: [],
   back: [],
   claim: [text(64)],
@@ -270,8 +326,19 @@ const FORMS: Record<Call, Is[]> = {
       fields({ url: text(2000), "name?": text(200), as: text(45), "key?": text(4096), "secret?": text(64), "kept?": (v) => v === true }),
     ),
     maybe(whole(0, Number.MAX_SAFE_INTEGER)),
+    maybe(flag),
   ],
-  lookModel: [fields({ url: text(2000), "name?": text(200) })],
+  lookModel: [fields({ "url?": text(2000), "providerId?": text(64), "name?": text(200) })],
+  studio: [],
+  saveProvider: [
+    fields({ "id?": text(64), label: text(128), url: text(2000), "as?": text(45), "key?": text(4096), "secret?": text(64), "clearKey?": flag }),
+    whole(0, Number.MAX_SAFE_INTEGER),
+    maybe(flag),
+  ],
+  removeProvider: [text(64), whole(0, Number.MAX_SAFE_INTEGER)],
+  saveGraph: [graphShape, fields({ "activate?": flag, shown: whole(0, Number.MAX_SAFE_INTEGER), "fresh?": flag })],
+  activateGraph: [text(64), whole(0, Number.MAX_SAFE_INTEGER), maybe(flag)],
+  deleteGraph: [text(64), whole(0, Number.MAX_SAFE_INTEGER)],
   remove: [id, text(128)], // the device, and the device list as the page had it
   pair: [],
   submitLetNote: [text(16_384)],
@@ -333,9 +400,9 @@ function run(port: Port, call: Call, args: unknown[]): Promise<unknown> | unknow
       return lend();
     // what was shown is carried with the press, and must be what this background holds (§16, "What signs")
     case "go": {
-      const s = session.stage, shown = args[1] as { box: string; code: string };
-      if (s.at !== "asked" || s.link.box !== shown.box || s.link.code !== shown.code) throw new Changed();
-      return session.go(args[0] as never);
+      const s = session.stage, shown = args[1] as { box: string; code: string; name?: string };
+      if (s.at !== "asked" || s.link.box !== shown.box || s.link.code !== shown.code || s.name !== shown.name) throw new Changed();
+      return session.go(args[0] as never, shown.name);
     }
     case "remove":
       if (!c) throw new Local("Not connected to your workspace right now.");
@@ -367,6 +434,9 @@ function run(port: Port, call: Call, args: unknown[]): Promise<unknown> | unknow
   return s[call].apply(session, args);
 }
 
+/** Read-only calls still safe from an Io view opened in an agent-held tab; all mutating calls are refused. */
+const HELD_TAB_READONLY = new Set<Call>(["wake", "secrets", "studio", "lookModel", "watchScreen", "showTab", "showApp"]);
+
 async function heard(port: Port, m: ToHost, isGlance: boolean): Promise<void> {
   if (!m || m.t !== "call" || !Number.isSafeInteger(m.id) || !CALLS.includes(m.call) || !Array.isArray(m.args)) return;
   if (isGlance && !GLANCE.has(m.call)) return tell({ t: "re", id: m.id, ok: false, error: { kind: "Error", message: "not from this page" } }, port);
@@ -374,10 +444,13 @@ async function heard(port: Port, m: ToHost, isGlance: boolean): Promise<void> {
   const args = m.args.map((a) => a === null ? undefined : a);
   try {
     const pressed = PRESSED.has(m.call), rest = pressed ? args.slice(1) : args, form = FORMS[m.call];
+    // Never accept any mutating/signing/interactive call from a tab currently held by browser use (Hunter A #6).
+    const tabId = port.sender?.tab?.id;
+    if (tabId !== undefined && browse.holds(tabId) && !HELD_TAB_READONLY.has(m.call)) {
+      throw new Local(heldTab());
+    }
     if (pressed) {
       if ((args[0] as { press?: unknown })?.press !== true) throw new Error("nothing is signed without a press on its own control");
-      // (no press is taken from a page in a tab the agent holds: browse.ts keeps it out of Io's pages, and this as well)
-      if (port.sender?.tab?.id !== undefined && browse.holds(port.sender.tab.id)) throw new Local(heldTab());
       args[0] = carried();
     }
     // (held to the call's own form before anything is done: their kinds, their bounds, nothing beside them)
@@ -420,7 +493,7 @@ api.runtime.onInstalled.addListener(() => {});
 // the beat: while there is a connection to keep (whatever question stands over it), the browser is given a reason to
 // keep this background
 setInterval(() => {
-  if (session.client || ["member", "joining", "claiming"].includes(session.under.at)) void api.runtime.getPlatformInfo().catch(() => {});
+  if (session.client || ["member", "joining", "connecting", "claiming"].includes(session.under.at)) void api.runtime.getPlatformInfo().catch(() => {});
 }, 20_000);
 
 const loaded = session.load();

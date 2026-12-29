@@ -14,7 +14,7 @@ export { CloudHypervisor } from "./cloud-hypervisor.ts";
 // (the lab's macOS and WSL2 backends: exported for the lab to ask for by name, never chosen by the computer's system)
 export { MacOsVzWorkspace } from "./macos-vz.ts";
 export { Wsl2Workspace } from "./wsl2.ts";
-export { FIRST_AGENT, LAST_AGENT, SERVICES, USERS, WAYS } from "./seed.ts";
+export { FIRST_AGENT, FIRST_SUBAGENT, LAST_AGENT, LAST_SUBAGENT, SERVICES, USERS, WAYS } from "./seed.ts";
 
 /** How the workspace is, as the door last knew it: starting, up, stopped by the door, or down (and why). */
 export interface WorkspaceHealth {

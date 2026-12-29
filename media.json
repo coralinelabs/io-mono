@@ -35,6 +35,21 @@
     "bytes": 94544,
     "sha256": "5e909663a7ba4d6be49d26cbe922b3c894c43e257c55efce80daa28259f94f8c"
   },
+  "site/io/fonts/inter-cyrillic.woff2": {
+    "bytes": 18748,
+    "sha256": "71d5ee93cc1e9f1d520a3a8b66456de18c7879d8df09d57fcd2eaff75fef0075",
+    "source": "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2"
+  },
+  "site/io/fonts/mono-cyrillic.woff2": {
+    "bytes": 12108,
+    "sha256": "d274604c40757f98f07df623a8b8fb5194508a6fa4f5413a7a107f09e3b7452a",
+    "source": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbV2o-flEEny0FZhsfKu5WU4xD_OwG_TA.woff2"
+  },
+  "site/io/fonts/serif-cyrillic.woff2": {
+    "bytes": 93440,
+    "sha256": "e553fa829fd9ae0900931584f73c6b894539558b598d5ee7c4907140a1f29f05",
+    "source": "https://fonts.gstatic.com/s/sourceserif4/v15/vEFI2_tTDB4M7-auWDN0ahZJW1gf8tenXg.woff2"
+  },
   "site/io/img/golden-gate-day-phone.mp4": {
     "bytes": 8869486,
     "sha256": "19f9750113002f93c0aba30ac2501083f63f8d4fe75709864906237c3acfee3d"

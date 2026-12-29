@@ -110,6 +110,8 @@ Deno.test("what a card shows comes from what the logs say, in the door's time: r
   await w.state(phone, { type: "decide", request: second.hash, run: true, at, time, grant: { level: "you", until: at + 60 * MIN, after: second.hash, list: w.roster.after } });
   const after = await ask("date");
   assertEquals([stateOf(after, logs, at + MIN).kind, stateOf(second, logs, at + MIN).kind], ["allowed", "approved"]);
+  const lateCard = card(after, stateOf(after, logs, at + MIN), { logs, live: true, now: at + MIN, confirmed: -1, ticked: true, late: true });
+  assert(lateCard.includes(">Run once<") && !lateCard.includes("Run and allow") && !lateCard.includes('data-press="tick"'));
   await w.state(laptop, { type: "device.remove", id: phone.id });
   assertEquals(stateOf(after, logs, at + MIN).kind, "ask");
   assertEquals(stateOf(second, logs, at + MIN), { kind: "lapsed", by: phone.id, why: "gone" });
@@ -130,7 +132,7 @@ Deno.test("a card says what the signature covers in fields, holds the request's 
   assert(!html.includes(hash) && !/data-(card|sudo|request|hash)/.test(html), "the page holds no facts a decision is taken from");
   assert(!card(req, stateOf(req, logs, now), { ...ctx, live: false }).includes('data-press="run">'), "nothing can be pressed while there is no connection");
   const ticked = card(req, stateOf(req, logs, now), { ...ctx, ticked: true });
-  assert(html.includes(">Run once<") && ticked.includes('aria-checked="true"') && ticked.includes(">Run &amp; allow<"));
+  assert(html.includes(">Run once<") && ticked.includes('aria-checked="true"') && ticked.includes(">Run and allow for 15 minutes<"));
   // the door's own remarks about a result are said apart from what the script printed
   await w.state(laptop, { type: "decide", request: hash, run: true, at: now, time });
   await w.start(hash);

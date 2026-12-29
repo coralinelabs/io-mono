@@ -48,14 +48,25 @@ export interface DoorLink {
   unlock(device: string, grant: Grant): Promise<void>;
   /** Gives the vault up, on the computer's own word (asked at the computer, never through the daemon). */
   vaultForget(vault: string, sig: string): Promise<void>;
+  /** Explicitly forgets encrypted chat history epochs (`io unlock --forget-history`), separate from vault reset. */
+  forgetHistory?(epoch: string, sig: string): Promise<void>;
+  /** Root-signed check whether an enrollment is currently staged (returns boolean only; never exposes channel key). */
+  staged?(device: Public, requestId: string, sig: string): Promise<boolean>;
+  /** Root-signed query returning sealed `io-connect1.` tokens from verified live member chat messages when chat.log is encrypted. */
+  connectTokens?(nonce: string, sig: string): Promise<string[]>;
+  /** Whether Door's journal keyring already has an active encrypted history epoch (works while locked). */
+  journalEncrypted?(): Promise<boolean>;
+  /** Derives the 64-byte per-file key (base64url) inside Door for `(salt, version)` so master K_j never leaves Door. */
+  journalFileKey?(salt: string, version?: 6 | 7): Promise<string | null>;
   /**
    * Stays with the door until `stop` is called (the returned function), through restarts of either side.
    * `signed`: everything the door has signed that the chat may lack (at once, and again every half minute while
    * there is any: the start of what runs, results, refusals), and everything it signs from then on. The same one
    * may come more than once. `service`: where a sandbox program listens now (nothing: not at the moment).
+   * `vaultOpen`: the door's vault just unlocked (or gained its first device wrap).
    * `away`: the door cannot be reached, or went away.
    */
-  follow(on: { signed(s: Signed): void; service?(name: string, url: string | undefined): void; away?(why: string): void }): () => void;
+  follow(on: { signed(s: Signed): void; service?(name: string, url: string | undefined): void; vaultOpen?(): void; away?(why: string): void }): () => void;
   /**
    * The key a secret for `request` is sealed for: made by the door for that one request, held in its memory only,
    * and signed with the computer's own key (a device takes no other). Throws the door's reason when it gives none,
@@ -64,6 +75,8 @@ export interface DoorLink {
   sealKey(device: string, request: string): Promise<SealKey>;
   /** The box's model, as its agent or one of the person's devices asked (SPEC §18): the door's answer, as it gave it. */
   model?(q: Record<string, unknown>): Promise<Record<string, unknown>>;
+  /** Multi-provider & 3-tier Agent Graph Studio RPC forwarded to Door. */
+  studio?(q: Record<string, unknown>): Promise<Record<string, unknown>>;
   /** A key the door made for one seal of the model's key, which a device types in the settings (§18). */
   modelKey?(device: string): Promise<SealKey>;
   /** The computer's own statement that moves the box's records to the rules this Io reads (§5.2), for the daemon to store; nothing where they follow them. */
@@ -91,7 +104,7 @@ export interface DoorLink {
    * reason when it runs none, and `DoorAway` when it cannot be reached or went away. `gone`: whoever asked gave up
    * (the run is ended).
    */
-  agent(task: Task, line: TaskLine, gone?: AbortSignal): Promise<{ exit: number; said?: string; timeout?: true }>;
+  agent(task: Task, line: TaskLine, gone?: AbortSignal): Promise<{ exit: number; said?: string; timeout?: true; slot?: string }>;
   /**
    * The person stopped their agent: every program of it in the workspace is ended (and of the agents it handed tasks
    * to), and its harness started again at once. Resolves when they are ended, with how many there were; throws the

@@ -22,7 +22,7 @@ deploy/site-cf/build.sh
 sha256sum -c release.sha256
 ```
 
-[restore-media.py](restore-media.py) downloads the website assets and extracts pinned media from the Firefox ZIP. It checks every length and SHA-256 digest before writing missing files. It never executes the downloaded extension. If the hosted files have changed, use `--from-home /path/to/matching/dist/home` or `--from-tree /path/to/matching/checkout` instead. A matching home includes `extension/io-firefox.zip`. Keep a local copy if you need to reproduce this revision later.
+[restore-media.py](restore-media.py) downloads the website assets and extracts pinned media from the Firefox ZIP. It checks every length and SHA-256 digest before writing missing files. The site’s Cyrillic font subsets come from the pinned Google Fonts URLs in [media.json](media.json). Browsers load the fonts from Io’s own origin. The restore script never executes the downloaded extension. If the hosted files have changed, use `--from-home /path/to/matching/dist/home` or `--from-tree /path/to/matching/checkout` instead. A matching home includes `extension/io-firefox.zip`. Keep a local copy if you need to reproduce this revision later.
 
 [release.sha256](release.sha256) records the runtime, installer and both extensions for this snapshot. A different compiler, static library or Deno version can change those hashes. Check the first differing artifact in build order. The scripts to inspect are [runtime and installer](deploy/relay-cf/build-package.sh), [extensions](app/build.ts) and [website](site/build.ts).
 

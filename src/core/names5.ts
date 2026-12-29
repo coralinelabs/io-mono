@@ -129,23 +129,27 @@ export function isValidRelayUrl(url: unknown, allowLocal = false): url is string
 
 export async function newRecovery5(origin: string, name: string): Promise<{ code: string; pub: string }> {
   const seed = generateRecoverySeed();
+  let slhSeed: Uint8Array | undefined;
   try {
-    const slhSeed = await recoverySlhSeed(seed, origin, name);
+    slhSeed = await recoverySlhSeed(seed, origin, name);
     const kp = slhKeygen(slhSeed);
     kp.secretKey.fill(0);
     return { code: await encodeRecoveryCode(seed), pub: toB64u(kp.publicKey) };
   } finally {
+    slhSeed?.fill(0);
     seed.fill(0);
   }
 }
 
 export async function recoveryKeypair5(code: string, origin: string, name: string): Promise<{ publicKey: Uint8Array; secretKey: Uint8Array; pub: string }> {
   const seed = await decodeRecoveryCode(code);
+  let slhSeed: Uint8Array | undefined;
   try {
-    const slhSeed = await recoverySlhSeed(seed, origin, name);
+    slhSeed = await recoverySlhSeed(seed, origin, name);
     const kp = slhKeygen(slhSeed);
     return { ...kp, pub: toB64u(kp.publicKey) };
   } finally {
+    slhSeed?.fill(0);
     seed.fill(0);
   }
 }
@@ -940,78 +944,88 @@ export async function verifyNameHistory(
   loadEvent: (digest: string) => Promise<NameEvent | undefined>,
   pinned?: { devicePub?: Public5; firstRecovery?: string },
 ): Promise<{ box: BoxPublic5; rootFp: Uint8Array; relay: string; holds: string } | undefined> {
-  if (head.v !== 5 || head.state !== "bound" || head.name !== name || head.chainDigests.length > NAME_LINKS_MAX) return undefined;
-  const first = await loadEvent(head.firstDigest);
-  if (!first || first.kind !== "bind" || first.origin !== origin || first.name !== name) return undefined;
-  if (await eventDigest(first) !== head.firstDigest) return undefined;
-  if (pinned?.devicePub && (first.device?.sign !== pinned.devicePub.sign || first.device?.agree !== pinned.devicePub.agree)) return undefined;
-  if (pinned?.firstRecovery && first.recovery !== pinned.firstRecovery) return undefined;
-  const firstDevice = parsePublic5(first.device);
-  if (!firstDevice || toB64u(await fp(firstDevice.signBytes, await hash2(firstDevice.agreeBytes))) !== first.deviceFp) return undefined;
-  const firstBox = await verifyBox5(first.box);
-  if (!firstBox) return undefined;
-  if (!await verifyPubSig(firstDevice.pub, "bind", bindSignBytes(first), first.sig)) return undefined;
+  let loadError: unknown;
+  const fetchEvent = async (digest: string): Promise<NameEvent | undefined> => {
+    try {
+      return await loadEvent(digest);
+    } catch (e) {
+      loadError = e;
+      throw e;
+    }
+  };
+  try {
+    if (!head || head.v !== 5 || head.state !== "bound" || head.name !== name || !Array.isArray(head.chainDigests) || head.chainDigests.length > NAME_LINKS_MAX) return undefined;
+    const first = await fetchEvent(head.firstDigest);
+    if (!first || first.kind !== "bind" || first.origin !== origin || first.name !== name) return undefined;
+    if (await eventDigest(first) !== head.firstDigest) return undefined;
+    if (pinned?.devicePub && (first.device?.sign !== pinned.devicePub.sign || first.device?.agree !== pinned.devicePub.agree)) return undefined;
+    if (pinned?.firstRecovery && first.recovery !== pinned.firstRecovery) return undefined;
+    const firstDevice = parsePublic5(first.device);
+    if (!firstDevice || toB64u(await fp(firstDevice.signBytes, await hash2(firstDevice.agreeBytes))) !== first.deviceFp) return undefined;
+    const firstBox = await verifyBox5(first.box);
+    if (!firstBox) return undefined;
+    if (!await verifyPubSig(firstDevice.pub, "bind", bindSignBytes(first), first.sig)) return undefined;
 
-  let holds = first.recovery;
-  let curBox = firstBox.box;
-  let curRootFp = firstBox.rootFp;
-  let curRelay = first.relay;
-  let tip = head.firstDigest;
-  let since = head.firstDigest;
-  let sinceN = first.n;
-  let prevN = first.n;
+    let holds = first.recovery;
+    let curBox = firstBox.box;
+    let curRootFp = firstBox.rootFp;
+    let curRelay = first.relay;
+    let tip = head.firstDigest;
+    let since = head.firstDigest;
+    let sinceN = first.n;
+    let prevN = first.n;
 
-  for (const d of head.chainDigests) {
-    const ev = await loadEvent(d);
-    if (!ev || ev.kind === "bind" || ev.origin !== origin || ev.name !== name || ev.after !== tip || ev.n <= prevN) return undefined;
-    if (await eventDigest(ev) !== d) return undefined;
-    if (ev.kind === "recover") {
-      const b = await verifyBox5(ev.box);
-      if (!b) return undefined;
-      if (!await slhVerify(fromB64u(holds, SIZE.slhPublic), "recover", recoverSignBytes(ev), fromB64u(ev.sig, SIZE.slhSignature))) {
-        return undefined;
-      }
-      curBox = b.box;
-      curRootFp = b.rootFp;
-      curRelay = ev.relay;
-      since = d;
-      sinceN = ev.n;
-    } else if (ev.kind === "recovery") {
-      try {
-        fromB64u(ev.key, SIZE.slhPublic);
-      } catch {
-        return undefined;
-      }
-      if (ev.by === "code") {
-        if (!await slhVerify(fromB64u(holds, SIZE.slhPublic), "recover", recoveryRotateSignBytes(ev), fromB64u(ev.sig, SIZE.slhSignature))) {
+    for (const d of head.chainDigests) {
+      const ev = await fetchEvent(d);
+      if (!ev || ev.kind === "bind" || ev.origin !== origin || ev.name !== name || ev.after !== tip || ev.n <= prevN) return undefined;
+      if (await eventDigest(ev) !== d) return undefined;
+      if (ev.kind === "recover") {
+        const b = await verifyBox5(ev.box);
+        if (!b) return undefined;
+        if (!await slhVerify(fromB64u(holds, SIZE.slhPublic), "recover", recoverSignBytes(ev), fromB64u(ev.sig, SIZE.slhSignature))) {
           return undefined;
         }
+        curBox = b.box;
+        curRootFp = b.rootFp;
+        curRelay = ev.relay;
+        since = d;
+        sinceN = ev.n;
+      } else if (ev.kind === "recovery") {
+        fromB64u(ev.key, SIZE.slhPublic);
+        if (ev.by === "code") {
+          if (!await slhVerify(fromB64u(holds, SIZE.slhPublic), "recover", recoveryRotateSignBytes(ev), fromB64u(ev.sig, SIZE.slhSignature))) {
+            return undefined;
+          }
+        } else {
+          if (!await verifyPubSig(curBox.root, "name", recoveryRotateSignBytes(ev), ev.sig)) return undefined;
+        }
+        holds = ev.key;
       } else {
-        if (!await verifyPubSig(curBox.root, "name", recoveryRotateSignBytes(ev), ev.sig)) return undefined;
+        return undefined;
       }
-      holds = ev.key;
-    } else {
+      tip = d;
+      prevN = ev.n;
+    }
+
+    if (head.tipDigest !== tip || head.sinceDigest !== since || head.holds !== holds || head.firstRecovery !== first.recovery) {
       return undefined;
     }
-    tip = d;
-    prevN = ev.n;
-  }
-
-  if (head.tipDigest !== tip || head.sinceDigest !== since || head.holds !== holds || head.firstRecovery !== first.recovery) {
+    let maxN = prevN;
+    if (head.boxEventDigest !== since) {
+      const rb = await fetchEvent(head.boxEventDigest);
+      if (!rb || rb.kind !== "rebind" || rb.origin !== origin || rb.name !== name || rb.after !== since || rb.n <= sinceN) return undefined;
+      if (await eventDigest(rb) !== head.boxEventDigest) return undefined;
+      const b = await verifyBox5(rb.box);
+      if (!b || !same(b.rootFp, curRootFp)) return undefined;
+      if (!await verifyPubSig(b.box.root, "name", rebindSignBytes(rb), rb.sig)) return undefined;
+      curBox = b.box;
+      curRelay = rb.relay;
+      if (rb.n > maxN) maxN = rb.n;
+    }
+    if (head.n !== maxN || toB64u(curRootFp) !== head.boxFp || curRelay !== head.relay) return undefined;
+    return { box: curBox, rootFp: curRootFp, relay: curRelay, holds };
+  } catch (e) {
+    if (loadError !== undefined && e === loadError) throw e;
     return undefined;
   }
-  let maxN = prevN;
-  if (head.boxEventDigest !== since) {
-    const rb = await loadEvent(head.boxEventDigest);
-    if (!rb || rb.kind !== "rebind" || rb.origin !== origin || rb.name !== name || rb.after !== since || rb.n <= sinceN) return undefined;
-    if (await eventDigest(rb) !== head.boxEventDigest) return undefined;
-    const b = await verifyBox5(rb.box);
-    if (!b || !same(b.rootFp, curRootFp)) return undefined;
-    if (!await verifyPubSig(b.box.root, "name", rebindSignBytes(rb), rb.sig)) return undefined;
-    curBox = b.box;
-    curRelay = rb.relay;
-    if (rb.n > maxN) maxN = rb.n;
-  }
-  if (head.n !== maxN || toB64u(curRootFp) !== head.boxFp || curRelay !== head.relay) return undefined;
-  return { box: curBox, rootFp: curRootFp, relay: curRelay, holds };
 }

@@ -2,6 +2,10 @@
 // and everything that signs is the session's (session.ts); a press that signs is a control's (press.ts); what is shown
 // of the logs is worked out without a page (model.ts) and drawn by the views (chat.ts, island.ts, gate.ts). Here: what
 // the session says goes to the views, and the composer.
+import { ModelStudio, studioRPC } from "./studio.ts";
+import type { ModelStudioState } from "./studio_types.ts";
+import { modelLabel, workerCount } from "./studio_graph.ts";
+import { CLIENT_NAME } from "./client_name.ts";
 import { initAppearance } from "./appearance.ts";
 import { RemoteSession } from "./remote.ts";
 import { fingerprint, idOf } from "../../src/core/keys.ts";
@@ -10,7 +14,6 @@ import { ChatView, hhmm, type Now } from "./chat.ts";
 import { type Command, CommandMenu, ModelPicker, parse } from "./commands.ts";
 import { gate, gateSays } from "./gate.ts";
 import { ICON } from "./icons.ts";
-import { letTarget } from "./link.ts";
 import { initFind } from "./find.ts";
 import { Island } from "./island.ts";
 import { asking, Conversation, type DeviceNote, removal, windows, working } from "./model.ts";
@@ -20,7 +23,15 @@ import { $, el, html, S } from "./page.ts";
 import { explain, Local, Session, type SessionEvents, type SessionLike, type Shown } from "./session.ts";
 import * as store from "./store.ts";
 import { addressOf, EXTENSION, nameIn } from "./target.ts";
-import { esc, hasLetNote } from "./text.ts";
+import { Preview } from "./preview.ts";
+import { reviewDestination, type Destination } from "./destination.ts";
+import { spend, type Press } from "./press.ts";
+import type { ModelPress } from "./session.ts";
+import { hostOf } from "./text.ts";
+import { t as translate, locale } from "./i18n.ts";
+import { composing } from "./ime.ts";
+import { sensitive, scanFile } from "./sensitive.ts";
+import { esc } from "./text.ts";
 
 // Io is its own page, never a part of another: inside a frame, someone else's page decides what sits over the
 // buttons that sign. Checked before the key is loaded or anything is shown.
@@ -28,6 +39,15 @@ if (globalThis.top !== globalThis.self) {
   document.documentElement.textContent = "";
   throw new Error("Io does not run inside another page");
 }
+
+// Only the shipped shell has static labels. Never translate messages, filenames or user data.
+for (const node of document.querySelectorAll<HTMLElement>("[aria-label],[title],[placeholder]")) {
+  for (const attr of ["aria-label", "title", "placeholder"]) {
+    const value = node.getAttribute(attr);
+    if (value) node.setAttribute(attr, translate(value));
+  }
+}
+for (const node of document.querySelectorAll(".cmd-filter, #model-name, #add-agent")) node.textContent = translate(node.textContent ?? "");
 
 // What is on screen: the conversation as it was last read whole, and the client it was read from. They stay while a
 // connection is down (nothing can be pressed then) and are replaced together when the next one has read everything.
@@ -44,14 +64,21 @@ const prints = new Map<string, string>(); // each device's fingerprint, by id
 const online = () => !!shown && session.client === shown;
 const at = (): Now | undefined => shown && { logs: shown, now: session.doorNow(), confirmed: session.confirmed, live: online() };
 const live = (): Shown => session.client ?? (() => {
-  throw new Local("Io is offline. Try again once it reconnects.");
+  throw new Local(translate("Io is offline. Try again once it reconnects."));
 })();
-const day = (t: number) => new Date(t).toLocaleDateString([], { day: "numeric", month: "short" });
+const day = (t: number) => new Date(t).toLocaleDateString(locale, { day: "numeric", month: "short" });
 
 // ---- the session: which box, and what it says ----
 let wanted = wantedName(); // a name the address brought: used once, and only by a browser that has nothing
 // (the served page holds the session itself; the extension's page is a view of the one its background holds, §16)
 const views: SessionEvents = {
+  studio: (n) => {
+    if (online() && (!studioState || studioState.n < n)) {
+      void readStudio().then((state) => {
+        if (state) studio?.external(state);
+      }).catch(() => {}); // A subsequent open always does a fresh read.
+    }
+  },
   stage: (s) => {
     // signed out, moved, or never in: nothing of a box stays on this page
     if (!["member", "asked", "joining", "failed", "update"].includes(s.at) && shown) leaveWorkspace();
@@ -68,6 +95,7 @@ const views: SessionEvents = {
     syncSend();
     chat.tick();
     island.connection();
+    views.lend?.();
     island.drawDevices();
   },
   open: async (c) => {
@@ -84,6 +112,7 @@ const views: SessionEvents = {
     note(""); // (what was said of a connection that was down is over: the words are still in the composer)
     S.agents = c.agents;
     S.live.clear();
+    stream.reset();
     chat.renderAll(true);
     // (what was on its way and is in the records now has arrived: it is drawn there)
     const kept = new Set(c.entries.chat.map((e) => e.body.type === "say" ? e.body.ref : undefined));
@@ -97,10 +126,12 @@ const views: SessionEvents = {
     if (island.state === "open" || island.state === "screen") void c.watchScreen(true);
     if (island.state === "open") island.open();
     island.connection();
+    views.lend?.();
     status();
     syncSend();
     void marks(c);
     void island.refreshModel();
+    void readStudio().catch(() => {}); // the picker and Settings offer retry on demand
   },
   entry: (c, log, e) => {
     if (c !== shown) return;
@@ -123,11 +154,12 @@ const views: SessionEvents = {
     chat.update(t);
     status();
   },
-  delta: (agent, text) => {
+  delta: (agent, text, generation, reset) => {
     if (agent !== "lead" || !online()) return; // only the lead's words are shown as they come
     // (kept from its beginning, up to a size no message has: what is being said is a preview, the message comes as an entry)
-    const all = (S.live.get(agent) ?? "") + text;
-    S.live.set(agent, all.length > LIVE_MAX ? all.slice(0, LIVE_MAX) : all);
+    const all = stream.append(conv.answering()?.n, S.live.get(agent), text, generation, reset);
+    if (all === undefined) return;
+    S.live.set(agent, all);
     frame ||= requestAnimationFrame(() => (frame = 0, chat.live()));
   },
   agents: (list) => {
@@ -142,9 +174,92 @@ const views: SessionEvents = {
   refused: (text) => island.refused(text),
   door: () => (status(), chat.tick(), island.drawDevices()),
   changed: () => (status(), island.drawDevices()),
-  said: (text) => void (gateSays(text) || island.says(text) || note(text)),
+  said: (text) => void (gateSays(text) || note(text)),
 };
 const session: SessionLike = EXTENSION ? new RemoteSession(views) : new Session(views);
+
+document.body.append(el('<dialog class="studio" id="studio" aria-labelledby="gs-title"></dialog>'));
+$("team-state").after(el('<button type="button" id="team-graph" hidden aria-haspopup="dialog" aria-controls="mpick"><span></span><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4"/></svg></button>'));
+
+// Keep the legacy single-model client intact when the connected bridge has no studio.
+const bridge = studioRPC(session);
+let studioState: ModelStudioState | undefined;
+let studioUnsupported = false;
+const studio = bridge && new ModelStudio($<HTMLDialogElement>("studio"), bridge, studioChanged);
+
+function graphSummary() {
+  if (!bridge || bridge.hasStudio === false || studioUnsupported) return;
+  const graph = studioState?.graphs.find((g) => g.id === studioState!.activeGraphId);
+  if (!graph) return { name: translate("Model Studio"), summary: studioState ? translate("Set up a provider and graph") : translate("Graphs and providers") };
+  const n = graph.subagents.length, count = workerCount(graph);
+  return { name: graph.name, summary: [modelLabel(graph.orchestrator.model), n ? n === 1 ? translate("1 subagent") : translate("{n} subagents", { n }) : "",
+    count ? count === 1 ? translate("1 worker") : translate("{n} workers", { n: count }) : ""].filter(Boolean).join(" · ") };
+}
+
+function studioChanged(next: ModelStudioState): void {
+  if (studioState && next.n < studioState.n) return;
+  studioState = next;
+  const graph = graphSummary();
+  if (!graph) return;
+  $("model-name").textContent = graph.name;
+  $("choose-model").title = `${graph.name} · ${graph.summary} — ${translate("Switch graph or model")}`;
+  $("team-graph").hidden = false;
+  $("team-graph").querySelector("span")!.textContent = graph.name;
+  island.studioChanged();
+}
+
+async function readStudio(): Promise<ModelStudioState | undefined> {
+  if (!bridge || bridge.hasStudio === false || studioUnsupported || !online()) return;
+  const here = visit;
+  try {
+    const next = await bridge.studio();
+    if (visit !== here || !online()) return;
+    if (!next) studioUnsupported = true;
+    else studioChanged(next);
+  } catch (e) {
+    if (visit !== here) return;
+    if ((e as { code?: string })?.code !== "unsupported") throw e;
+    studioUnsupported = true;
+  }
+  if (studioUnsupported) island.studioChanged();
+  return studioState;
+}
+
+async function openStudio(tab: "graphs" | "providers" = "graphs"): Promise<void> {
+  const here = visit, fromSettings = island.settings.open;
+  const origin = fromSettings ? document.getElementById("open-studio") : document.getElementById("choose-model");
+  if (!online()) return note(translate("Reconnect to edit models."));
+  island.setStudioError("");
+  const loadingBtn = fromSettings ? document.getElementById("open-studio") : null;
+  const prevLabel = loadingBtn?.innerHTML;
+  if (loadingBtn) {
+    loadingBtn.setAttribute("aria-busy", "true");
+    loadingBtn.textContent = translate("Opening…");
+  }
+  // An outstanding read does not own navigation after the next user action.
+  const intent = new AbortController();
+  const cancel = () => intent.abort();
+  document.addEventListener("pointerdown", cancel, { capture: true, signal: intent.signal });
+  document.addEventListener("keydown", cancel, { capture: true, signal: intent.signal });
+  try {
+    const state = await readStudio();
+    if (here !== visit || !online() || intent.signal.aborted || island.settings.open !== fromSettings) return;
+    if (studioUnsupported) return island.switchModel();
+    if (state) studio?.open(state, tab, origin ?? undefined);
+  } catch {
+    if (!intent.signal.aborted && here === visit) {
+      const msg = translate("Couldn’t load Model Studio. Try again.");
+      if (island.settings.hidden) note(msg);
+      else island.setStudioError(msg);
+    }
+  } finally {
+    if (loadingBtn && loadingBtn.isConnected && prevLabel !== undefined) {
+      loadingBtn.removeAttribute("aria-busy");
+      html(loadingBtn, prevLabel);
+    }
+    intent.abort();
+  }
+}
 
 // ---- after a setup by a note: the card that takes the six numbers the installer ended with (numbers.ts) ----
 const numbersBox = el(`<section class="lend in-app" id="numbers" hidden aria-live="polite"></section>`);
@@ -171,7 +286,7 @@ function drawCheck(): void {
     leave: (p) => session.forget(p),
     close: () => void session.closeCheck().then(() => {
       if (!matchMedia("(pointer: coarse)").matches && document.activeElement === document.body) input.focus({ preventScroll: true });
-    }).catch(() => note("Couldn’t dismiss the check. Please try again.")),
+    }).catch(() => note(translate("Couldn’t dismiss the check. Please try again."))),
   });
 }
 
@@ -180,12 +295,12 @@ const lendBox = el(`<section class="lend in-app" id="lend" hidden aria-live="pol
 if (session instanceof RemoteSession) {
   const remote = session;
   $("composer").before(lendBox); // (above the composer, where the conversation is: never under the pill or the lines beside it)
-  views.lend = () => drawLend(lendBox, remote.lending, { lend: (p, task) => remote.lend(p, task), call: (c) => remote.browser(c) });
+  views.lend = () => drawLend(lendBox, remote.lending, { lend: (p, task) => remote.lend(p, task), call: (c) => remote.browser(c) }, { connected: online() });
 }
 /** The agent's name, as the person gave it: the background says it on the agent's tabs, and on the card. */
 const named = () => session instanceof RemoteSession && void session.browser("agentName", S.name).catch(() => {});
 let frame = 0;
-const LIVE_MAX = 1 << 20;
+const stream = new Preview();
 
 /** A device let in or out, as the list says it: its name is remembered, and it is a line in the conversation. */
 async function device(e: Entry, notes: DeviceNote[]): Promise<void> {
@@ -194,7 +309,7 @@ async function device(e: Entry, notes: DeviceNote[]): Promise<void> {
     const id = await idOf(b.key);
     S.devices.set(id, { name: b.name, at: e.at });
     notes.push({ seq: e.seq, at: e.at, what: "joined", id, name: b.name, by });
-  } else if (b.type === "device.remove") notes.push({ seq: e.seq, at: e.at, what: "left", id: b.id, name: S.devices.get(b.id)?.name ?? "A device", by });
+  } else if (b.type === "device.remove") notes.push({ seq: e.seq, at: e.at, what: "left", id: b.id, name: S.devices.get(b.id)?.name ?? translate("A device"), by });
 }
 
 /** A new entry of the device list, on an open connection (the session kept it first). */
@@ -215,18 +330,63 @@ async function marks(c: Shown): Promise<void> {
 }
 
 // ---- the views ----
+let modelReview: HTMLDialogElement | undefined;
+async function reviewModel(p: Press, q: ModelPress, revision?: number): ReturnType<SessionLike["model"]> {
+  spend(p);
+  const client = live(), model = island.modelNow(), shown = revision ?? model?.set?.n ?? 0;
+  const ask = "ask" in q ? client.chat.asks.get(q.ask) : undefined;
+  const trial: Destination = { provider: model && "trial" in model ? model.trial.by : translate("Trial provider"), model: translate("Trial model") };
+  const destination = (url: string, as?: string, name?: string, account?: string): Destination =>
+    ({ provider: hostOf(url), url, as, model: name || translate("Server default"), account });
+  const current = model && "own" in model ? destination(model.own, model.as, model.name, model.secret)
+    : model && "trial" in model ? trial : undefined;
+  if ("ask" in q && (!ask?.model || ask.end)) throw new Local(translate("This request closed."));
+  if ("url" in q && q.key && sensitive(q.key)) throw new Local(sensitive(q.key));
+  const next = "url" in q ? destination(q.url, q.as, q.name, q.secret ?? (q.key ? translate("New API key") : q.kept ? translate("Saved API key") : undefined))
+    : ask?.model && ask.model.to !== "trial" ? destination(ask.model.to, ask.model.as, ask.model.name, ask.model.secret) : trial;
+  return await new Promise((resolve, reject) => {
+    modelReview?.close();
+    modelReview = reviewDestination({
+      current, next, fresh: client.freshContext === true,
+      still: () => session.client === client && (island.modelNow()?.set?.n ?? 0) === shown &&
+        (!ask || (!ask.end && client.chat.asks.get(ask.hash) === ask)),
+      cancel: () => reject(new Local(translate("Model unchanged."))),
+      stale: () => {
+        void island.refreshModel();
+        reject(new Local(translate("The destination changed. Review it again.")));
+      },
+      commit: (press, fresh) => resolve(session.model(press, q, shown, fresh).finally(() => {
+        if (session.client === client) void island.refreshModel();
+      })),
+    });
+  });
+}
+
 const chat = new ChatView(() => conv, at, {
   openFile: (path) => void island.openPath(path),
   decide: (p, hash, run, minutes) => session.decide(p, hash, run, minutes),
   revoke: (p, request) => session.revoke(p, request),
-  stop: (request) => live().stop(request),
+  stop: async (request) => {
+    const refusal = await live().stop(request);
+    if (refusal) throw new Local(refusal);
+  },
+  stopHelper: (agent) => {
+    const client = session.client;
+    if (!client || agent === "lead" || !working(S.agents, agent)) return;
+    void client.stop(agent).then((reason) => {
+      if (client === session.client) note(reason ? translate("Stop refused. {reason}", { reason }) : translate("Stop acknowledged."));
+    }).catch(() => note(translate("Io couldn’t confirm the stop. Check the task before trying again.")));
+  },
   answer: (question, picked) => live().answer(question, picked),
   giveSecret: (p, request, value) => session.giveSecret(p, request, value),
   // (the press on the agent's card: what the door says of it, where it does not take it, is said on the card)
   useModel: async (p, ask) => {
-    const r = await session.model(p, { ask });
+    const r = await reviewModel(p, { ask });
     if (r.refused !== undefined) throw new Local(r.refused.replace(/\s+/g, " ").trim().slice(0, 400));
-    for (const ms of [4_000, 20_000, 65_000]) setTimeout(() => void island.loadSecrets(), ms);
+    const here = visit;
+    for (const ms of [4_000, 20_000, 65_000]) setTimeout(() => {
+      if (here === visit) void island.refreshModel();
+    }, ms);
   },
   preferences: () => island.openPreferences(),
   device: (id) => island.showDevice(id),
@@ -235,14 +395,14 @@ const chat = new ChatView(() => conv, at, {
   explain,
 });
 const island = new Island({
-  files: (op, path, text, rev, as, offset, len) => session.client?.files(op, path, text, rev, as, offset, len) ?? Promise.reject(new Local("Io is offline. Try again once it reconnects.")),
+  files: (op, path, text, rev, as, offset, len) => session.client?.files(op, path, text, rev, as, offset, len) ?? Promise.reject(new Local(translate("Io is offline. Try again once it reconnects."))),
   say: (text) => send(text),
   draft: (task) => {
-    const prompt = task === "agent" ? "Bring in another agent to " : "Start a new project for ";
-    const prefix = task === "agent" ? "Bring in another agent to help with this." : "Start a new project for this.";
+    const prompt = task === "agent" ? translate("Bring in another agent to ") : translate("Start a new project for ");
+    const prefix = task === "agent" ? translate("Bring in another agent to help with this.") : translate("Start a new project for this.");
     if (!input.value.trim()) input.value = prompt;
-    else if (input.value.startsWith("/") || hasLetNote(input.value)) {
-      note("Finish or clear this draft first.");
+    else if (input.value.startsWith("/") || sensitive(input.value, true)) {
+      note(translate("Finish or clear this draft first."));
       input.focus();
       return;
     } else if (!input.value.startsWith(prompt)) input.value = prefix + "\n\n" + input.value;
@@ -262,53 +422,57 @@ const island = new Island({
   recent: () => conv.recent(),
   discuss: (path) => {
     // Treat paths as data, even if the name contains a newline or command.
-    input.value += `${input.value ? " " : "About "}${JSON.stringify(path)}${input.value ? " " : ", "}`;
+    input.value += `${input.value ? " " : translate("About") + " "}${JSON.stringify(path)}${input.value ? " " : ", "}`;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     input.focus();
   },
   watch: (on) => void session.client?.watchScreen(on),
-  input: (i) => void session.client?.screenInput(i),
-  stopLead: () => void session.client?.stop("lead").catch(() => {}),
+  input: async (i) => await live().screenInput(i),
+  stopLead,
   boxId: () => shown?.boxId ?? "",
   how: () => {
     const how = session.rec?.how;
-    return !how ? "" : "name" in how ? addressOf(how.name) : `Joined by a link on ${day(how.link)}`;
+    return !how ? "" : "name" in how ? addressOf(how.name) : translate("Connected on {date}", {date:day(how.link)});
   },
   devices: () => !shown ? [] : [...shown.roster.devices.values()].map((d) => {
     // (one that was kept by a device that left is on its own: nobody that is in ever signed for it)
-    const by = d.by === undefined ? `Kept access when ${S.devices.get(d.kept ?? "")?.name ?? "a device"} signed out` : d.by === shown!.boxId ? "Paired on the computer running Io" : `Paired by ${shown!.roster.devices.get(d.by)?.name ?? "a device"}`;
+    const by = d.by === undefined ? translate("Kept access when {device} signed out", {device:S.devices.get(d.kept ?? "")?.name ?? translate("a device")}) : d.by === shown!.boxId ? translate("Connected on the computer running Io") : translate("Connected by {device}", {device:shown!.roster.devices.get(d.by)?.name ?? translate("a device")});
     const since = S.devices.get(d.id)?.at;
-    return { id: d.id, name: d.name, me: d.id === S.me, fp: prints.get(d.id) ?? "", from: since ? `${by} on ${day(since)}` : by };
+    const canUnlock = (d as { canUnlock?: boolean }).canUnlock ?? shown!.unlockingDevices?.includes(d.id);
+    return { id: d.id, name: d.name, canUnlock, me: d.id === S.me, fp: prints.get(d.id) ?? "", from: since ? translate("{source} on {date}", {source:by,date:day(since)}) : by };
   }),
   list: () => shown?.roster.after ?? "",
+  leaving: (id) => shown?.removal(id).leaving,
   removal: (id) => shown && removal(shown.roster, S.me, id, shown.removal(id)),
   unconfirmed: () => lefts.filter((n) => n.seq > session.confirmed).map((n) => n.name),
-  opened: () => {
-    // what a new device is given: the served page's own address with the link in its fragment, to be opened there;
-    // from the extension the link itself, to be pasted (a link is never opened as an address there)
-    const o = session.opened;
-    return o && { link: EXTENSION ? o.raw : `${location.origin}${location.pathname}#pair=${encodeURIComponent(o.raw)}`, until: o.until };
+  workspaceAddress: () => {
+    const how = session.rec?.how;
+    return how && "name" in how ? addressOf(how.name) : undefined;
   },
-  offer: (text) => (session.offer(text), session.stage.at === "asked"),
   promised: () => session.promised,
   numbers: () => {
     const how = session.rec?.how;
     return how && "name" in how ? how.check : undefined;
   },
   checkNumbers: (text) => session.checkNumbers(text),
-  letTarget: () => session.client ? letTarget(session.client.boxId) : undefined,
-  doorNow: () => session.doorNow(),
-  submitLetNote: (p, text) => session.submitLetNote(p, text),
   remove: (p, id) => session.remove(p, id),
-  pair: (p) => session.pair(p),
   forget: (p) => session.forget(p),
   revoke: (p, request) => session.revoke(p, request),
   secrets: () => session.secrets(),
-  forgetSecret: (p, name) => session.forgetSecret(p, name),
-  model: (p, q, shown) => session.model(p, q, shown),
+  forgetSecret: async (p, name) => {
+    const here = visit;
+    const next = await session.forgetSecret(p, name);
+    if (here === visit && studioState) void readStudio().catch(() => {});
+    return next;
+  },
+  model: reviewModel,
   lookModel: (q) => session.lookModel(q),
+  studio: graphSummary,
+  providersUsing: (name) => studioState?.providers.filter((p) => p.key === "kept" && p.secret === name).map((p) => p.label) ?? [],
+  openStudio,
   onModel: (m) => {
-    $("model-name").textContent = m && "own" in m ? m.name || "Your model" : m && "trial" in m ? "Trial model" : "Model";
+    if (studioState) return;
+    $("model-name").textContent = m && "own" in m ? m.name || translate("Your model") : m && "trial" in m ? translate("Trial model") : translate("Model");
     $("choose-model").title = `Switch model (${$("model-name").textContent})`;
     status();
   },
@@ -318,9 +482,9 @@ const island = new Island({
 
 /** Everything on screen that carries the lead's name. */
 function names(): void {
-  $("chat").setAttribute("aria-label", `Your conversation with ${S.name}`);
+  $("chat").setAttribute("aria-label", translate("Your conversation with {name}", {name:S.name}));
   island.box.setAttribute("aria-label", S.name);
-  $("input").setAttribute("aria-label", `Message ${S.name}`);
+  $("input").setAttribute("aria-label", translate("Message {name}", {name:S.name}));
   syncSend();
   status();
   chat.renderAll();
@@ -332,6 +496,7 @@ function names(): void {
  * pill: what runs without asking right now, and the door's silence when it lasts.
  */
 function status(): void {
+  checkTask?.();
   drawCheck();
   const now = at(), st = session.stage, link = st.at === "member" ? st.link : undefined, on = online();
   const open = now ? windows(now.logs, now.now, now.confirmed) : [];
@@ -342,18 +507,18 @@ function status(): void {
   // (where the connection stands, on the page itself: what its look keys on, and what a check reads)
   $("app").dataset.link = st.at === "member" ? (on ? "open" : link === "open" ? "connecting" : link) : "";
   // (a page that has shown nothing yet says at once that it connects: there is nothing else on it to look at)
-  const text = !link ? "" : (link === "connecting" || link === "away") ? (!shown ? "Connecting…" : long ? "Reconnecting…" : "") : link === "resting" ? "Io is open in another tab"
-    : link === "garbled" ? "Reconnecting…"
-    : needs ? "Needs you" : leadComing() ? "Getting ready…" : working(S.agents) ? busy(now?.now) : leadGone() ? "Starting again…" : "";
+  const text = !link ? "" : (link === "connecting" || link === "away") ? (!shown ? translate("Connecting…") : long ? translate("Reconnecting…") : "") : link === "resting" ? translate("Io is open in another tab")
+    : link === "garbled" ? translate("Reconnecting…")
+    : needs ? translate("Needs you") : leadComing() ? translate("Getting ready…") : working(S.agents) ? busy(now?.now) : leadGone() ? translate("Starting again…") : "";
   island.pill(text, needs, on);
-  document.title = st.at === "member" && needs ? `${S.name} needs you (Io)` : "Io";
+  document.title = st.at === "member" && needs ? translate("{name} needs you ({app})", {name:S.name, app:CLIENT_NAME}) : CLIENT_NAME;
   const quiet = session.quiet();
-  const door = !on ? "" : session.client?.standing === "behind" && quiet > 20_000 ? "Syncing the latest changes…"
-    : quiet > 60_000 ? `No response from the computer running Io for ${Math.round(quiet / 60_000)} min` : "";
+  const door = !on ? "" : session.client?.standing === "behind" && quiet > 20_000 ? translate("Syncing the latest changes…")
+    : quiet > 60_000 ? translate("No response from the computer running Io for {n} min", {n:Math.round(quiet / 60_000)}) : "";
   // (a connection that is down is dialed again by itself, at pauses that grow: the person can ask for a dial now)
   // (and what the person can do: start Io at its computer, or, after bringing the name to a new one, open a link from
   // there, which asks before it moves this browser)
-  const down = link === "away" && lasts ? "Can’t connect to Io. Check that the computer running Io is online." : link === "garbled" && lasts ? "Io couldn’t read the latest changes. Reconnecting…" : "";
+  const down = link === "away" && lasts ? translate("Can’t connect to Io. Check that the computer running Io is online.") : link === "garbled" && lasts ? translate("Io couldn’t read the latest changes. Reconnecting…") : "";
   island.lines(open, (t) => hhmm(Date.now() + t - (now?.now ?? Date.now())), door, on, down);
   island.atWork(on ? atWork(now?.now) : []);
   hello(link, on);
@@ -365,31 +530,31 @@ function status(): void {
  */
 function busy(now = Date.now()): string {
   const t = conv.answering(), long = t ? span(now - t.first.at) : "";
-  return long ? `Working for ${long}` : "Working";
+  return long ? translate("Working for {duration}", {duration:long}) : translate("Working");
 }
 
 /** A while, as a person says it: nothing under a minute, then minutes, then hours and minutes. */
 function span(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
-  return s < 60 ? "" : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
+  return s < 60 ? "" : s < 3600 ? translate("{n} min",{n:Math.floor(s/60)}) : translate("{h} h {m} min",{h:Math.floor(s/3600),m:Math.floor(s%3600/60)});
 }
 
 /** Who is at work now, by name, and on what (the last step each took in the turn under way): for the agents panel. */
-function atWork(now = Date.now()): { name: string; doing: string; since?: string }[] {
+function atWork(now = Date.now()): { agent: string; name: string; doing: string; since?: string }[] {
   const t = conv.answering();
   return S.agents.filter((a) => a.state === "working" && !a.coming).map((a) => {
     const theirs = t?.steps.filter((s) => s.agent === a.name) ?? [], step = theirs.findLast((s) => s.state === "running") ?? theirs.at(-1);
     const lead = a.name === "lead", since = lead && t ? span(now - t.first.at) : "";
-    return { name: lead ? S.name : a.name.split("/").pop() || a.name, doing: step?.text ?? (lead ? "Thinking it through" : "Working"), ...(since ? { since: `for ${since}` } : {}) };
+    return { agent: a.name, name: lead ? S.name : a.name.split("/").pop() || a.name, doing: step?.text ?? (lead ? translate("Thinking it through") : translate("Working")), ...(since ? { since: translate("for {duration}", {duration:since}) } : {}) };
   }).sort((x, y) => Number(y.name === S.name) - Number(x.name === S.name));
 }
 
 // Starters are editable drafts. A draft or attachment of the person's own takes precedence.
 let helloDrawn = "";
 const STARTERS = [
-  [ICON.project, "Start a project", "Start a new project for "],
-  [ICON.research, "Research a topic", "Research both sides and give me a short brief with sources on "],
-  [ICON.watch, "Track a webpage", "Watch this web page and tell me when it changes: "],
+  [ICON.project, translate("Start a project"), translate("Start a new project for ")],
+  [ICON.research, translate("Research a topic"), translate("Research both sides and give me a short brief with sources on ")],
+  [ICON.watch, translate("Track a webpage"), translate("Watch this web page and tell me when it changes: ")],
 ];
 function hello(link: string | undefined, on: boolean): void {
   const h = $("hello"), chat = $("chat"), starters = $("starters");
@@ -407,8 +572,8 @@ function hello(link: string | undefined, on: boolean): void {
   if (!starters.hidden && numbersBox.parentElement !== chat) starters.after(numbersBox);
   if (starters.hidden && numbersBox.parentElement === chat) $("composer").before(numbersBox);
   if (!state) return html(h, "");
-  if (!on) return html(h, `<div class="hello-card" data-state="connecting"><p>Connecting to Io…</p></div>`);
-  html(h, `<div class="hello-card" data-state="${state}"><h2>What shall we work on?</h2><p>I’m ${esc(S.name)}, your agent. I have my own virtual computer and browser inside Io.</p></div>`);
+  if (!on) return html(h, `<div class="hello-card" data-state="connecting"><p>${translate("Connecting to Io…")}</p></div>`);
+  html(h, `<div class="hello-card" data-state="${state}"><h2>${translate("What shall we work on?")}</h2><p>${esc(translate("I’m {name}, your agent. I have my own virtual computer and browser inside Io.",{name:S.name}))}</p></div>`);
   html(starters, STARTERS.map(([icon, label, text]) => `<button type="button" data-try="${esc(text)}">${icon}${label}</button>`).join(""));
   for (const b of starters.querySelectorAll<HTMLElement>("[data-try]")) {
     b.addEventListener("click", () => {
@@ -426,6 +591,7 @@ function hello(link: string | undefined, on: boolean): void {
  * the model's switcher open, the keyboard in its first field. Nothing is signed by opening it: Use is the press.
  */
 function openModel(): void {
+  if (island.hasStudio) return void openStudio();
   island.switchModel();
   setTimeout(() => {
     const at = $("settings");
@@ -435,12 +601,14 @@ function openModel(): void {
 
 // ---- the composer: say, and attach; while Cora works, its button stops her ----
 const input = $<HTMLTextAreaElement>("input"), sendBtn = $<HTMLButtonElement>("send"), chips = $("chips"), fileIn = $<HTMLInputElement>("file");
-type File_ = { id: string; name: string; size: number; text?: string; bytes?: Uint8Array; thumb?: string };
+type File_ = { id: string; name: string; size: number; bytes: Uint8Array; thumb?: string };
 let reading = 0;
 let attached: File_[] = []; // files picked, dropped or pasted, not yet anywhere but here
 
 /** Something that did not go through, said where it was asked: above the composer, until the next try. */
-function note(text: string): void {
+let noteKind: "reading" | "draft" | undefined;
+function note(text: string, kind?: typeof noteKind): void {
+  noteKind = kind;
   const n = $("c-note");
   n.textContent = text;
   n.hidden = !text;
@@ -450,19 +618,24 @@ const leadGone = () => S.agents.some((a) => a.name === "lead" && a.state === "go
 // (it is being set up, started or connected, SPEC §13: what is written waits for it, and there is nothing of it to stop)
 const leadComing = () => S.agents.some((a) => a.name === "lead" && a.coming === true);
 
+const stopButton = $<HTMLButtonElement>("stop-task");
+html(stopButton, ICON.stop);
+html(sendBtn, ICON.up);
+stopButton.onclick = stopLead;
+let stopping: HTMLDialogElement | undefined;
+let checkTask: (() => void) | undefined;
 function syncSend(): void {
-  const on = online(), has = !!input.value.trim() || attached.length > 0, stops = on && working(S.agents) && !leadComing() && !has;
+  const on = online(), has = !!input.value.trim() || attached.length > 0;
   $("chat").classList.toggle("draft", !!input.value || attached.length > 0);
-  html(sendBtn, stops ? ICON.stop : ICON.up);
-  sendBtn.classList.toggle("stop", stops);
-  sendBtn.setAttribute("aria-label", stops ? `Stop ${S.name}` : "Send");
-  sendBtn.disabled = !!reading || !on || (!stops && !has);
+  stopButton.hidden = !on || !working(S.agents) || leadComing();
+  checkTask?.();
+  sendBtn.disabled = !!reading || !on || !has;
   const st = session.stage;
   // (one place says where Cora is, the pill: the composer invites, and what is written waits for her. Only before
   // anything of the workspace was ever on this page does it say that it connects)
-  input.placeholder = on || shown || (st.at === "member" && st.link !== "connecting") ? `Message ${S.name}` : "Connecting…";
+  input.placeholder = on || shown || (st.at === "member" && st.link !== "connecting") ? translate("Message {name}", {name:S.name}) : translate("Connecting…");
   // (offline, the words can still be written; they are sent once the connection is back, by a press as always)
-  sendBtn.title = !on && st.at === "member" && st.link !== "connecting" ? "You can send this when Io reconnects" : "";
+  sendBtn.title = !on && st.at === "member" && st.link !== "connecting" ? translate("You can send this when Io reconnects") : "";
 }
 
 
@@ -489,6 +662,13 @@ let draining = false, visit = 0;
 // pending local work, including any file reads that finish after the switch.
 function leaveWorkspace(): void {
   visit++;
+  modelReview?.close();
+  stopping?.close();
+  studioState = undefined;
+  studioUnsupported = false;
+  studio?.reset();
+  $("team-graph").hidden = true;
+  $("team-graph").querySelector("span")!.textContent = "";
   shown = undefined;
   conv = new Conversation();
   boxSeq = -1;
@@ -500,8 +680,8 @@ function leaveWorkspace(): void {
   menu.close();
   modelPicker.reset();
   island.reset();
-  $("model-name").textContent = "Model";
-  $("choose-model").title = "Switch model";
+  $("model-name").textContent = translate("Model");
+  $("choose-model").title = translate("Switch model");
   input.value = fileIn.value = "";
   attached = [];
   drawChips();
@@ -516,13 +696,9 @@ const mark = () => crypto.randomUUID().replaceAll("-", "");
 // Picking a replacement creates a new ID, even for a file with the same name and size.
 const keyOf = (text: string, files: File_[]) => JSON.stringify([text, ...files.map((f) => f.id)]);
 
-/** Says something (the island's way of saying as well): it goes as the next message. */
 function send(text: string, files: File_[] = []): void {
-  if (hasLetNote(text)) return void island.reviewLetNote(text);
-  if (files.some((file) => hasLetNote(file.name) || (file.text !== undefined && hasLetNote(file.text)))) {
-    note("Use Add a device to review an enrollment note.");
-    return;
-  }
+  const why = sensitive(text, true) || files.map((f) => sensitive(f.name)).find(Boolean);
+  if (why) return note(why);
   const key = keyOf(text, files), again = retry.get(key);
   retry.delete(key);
   outbox.push({ ref: again?.ref ?? mark(), text, files, said: again?.said });
@@ -532,7 +708,7 @@ function send(text: string, files: File_[] = []): void {
   chat.toEnd();
   void drain();
 }
-const shownOut = (m: Out) => ({ text: m.said ?? [m.text, ...m.files.map((f) => `Attached: ${f.name}`)].filter(Boolean).join("\n\n"), slow: m.slow });
+const shownOut = (m: Out) => ({ text: m.said ?? [m.text, ...m.files.map((f) => translate("Attached: {file}",{file:f.name}))].filter(Boolean).join("\n\n"), slow: m.slow });
 
 async function drain(): Promise<void> {
   if (draining) return;
@@ -552,6 +728,8 @@ async function drain(): Promise<void> {
         m.said = `${m.text}${m.text && paths.length ? "\n\n" : ""}${paths.map((p) => `Attached: \`${p}\``).join("\n")}`;
         step = "say";
       }
+      const blocked = sensitive(m.said, true);
+      if (blocked) throw new Local(blocked);
       await live().say(m.said, undefined, undefined, m.ref);
       m.sent = true;
     } catch (e) {
@@ -563,7 +741,7 @@ async function drain(): Promise<void> {
       attached = [...back.flatMap((b) => b.files), ...attached];
       drawChips();
       grow();
-      note(`${step === "attach" ? "Couldn't attach it." : "Not sent."} ${explain(e)}`);
+      note(`${step === "attach" ? translate("Couldn't attach it.") : translate("Not sent.")} ${explain(e)}`);
     } finally {
       clearTimeout(slow);
     }
@@ -595,21 +773,17 @@ async function upload(f: File_, here: number): Promise<string> {
   for (let n = 0;; n++) {
     const path = `/work/uploads/${n ? safe.replace(/(\.[^.]*)?$/, `-${crypto.randomUUID().slice(0, 6)}$1`) : safe}`;
     try {
-      if (f.text !== undefined) {
-        await live().files("write", path, f.text, "");
-        return path;
-      }
-      const bytes = f.bytes ?? new Uint8Array(0);
+      const bytes = f.bytes;
       let offset = 0, rev = "";
       do {
         const end = Math.min(bytes.length, offset + UPLOAD_CHUNK);
         const isFinal = end >= bytes.length;
         const revArg = offset === 0 ? (isFinal ? "final" : "") : (isFinal ? `${rev}:final` : rev);
         const res = await live().files("put", path, bytesToBase64(bytes.subarray(offset, end)), revArg, undefined, offset) as { rev: string };
-        if (visit !== here) throw new Local("Workspace changed.");
+        if (visit !== here) throw new Local(translate("Workspace changed."));
         rev = res.rev;
         offset = end;
-        if (bytes.length > UPLOAD_CHUNK && !isFinal) note(`Uploading ${f.name}… ${formatChipSize(offset)} / ${formatChipSize(bytes.length)}`);
+        if (bytes.length > UPLOAD_CHUNK && !isFinal) note(translate("Uploading {file}… {done} / {total}",{file:f.name,done:formatChipSize(offset),total:formatChipSize(bytes.length)}));
       } while (offset < bytes.length);
       note("");
       return path;
@@ -624,33 +798,24 @@ const grow = () => {
   input.style.height = `${Math.min(132, input.scrollHeight)}px`;
   syncSend();
 };
-const finishDraft = "Finish or clear your draft before using this command.";
+const finishDraft = translate("Finish or clear your draft before using this command.");
 input.addEventListener("input", () => {
-  if ($("c-note").textContent === finishDraft) note("");
+  if (noteKind === "draft") note("");
   grow();
 });
 input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) (e.preventDefault(), $<HTMLFormElement>("composer").requestSubmit());
+  if (e.key === "Enter" && !e.shiftKey && !composing(e)) (e.preventDefault(), $<HTMLFormElement>("composer").requestSubmit());
 });
 $("composer").addEventListener("submit", (e) => {
   e.preventDefault();
   if (reading) return;
   const text = input.value.trim(), files = attached;
-  if (!text && !files.length) {
-    // (an empty composer sends nothing: only its button stops Cora, never an Enter)
-    if ((e as SubmitEvent).submitter === sendBtn && sendBtn.classList.contains("stop") && online()) stopLead();
-    return;
-  }
-  // (a command typed whole: one that acts here sends nothing; /goal waits for what the goal is)
-  if (hasLetNote(text)) {
-    input.value = "";
-    grow();
-    void island.reviewLetNote(text);
-    return;
-  }
+  if (!text && !files.length) return;
+  const why = sensitive(text, true);
+  if (why) return note(why);
   const c = parse(text);
   if (!online() && (!c || c.cmd.sent)) {
-    note("Your draft is here. Send it when Io reconnects.");
+    note(translate("Your draft is here. Send it when Io reconnects."));
     return;
   }
   // Local commands must never send a waiting attachment. Ordinary paths (including absolute paths)
@@ -666,9 +831,46 @@ $("composer").addEventListener("submit", (e) => {
   input.focus();
 });
 
-/** The Stop button's own stop (signed by the session as always): of the lead, and so of everything it runs. */
+/** Only this workspace and the task visible when the dialog opened can be stopped. */
 function stopLead(): void {
-  void session.client?.stop("lead").catch(() => {});
+  const client = session.client, turn = conv.answering(), workspace = conv, agent = S.name;
+  if (stopping || !online() || !client || !working(S.agents) || leadComing()) return;
+  const still = () => online() && client === session.client && workspace === conv && agent === S.name && conv.answering() === turn && working(S.agents) && !leadComing();
+  const dialog = stopping = document.createElement("dialog");
+  dialog.className = "task-confirm";
+  dialog.setAttribute("aria-labelledby", "stop-title");
+  html(dialog, `<h2 id="stop-title">${esc(translate("Stop {name}’s task?", {name:S.name}))}</h2>
+    <p>${esc(translate("This ends {name}’s running workspace programs and delegated tasks. Queued messages may be lost.", {name:S.name}))}</p>
+    <footer><button type="button" class="cbtn" autofocus>${translate("Keep working")}</button>
+    <button type="button" class="cbtn danger">${translate("Stop task")}</button></footer>`);
+  const [cancel, confirm] = dialog.querySelectorAll("button");
+  let pending = false;
+  checkTask = () => { if (!pending && !still()) dialog.close(); };
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = (e) => { if (pending) e.preventDefault(); };
+  dialog.onclose = () => {
+    dialog.remove();
+    stopping = checkTask = undefined;
+  };
+  confirm.onclick = async () => {
+    if (pending || !still()) return dialog.close();
+    pending = cancel.disabled = confirm.disabled = true;
+    confirm.textContent = translate("Stopping…");
+    let timer: number | undefined;
+    try {
+      const refusal = await Promise.race([client.stop("lead"), new Promise<never>((_, reject) => {
+        timer = setTimeout(reject, 15_000);
+      })]);
+      if (conv === workspace) note(refusal ? translate("Stop refused. {reason}", {reason:refusal}) : translate("Stop acknowledged."));
+    } catch {
+      if (conv === workspace) note(translate("Io couldn’t confirm the stop. Check the task before trying again."));
+    } finally {
+      clearTimeout(timer);
+      dialog.close();
+    }
+  };
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 /**
@@ -679,13 +881,13 @@ function command(c: Command, rest = "", toolbar = false): void {
   // A click in the command list must not silently replace an unrelated draft.
   if (reading) return;
   const draft = toolbar && input.value;
-  if ($("c-note").textContent === finishDraft) note("");
+  if (noteKind === "draft") note("");
   menu.close();
   if (c.name === "settings") {
     if (!draft && !rest) (input.value = "", grow());
     return island.openPreferences();
   }
-  if (c.sent && !online()) return note("Use this command when Io reconnects.");
+  if (c.sent && !online()) return note(translate("Use this command when Io reconnects."));
   if (draft || (attached.length && c.sent && !c.takes)) {
     if (c.name === "model") return void modelPicker.open("", true);
     if (c.name === "help") return menu.showAll();
@@ -695,7 +897,7 @@ function command(c: Command, rest = "", toolbar = false): void {
       return grow();
     }
     if (c.name === "stop" && online() && working(S.agents)) return stopLead();
-    return note(finishDraft);
+    return note(finishDraft, "draft");
   }
   const clear = () => (input.value = "", grow());
   note("");
@@ -715,9 +917,9 @@ function command(c: Command, rest = "", toolbar = false): void {
   if (c.name === "help") return void (clear(), input.focus(), menu.showAll());
   // (/stop: what the Stop button does, when there is something to stop)
   clear();
-  if (online() && working(S.agents) && !leadComing()) stopLead();
+  if (online() && working(S.agents) && !leadComing()) return stopLead();
   else {
-    const idle = `${S.name} isn't working on anything.`;
+    const idle = translate("{name} isn’t working on anything.", {name:S.name});
     note(idle);
     setTimeout(() => $("c-note").textContent === idle && note(""), 2500);
   }
@@ -727,9 +929,17 @@ const menu = new CommandMenu(input, $("composer"), (c, toolbar) => command(c, ""
 const modelPicker = new ModelPicker(input, $("composer"), {
   connected: online,
   current: () => island.modelNow(),
+  ...(bridge ? {
+    studio: readStudio,
+    currentGraph: () => studioState,
+    freshContext: bridge.freshContext,
+    activateGraph: bridge.activateGraph.bind(bridge),
+    saveGraph: bridge.saveGraph.bind(bridge),
+    switchedGraph: studioChanged,
+  } : {}),
   secrets: () => session.secrets(),
   lookModel: (q) => session.lookModel(q),
-  model: (p, q, shown) => session.model(p, q, shown),
+  model: reviewModel,
   openPreferences: () => openModel(),
   explain,
   note,
@@ -745,18 +955,43 @@ function fitMenus(): void {
   const form = $("composer"), room = form.getBoundingClientRect().top - $("ihead").getBoundingClientRect().bottom;
   form.style.setProperty("--menu-space", `${Math.max(56, room - 18)}px`);
 }
+// Reserve the actual size of the floating controls, including a rewrapped draft, chips or a status notice.
+const chatRoot = $("chat"), dock = $("dock"), finder = $("finder"), bar = $("bar");
+function measureChat(): void {
+  const bounds = chatRoot.getBoundingClientRect();
+  if (!bounds.height) return;
+  const bottom = (node: HTMLElement) => node.hidden ? 0 : node.getBoundingClientRect().bottom - bounds.top;
+  const header = island.state === "rest" ? bottom(island.box) : 0;
+  const controls = Math.max(header, bottom(finder));
+  bar.style.setProperty("--above", Math.ceil(controls + 8) + "px");
+  const top = Math.ceil(Math.max(controls, bottom(bar), 50) + 8);
+  const reserve = chatRoot.classList.contains("welcome") ? dock.offsetHeight : Math.ceil(bounds.bottom - dock.getBoundingClientRect().top + 20);
+  chatRoot.style.setProperty("--clear", top + "px");
+  chatRoot.style.setProperty("--dock-height", reserve + "px");
+  chat.sizeRoom();
+  chat.follow();
+}
+let measureFrame = 0;
+function scheduleMeasure(): void {
+  measureFrame ||= requestAnimationFrame(() => {
+    measureFrame = 0;
+    measureChat();
+  });
+}
+const geometry = new ResizeObserver(scheduleMeasure);
+for (const node of [chatRoot, dock, finder, bar, island.box]) geometry.observe(node);
 let dockWidth = 0;
 new ResizeObserver(([entry]) => {
   // A rotation or a sidebar opening can rewrap the draft without an input event.
   if (dockWidth !== entry.contentRect.width) {
     dockWidth = entry.contentRect.width;
-    grow();
+    requestAnimationFrame(grow);
   }
   // When the keyboard leaves room for one line, keep an end caret on that line.
   if (input.selectionStart === input.value.length) input.scrollTop = input.scrollHeight;
   fitMenus();
 }).observe($("dock"));
-new MutationObserver(fitMenus).observe($("chat"), { attributes: true, attributeFilter: ["class"] });
+new MutationObserver(() => { fitMenus(); scheduleMeasure(); }).observe($("chat"), { attributes: true, attributeFilter: ["class"] });
 // Some phone keyboards resize only the visible portion of the page. Keep
 // pinch zoom native and move the whole app together while a keyboard is up.
 function fitViewport(): void {
@@ -782,6 +1017,10 @@ $("command-toggle").addEventListener("click", () => {
   if (menu.open) menu.close();
   else menu.showAll();
 });
+$("team-graph").addEventListener("click", () => {
+  $("agent-panel").hidePopover();
+  $("choose-model").click();
+});
 $("choose-model").addEventListener("click", () => {
   menu.close();
   if (modelPicker.openState) return modelPicker.close();
@@ -793,14 +1032,14 @@ async function attach(files: Iterable<File>): Promise<void> {
   const here = visit;
   reading++;
   syncSend();
-  note("Reading attachments…");
+  note(translate("Reading attachments…"), "reading");
   try {
     await readFiles(files, here);
   } catch {
-    if (visit === here) note("Couldn't read an attachment. Check the files before sending.");
+    if (visit === here) note(translate("Couldn't read an attachment. Check the files before sending."));
   } finally {
     reading--;
-    if (!reading && $("c-note").textContent === "Reading attachments…") note("");
+    if (!reading && noteKind === "reading") note("");
     drawChips();
     syncSend();
     if (visit === here && !$("chat").inert && $("gate").hidden) input.focus({ preventScroll: true });
@@ -812,28 +1051,23 @@ async function readFiles(files: Iterable<File>, here: number): Promise<void> {
     const mime = f.type || "";
     const defaultExt = mime.startsWith("image/") ? `.${mime.slice(6).replace(/[^a-z0-9]/gi, "").replace("jpeg", "jpg") || "png"}` : ".txt";
     const name = f.name || (mime.startsWith("image/") ? `screenshot${defaultExt}` : "pasted.txt");
-    if (f.size > UPLOAD_MAX_BYTES) {
-      note(`${name} is over 100 MB.`);
+    if (sensitive(name)) {
+      note(sensitive(name));
       continue;
     }
-    if (hasLetNote(name)) {
-      note("Use Add a device to review an enrollment note.");
+    if (f.size > UPLOAD_MAX_BYTES) {
+      note(translate("{file} is over 100 MB.", {file:name}));
+      continue;
+    }
+    // Keep the original bytes throughout, including a UTF-8 BOM.
+    const why = await scanFile(f);
+    if (visit !== here) return;
+    if (why) {
+      note(why);
       continue;
     }
     const buf = new Uint8Array(await f.arrayBuffer());
     if (visit !== here) return;
-    const isImage = mime.startsWith("image/") || /\.(?:png|jpe?g|gif|webp|avif|bmp|ico|heic)$/i.test(name);
-    if (!isImage && buf.length <= 4 << 20 && !buf.includes(0)) {
-      try {
-        const text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
-        if (hasLetNote(text)) {
-          note("Use Add a device to review an enrollment note.");
-          continue;
-        }
-        attached.push({ id: mark(), name, size: buf.length, text });
-        continue;
-      } catch { /* binary file: keep raw bytes */ }
-    }
     const thumb = CHIP_IMAGE_TYPES.has(mime) && buf.length <= 4 << 20
       ? `data:${mime};base64,${bytesToBase64(buf)}`
       : undefined;
@@ -846,7 +1080,7 @@ function drawChips(): void {
     attached.map((f, i) =>
       `<span class="chip${f.thumb ? " has-img" : ""}">${
         f.thumb ? `<img class="chip-img" alt="" src="${esc(f.thumb)}">` : ICON.clip
-      }<span class="chip-n">${esc(f.name)}</span>${f.size > 0 ? `<span class="chip-sz">${esc(formatChipSize(f.size))}</span>` : ""}<button type="button" class="chip-x" data-i="${i}" aria-label="Remove ${esc(f.name)}">${ICON.x}</button></span>`
+      }<span class="chip-n">${esc(f.name)}</span>${f.size > 0 ? `<span class="chip-sz">${esc(formatChipSize(f.size))}</span>` : ""}<button type="button" class="chip-x" data-i="${i}" aria-label="${esc(translate("Remove {file}",{file:f.name}))}">${ICON.x}</button></span>`
     ).join(""),
   );
 }
@@ -869,7 +1103,7 @@ fileIn.addEventListener("change", () => {
 const dragged = (e: DragEvent) => [...e.dataTransfer?.types ?? []].includes("Files");
 let dragDepth = 0;
 const setDrop = (on: boolean, onIsland = false) => {
-  if (on && onIsland) island.box.dataset.drop = `Upload to ${island.currentFolder()}`;
+  if (on && onIsland) island.box.dataset.drop = translate("Upload to {folder}",{folder:String(island.currentFolder())});
   $("composer").classList.toggle("dropping", on && !onIsland);
   island.box.classList.toggle("dropping", on && onIsland);
 };
@@ -903,16 +1137,25 @@ addEventListener("drop", (e) => {
   const files = [...e.dataTransfer!.files];
   if (!files.length) return;
   const folder = island.box.contains(e.target as Node) ? island.currentFolder() : undefined;
+  if (island.box.contains(e.target as Node) && !folder) return note(translate("Open a folder before dropping files here."));
   if (folder) void island.uploadFilesTo(folder, files);
   else void attach(files);
 });
+function guardInsertion(e: Event, text: string): boolean {
+  const why = sensitive(text, true) || sensitive(input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd), true);
+  if (why) {
+    e.preventDefault();
+    note(why);
+  }
+  return !!why;
+}
+input.addEventListener("beforeinput", (e) => {
+  if (e.data && !e.isComposing) guardInsertion(e, e.data);
+});
+input.addEventListener("drop", (e) => guardInsertion(e, e.dataTransfer?.getData("text/plain") ?? ""));
 input.addEventListener("paste", (e) => {
   const text = e.clipboardData?.getData("text/plain") ?? "";
-  if (hasLetNote(text)) {
-    e.preventDefault();
-    void island.reviewLetNote(text);
-    return;
-  }
+  if (guardInsertion(e, text)) return;
   const files = [...e.clipboardData?.files ?? []];
   if (!files.length && e.clipboardData?.items) {
     for (const item of e.clipboardData.items) {
@@ -922,7 +1165,14 @@ input.addEventListener("paste", (e) => {
       }
     }
   }
-  if (files.length) (e.preventDefault(), void attach(files));
+  if (files.length) {
+    e.preventDefault();
+    if (text) {
+      input.setRangeText(text, input.selectionStart, input.selectionEnd, "end");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    void attach(files);
+  }
 });
 
 
@@ -956,7 +1206,7 @@ if (EXTENSION) {
   setTimeout(() => {
     if (session.stage.at !== "loading") return;
     const g = $("gate");
-    html(g, `<div class="g-card" role="status"><h1>Io is taking longer to start</h1><p>If you just updated Io, restart your browser and open Io again. Keep the extension installed to preserve your keys.</p></div>`);
+    html(g, `<div class="g-card" role="status"><h1>${translate("Io is taking longer to start")}</h1><p>${translate("If you just updated Io, restart your browser and open Io again. Keep the extension installed to preserve your keys.")}</p></div>`);
     $("app").classList.add("gated");
     g.hidden = false;
   }, 6000);

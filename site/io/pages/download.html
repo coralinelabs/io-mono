@@ -1,22 +1,23 @@
 <!--
-title: Download Io
+title: Download {{client}}
 description: Get Io for desktop Firefox or Chrome and see what’s planned for desktop and iOS.
 -->
 <div class="doc-page wrap"><article class="prose library">
-  <h1>Download Io</h1>
+  <h1>Download {{client}}</h1>
   <p class="lede" data-recommend>Start in Firefox or Chrome on a desktop. Cora’s workspace needs a Linux computer with KVM, which can be a different machine.</p>
+  {{> setup-link}}
   <div class="downloads">
     <section data-platform="extension">
       <h2>Browser extension</h2>
-      <p>Install by hand during pre-alpha. <a href="{{root}}extension/">Setup instructions</a></p>
+      <p>{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}} <a href="{{root}}extension/">Setup instructions</a></p>
       <div class="packages">
-        <a class="btn" data-browser="firefox" href="{{downloadRoot}}io-firefox.zip" download>Firefox <span>ZIP</span></a>
-        <a class="btn" data-browser="chrome" href="{{downloadRoot}}io-chrome.zip" download>Chrome <span>ZIP</span></a>
+        <a class="btn" data-browser="firefox" href="{{zipRoot}}io-firefox.zip" download{{#next}}="io-next-firefox.zip"{{/next}}>Firefox <span>ZIP</span></a>
+        <a class="btn" data-browser="chrome" href="{{zipRoot}}io-chrome.zip" download{{#next}}="io-next-chrome.zip"{{/next}}>Chrome <span>ZIP</span></a>
       </div>
     </section>
     <section data-platform="desktop"><h2>Desktop app</h2><span>Planned</span></section>
     <section data-platform="ios"><h2>iOS app</h2><span>Planned</span></section>
   </div>
-  <p class="small">Already installed? <a href="{{app}}">Open Io</a></p>
-  <p class="small"><a href="{{root}}cyber/#app">Why an extension?</a> · <a href="https://github.com/coralinelabs/io-mono/releases/tag/v{{version}}">Io {{version}} on GitHub</a> · <a href="{{root}}open-source/#build">Build from source</a></p>
+  <p class="small">Already installed? <a href="{{app}}">Open {{client}}</a>{{#next}} · <a href="{{root}}extension/#changes">Update Io Next</a>{{/next}}</p>
+  <p class="small"><a href="{{root}}cyber/#app">Why an extension?</a> · {{#stable}}<a href="https://github.com/coralinelabs/io-mono/releases/tag/v{{version}}">Io {{version}} on GitHub</a> · <a href="{{root}}open-source/#build">Build from source</a>{{/stable}}{{#next}}<a href="{{root}}extension/#checksums">Check your download</a> · <a href="https://{{domain}}/download/">Stable Io</a>{{/next}}</p>
 </article></div>

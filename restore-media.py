@@ -42,7 +42,7 @@ def main():
     package = None
     for name, info in pins.items():
         if not re.fullmatch(
-            r"(?:app/(?:ext/icons/|places/|fonts/)?|site/io/(?:img|places)/)[a-z0-9_-]+\."
+            r"(?:app/(?:ext/icons/|places/|fonts/)?|site/io/(?:img|places|fonts)/)[a-z0-9_-]+\."
             r"(?:woff2|png|webp|mp4|webm|svg|json|geojson)", name
         ):
             raise SystemExit(f"Unexpected path {name}")
@@ -55,6 +55,12 @@ def main():
             data = read(destination.open("rb"), size)
         elif args.from_tree:
             data = read((args.from_tree / name).open("rb"), size)
+        elif args.download and name.startswith("site/io/fonts/"):
+            # Keep website-only subsets out of browser packages. The same pins apply offline.
+            source = info["source"]
+            if not re.fullmatch(r"https://fonts\.gstatic\.com/s/[a-z0-9]+/v[0-9]+/[a-zA-Z0-9_-]+\.woff2", source):
+                raise SystemExit(f"Unexpected font source for {name}")
+            data = read(urllib.request.urlopen(source, timeout=45), size)
         elif name.startswith("site/io/"):
             data = fetch(name.removeprefix("site/io/"), size)
         else:

@@ -18,6 +18,8 @@ export interface ToolSpec {
   box?: string;
   abroad?: string;
   token: string;
+  /** Optional per-visit capability token minter (`<box>/<agent>` -> token), preventing cross-visit shared-folder access. */
+  visitToken?: (visit: string) => string;
 }
 
 const MAX_TURN = 64 << 10; // of a turn's text, what is kept (a message holds 60,000 characters)
@@ -258,9 +260,10 @@ export class AcpHarness implements Harness {
   #session(name: string): Promise<string> {
     if (!this.#sessions.has(name)) {
       const visit = name.startsWith("visit:"), socket = visit ? this.#tool?.abroad : this.#tool?.box;
+      const tok = visit && this.#tool?.visitToken ? this.#tool.visitToken(name.slice("visit:".length)) : (this.#tool?.token ?? "");
       const env = [
         { name: visit ? "IO_ABROAD" : "IO_BOX", value: socket ?? "" },
-        { name: "IO_TOKEN", value: this.#tool?.token ?? "" },
+        { name: "IO_TOKEN", value: tok },
         { name: "IO_AGENT", value: name },
       ];
       const io = {

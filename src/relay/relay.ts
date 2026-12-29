@@ -183,7 +183,15 @@ export class Relay {
     // (in this one process each claim and each giving-back is counted in the name's own turn: none is said twice)
     const origin = `${LOOPBACK.test(host) ? url.protocol : "https:"}//${host}`;
     const service = (name: string) =>
-      new NameService(name, fileEvents(o.names!), () => Promise.resolve(this.#limits.allow("claim", src)), o.local, () => Promise.resolve(this.#limits.back(src)), reserves(kept, name), origin);
+      new NameService(
+        name,
+        fileEvents(o.names!),
+        (claimId) => Promise.resolve(this.#limits.allow("claim", src, undefined, claimId)),
+        o.local,
+        (claimId) => Promise.resolve(this.#limits.back(src, undefined, claimId)),
+        reserves(kept, name),
+        origin,
+      );
     const packageAllowed = async (name: string) => {
       const q = await packageAsk(req, name);
       return !!q && await this.#inTurn(q.name, () => service(q.name).package(q.at, q.sig, q.recover, q.setup));
@@ -274,15 +282,24 @@ export class Relay {
       case "api": {
         const key = keyOf(req.headers);
         if (!key) return refusal(a.api, "key", WORDS.key);
+        const hash = await keyHash(key);
+        // Authenticate trial key BEFORE buffering up to 4 MiB of untrusted request body.
+        if (!hub.hasKey(hash)) return refusal(a.api, "key", WORDS.key);
+        const cl = Number(req.headers.get("content-length"));
+        if (Number.isFinite(cl) && cl > BODY) {
+          return refusal(a.api, "big", `The request is larger than the trial takes (${BODY >> 20} MiB).`);
+        }
         let bytes: Uint8Array;
         try {
-          bytes = await readCapped(req.body, BODY);
-        } catch {
+          bytes = await readCapped(req.body, BODY, { timeoutMs: 30_000, signal: req.signal });
+        } catch (e) {
+          const msg = String((e as Error)?.message ?? "");
+          if (msg.includes("timed out")) return refusal(a.api, "bad", "The request body took too long to arrive.");
           return refusal(a.api, "big", `The request is larger than the trial takes (${BODY >> 20} MiB).`);
         }
         const c = contain(a.api, bytes, s);
         if ("why" in c) return refusal(a.api, c.status === 413 ? "big" : "bad", c.why);
-        return await hub.ask({ hash: await keyHash(key), api: a.api, stream: c.stream, bound: c.bound, bytes: bytes.length, body: c.body, headers: passOn(req.headers), source: src, signal: req.signal });
+        return await hub.ask({ hash, api: a.api, stream: c.stream, bound: c.bound, bytes: bytes.length, body: c.body, headers: passOn(req.headers), source: src, signal: req.signal });
       }
     }
   }

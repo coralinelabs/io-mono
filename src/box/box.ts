@@ -12,17 +12,22 @@
 //   inside.ts   files, terminal and screen in the sandbox, over sandbox.ts (the one client for everything in there)
 //   browse.ts   the person's own browser, where one of their devices lends it to the agent
 // What a device asks for beyond reading arrives here (`Asks`), where those parts meet.
+import { b64, random, unb64, utf8 } from "../core/bytes.ts";
 import type { Pipe } from "../core/channel.ts";
+import { zeroBytes } from "../core/harden.ts";
 import type { Identity } from "../core/keys.ts";
 import { APPROVAL_MINUTES, type Author, type Body, type Entry, isRunning, RULES, STATEMENTS, verifyRunning } from "../core/log.ts";
 import { type KeptSecret, modelWords } from "../core/seal.ts";
+import { type ModelStudioState, type StudioErrorCode } from "../core/studio.ts";
+import { kdf2 } from "../core/suite.ts";
 import type { ToBox } from "../core/wire.ts";
 import { DoorAway, type DoorLink, Kept } from "../exec/link.ts";
-import { Agents, under, why } from "./agents.ts";
+import { Agents, FRESH_CONTEXT_CUTOFF, under, why } from "./agents.ts";
 import { Browse } from "./browse.ts";
 import { Gate } from "./gate.ts";
 import type { Harness } from "./harness.ts";
 import { Inside } from "./inside.ts";
+import { readJournalHeader } from "./journal.ts";
 import type { Logs } from "./logs.ts";
 import { Pairing } from "./pairing.ts";
 import { Runs } from "./runs.ts";
@@ -43,11 +48,14 @@ export class BoxServer {
   #agents: Agents;
   #visits: Visits;
   #browse: Browse;
+  #studioCache?: ModelStudioState;
   #working = false; // the person's own agent (or one of its workers) is at work: its task is under way
   #expectsVisits: boolean;
   #forgetSession?: () => void; // (the session its own agent had is not to be given back: a model of another name answers now)
   #settle: number; // (how long a change of the model waits for the harness's agents to be done)
   #recalled: Promise<void> = Promise.resolve(); // settles when what `start` reads back from the chat is in
+  #chatKeySync?: Promise<void>;
+  #chatKeySyncAgain = false;
   #attesting = false;
   #attestAgain = false;
 
@@ -138,6 +146,15 @@ export class BoxServer {
         const said = await logs.write({ kind: "box" }, { type: "kept", secret: m.request, device: by }).catch((e) => {
           if (logs.chat.asks.get(m.request)?.end?.how !== "kept") throw e;
         });
+        if (door.studio) {
+          void this.#runs.studio({ op: "get" }).then((r) => {
+            if (r && typeof r === "object" && "state" in r && r.state) {
+              const st = r.state as ModelStudioState;
+              this.#studioCache = st;
+              this.#gate.studio(st.n);
+            }
+          }).catch(() => {});
+        }
         return said?.hash;
       },
       // The vault (§6.9): each device's copy of its key, and the key sealed for the door; passed on as they are, for
@@ -146,16 +163,26 @@ export class BoxServer {
         this.#runs.vaultKey(device).catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
         }),
-      unlock: (device, m) =>
-        this.#runs.unlock(device, { envelope: m.envelope }).catch((e) => {
+      unlock: async (device, m) => {
+        await this.#runs.unlock(device, { envelope: m.envelope }).catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
-        }),
+        });
+        await this.#syncChatKey().catch(() => {});
+      },
       // The box's model, as the person sets it in the settings (§18): asked of the door as that device asks it (a key
       // typed there comes sealed for the door, and is handed over as it came), and said in the chat under its name
       model: (device, m) =>
         this.#deviceModel(device, m).catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
         }),
+      ...(door.studio
+        ? {
+          studio: (device: string, m: Extract<ToBox, { t: "studio" }>) =>
+            this.#deviceStudio(device, m).catch((e) => {
+              throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
+            }),
+        }
+        : {}),
       rules: () =>
         this.#rules().catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
@@ -169,7 +196,18 @@ export class BoxServer {
         const list = await this.#runs.secrets(m.nonce, m.forget).catch((e) => {
           throw e instanceof DoorAway ? new Error("your computer's door did not answer") : e;
         });
-        if (list.forgot) logs.note(`The secret ${m.forget} was removed: this computer keeps it no more.`);
+        if (list.forgot) {
+          logs.note(`The secret ${m.forget} was removed: this computer keeps it no more.`);
+          if (door.studio) {
+            void this.#runs.studio({ op: "get" }).then((r) => {
+              if (r && typeof r === "object" && "state" in r && r.state) {
+                const st = r.state as ModelStudioState;
+                this.#studioCache = st;
+                this.#gate.studio(st.n);
+              }
+            }).catch(() => {});
+          }
+        }
         return { text: list.text, sig: list.sig };
       },
       ask: (device, m) =>
@@ -199,7 +237,7 @@ export class BoxServer {
       screen: (port, m) => this.inside.screen(port, m),
       browser: (device, port, m) => this.#browse.heard(device, port, m),
     });
-    this.#runs = new Runs(logs, door, (name, url) => this.inside.at(name, url));
+    this.#runs = new Runs(logs, door, (name, url) => this.inside.at(name, url), () => void this.#syncChatKey().catch(() => {}));
     // (who lends a browser goes to every device; a device's name is the list's)
     this.#browse = new Browse({ tell: (list) => this.#gate.browsers(list), name: (d) => logs.roster.devices.get(d)?.name ?? "a browser", most: () => this.#agents.callTime() });
     // the agents' list goes to the devices; and where the person's own agent's task has ended (none of it is at work
@@ -224,6 +262,15 @@ export class BoxServer {
     };
     // (a task for an agent beside the person's own is the door's to run, as that agent, in the workspace)
     this.#agents.tasks = (t, line, gone) => this.#runs.agent(t, line, gone);
+    this.#agents.activeGraphId = () => this.#studioCache?.activeGraphId || undefined;
+    this.#agents.seatPolicy = (agentName) => {
+      const st = this.#studioCache;
+      if (!st || !st.activeGraphId) return undefined;
+      const g = st.graphs.find((x) => x.id === st.activeGraphId);
+      const seat = g?.subagents.find((s) => s.agent === agentName);
+      if (!g || !seat) return undefined;
+      return { graphId: g.id, seatId: seat.id, ...(seat.subsub ? { subsub: seat.subsub } : {}) };
+    };
     // (the box's model, as its agent asks the door: in effect once its turn is over, and said in the conversation, SPEC §18)
     // (its agent's `set_model`: the door looks at an address, without a key and counted; nothing here sets a model)
     this.#agents.model = (q) => this.#runs.model({ look: q.look });
@@ -252,12 +299,103 @@ export class BoxServer {
     // put to the door before its stop is in the records)
     this.#recalled = (async () => {
       await this.#gate.load(this.#consoleKey);
-      await this.#unfinished();
+      await this.#syncChatKey().catch(() => {});
+      if (!this.logs.chatLocked) await this.#unfinished();
       this.#runs.start();
-      await this.#agents.recall();
+      if (!this.logs.chatLocked) await this.#agents.recall();
+      const loadStudio = async () => {
+        for (let delay = 250; !this.#studioCache; delay = Math.min(delay * 2, 10_000)) {
+          const r = await this.#runs.studio({ op: "get" }).catch(() => undefined);
+          if (r && typeof r === "object" && "state" in r && r.state) {
+            this.#studioCache = r.state as ModelStudioState;
+            return;
+          }
+          if (r && typeof r === "object" && r.code === "unsupported") return;
+          if (this.#closed) return;
+          await new Promise((done) => setTimeout(done, delay));
+        }
+      };
+      void loadStudio();
     })();
     this.#visits.ready();
     return this.#recalled;
+  }
+
+  /**
+   * Fetches a derived per-file key from Door when open, unlocking or upgrading chat.log on disk
+   * so master `K_j` never leaves Door. Coalesces concurrent triggers via `#chatKeySyncAgain`.
+   */
+  #syncChatKey(): Promise<void> {
+    if (this.#chatKeySync) {
+      this.#chatKeySyncAgain = true;
+      return this.#chatKeySync;
+    }
+    const finishUnlock = async (wasLocked: boolean, seedKey: Uint8Array) => {
+      const owedKey = await kdf2(seedKey, utf8.encode(this.logs.boxId), "io/7 owed.json", 32);
+      try {
+        await this.#agents.unlockOwed(owedKey);
+      } finally {
+        zeroBytes(owedKey);
+      }
+      if (wasLocked && !this.logs.chatLocked) {
+        await this.#unfinished();
+        await this.#agents.recall();
+        this.#runs.resync();
+        this.#gate.chatUnlocked();
+      }
+    };
+    const run = async () => {
+      do {
+        this.#chatKeySyncAgain = false;
+        if (!this.logs.chatLocked && this.logs.chatEncrypted) return;
+        const chatPath = `${this.logs.dir}/chat.log`;
+        if (!this.#runs.hasJournalFileKey) return;
+        const header = await readJournalHeader(chatPath).catch(() => undefined);
+        if (header?.partial) return;
+        if (header && (header.version === 6 || header.version === 7) && header.salt) {
+          const encoded = await this.#runs.journalFileKey(b64(header.salt), header.version).catch(() => null);
+          if (!encoded) return;
+          const fileKey = unb64(encoded, 64);
+          try {
+            const wasLocked = this.logs.chatLocked;
+            if (header.version === 6) {
+              // Fetch the v7 target key BEFORE unlocking so v6 -> v7 migrates atomically inside one #withExclusive() call.
+              const v7Salt = random(32);
+              const enc7 = await this.#runs.journalFileKey(b64(v7Salt), 7).catch(() => null);
+              if (!enc7) return;
+              const fk7 = unb64(enc7, 64);
+              try {
+                await this.logs.unlockChat(
+                  { fileKey, fileSalt: header.salt },
+                  { migrateV5: true, migrateFileKey: fk7, migrateFileSalt: v7Salt },
+                );
+                await finishUnlock(wasLocked, fk7);
+              } finally {
+                zeroBytes(fk7);
+              }
+            } else {
+              await this.logs.unlockChat({ fileKey, fileSalt: header.salt }, { migrateV5: false });
+              await finishUnlock(wasLocked, fileKey);
+            }
+          } finally {
+            zeroBytes(fileKey);
+          }
+        } else {
+          const v7Salt = random(32);
+          const encoded = await this.#runs.journalFileKey(b64(v7Salt), 7).catch(() => null);
+          if (!encoded) return;
+          const fileKey = unb64(encoded, 64);
+          try {
+            const wasLocked = this.logs.chatLocked;
+            await this.logs.unlockChat({ fileKey, fileSalt: v7Salt }, { migrateV5: true });
+            await finishUnlock(wasLocked, fileKey);
+          } finally {
+            zeroBytes(fileKey);
+          }
+        }
+      } while (this.#chatKeySyncAgain);
+    };
+    return this.#chatKeySync = run().finally(() => this.#chatKeySync = undefined);
   }
 
   /**
@@ -318,13 +456,23 @@ export class BoxServer {
   }
 
   /** The visits account's way to the shared folders of the boxes its agent is in (see `Agents.sharedAbroad`). */
-  abroad(path: string, token: string): Promise<void> {
-    return this.#agents.sharedAbroad(path, token);
+  abroad(path: string, token: string, opts?: { scopedOnly?: boolean }): Promise<void> {
+    return this.#agents.sharedAbroad(path, token, opts);
+  }
+
+  /** Mints or returns a distinct per-visit capability token bound strictly to one `<box>/<agent>` visit. */
+  visitToken(visit: string): string {
+    return this.#agents.visitToken(visit);
   }
 
   /** The person's own agent's `host` tool, on its Unix socket (see agents.ts); `token`: that harness's own, required. */
   host(path: string, token: string): Promise<void> {
     return this.#agents.host(path, token);
+  }
+
+  /** Scoped Tier 1 -> Tier 2 subsubagent delegation broker socket (`/run/io-delegate/delegate.sock`). */
+  delegateSocket(path: string): Promise<void> {
+    return this.#agents.delegateSocket(path);
   }
 
   /** Something the person should know, said in the chat by the box itself. */
@@ -339,16 +487,69 @@ export class BoxServer {
    * box's agents are at work no more.
    */
   async #deviceModel(device: string, m: Extract<ToBox, { t: "model" }>): Promise<Record<string, unknown>> {
-    if (m.look) return await this.#runs.model({ look: { url: m.look.url, ...(m.look.name ? { name: m.look.name } : {}) }, device, time: m.look.time, sig: m.look.sig });
+    if (m.look) {
+      return await this.#runs.model({
+        look: {
+          ...(m.look.url ? { url: m.look.url } : {}),
+          ...(m.look.providerId ? { providerId: m.look.providerId } : {}),
+          ...(m.look.name ? { name: m.look.name } : {}),
+        },
+        device,
+        time: m.look.time,
+        sig: m.look.sig,
+      });
+    }
     if (m.set === undefined) throw new Error("not a question about the model");
     const r = await this.#runs.model({ set: m.set, device, grant: m.grant, ...(m.sealed ? { sealed: m.sealed } : {}) });
     if (r.ok) {
       // (the agent's card, if the statement named one, is closed now: its tool is answered, and its turn can end)
       const s = this.logs.roster.models.get(m.set), a = s?.ask !== undefined ? this.logs.chat.asks.get(s.ask) : undefined;
       if (s && a?.model && !a.end) await this.logs.write({ kind: "box" }, { type: "model.set", ask: a.hash, device: s.by }).catch((err) => console.error(`io-box: the agent's card was not closed: ${why(err)}`));
+      if (m.fresh === true) this.#switchFresh = true;
       void this.#switch();
     }
     return r;
+  }
+
+  async #deviceStudio(
+    device: string,
+    m: Extract<ToBox, { t: "studio" }>,
+  ): Promise<{ state?: ModelStudioState; error?: string; code?: StudioErrorCode }> {
+    const r = await this.#runs.studio({
+      op: m.op,
+      device,
+      ...(m.input !== undefined ? { input: m.input } : {}),
+      ...(m.providerId !== undefined ? { providerId: m.providerId } : {}),
+      ...(m.graph !== undefined ? { graph: m.graph } : {}),
+      ...(m.activate !== undefined ? { activate: m.activate } : {}),
+      ...(m.graphId !== undefined ? { graphId: m.graphId } : {}),
+      ...(m.shown !== undefined ? { shown: m.shown } : {}),
+      ...(m.sealed !== undefined ? { sealed: m.sealed } : {}),
+      ...(m.secretRequest !== undefined ? { secretRequest: m.secretRequest } : {}),
+      ...(m.grant !== undefined ? { grant: m.grant } : {}),
+    });
+    if (r && typeof r === "object" && "state" in r && r.state) {
+      const state = r.state as ModelStudioState;
+      this.#studioCache = state;
+      if (m.op !== "get") this.#gate.studio(state.n);
+      if (r.held === true) {
+        if (m.fresh === true) this.#switchFresh = true;
+        void this.#switch();
+      } else if (m.fresh === true) {
+        this.#agents.markFreshCutoff();
+        this.#forgetSession?.();
+        await this.logs.write({ kind: "box" }, { type: "say", text: FRESH_CONTEXT_CUTOFF }).catch((err) => {
+          console.error(`io-box: fresh-context cutoff could not be written to chat.log: ${why(err)}`);
+        });
+      }
+      return { state };
+    }
+    return {
+      error: typeof r?.error === "string" ? r.error : "studio request failed",
+      code: (r?.code === "conflict" || r?.code === "unsupported" || r?.code === "locked" || r?.code === "invalid"
+        ? r.code
+        : "invalid") as StudioErrorCode,
+    };
   }
 
   /** The box's records are moved to the rules this Io reads (SPEC §5.2), by the computer's own statement, which the door signs: before a model is first stated. */
@@ -363,6 +564,9 @@ export class BoxServer {
   /** The number of the last choice of a model this daemon said in the conversation. */
   #saidModel = 0;
   #switching?: Promise<void>;
+  #switchAgain = false;
+  #switchFresh = false;
+  #closed = false;
 
   /**
    * Why the door starts no agent now (SPEC §13, §18): its sentence for the person, its kind, and whether that ends by
@@ -394,20 +598,42 @@ export class BoxServer {
    * where. The daemon knows none of it by itself.
    */
   #switch(): Promise<void> {
-    return this.#switching ??= (async () => {
-      // (a task handed to an agent beside the person's own goes on: that agent does not run on the box's model, SPEC §13)
-      await this.#agents.idle(this.#settle);
-      // (its attachment is over from here, and the session it had is not given back: the one it is started in asks
-      // the new model by its own name; both before the door starts it again, which it does at once)
-      const undo = this.#agents.restarting();
-      this.#forgetSession?.();
-      const r = await this.#runs.model({ now: true }).catch((e) => ({ refused: String((e as Error)?.message ?? e) } as Record<string, unknown>));
-      const ok = r.ok as { to?: unknown; name?: unknown; as?: unknown; n?: unknown; by?: unknown } | undefined;
-      if (!ok || typeof ok.to !== "string" || typeof ok.n !== "number") return void (undo?.(), this.notice(`The model was not changed (${String(r.refused ?? "the door answered something else")}). Set it again.`));
-      if (ok.n <= this.#saidModel) return void undo?.();
-      this.#saidModel = ok.n;
-      const by = typeof ok.by === "string" ? ok.by : "", who = by === this.logs.boxId ? "This computer (io model)" : this.logs.roster.devices.get(by)?.name ?? "A device that has left since";
-      this.notice(`${who} set the model to ${modelWords(ok.to, typeof ok.name === "string" ? ok.name : undefined, typeof ok.as === "string" ? ok.as : undefined)}: the agent ${undo ? "starts again" : "starts"} on it now.`);
+    if (this.#switching) {
+      this.#switchAgain = true;
+      return this.#switching;
+    }
+    return this.#switching = (async () => {
+      do {
+        this.#switchAgain = false;
+        // (a task handed to an agent beside the person's own goes on: that agent does not run on the box's model, SPEC §13)
+        await this.#agents.idle(this.#settle);
+        // (its attachment is over from here, and the session it had is not given back: the one it is started in asks
+        // the new model by its own name; both before the door starts it again, which it does at once)
+        const undo = this.#agents.restarting();
+        this.#forgetSession?.();
+        const fresh = this.#switchFresh;
+        this.#switchFresh = false;
+        if (fresh) {
+          this.#agents.markFreshCutoff();
+          await this.logs.write({ kind: "box" }, { type: "say", text: FRESH_CONTEXT_CUTOFF }).catch((err) => {
+            console.error(`io-box: fresh-context cutoff could not be written to chat.log: ${why(err)}`);
+          });
+        }
+        const r = await this.#runs.model({ now: true }).catch((e) => ({ refused: String((e as Error)?.message ?? e) } as Record<string, unknown>));
+        const ok = r.ok as { to?: unknown; name?: unknown; as?: unknown; n?: unknown; by?: unknown } | undefined;
+        if (!ok || typeof ok.to !== "string" || typeof ok.n !== "number") {
+          undo?.();
+          this.notice(`The model was not changed (${String(r.refused ?? "the door answered something else")}). Set it again.`);
+          continue;
+        }
+        if (ok.n <= this.#saidModel) {
+          undo?.();
+          continue;
+        }
+        this.#saidModel = ok.n;
+        const by = typeof ok.by === "string" ? ok.by : "", who = by === this.logs.boxId ? "This computer (io model)" : this.logs.roster.devices.get(by)?.name ?? "A device that has left since";
+        this.notice(`${who} set the model to ${modelWords(ok.to, typeof ok.name === "string" ? ok.name : undefined, typeof ok.as === "string" ? ok.as : undefined)}: the agent ${undo ? "starts again" : "starts"} on it now.`);
+      } while (this.#switchAgain && !this.#closed);
     })().finally(() => this.#switching = undefined);
   }
 
@@ -456,7 +682,10 @@ export class BoxServer {
           throw new Error("that yes does not name the door's running time of the last quarter of an hour: the door would not take it");
         }
       }
-      // (looked at again after the door was asked: the request may have been withdrawn meanwhile)
+      // (looked at again after the door was asked: the request may have transitioned meanwhile)
+      if (req.result) throw new Error("it has run already");
+      if (req.started) throw new Error("it is running already");
+      if (req.over) throw new Error("the door has said that it will not run that request: it is over");
       if (req.stopped) throw new Error("that request was stopped before it began: it will not run");
       // a window is for its own request's level, and covers what is asked after a request of this chat that is not before its own
       const last = g && requests.get(String(g.after));
@@ -469,6 +698,15 @@ export class BoxServer {
       const device = by.kind === "computer" ? this.logs.boxId : by.kind === "you" ? by.device : "";
       await this.#door.authorize(device, m);
       if (b.type === "device.add") await this.#gate.stage(await this.#door.admission(b.key, b.requestId));
+      // Re-verify decide preconditions after awaiting Door authorization (closes TOCTOU window).
+      if (b.type === "decide") {
+        const req = this.logs.chat.requests.get(String(b.request));
+        if (!req) throw new Error("no such request");
+        if (req.result) throw new Error("it has run already");
+        if (req.started) throw new Error("it is running already");
+        if (req.over) throw new Error("the door has said that it will not run that request: it is over");
+        if (req.stopped) throw new Error("that request was stopped before it began: it will not run");
+      }
     }
     return await this.logs.append("box", by, m.text, m.sig);
   }
@@ -489,6 +727,7 @@ export class BoxServer {
   }
 
   close(): void {
+    this.#closed = true;
     this.#runs.close();
     this.#visits.close();
     this.#gate.close();

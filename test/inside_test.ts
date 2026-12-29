@@ -152,6 +152,37 @@ Deno.test({
   },
 });
 
+Deno.test({
+  name: "files: a piece of a download is the last one when it ends where the file does, and only then: one cut short, or of another place or version than was asked for, is an error that says to download it again",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  fn: async () => {
+    let answer: unknown;
+    const svc = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, () => Response.json(answer)), inside = new Inside();
+    inside.at("files", `http://127.0.0.1:${svc.addr.port}/?token=t`);
+    const ask = (a: unknown, offset?: number, rev?: string) => (answer = a, inside.files({ t: "files", id: 1, op: "chunk", path: "/work/a.bin", offset, rev, len: 4 }));
+    // (four bytes of eight)
+    const piece = { data: btoa("abcd"), size: 8, offset: 0, rev: "8:1", done: false, name: "a.bin" }, last = { ...piece, offset: 4, done: true };
+    assertEquals(await ask({ ...piece, more: "than asked" }), piece);
+    assertEquals(await ask(last, 4, "8:1"), last);
+    const empty = { ...piece, data: "", size: 0, done: true };
+    assertEquals(await ask(empty), empty); // (an empty file is whole)
+    const cut: [unknown, number?, string?][] = [
+      [{ ...piece, done: true }], // the file was cut as it was read: half of it, said to be all
+      [{ ...last, data: btoa("ab") }, 4, "8:1"],
+      [{ ...last, done: false }, 4, "8:1"], // all of it, and said to go on
+      [{ ...piece, data: "" }], // nothing, and said to go on
+      [{ ...last, size: 6 }, 4], // more than the file has
+      [piece, 4], // another place
+      [{ ...last, rev: "8:2" }, 4, "8:1"], // another version
+    ];
+    for (const [a, offset, rev] of cut) await assertRejects(() => ask(a, offset, rev), "download it again");
+    for (const data of ["YWJj*A==", "YWJ", "=YWJ"]) await assertRejects(() => ask({ ...piece, data }), "the files service answered something else");
+    inside.close();
+    await svc.shutdown();
+  },
+});
+
 // ---- what a sandbox program says, cut to size ----
 
 Deno.test("clip: what is cut is cut between two characters: a long message of an agent's is stored, cut, never lost for half of one", async () => {
@@ -233,6 +264,55 @@ Deno.test({
     c.close();
     await w.done();
     await real.server.shutdown();
+  },
+});
+
+Deno.test({
+  name: "screen: a connection that leaves with a button down has it let go, after the press that was on its way and without the steps that waited; one that let go itself, or handed the desktop back, leaves nothing to do",
+  sanitizeOps: false,
+  sanitizeResources: false,
+  fn: async () => {
+    let take!: () => void, slow = false;
+    const svc = screens({ step: () => slow ? new Promise<void>((r) => take = r) : undefined }), inside = new Inside();
+    inside.at("screen", svc.url);
+    const leaving = () => {
+      const left = new AbortController();
+      return { left, port: { ...device().port, gone: left.signal } as Port };
+    };
+    const down = { type: "down", x: 5, y: 6 }, move = { type: "move", x: 50, y: 60 }, up = { type: "up", x: 50, y: 60 };
+    const give = (port: Port, ...steps: unknown[]) => steps.forEach((input) => inside.screen(port, { t: "screen", op: "input", input: input as ScreenInput }));
+    // between down and up
+    const a = leaving();
+    give(a.port, down, move);
+    await until(() => svc.steps.length === 2 || undefined);
+    await sleep(50); // (the answer to the move is back)
+    a.left.abort();
+    await until(() => svc.steps.length === 3 || undefined);
+    assertEquals(svc.steps.splice(0), [JSON.stringify(down), JSON.stringify(move), '{"type":"letgo"}']);
+    // while the press is on its way, with a move behind it
+    slow = true;
+    const b = leaving();
+    give(b.port, down, move);
+    await until(() => svc.steps.length === 1 || undefined);
+    b.left.abort();
+    await sleep(50);
+    assertEquals(svc.steps, [JSON.stringify(down)], "the button is let go before it was pressed");
+    slow = false;
+    take();
+    await until(() => svc.steps.length === 2 || undefined);
+    assertEquals(svc.steps.splice(0), [JSON.stringify(down), '{"type":"letgo"}']);
+    // the button is up again, or the desktop handed back
+    for (const end of [up, { type: "release" }]) {
+      const c = leaving();
+      give(c.port, down, end);
+      await until(() => svc.steps.length === 2 || undefined);
+      await sleep(50);
+      c.left.abort();
+      await sleep(50);
+      assertEquals(svc.steps.splice(0), [JSON.stringify(down), JSON.stringify(end)]);
+    }
+    inside.close();
+    await svc.server.shutdown();
   },
 });
 
@@ -647,7 +727,7 @@ Deno.test("agents: two names of a harness never share one name in the records: w
   await ev.say("lead/tests", "tests again");
   ev.agents([{ name: "lead/", state: "working" }, { name: "lead", state: "idle" }, { name: "lead/tests", state: "idle" }, { name: "lead//tests", state: "working" }]);
   await until(() => c.agents.length || undefined);
-  assertEquals(c.agents, [{ name: "lead", state: "idle" }, { name: "lead/tests", state: "idle" }]);
+  assertEquals(c.agents, [{ name: "lead", state: "idle", tier: 0 }, { name: "lead/tests", state: "idle" }]);
   const stored: unknown[] = [];
   for await (const e of w.logs.read(0)) if (e.by.kind === "agent") stored.push([e.by.name, e.body.type, (e.body as { text: string }).text]);
   assertEquals(stored, [["lead", "say", "the lead"], ["lead/tests", "say", "tests"], ["lead/tests", "say", "tests again"]]);

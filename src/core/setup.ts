@@ -208,10 +208,17 @@ export interface Offer {
 export const OFFER_MOST = OFFER_MAX;
 const SEAL_HEAD = SIZE.point + SIZE.rsa + SIZE.mlkemCiphertext;
 
-/** What a sealed answer is bound to: the claim it answers, at its service, and the device it is for. */
-function sealedFor(about: { origin: string; name: string; claimDigest: string }, deviceFp: Uint8Array, agree: Uint8Array, head: Uint8Array): Promise<Uint8Array> {
+type ClaimContext = { origin: string; name: string; claimDigest: string };
+const BROWSER = Symbol("browser request");
+type EnvelopeContext = ClaimContext | typeof BROWSER;
+
+/** Setup answers go to a device and name a claim. Browser requests go to a computer in a separate domain. */
+function sealedFor(about: EnvelopeContext, deviceFp: Uint8Array, agree: Uint8Array, head: Uint8Array): Promise<Uint8Array> {
+  if (about === BROWSER) return hash2(encodeTuple("browser-request-seal", deviceFp, agree, head));
   return hash2(encodeTuple("setup-seal", utf8.encode(about.origin), utf8.encode(about.name), unb64(about.claimDigest, SIZE.hash), deviceFp, agree, head));
 }
+
+const sealLabel = (about: EnvelopeContext) => about === BROWSER ? "io/6 browser request seal" : "io/6 setup seal";
 
 /**
  * For the generator of SPEC §10's vectors alone (tools/vectors_setup.ts): an answer sealed with this option takes the
@@ -235,17 +242,36 @@ const PLAIN: Vectors = { p384: freshP384, encapRsa, encapMlKem, tell: () => {} }
  * make the key (it holds while one family does), bound to the claim, the device's key and the head; then aead2 of
  * token (32) || requestId (32) || JSON {box, relay}. In all, 2,177 + 64 + the JSON + 32 bytes.
  */
-export async function sealOffer(to: Public, about: { origin: string; name: string; claimDigest: string }, offer: Offer, opts: { [VECTORS]?: Vectors } = {}): Promise<Uint8Array> {
+export async function sealOffer(to: Public, about: ClaimContext, offer: Offer, opts: { [VECTORS]?: Vectors } = {}): Promise<Uint8Array> {
   if (offer.token.length !== SIZE.secret || offer.requestId.length !== SIZE.id) throw new Error("setup: an answer's first key and its id are 32 bytes each");
   if (!await checkBox(offer.box) || !relayOk(offer.relay)) throw new Error("setup: an answer names a workspace and where it is reached");
-  const v = opts[VECTORS] ?? PLAIN;
-  const key = publicBytes(to), agree = parseAgreeSet(key.agree), deviceFp = unb64(await fpOf(to), SIZE.hash);
-  const fresh = await v.p384(), rsa = await v.encapRsa(agree.rsa), kem = await v.encapMlKem(agree.mlkem);
-  const z = await dh(fresh.private, agree.p384), secrets = concat(z, rsa.s, kem.s);
-  const head = concat(fresh.public, rsa.ct, kem.ct), bound = await sealedFor(about, deviceFp, agree.bytes, head);
-  const k = await kdf2(bound, secrets, "io/6 setup seal", 64);
   const plain = concat(offer.token, offer.requestId, utf8.encode(JSON.stringify({ box: offer.box, relay: offer.relay })));
   try {
+    return await sealPayload(to, about, plain, opts[VECTORS] ?? PLAIN);
+  } finally {
+    plain.fill(0);
+  }
+}
+
+/** The caller owns the plaintext and wipes it after use. */
+export function sealBrowserEnvelope(to: Public, plain: Uint8Array): Promise<Uint8Array> {
+  return sealPayload(to, BROWSER, plain, PLAIN);
+}
+
+async function sealPayload(to: Public, about: EnvelopeContext, plain: Uint8Array, v: Vectors): Promise<Uint8Array> {
+  if (plain.length > OFFER_MOST - SEAL_HEAD - SIZE.tags) throw new Error("setup: an answer too long to send");
+  const key = publicBytes(to), agree = parseAgreeSet(key.agree), deviceFp = unb64(await fpOf(to), SIZE.hash);
+  const spent: Uint8Array[] = [];
+  try {
+    const fresh = await v.p384(), rsa = await v.encapRsa(agree.rsa);
+    spent.push(rsa.s);
+    const kem = await v.encapMlKem(agree.mlkem);
+    spent.push(kem.s);
+    const z = await dh(fresh.private, agree.p384), secrets = concat(z, rsa.s, kem.s);
+    spent.push(z, secrets);
+    const head = concat(fresh.public, rsa.ct, kem.ct), bound = await sealedFor(about, deviceFp, agree.bytes, head);
+    const k = await kdf2(bound, secrets, sealLabel(about), 64);
+    spent.push(k);
     v.tell("z", z);
     v.tell("bound", bound);
     v.tell("k", k);
@@ -253,7 +279,7 @@ export async function sealOffer(to: Public, about: { origin: string; name: strin
     if (sealed.length > OFFER_MOST) throw new Error("setup: an answer too long to send");
     return sealed;
   } finally {
-    for (const b of [z, rsa.s, kem.s, secrets, k, plain]) b.fill(0);
+    for (const b of spent) b.fill(0);
   }
 }
 
@@ -262,7 +288,26 @@ export async function sealOffer(to: Public, about: { origin: string; name: strin
  * claim for this device (another's, a changed one, one that names no workspace). Nothing is taken from one that does
  * not open whole.
  */
-export async function openOffer(me: Party, about: { origin: string; name: string; claimDigest: string }, sealed: Uint8Array): Promise<Offer | undefined> {
+export async function openOffer(me: Party, about: ClaimContext, sealed: Uint8Array): Promise<Offer | undefined> {
+  const plain = await openPayload(me, about, sealed);
+  if (!plain) return undefined;
+  try {
+    const said = JSON.parse(unutf8.decode(plain.subarray(SIZE.secret + SIZE.id)));
+    if (!isPlainObject(said, ["box", "relay"]) || typeof said.relay !== "string" || !relayOk(said.relay) || !await checkBox(said.box)) return undefined;
+    return { box: said.box as BoxPublic, relay: said.relay, requestId: plain.slice(SIZE.secret, SIZE.secret + SIZE.id), token: plain.slice(0, SIZE.secret) };
+  } catch {
+    return undefined;
+  } finally {
+    plain.fill(0);
+  }
+}
+
+/** The caller owns the returned plaintext and wipes it after use. */
+export function openBrowserEnvelope(me: Party, sealed: Uint8Array): Promise<Uint8Array | undefined> {
+  return openPayload(me, BROWSER, sealed);
+}
+
+async function openPayload(me: Party, about: EnvelopeContext, sealed: Uint8Array): Promise<Uint8Array | undefined> {
   if (!(sealed instanceof Uint8Array) || sealed.length <= SEAL_HEAD + SIZE.secret + SIZE.id + SIZE.tags || sealed.length > OFFER_MOST) return undefined;
   const head = sealed.slice(0, SEAL_HEAD), spent: Uint8Array[] = [];
   try {
@@ -272,15 +317,12 @@ export async function openOffer(me: Party, about: { origin: string; name: string
     spent.push(s1);
     const s2 = await decapMlKem(me.agree.mlkem, head.subarray(SIZE.point + SIZE.rsa));
     spent.push(s2);
-    const secrets = concat(z, s1, s2), bound = await sealedFor(about, me.fp, me.agree.public.bytes, head);
+    const secrets = concat(z, s1, s2);
     spent.push(secrets);
-    const k = await kdf2(bound, secrets, "io/6 setup seal", 64);
+    const bound = await sealedFor(about, me.fp, me.agree.public.bytes, head);
+    const k = await kdf2(bound, secrets, sealLabel(about), 64);
     spent.push(k);
-    const plain = await aead2Open(k, 0, bound, sealed.slice(SEAL_HEAD));
-    spent.push(plain);
-    const said = JSON.parse(unutf8.decode(plain.subarray(SIZE.secret + SIZE.id)));
-    if (!isPlainObject(said, ["box", "relay"]) || typeof said.relay !== "string" || !relayOk(said.relay) || !await checkBox(said.box)) return undefined;
-    return { box: said.box as BoxPublic, relay: said.relay, requestId: plain.slice(SIZE.secret, SIZE.secret + SIZE.id), token: plain.slice(0, SIZE.secret) };
+    return await aead2Open(k, 0, bound, sealed.slice(SEAL_HEAD));
   } catch {
     return undefined;
   } finally {
@@ -316,7 +358,16 @@ export function trialText(op: "key" | "drop", host: string, name: string, at: nu
 
 /** The shell command that fetches the pinned installer, checks its SHA-256, and runs it. */
 export function installLine(relay: string, sha256: string, run = ""): string {
-  return `d=$(mktemp -d) && c=$(curl -sSL -o "$d/install.sh" -w '%{http_code}' ${relay}/install/${sha256}.sh) && ` +
-    `{ [ "$c" = 200 ] || { tr -cd '\\11\\12\\40-\\176' < "$d/install.sh"; false; }; } && ` +
-    `echo "${sha256}  $d/install.sh" | sha256sum -c - && ${run ? `${run} ` : ""}sh "$d/install.sh"`;
+  // deno-lint-ignore no-control-regex -- rejects shell/control metacharacters in relay URLs
+  if (typeof relay !== "string" || !/^https?:\/\/[^\s'"\\`$;&|<>()!\u0000-\u001f\u007f]+$/.test(relay)) {
+    throw new Error("setup: invalid relay URL");
+  }
+  if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) {
+    throw new Error("setup: invalid installer SHA-256");
+  }
+  const loopback = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(\/|$)/i.test(relay);
+  const proto = loopback ? "=http,https" : "=https";
+  return `d=$(mktemp -d) && c=$(curl -sSL --proto '${proto}' --proto-redir '${proto}' --max-redirs 3 --max-time 30 --max-filesize 2097152 -o "$d/install.sh" -w '%{http_code}' '${relay}/install/${sha256}.sh') && ` +
+    `{ [ "$c" = 200 ] || { tr -cd '\\11\\12\\40-\\176' < "$d/install.sh"; rm -rf "$d"; false; }; } && ` +
+    `{ echo "${sha256}  $d/install.sh" | { command -v sha256sum >/dev/null 2>&1 && sha256sum -c - || shasum -a 256 -c -; }; } && ${run ? `${run} ` : ""}sh "$d/install.sh"`;
 }

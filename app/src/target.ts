@@ -9,6 +9,8 @@
 //   for one that this is done only in the page Io's own button opened.
 //   The lab's page reaches the relay at its own origin, and takes a pairing link from its address's fragment.
 // The source names nobody who runs a service: the build puts in the domain of the one it is for (SPEC §17).
+import { t } from "./i18n.ts";
+import { CLIENT_NAME, NEXT_CLIENT } from "./client_name.ts";
 import { NAME } from "../../src/core/setup.ts";
 
 /**
@@ -32,6 +34,8 @@ export const RELAY = ext ? ext.relay : `${typeof location === "undefined" ? "" :
 
 /** The service's domain, which every name's address ends in; "" for the source as it is, with no build around it. */
 export const DOMAIN = site?.domain ?? "";
+/** Preview guides and downloads use their own hostname. Workspace addresses stay canonical. */
+export const GUIDE_DOMAIN = NEXT_CLIENT && DOMAIN ? `next.${DOMAIN}` : DOMAIN;
 /** A name's address, as it is said to its person. */
 export const addressOf = (name: string): string => DOMAIN ? `${name}.${DOMAIN}` : name;
 
@@ -46,6 +50,6 @@ export function nameIn(search: string): string {
 
 /** Said, in the extension's page, where a pairing link is asked for and where this device's code is shown (§16). */
 export const OWN_PAGE = {
-  paste: "Paste a link only in the page that Io's button in your browser's toolbar opened. A page you were led to may be a look-alike.",
-  code: "Read this code only from the page that Io's button in your browser's toolbar opened. A page you were led to may be a look-alike.",
+  paste: t("Paste here only if you opened {app} from your browser’s toolbar.", {app:CLIENT_NAME}),
+  code: t("Check the code only in {app} opened from your browser’s toolbar.", {app:CLIENT_NAME}),
 };

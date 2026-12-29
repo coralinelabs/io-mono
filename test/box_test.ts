@@ -3,7 +3,8 @@
 // and removing a device cuts it off. Then each part's own promises: the store, the gate, runs, agents, visits.
 import { b64, hex, random, unb64, utf8 } from "../src/core/bytes.ts";
 import { signGrant } from "../src/core/door_auth.ts";
-import { derivePairKeys, encodeLetNote } from "../src/core/note.ts";
+import { decodeLetNote, derivePairKeys, encodeLetNote } from "../src/core/note.ts";
+import { ownerIntent } from "../src/core/owner_enrollment.ts";
 import { encodeSignedGrant, grantArgs } from "../src/core/wire.ts";
 import { replaceFile } from "../src/exec/state.ts";
 import { provisionDoor } from "./doorworld.ts";
@@ -25,7 +26,7 @@ import { Attachment } from "../src/box/sandbox.ts";
 import { pauses } from "../src/box/visits.ts";
 import { Inside } from "../src/box/inside.ts";
 import { doorClient, serveDoor, type Service } from "../src/door/socket.ts";
-import { Door } from "../src/exec/door.ts";
+import { Door, rootTrusted } from "../src/exec/door.ts";
 import { DoorAway, type DoorLink, type Signed } from "../src/exec/link.ts";
 import { inProcess, noSecrets, quietDoor } from "./boxworld.ts";
 import { computer, lead, newBox, TIME, world, you } from "./world.ts";
@@ -206,6 +207,75 @@ async function approvalGrant(
     expiresMs: issued.expiresMs,
   }));
 }
+
+Deno.test("box: the owner can enroll one reviewed browser through the local Door without another connected device", async () => {
+  const w = await start(true), root = w.consoleKey, initial = await generate();
+  const path = `${w.dir}/owner.sock`, ready = Promise.withResolvers<void>(), stop = new AbortController();
+  const running = serveDoor(w.door, path, {}, ready.resolve, stop.signal);
+  const opened: Client[] = [];
+  try {
+    await Promise.race([ready.promise, running]);
+    const local = doorClient(path);
+    const console_ = await w.connect(root);
+    opened.push(console_);
+    const empty = console_.roster.after, first = await newcomerNote(w, initial, "owner");
+    const premature = await sign(root, "owner enrollment", ownerIntent(empty, first));
+    await assertRejects(() => local.ownerEnrollment(first, empty, premature), "nonempty device list");
+    await assertRejects(() => console_.enrollBrowser(first, empty, local), "owner console");
+    await local.bootstrap(first, await sign(root, "bootstrap let", utf8.encode(first)));
+    await console_.addDevice(initial.pub, "owner");
+    const after = console_.roster.after, seq = console_.roster.seq, browser = await generate();
+    const text = await newcomerNote(w, browser, "owner");
+    const note = decodeLetNote(text);
+    const changed = encodeLetNote({ ...note, label: "A different browser" });
+    note.token.fill(0);
+    const requestId = b64(note.requestId);
+    const proof = await sign(root, "owner enrollment", ownerIntent(after, text));
+    const bootstrap = await sign(root, "bootstrap let", utf8.encode(text));
+    await assertRejects(() => local.bootstrap(text, bootstrap), "empty roster");
+    await assertRejects(() => local.ownerEnrollment(text, after, bootstrap), "signature");
+    await assertRejects(() => local.ownerEnrollment(changed, after, proof), "signature");
+    const byDevice = await sign(initial, "owner enrollment", ownerIntent(after, text));
+    await assertRejects(() => local.ownerEnrollment(text, after, byDevice), "signature");
+    await local.ownerEnrollment(text, after, proof);
+    // Neither staging nor a different device.add is authority for the key.
+    await assertRejects(() => local.admission(browser.pub, requestId), "owner approval");
+    const reviewed = { type: "device.add" as const, key: browser.pub, name: "owner 2", after, requestId };
+    for (const other of [{ name: "other" }, { requestId: undefined }, { after: b64(random(64)) }]) {
+      const addition = await statement(root, root.id, { ...reviewed, ...other });
+      await assertRejects(() => local.authorize(root.id, { t: "device.add", ...addition }), "owner approval");
+    }
+    const id = await console_.enrollBrowser(text, after, local);
+    assertEquals(id, browser.id);
+    const roster = (await w.door.reading()).roster;
+    // One ordinary addition is the entire public handoff, readable by existing clients.
+    assertEquals([roster.rules, roster.seq], [5, seq + 1]);
+    assertEquals([...roster.devices.keys()], [initial.id, id]);
+    assertEquals(roster.devices.get(id)?.name, "owner 2");
+    assertEquals(roster.devices.get(id)?.by, root.id);
+    assertEquals([...rootTrusted(roster, [initial.pub])], [initial.id]);
+    assertEquals(console_.entries.box.at(-1)?.body, reviewed);
+    await assertRejects(() => local.ownerEnrollment(text, after, proof), "nonempty device list");
+    await assertRejects(() => local.admission(browser.pub, requestId), "owner approval");
+    await assertRejects(() => console_.enrollBrowser(text, console_.roster.after, local), "already used");
+
+    // The first device was offline throughout. Both browser keys now work independently.
+    const joined = await w.connect(browser), old = await w.connect(initial);
+    opened.push(joined, old);
+    await assertRejects(() => joined.enrollBrowser(text, joined.roster.after, local), "owner console");
+    assertEquals([...joined.roster.devices.keys()], [...old.roster.devices.keys()]);
+    await console_.removeDevice(id);
+    await until(() => joined.failure instanceof RemovedError || undefined);
+    await assertRejects(() => console_.enrollBrowser(text, console_.roster.after, local), "already used");
+    assertEquals([...(await w.door.reading()).roster.devices.keys()], [initial.id]);
+  } finally {
+    for (const c of opened) c.close();
+    stop.abort();
+    await running;
+    await w.done();
+    await Deno.remove(w.dir, { recursive: true });
+  }
+});
 
 Deno.test("box: enroll from the console, chat, approve a host command, remove a device", async () => {
   const w = await start(true);

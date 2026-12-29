@@ -3,12 +3,13 @@
 // site's for a browser without the extension. Whose pages they are, the Worker is told (its deployment's): here, an
 // operator that does not exist.
 import site, { fileOf, NAME } from "../deploy/site-cf/worker.ts";
+import guide from "../site/io/answers.json" with { type: "json" };
 import { NAME as SPELLED } from "../src/core/setup.ts";
 import { assert, assertEquals } from "./assert.ts";
 
 const HOME = "io.example", ORG = "lab.example", HOSTS = { home: HOME, org: ORG };
 /** What a deployment tells its Worker: its domain, its operator's own site, and the addresses that moved. */
-const TOLD = { HOME, ORG, MOVED: JSON.stringify({ "/setup": "/app/", "/zh/": "/", "/ru": "/", "/out": "https://elsewhere.example/", "//elsewhere.example": "/", "__proto__": "/" }) };
+const TOLD = { HOME, ORG, MOVED: JSON.stringify({ "/setup": "/app/", "/legacy/": "/", "/ru": "/", "/out": "https://elsewhere.example/", "//elsewhere.example": "/", "__proto__": "/" }) };
 
 /** The files' store, as the platform gives it: a file by its exact path, or 404. It notes what it was asked. */
 function store(files: Record<string, string>) {
@@ -41,6 +42,61 @@ const FILES = {
 };
 const get = (s: ReturnType<typeof store>, url: string, method = "GET") => site.fetch(new Request(url, { method }), s.env);
 
+Deno.test("site: both named setup routes keep the address and offer a same-tab open after installation", async () => {
+  const app = await Deno.readTextFile(new URL("../site/io/pages/app.html", import.meta.url));
+  const install = await Deno.readTextFile(new URL("../site/io/partials/install.html", import.meta.url));
+  for (const [route, action] of [["claim", "Create workspace"], ["existing", "Connect this browser"]]) {
+    const intro = app.split(`data-for="${route}"`)[1]?.split("</p>")[0] ?? "";
+    const help = app.split(`data-path="${route}"`)[1]?.split("</p>")[0] ?? "";
+    assert(intro.includes('data-name="{{domain}}"') && !/enter|reload|toolbar/i.test(intro));
+    assert(help.includes(action));
+  }
+  const next = install.split("data-continue hidden>")[1]?.split("</div>")[0] ?? "";
+  assert(next.includes("this tab") && next.includes("Open {{client}}</button>"));
+  assert(!/toolbar|href=|target=/.test(next));
+});
+
+Deno.test("site: setup help sends additional browsers to the computer and reserves the terminal link for recovery", async () => {
+  const read = (file: string) => Deno.readTextFile(new URL(`../site/io/${file}.html`, import.meta.url));
+  const [extension, app, security, recovery, install] = await Promise.all(
+    ["pages/extension", "pages/app", "pages/cyber", "pages/recover", "partials/install"].map(read),
+  );
+  const start = extension.split('id="start"')[1]?.split("<h2")[0] ?? "";
+  const connect = extension.split('id="link"')[1]?.split("<h2")[0] ?? "";
+  const answer = (id: string) => guide.find((item) => item.id === id)?.answer ?? "";
+  for (const source of [start, app, answer("get-started")]) {
+    assert(/Enter [^\n]*name[^\n]*Create workspace/i.test(source), "Choose a name before creating the workspace");
+  }
+  for (const source of [connect, app.split("Already have Io?")[1] ?? "", answer("pair-browser")]) {
+    assert(/Enter [^\n]*address[^\n]*Connect this browser/i.test(source), "Enter the address before connecting");
+  }
+  for (const label of ["With an AI agent", "Copy prompt", "Terminal", "Copy command", "io connect", "Check code", "Run once", "End now"]) {
+    assert(connect.includes(label), `The browser guide is missing ${label}`);
+  }
+  assert(!/io pair|enrollment note|pairing link/i.test(connect));
+  assert(connect.indexOf("Terminal") < connect.indexOf("With an AI agent"));
+  for (const text of ["PR_SET_DUMPABLE=0", "initial user namespace", "network daemon and gateway", "long-lived master keys"]) {
+    assert(security.includes(text), text);
+  }
+  assert(extension.includes("up to an hour") && extension.includes("data-command") && extension.includes("setup-link"));
+  assert(app.includes("extension/#link") && app.includes("recover/#how"));
+  assert(security.includes("io connect") && security.includes("io pair"));
+  for (const label of ["Recover a workspace", "Review link", "Copy enrollment note", "~/.io/bin/io pair"]) {
+    assert(recovery.includes(label), `The recovery guide is missing ${label}`);
+  }
+  for (const [id, href, action] of [
+    ["pair-browser", "/extension/#link", "io connect"],
+    ["connect-cora", "/extension/#link", "Run once"],
+    ["recovery-pair", "/recover/#how", "io pair"],
+  ]) {
+    const topic = guide.find((item) => item.id === id);
+    assert(topic?.href === href && topic.answer.includes(action), id);
+  }
+  for (const source of [extension, app, security, recovery, install, ...guide.map((item) => item.answer)]) {
+    assert(!/create a pairing link|pair this browser|keep another browser paired/i.test(source));
+  }
+});
+
 Deno.test("site: the homepage's pages are at the root, Io's own address among them, the lab's page at its own address, each from its own folder; no app is served", async () => {
   const s = store(FILES);
   assertEquals([fileOf(HOSTS, HOME, "/"), fileOf(HOSTS, HOME, "/cyber/"), fileOf(HOSTS, HOME, "/app/"), fileOf(HOSTS, HOME, "/app/app.js"), fileOf(HOSTS, ORG, "/")], ["/home/index.html", "/home/cyber/index.html", "/home/app/index.html", "/home/app/app.js", "/org/index.html"]);
@@ -60,6 +116,24 @@ Deno.test("site: the homepage's pages are at the root, Io's own address among th
   assertEquals([app.status, app.headers.get("Location")], [308, "/app/?x=1"]);
 });
 
+Deno.test("site: only the extension's /app/ address uses lang to choose its fallback page", async () => {
+  const s = store({ ...FILES, "/home/ru/app/index.html": "add-ru", "/home/zh/app/index.html": "add-zh", "/org/app/index.html": "org-app" });
+  for (const [url, body] of [
+    [`https://${HOME}/app/?lang=ru&name=ada`, "add-ru"],
+    [`https://${HOME}/ru/app/?lang=en`, "add-ru"],
+    [`https://${HOME}/app/?lang=zh&name=ada`, "add-zh"],
+    [`https://${HOME}/zh/app/?lang=en`, "add-zh"],
+    [`https://${HOME}/app/?lang=en`, "add"],
+    [`https://${HOME}/app/?lang=unknown`, "add"],
+    [`https://${HOME}/app/?lang=ru%2Fapp`, "add"],
+    [`https://${HOME}/cyber/?lang=ru`, "cyber"],
+    [`https://${ORG}/app/?lang=ru`, "org-app"],
+  ]) {
+    const r = await get(s, url);
+    assertEquals([r.status, r.headers.get("Location"), await r.text()], [200, null, body], url);
+  }
+});
+
 Deno.test("site: a name's address holds no page yet and leads to Io's own address with the name; the site before this one's addresses lead where they went", async () => {
   const s = store(FILES);
   const at = `https://${HOME}/app/?name=ada`;
@@ -75,7 +149,7 @@ Deno.test("site: a name's address holds no page yet and leads to Io's own addres
   assertEquals(NAME.source, SPELLED.source, "a name's address is read by the one spelling of a name, src/core/setup.ts's");
   const www = await get(s, `https://www.${ORG}/x`);
   assertEquals([www.status, www.headers.get("Location")], [308, `https://${ORG}/x`]);
-  for (const [path, where] of [["/setup", "/app/"], ["/zh/", "/"], ["/ru", "/"]]) {
+  for (const [path, where] of [["/setup", "/app/"], ["/legacy/", "/"], ["/ru", "/"]]) {
     const r = await get(s, `https://${HOME}${path}`);
     assertEquals([r.status, r.headers.get("Location")], [302, where], path);
   }
@@ -160,32 +234,42 @@ Deno.test("site: the player can probe and seek in a film even when the file stor
   assertEquals(await (await read("bytes=1-3,5-7")).text(), "0123456789");
 });
 
-Deno.test("site: the homepage changes globally at UTC midnight and reuses the same four scenes", async () => {
+Deno.test("site: the homepage changes globally at UTC midnight and reuses the same three scenes (including localized editions)", async () => {
   const s = store({
     ...FILES,
-    "/scenes/great-wall.html": "wall",
     "/scenes/crossing.html": "bridge",
     "/scenes/landwasser.html": "rail",
+    "/home/ru/index.html": "home-ru",
+    "/scenes/ru/crossing.html": "bridge-ru",
+    "/scenes/ru/landwasser.html": "rail-ru",
+    "/home/zh/index.html": "home-zh",
+    "/scenes/zh/crossing.html": "bridge-zh",
+    "/scenes/zh/landwasser.html": "rail-zh",
   });
   const clock = Date.now;
   try {
     const first = Date.UTC(2026, 11, 17), day = 86_400_000;
-    const order = ["home", "wall", "bridge", "rail"];
-    for (let i = -1; i < 8; i++) {
-      const expected = order[(i + order.length) % order.length];
+    const order = ["home", "bridge", "rail"];
+    for (let i = -1; i < 6; i++) {
+      const expected = order[((i % order.length) + order.length) % order.length];
       for (const offset of [0, day - 1]) {
         Date.now = () => first + i * day + offset;
         const r = await get(s, `https://${HOME}/?campaign=hello`);
         assertEquals([r.status, await r.text(), r.headers.get("Cache-Control")], [200, expected, "no-cache"]);
         assertEquals(r.headers.get("Content-Security-Policy")!.includes("media-src 'self'"), expected === "bridge");
         assertEquals(r.headers.get("X-Robots-Tag"), null);
+        for (const loc of ["ru", "zh"]) {
+          const lr = await get(s, `https://${HOME}/${loc}/`);
+          assertEquals([lr.status, await lr.text()], [200, `${expected}-${loc}`]);
+          assertEquals(lr.headers.get("Content-Security-Policy")!.includes("media-src 'self'"), expected === "bridge");
+        }
         const head = await get(s, `https://${HOME}/`, "HEAD");
         assertEquals([head.status, await head.text()], [200, ""]);
-        assertEquals(s.asked.at(-1), s.asked.at(-2)!.replace("GET ", "HEAD "));
+        assertEquals(s.asked.at(-1), "HEAD " + (expected === "home" ? "/home/index.html" : expected === "bridge" ? "/scenes/crossing.html" : "/scenes/landwasser.html"));
       }
     }
     // A missing film falls back to Mont-Saint-Michel with the still scene policy.
-    Date.now = () => first + 2 * day;
+    Date.now = () => first + 1 * day;
     const fallback = store(FILES);
     const r = await get(fallback, `https://${HOME}/`);
     assertEquals(fallback.asked, ["GET /scenes/crossing.html", "GET /home/index.html"]);

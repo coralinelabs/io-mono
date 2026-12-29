@@ -66,12 +66,21 @@ export type Limit = keyof typeof LIMITS;
  */
 export class Limiter {
   #asked = new Map<string, { at: number[]; until: number }>();
+  #claimOwners = new Map<string, { source: string; at: number; until: number }>();
   #swept = 0;
   constructor(readonly holds = 20_000) {}
 
   /** Whether `source` may ask for `what` now; if so, it has. */
-  allow(what: Limit, source: string, now = Date.now()): boolean {
-    return !this.refuses(what, source, now);
+  allow(what: Limit, source: string, now = Date.now(), claimId?: string): boolean {
+    const ok = !this.refuses(what, source, now);
+    if (ok && what === "claim" && claimId) {
+      if (this.#claimOwners.size >= this.holds) {
+        for (const [k, v] of this.#claimOwners) if (v.until <= now) this.#claimOwners.delete(k);
+        if (this.#claimOwners.size >= this.holds) this.#claimOwners.delete(this.#claimOwners.keys().next().value!);
+      }
+      this.#claimOwners.set(claimId, { source, at: now, until: now + LIMITS.claim[1] });
+    }
+    return ok;
   }
 
   /** Why `source` may not ask for `what` now: it has asked as often as it may ("slow down"). Undefined: it may, and has. */
@@ -94,13 +103,27 @@ export class Limiter {
 
   /**
    * `source` gave a claim up: the newest of its day's new claims is taken off its count, as often as a day allows
-   * (`unclaim`). A source that has none counted is given nothing, and has spent nothing.
+   * (`unclaim`). When `claimId` is supplied, only the source that originally charged `claimId` may receive credit,
+   * preventing cross-IP unclaim refunds. A source that has none counted is given nothing, and has spent nothing.
    */
-  back(source: string, now = Date.now()): void {
+  back(source: string, now = Date.now(), claimId?: string): void {
+    let chargedAt: number | undefined;
+    if (claimId !== undefined) {
+      const owner = this.#claimOwners.get(claimId);
+      if (!owner || owner.until <= now || owner.source !== source) return;
+      chargedAt = owner.at;
+      this.#claimOwners.delete(claimId);
+    }
     const key = `claim ${source}`, [, within] = LIMITS.claim;
     const at = (this.#asked.get(key)?.at ?? []).filter((t) => now - t < within);
     if (!at.length || this.refuses("unclaim", source, now)) return;
-    at.pop();
+    if (chargedAt !== undefined) {
+      const idx = at.indexOf(chargedAt);
+      if (idx >= 0) at.splice(idx, 1);
+      else at.pop();
+    } else {
+      at.pop();
+    }
     if (at.length) this.#asked.set(key, { at, until: at[at.length - 1] + within });
     else this.#asked.delete(key);
   }
@@ -132,9 +155,9 @@ export function counted(c: ClaimCount | undefined, op: "charge" | "back", id: st
     return { count: { charged: [...charged, { id, at: now }], given }, ok: true };
   }
   if (given.some((x) => x.id === id)) return { count, ok: true };
-  const newest = charged.findLastIndex((x) => !x.back);
-  if (newest < 0 || given.length >= most) return { count, ok: false };
-  return { count: { charged: charged.map((x, i) => i === newest ? { ...x, back: true } : x), given: [...given, { id, at: now }] }, ok: true };
+  const exact = charged.findIndex((x) => x.id === id && !x.back);
+  if (exact < 0 || given.length >= most) return { count, ok: false };
+  return { count: { charged: charged.map((x, i) => i === exact ? { ...x, back: true } : x), given: [...given, { id, at: now }] }, ok: true };
 }
 
 /** What a request asks of a relay; `count`: which of its source's counts it is taken from. */

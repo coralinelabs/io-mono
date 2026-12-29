@@ -4,70 +4,90 @@
     "question": "What is Io?",
     "answer": "Io gives Cora, your lead AI agent, a virtual computer on a machine you control. She coordinates other agents, shares tasks and brings results back to one conversation.",
     "href": "/download/",
-    "label": "Download Io"
+    "label": "Download Io",
+    "aliases": "что такое назначение 什么 产品 介绍",
+    "labels": { "ru": "Скачать Io", "zh": "下载 Io" }
   },
   {
     "id": "cora",
     "question": "Who is Cora and what can she do?",
-    "answer": "In the app you choose Cora’s model. She works with files, writes and tests code, and can install agents like Claude Code, Codex or Gemini CLI to help.",
+    "answer": "In the app you choose Cora’s model. She works with files, writes and tests code, and can install agents like Neon, Codex or Gemini CLI to help.",
     "href": "/cyber/",
-    "label": "Inside Cora’s workspace"
+    "label": "Inside Cora’s workspace",
+    "aliases": "кто умеет кора 能力 功能 是谁",
+    "labels": { "ru": "Рабочее пространство Cora", "zh": "Cora 的工作区" }
   },
   {
     "id": "get-started",
     "question": "How do I set up Io for the first time?",
-    "answer": "Add the extension to your desktop browser, open Io and choose an address. Save your recovery key somewhere private, separate from the computer that will run Io. Then follow the Terminal instructions or give the setup note to an AI agent you trust on that computer.",
+    "answer": "Open the Io extension, enter an available name and select Create workspace. Save your recovery key somewhere private, separate from the computer that will run Io. Then follow the Terminal instructions or give the setup note to an AI agent you trust on that computer.",
     "href": "/extension/",
-    "label": "Setup guide"
+    "label": "Setup guide",
+    "aliases": "начать настройка настроить первый раз создать рабочее пространство 开始 设置 初次 首次 创建 工作区",
+    "labels": { "ru": "Руководство по настройке", "zh": "设置指南" }
   },
   {
     "id": "io-address",
     "question": "Do I need an account, email address or password to sign in?",
-    "answer": "Io uses keys in your paired browsers instead of an email login and password. Your Io address is public. Knowing it doesn’t give someone access to your workspace.",
+    "answer": "Io uses keys in your connected browsers instead of an email login and password. Your Io address is public. Knowing it doesn’t give someone access to your workspace.",
     "href": "/cyber/",
-    "label": "How access works"
+    "label": "How access works",
+    "aliases": "аккаунт почта пароль вход 登录 账号 账户 邮箱 密码",
+    "labels": { "ru": "Как устроен доступ", "zh": "访问方式" }
   },
   {
     "id": "claim-name",
     "question": "How do I choose or claim an Io name?",
-    "answer": "Choose 3 to 32 lowercase letters, numbers or hyphens. Start with a letter and end with a letter or number. Check availability on the homepage, then claim the name in the extension and finish setup.",
+    "answer": "Choose 3 to 32 lowercase letters, numbers or hyphens. Start with a letter and end with a letter or number. Enter the name in the extension. If it’s available, choose Create workspace and finish setup to claim it.",
     "href": "/app/",
-    "label": "Open Io"
+    "label": "Open Io",
+    "aliases": "выбрать занять зарегистрировать адрес имя 注册 名称 选择 申请 地址",
+    "labels": { "ru": "Открыть Io", "zh": "打开 Io" }
   },
   {
     "id": "requirements",
     "question": "What computer do I need to run Io?",
     "answer": "The standard setup needs an x86_64 or ARM64 Linux computer with kernel 6.12 or newer and KVM virtualization. The installer also needs curl, bubblewrap, nftables and the ip command. You can use a browser on a different computer.",
     "href": "/extension/",
-    "label": "Computer requirements"
+    "label": "Computer requirements",
+    "aliases": "компьютер требования нужен запуск запустить оборудование 需要 电脑 配置 要求 运行",
+    "labels": { "ru": "Требования к компьютеру", "zh": "电脑要求" }
   },
   {
     "id": "mac-windows",
     "question": "Can I use Io on a Mac or Windows PC?",
     "answer": "Yes. You can use the desktop browser extension on a Mac or PC while a Linux computer runs Cora’s workspace. On Windows, WSL2 can also host the workspace if it meets the Linux requirements and has KVM access through nested virtualization.",
     "href": "/extension/",
-    "label": "Setup requirements"
+    "label": "Setup requirements",
+    "aliases": "мак виндовс компьютер 支持 运行 系统",
+    "labels": { "ru": "Требования к установке", "zh": "安装要求" }
   },
   {
     "id": "downloads",
     "question": "Where do I download Io and which browsers does it support?",
     "answer": "The browser extension is available for desktop Chrome and Firefox. The Chrome package also works in Chromium browsers such as Edge and Brave. During pre-alpha, you install and update it by hand.",
     "href": "/download/",
-    "label": "Download Io"
+    "label": "Download Io",
+    "aliases": "скачать загрузить браузеры поддерживает 下载 支持 浏览器",
+    "labels": { "ru": "Скачать Io", "zh": "下载 Io" }
   },
   {
     "id": "install-chrome",
     "question": "How do I install the Chrome extension?",
     "answer": "Unzip io-chrome.zip into a folder you can keep. Open Chrome’s Extensions page, turn on Developer mode and choose Load unpacked. Select the folder that contains manifest.json.",
     "href": "/extension/",
-    "label": "Chrome installation"
+    "label": "Chrome installation",
+    "aliases": "установка установить хром расширение 安装 扩展 谷歌 插件",
+    "labels": { "ru": "Установка в Chrome", "zh": "安装 Chrome 扩展" }
   },
   {
     "id": "install-firefox",
     "question": "How do I install Io in Firefox, and why does it disappear after a restart?",
-    "answer": "Keep io-firefox.zip zipped and use Load Temporary Add-on on Firefox’s debugging page. Firefox removes temporary add-ons when you quit. Keep another browser paired so you can get back in.",
+    "answer": "Keep io-firefox.zip zipped and use Load Temporary Add-on on Firefox’s debugging page. Firefox removes temporary add-ons when you quit. Load the ZIP again. If you need to reconnect, enter your Io address and choose Connect this browser.",
     "href": "/extension/",
-    "label": "Firefox installation"
+    "label": "Firefox installation",
+    "aliases": "установка установить дополнение расширение исчезает перезапуска перезапуск 安装 扩展 火狐 消失 重启",
+    "labels": { "ru": "Установка в Firefox", "zh": "安装 Firefox 扩展" }
   },
   {
     "id": "why-extension",
@@ -75,7 +95,9 @@
     "linkTerms": ["extension", "webpage"],
     "answer": "The Io workspace requires the extension. A website could serve changed scripts that copy messages before encryption, even over HTTPS. Io uses the encryption code in the extension you installed. Web pages can’t replace it or read its private device keys. You still trust your browser, device, installation and updates.",
     "href": "/cyber/#app",
-    "label": "Why an extension?"
+    "label": "Why an extension?",
+    "aliases": "зачем расширение расширения сайт почему страница 为什么 需要 扩展 网页 网站",
+    "labels": { "ru": "Зачем нужно расширение", "zh": "为什么需要扩展" }
   },
   {
     "id": "releases",
@@ -83,140 +105,190 @@
     "linkTerms": ["release", "checksum"],
     "answer": "Find the browser ZIPs, SHA256SUMS and tagged source under Releases on GitHub in coralinelabs/io-mono. Check the checksum for your file before installing. For a stronger check, review the tagged code and rebuild it using BUILD.md. A compromised site can change the ZIP and checksum together.",
     "href": "/extension/#checksums",
-    "label": "Check your download"
+    "label": "Check your download",
+    "aliases": "релизы версия проверить контрольная сумма 检查 校验 发布 版本 下载",
+    "labels": { "ru": "Проверка загрузки", "zh": "验证下载" }
   },
   {
     "id": "extension-permissions",
     "question": "Why does Io need broad browser permissions, site access or the Chrome debugger?",
     "answer": "Chrome requests site and debugger permissions at install so Cora can work in tabs when you lend her the browser. Firefox asks for site access when you first lend it. You decide whether to grant Cora that access.",
     "href": "/extension/#lend",
-    "label": "Browser permissions"
+    "label": "Browser permissions",
+    "aliases": "права разрешения доступ отладчик расширение браузера 浏览器 权限 扩展 调试",
+    "labels": { "ru": "Разрешения браузера", "zh": "浏览器权限" }
   },
   {
     "id": "welcome-model",
     "question": "Do I need an API key or my own AI model to get started?",
     "answer": "The shared in-app welcome model works without an API key and can help connect your own model. Newer workspaces have priority under load.",
     "href": "/privacy/",
-    "label": "What the model sees"
+    "label": "What the model sees",
+    "aliases": "пробная бесплатно модель ключ свой 自己 模型 试用 密钥 免费",
+    "labels": { "ru": "Что видит модель", "zh": "模型能看到什么" }
   },
   {
     "id": "change-model",
     "question": "Can I switch providers or run a local model?",
     "answer": "Io supports providers and local servers that use the OpenAI API format. In Settings, select Switch beside Model, or Choose if you haven’t connected a model yet. Enter the server URL and any required API key, then select Use.",
     "href": "/cyber/",
-    "label": "Connecting a model"
+    "label": "Connecting a model",
+    "aliases": "локальная локальную модель подключить запустить сменить провайдера 本地 模型 切换 运行 服务商",
+    "labels": { "ru": "Подключение модели", "zh": "连接模型" }
   },
   {
     "id": "provider-data",
     "question": "What can my model provider read?",
     "answer": "Your computer sends prompts, file contents and results directly to your chosen provider. For Cora you can use a local model or a provider offering zero data retention (ZDR). Each agent’s own provider rules apply to data it receives.",
     "href": "/privacy/",
-    "label": "Model privacy"
+    "label": "Model privacy",
+    "aliases": "что видит провайдер модели данные 服务商 模型 看到 数据",
+    "labels": { "ru": "Конфиденциальность модели", "zh": "模型隐私" }
   },
   {
     "id": "storage",
     "question": "Where are my conversations, files and keys stored?",
-    "answer": "The computer running Io stores your conversation and project files. Each paired browser keeps its own private keys in the extension. Back up your files separately because your recovery key only recovers the name.",
+    "answer": "The computer running Io stores your conversation and project files. Each connected browser keeps its own private keys in the extension. Back up your files separately because your recovery key only recovers the name.",
     "href": "/cyber/",
-    "label": "Where your data lives"
+    "label": "Where your data lives",
+    "aliases": "где хранятся переписка сообщения файлы ключи 哪里 保存 存储 文件 聊天 密钥",
+    "labels": { "ru": "Где хранятся данные", "zh": "数据存储位置" }
   },
   {
     "id": "encryption",
     "question": "Is Io encrypted and what can the relay see?",
-    "answer": "Paired browsers and the Io computer communicate with end-to-end encryption. The relay sees addresses, device IDs, timing and traffic volume but can’t read chats.",
+    "answer": "Your browsers and the Io computer communicate with end-to-end encryption. The relay sees addresses, device IDs, timing and traffic volume but can’t read chats.",
     "href": "/privacy/",
-    "label": "What the relay sees"
+    "label": "What the relay sees",
+    "aliases": "шифрование шифрует зашифрован ретранслятор 数据 加密 中继 看到",
+    "labels": { "ru": "Что видит ретранслятор", "zh": "中继服务能看到什么" }
   },
   {
     "id": "project-files",
     "question": "How do I upload files or download a project?",
     "answer": "Open the project in Io’s sidebar and choose Upload files to add files from your computer. To save a copy of the entire folder, use the .zip button inside the project.",
     "href": "/app/",
-    "label": "Open Io"
+    "label": "Open Io",
+    "aliases": "загрузить добавить файлы файл проект 上传 文件 下载 项目",
+    "labels": { "ru": "Открыть Io", "zh": "打开 Io" }
   },
   {
     "id": "desktop",
     "question": "How do I watch Cora work or take control of her computer?",
     "answer": "Open Cora’s computer in the sidebar. It’s a virtual computer with its own browser and files. Choose Take control to use its mouse and keyboard yourself. When you’re ready for Cora to continue, choose Give back control.",
     "href": "/app/",
-    "label": "Open Io"
+    "label": "Open Io",
+    "aliases": "рабочий стол управление компьютером 桌面 控制 接管 电脑",
+    "labels": { "ru": "Открыть Io", "zh": "打开 Io" }
   },
   {
     "id": "host-commands",
     "question": "Can Cora run commands directly on my computer?",
     "answer": "In the standard setup, Cora works inside a virtual machine. For a command on the host computer, Io shows the script and lets you choose Run once or Decline. You can also allow more scripts at the same permission level for a limited time.",
     "href": "/cyber/",
-    "label": "Host permissions"
+    "label": "Host permissions",
+    "aliases": "команды скрипты компьютер запустить разрешить 执行 脚本 命令 主机 电脑",
+    "labels": { "ru": "Разрешения на компьютере", "zh": "主机权限" }
   },
   {
     "id": "lend-browser",
     "question": "Can Cora use my browser or websites where I’m signed in?",
-    "answer": "Cora has her own browser. You can lend her yours for one task lasting up to an hour, or for a full hour. While you lend it, Cora can use open tabs and act as you on signed-in sites, and page contents can reach the model.",
+    "answer": "In the extension choose For this task to lend the browser until the task ends, up to one hour. For an hour allows use for the full hour. Cora can use open tabs and act as you on signed-in sites. Stop browser access ends the session.",
     "href": "/extension/",
-    "label": "Lending your browser"
+    "label": "Lending your browser",
+    "aliases": "одолжить дать браузер доступ сайты вкладки 借用 浏览器 登录 网站 标签",
+    "labels": { "ru": "Доступ к браузеру", "zh": "借用浏览器" }
   },
   {
     "id": "stop-browser",
     "question": "How do I stop Cora using my browser?",
-    "answer": "Choose Take over to reclaim just the current tab. To end access to the whole browser, choose Stop access or press Alt + Shift + X.",
+    "answer": "Choose Take over this tab to reclaim just the current tab. To end access to the whole browser, choose Stop browser access or, in the standard Io extension, press Alt + Shift + X.",
     "href": "/extension/",
-    "label": "Browser controls"
+    "label": "Browser controls",
+    "aliases": "отключить прекратить остановить доступ браузеру браузер 停止 取消 访问 浏览器",
+    "labels": { "ru": "Управление браузером", "zh": "浏览器控制" }
   },
   {
     "id": "keep-working",
     "question": "Will Cora keep working if I close the Io tab?",
-    "answer": "Yes, as long as the computer running Io stays on and connected. You can check progress from another paired browser. If a step needs your approval, Cora waits for you.",
-    "href": "/extension/",
-    "label": "Pair another browser"
+    "answer": "Yes, as long as the computer running Io stays on and connected. You can check progress from another connected browser. If a step needs your approval, Cora waits for you.",
+    "href": "/extension/#link",
+    "label": "Connect another browser",
+    "aliases": "закрыть закрою вкладку продолжит работать 关闭 标签 页 继续 工作",
+    "labels": { "ru": "Подключить другой браузер", "zh": "连接其他浏览器" }
   },
   {
     "id": "pair-browser",
-    "question": "How do I add a second device or pair another browser?",
-    "answer": "On a connected device, open Settings, then Devices, and choose Create a pairing link. In the new browser, open Io, choose Pair this browser and paste the link. Copy the enrollment note back to the connected device and approve only if both safety codes match.",
-    "href": "/extension/",
-    "label": "Pairing instructions"
+    "question": "How do I connect another browser or add a second device?",
+    "linkTerms": ["pair", "pairing"],
+    "answer": "In the new browser, enter your workspace name or full address and choose Connect this browser. In Terminal, use Copy command and run io connect on the computer running Io. Approve only if the workspace, browser and whole check code match. If the vault is locked, reconnect a previously paired browser with its key to open the conversation.",
+    "href": "/extension/#link",
+    "label": "Connect another browser",
+    "aliases": "подключить подключение связать добавить второй еще другой новый дополнительный браузер устройство 连接 添加 配对 另一个 另一 第二 个 新 浏览器 设备",
+    "labels": { "ru": "Подключить другой браузер", "zh": "连接其他浏览器" }
+  },
+  {
+    "id": "connect-cora",
+    "question": "Can Cora help connect a new browser? Why does timed script access block approval?",
+    "answer": "Use Terminal on the computer running Io. You can also use Copy prompt for a trusted agent there. Avoid sending connection requests to Cora through workspace chat. End timed access and wait for covered scripts and detected process groups to finish before approving. Run once approves a single script.",
+    "href": "/extension/#link",
+    "label": "Connect with Terminal",
+    "aliases": "подтверждение доступ временный скрипты подключить браузер блокирует 批准 临时 访问 连接 浏览器 脚本 阻止",
+    "labels": { "ru": "Подключение через терминал", "zh": "通过终端连接" }
   },
   {
     "id": "lost-device",
     "question": "What should I do if a paired device is lost or stolen?",
-    "answer": "From another connected browser, open Settings, then Devices, and select Remove beside the lost device. Review any devices, secrets and model settings it added. Replace credentials it could have seen.",
-    "href": "/cyber/",
-    "label": "Device access"
+    "answer": "In Settings, open Devices and remove the lost device. Before removing the last browser that can unlock the vault, make sure another can open it. A new approval alone cannot unlock a locked vault. Review changes and replace exposed credentials.",
+    "href": "/cyber/#keys",
+    "label": "Device access",
+    "aliases": "потерял потеряно украли устройство украден 丢失 被盗 设备",
+    "labels": { "ru": "Доступ устройств", "zh": "设备访问" }
   },
   {
     "id": "recover-name",
     "question": "How do I move my Io name to a new computer?",
     "answer": "Follow the recovery instructions on the new computer. Enter your recovery key only in the installer, and keep it out of chats and web forms. Recovery moves your name to a fresh workspace, leaving your old files, conversation and secrets on the original computer.",
     "href": "/recover/",
-    "label": "Recover your name"
+    "label": "Recover your name",
+    "aliases": "перенести восстановить имя адрес компьютер новый 迁移 转移 恢复 名称 地址 电脑",
+    "labels": { "ru": "Восстановить имя", "zh": "恢复名称" }
   },
   {
     "id": "lost-recovery-key",
     "question": "What if I lost my recovery key?",
     "answer": "If you still have the computer running Io, you can request a replacement key there. It takes a week to take effect. If you’ve lost both the computer and the key, we can’t move the name for you.",
     "href": "/recover/",
-    "label": "Recovery options"
+    "label": "Recovery options",
+    "aliases": "потерял потерян утрачен ключ восстановления 丢失 恢复 密钥 恢复密钥",
+    "labels": { "ru": "Варианты восстановления", "zh": "恢复选项" }
   },
   {
     "id": "other-agents",
-    "question": "Can Cora work with other agents like Claude Code and review what they see?",
+    "question": "Can Cora work with other agents like Neon and review what they see?",
     "answer": "Each installed agent runs under its own unprivileged Linux account with its own provider login. Cora’s home and projects are private by default. All helpers can access the network and read and write the Shared folder. Asking Cora to check before sharing relies on her judgment. Io doesn’t enforce per-task approval.",
     "href": "/privacy/#other-agents",
-    "label": "How agents share a workspace"
+    "label": "How agents share a workspace",
+    "aliases": "другие другими агентами агенты работать данные 其他 智能体 协作 共享",
+    "labels": { "ru": "Совместная работа агентов", "zh": "智能体如何协作" }
   },
   {
     "id": "pre-alpha",
     "question": "Is Io ready for production or critical work?",
     "answer": "Io is in pre-alpha. Expect changes and occasional breakage. Keep independent backups and start with work you could redo if needed.",
     "href": "/terms/",
-    "label": "Pre-alpha terms"
+    "label": "Pre-alpha terms",
+    "aliases": "готова важные задачи рабочие использовать 生产 正式 使用 关键 任务",
+    "labels": { "ru": "Условия пре-альфа-версии", "zh": "预览版条款" }
   },
   {
     "id": "home-privacy",
     "question": "Does the homepage remember earlier messages or log my prompts for training?",
     "answer": "A homepage chat lasts four prompts. The next prompt starts fresh. New chat, reload or 30 minutes idle also clears context. We keep each homepage prompt separately for up to 30 days for abuse prevention and classifier training.",
     "href": "/privacy/#homepage-questions",
-    "label": "Homepage privacy"
+    "label": "Homepage privacy",
+    "aliases": "главной странице храните запросы обучение 首页 保存 提问 训练 提示词",
+    "labels": { "ru": "Конфиденциальность на главной", "zh": "首页隐私" }
   },
   {
     "id": "source",
@@ -224,210 +296,270 @@
     "linkTerms": ["github", "repo", "repository", "foss", "license", "licence"],
     "answer": "Io is open source under Apache 2.0. On GitHub, coralinelabs/io-mono includes the app, extensions, installer, workspace, relay, names service, website and build guide. The hosted welcome model and its inference service, Ganymede, stay private.",
     "href": "/open-source/",
-    "label": "Open Source"
+    "label": "Open Source",
+    "aliases": "открытый исходный код лицензия репозиторий 开源 代码 源码 仓库 许可",
+    "labels": { "ru": "Открытый код", "zh": "开源代码" }
   },
   {
     "id": "ios",
     "question": "Is there a mobile app for iOS, iPhone, iPad or Android?",
     "answer": "The extension is available for supported desktop browsers. There’s no native mobile download yet.",
     "href": "/download/",
-    "label": "Download options"
+    "label": "Download options",
+    "aliases": "мобильное приложение телефон андроид айфон 手机 移动 应用 安卓",
+    "labels": { "ru": "Варианты загрузки", "zh": "下载选项" }
   },
   {
     "id": "app-privacy",
     "question": "Does coralinelabs keep in-app welcome model chats for training?",
     "answer": "The in-app welcome service doesn’t keep chat transcripts for training. It can temporarily cache requests and keeps usage and diagnostic records.",
     "href": "/privacy/#the-welcome-model",
-    "label": "Welcome model privacy"
+    "label": "Welcome model privacy",
+    "aliases": "храните чаты приложении обучение модель 应用 聊天 保存 训练 模型",
+    "labels": { "ru": "Данные пробной модели", "zh": "试用模型隐私" }
   },
   {
     "id": "first-project",
     "question": "What should I try first? Can I use Io without coding?",
     "answer": "Try Start a project in Io and describe the result in plain language. For example, “Compare three venues for a workshop. Save a table of costs and source links, and flag any missing prices.”",
     "href": "/app/",
-    "label": "Start in Io"
+    "label": "Start in Io",
+    "aliases": "попробовать начать программировать программирования кодить 编程 试试 入门",
+    "labels": { "ru": "Начало работы", "zh": "开始使用 Io" }
   },
   {
     "id": "agent-dots",
     "question": "What do the green dots mean and how do I add another agent?",
     "answer": "The two green dots here illustrate Cora and one helper, and the grey dot is an empty spot. The homepage dots are decorative. In the app you can select the dots and choose Ask for an agent.",
     "href": "/app/",
-    "label": "Open Io"
+    "label": "Open Io",
+    "aliases": "зелёные зеленые точки добавить агента 绿点 绿色 添加 智能体",
+    "labels": { "ru": "Открыть Io", "zh": "打开 Io" }
   },
   {
     "id": "delegate-example",
     "question": "How would I delegate a coding task without sharing private customer data?",
     "answer": "Try asking Cora in Io, “Make a tiny example with invented customer records. Give the coding agent the example and the bug description. Check its fix yourself.” Keep private files out of Shared, which all helpers can read.",
     "href": "/privacy/#other-agents",
-    "label": "What other agents see"
+    "label": "What other agents see",
+    "aliases": "поручить задачу данные клиента приватные 委派 任务 客户 隐私 数据",
+    "labels": { "ru": "Что видят другие агенты", "zh": "其他智能体能看到什么" }
   },
   {
     "id": "agent-results",
     "question": "How do I track what another agent did and what does it send back?",
     "answer": "In Io, each agent’s steps appear under its name in the conversation. Cora gets its answer, a list of changed files and the location of its transcript. Ask her to review the changes and explain what she verified.",
     "href": "/cyber/#wall",
-    "label": "Inside the workspace"
+    "label": "Inside the workspace",
+    "aliases": "результат отследить работу агента 跟踪 智能体 结果 工作",
+    "labels": { "ru": "Как устроено рабочее пространство", "zh": "了解工作区" }
   },
   {
     "id": "stop-work",
     "question": "How do I stop or cancel a running task?",
-    "answer": "While Cora is working in Io, the send button becomes Stop when the prompt box is empty. You can also type /stop. Stopping Cora stops the work she delegated too. Changes already made can remain.",
+    "answer": "Select Stop task in Io or type /stop. Stopping Cora also stops delegated work. Earlier changes can remain.",
     "href": "/app/",
-    "label": "Open Io"
+    "label": "Open Io",
+    "aliases": "остановить прервать отменить задачу 停止 取消 任务 运行",
+    "labels": { "ru": "Открыть Io", "zh": "打开 Io" }
   },
   {
     "id": "commands",
     "question": "Which slash commands can I use for a plan or a longer goal?",
     "answer": "Type /help in the app to list commands. Use /plan followed by a task to ask for a plan, /plan off to leave plan mode, or /goal followed by an outcome to give Cora a goal to work toward.",
     "href": "/app/",
-    "label": "Open Io"
+    "label": "Open Io",
+    "aliases": "команды план цель слеш 命令 计划 目标 斜杠",
+    "labels": { "ru": "Открыть Io", "zh": "打开 Io" }
   },
   {
     "id": "app-context",
     "question": "Can I start fresh or summarize a long conversation in the app?",
     "answer": "In the app, /compact asks Cora to summarize earlier messages to make room. Use /clear to start fresh with earlier messages still visible. Both are context controls. Neither deletes your saved conversation.",
     "href": "/app/",
-    "label": "Open Io"
+    "label": "Open Io",
+    "aliases": "сжать контекст начать заново переписку 上下文 总结 对话 重新 开始",
+    "labels": { "ru": "Открыть Io", "zh": "打开 Io" }
   },
   {
     "id": "open-extension",
     "question": "I installed the extension. How do I open Io or finish claiming my name?",
-    "answer": "Select Io in your browser’s toolbar, then Open Io. If you already picked an address, reload the tab with your name in its address. Finish setup in that same browser to complete the claim.",
+    "answer": "If you chose an address on the homepage, return to the setup tab. Select Open Io if it hasn’t opened automatically. Otherwise, open Io from your browser’s toolbar.",
     "href": "/extension/#start",
-    "label": "Set up your first workspace"
+    "label": "Set up your first workspace",
+    "aliases": "открыть после установки расширение 打开 安装 扩展 之后",
+    "labels": { "ru": "Первая настройка", "zh": "设置首个工作区" }
   },
   {
     "id": "setup-note",
     "question": "What is a setup note and why does the installer show six numbers?",
     "answer": "The setup note lets an installer reply to the browser that claimed your name. Keep it private because anyone with a copy can reply. If multiple computers answer, choose the six numbers you see on your installer’s screen.",
     "href": "/cyber/#setup",
-    "label": "How setup works"
+    "label": "How setup works",
+    "aliases": "записка инструкция установки шесть чисел 安装 信息 六个 数字",
+    "labels": { "ru": "Как проходит настройка", "zh": "设置流程" }
   },
   {
     "id": "name-busy",
     "question": "Why does my chosen address say busy or taken?",
-    "answer": "Busy means setup is underway. If you started it, continue in the original browser. If the address is taken and belongs to you, pair the new browser from a connected device. Otherwise choose another name.",
+    "answer": "Busy means setup is underway. If you started it, continue in the original browser. If the address is taken and belongs to you, enter it in the Io extension and choose Connect this browser. Otherwise choose another name.",
     "href": "/extension/#link",
-    "label": "Pair a browser"
+    "label": "Connect a browser",
+    "aliases": "имя адрес занято занятое недоступно занят 名称 地址 占用 不可用",
+    "labels": { "ru": "Подключить браузер", "zh": "连接浏览器" }
   },
   {
     "id": "extension-update",
     "question": "How do I update Io without losing my browser keys?",
-    "answer": "Update the browser extension and your Io installation together. Keep the same browser profile. In Chrome replace the files in the original folder and press Reload at chrome://extensions. In Firefox load the latest ZIP and pair again if asked.",
+    "answer": "Update the browser extension and your Io installation together. Keep the same browser profile. In Chrome replace the files in the original folder and press Reload at chrome://extensions. In Firefox load the latest ZIP and reconnect if asked.",
     "href": "/extension/#changes",
-    "label": "Update instructions"
+    "label": "Update instructions",
+    "aliases": "обновить расширение обновление ключи 更新 扩展 升级 密钥",
+    "labels": { "ru": "Обновление", "zh": "更新说明" }
   },
   {
     "id": "recovery-pair",
-    "question": "I recovered my name. How do I pair the first browser if I closed the terminal?",
-    "answer": "After recovery, run ~/.io/bin/io pair on the new computer to get a fresh link. Choose Pair this browser in the extension, paste the link and confirm the workspace. Return the enrollment note to that terminal.",
+    "question": "I recovered my name. How do I connect the first browser if I closed the terminal?",
+    "answer": "If the new workspace has no devices yet, run ~/.io/bin/io pair on the new computer to get a fresh link. In a new or signed-out browser profile, open Io from the toolbar and choose Recover a workspace. Paste the link, select Review link and check the workspace. Choose Continue, then Copy enrollment note. Paste the note back into the same terminal and press Enter.",
     "href": "/recover/#how",
-    "label": "Finish recovery"
+    "label": "Finish recovery",
+    "aliases": "восстановил имя первый терминал закрыл браузер 恢复 名称 首个 连接 浏览器 关闭 终端",
+    "labels": { "ru": "Завершить восстановление", "zh": "完成恢复" }
   },
   {
     "id": "public-name",
     "question": "What information about my Io address is public?",
     "answer": "Anyone can look up your Io name, public keys, relay address and signed changes. Your private recovery code stays with you. Choose an address you’re comfortable making public.",
     "href": "/privacy/#what-the-names-service-keeps",
-    "label": "Public name records"
+    "label": "Public name records",
+    "aliases": "публичные открытые данные адрес имя общедоступно 公开 地址 信息 名称",
+    "labels": { "ru": "Открытые записи имени", "zh": "公开名称记录" }
   },
   {
     "id": "secret-entry",
     "question": "Where should I enter a password, API key or token? Can Cora read it?",
     "answer": "Use the dedicated secret or model field in Io. Chat text reaches the model. The gateway adds service credentials for the named host. A command given a secret directly can read it. Review saved entries in Settings under Secrets.",
     "href": "/cyber/#secrets",
-    "label": "Passwords and keys"
+    "label": "Passwords and keys",
+    "aliases": "ввести токен пароль секрет ключ 输入 令牌 密码 密钥",
+    "labels": { "ru": "Пароли и ключи", "zh": "密码与密钥" }
   },
   {
     "id": "vault-restart",
     "question": "Why are my saved secrets unavailable after a restart?",
-    "answer": "After the computer restarts, reconnect a paired device that can unlock the vault. It unlocks automatically on connection. Cora may be waiting for the model’s API key. The name recovery key can’t unlock this vault.",
+    "answer": "After the computer restarts, reconnect a device that holds a copy of the vault key. The vault unlocks automatically on connection. Cora may be waiting for the model’s API key. The name recovery key can’t unlock this vault.",
     "href": "/cyber/#secrets",
-    "label": "How the vault unlocks"
+    "label": "How the vault unlocks",
+    "aliases": "хранилище разблокировать перезапуска перезагрузки недоступны секреты 重启 机密 解锁 保险库",
+    "labels": { "ru": "Как открыть хранилище", "zh": "解锁保险库" }
   },
   {
     "id": "browser-login",
     "question": "Can I sign in on Cora’s computer without lending her my browser?",
     "answer": "Open Cora’s computer in Io and choose Take control. Her browser starts signed out. While you have control Cora can’t see or use that screen. If you stay signed in when you hand it back, she can use the session.",
     "href": "/cyber/#model",
-    "label": "Cora’s browser"
+    "label": "Cora’s browser",
+    "aliases": "войти свой сайт компьютере браузере 登录 电脑 浏览器 网站",
+    "labels": { "ru": "Браузер Cora", "zh": "Cora 的浏览器" }
   },
   {
     "id": "model-billing",
     "question": "Can I set a spending limit or budget for my model provider?",
     "answer": "Set a spending limit with your provider. Io’s model gateway limits request counts per hour. It doesn’t calculate what those requests cost. Agents using their own provider logins may incur separate charges.",
     "href": "/cyber/#model",
-    "label": "Model access and limits"
+    "label": "Model access and limits",
+    "aliases": "лимит расходов бюджет провайдера модель 预算 支出 上限 服务商 模型",
+    "labels": { "ru": "Лимиты модели", "zh": "模型限额" }
   },
   {
     "id": "home-model",
     "brandWords": ["coraline", "labs"],
     "question": "Which AI model powers the homepage preview? Is Cora in-house?",
-    "answer": "This pre-alpha preview runs Qwen4-35B-A3B hosted by coralinelabs via Ganymede. An in-house Cora model is in development. No release date announced.",
+    "answer": "This pre-alpha preview runs Mistral 5 Nano hosted by coralinelabs via Ganymede. An in-house Cora model is in development. No release date announced.",
     "href": "/privacy/#homepage-questions",
-    "label": "About this preview"
+    "label": "About this preview",
+    "aliases": "какая модель отвечает сейчас главной странице 哪个 模型 回答 首页 现在",
+    "labels": { "ru": "Об этой демоверсии", "zh": "关于本演示" }
   },
   {
     "id": "home-scene",
     "question": "What is the background? How does the scenery and wallpaper change?",
-    "answer": "The homepage rotates globally at midnight UTC between Mont-Saint-Michel, Jinshanling on the Great Wall, the Golden Gate Bridge and Landwasser Viaduct. The day or night scene follows the system color scheme. Scene credits are at the bottom.",
+    "answer": "The homepage rotates globally at midnight UTC between Mont-Saint-Michel, the Golden Gate Bridge and Landwasser Viaduct. The day or night scene follows the system color scheme. Scene credits are at the bottom.",
     "href": "/#agents",
-    "label": "See today’s colors"
+    "label": "See today’s colors",
+    "aliases": "фон меняется обои пейзаж 背景 风景 壁纸 变化",
+    "labels": { "ru": "Цвета сегодняшнего пейзажа", "zh": "查看今日配色" }
   },
   {
     "id": "home-palette",
     "question": "What hex codes or colors are in Palette.html? How can I try the color picker?",
-    "answer": "Palette.html in the example is illustrative. To try it scroll down to How Cora works, select Cora’s computer and Take control, then choose a swatch or Pick from image. Use Copy hex. Day and Night switch the sample.",
+    "answer": "Select Palette.html in the example to jump to the sample color picker. Choose Take control, then a swatch or Pick from image. Use Copy hex. Day and Night switch the sample.",
     "href": "/#how",
-    "label": "Try the picker"
+    "label": "Try the picker",
+    "aliases": "цвета палитра пипетка выбрать 颜色 色板 取色器 色卡",
+    "labels": { "ru": "Попробовать палитру", "zh": "试用取色器" }
   },
   {
     "id": "home-brief",
-    "question": "What’s the brief? What exactly did Claude Code see in the example above?",
-    "answer": "The brief says “Build a color picker with these starting colors. Let me click a swatch to copy its hex code.” The example gives Claude Code the brief and six hex codes, keeping the original image with Cora.",
+    "question": "What’s the brief? What exactly did Neon see in the example above?",
+    "answer": "The brief says “Build a color picker with these starting colors. Let me click a swatch to copy its hex code.” The example gives Neon the brief and six hex codes, keeping the original image with Cora.",
     "href": "/#agents",
-    "label": "See what was shared"
+    "label": "See what was shared",
+    "aliases": "задание получил шесть цветов пример 任务 示例 六种 颜色 收到",
+    "labels": { "ru": "Что получила Neon", "zh": "查看分享的内容" }
   },
   {
     "id": "home-privacy-details",
     "question": "Can you see my screen, my files, the address I typed or previous prompts?",
     "answer": "The preview gets a public page description, scene name, lighting and six sampled colors when available. Each follow-up includes encrypted chat context the service decrypts. The preview can’t see the claim field or access your screen, other tabs or files. Name availability is checked separately.",
     "href": "/privacy/#homepage-questions",
-    "label": "What the preview receives"
+    "label": "What the preview receives",
+    "aliases": "видите экран файлы запросы адрес 看见 屏幕 文件 问题 地址",
+    "labels": { "ru": "Что получает демоверсия", "zh": "演示接收的信息" }
   },
   {
     "id": "home-actions",
     "question": "What does the Claim button do? Can I download Io first?",
     "answer": "You can start with Claim or Download Io. Claim carries your chosen address to setup. The browser extension finishes the claim. Download Io shows client options and setup instructions.",
     "href": "/download/",
-    "label": "Download Io"
+    "label": "Download Io",
+    "aliases": "кнопка занять скачать 地址 按钮 申请 下载",
+    "labels": { "ru": "Скачать Io", "zh": "下载 Io" }
   },
   {
     "id": "home-projects",
     "question": "What are the folders in the sidebar? Are they my projects?",
-    "answer": "The desktop preview shows example projects io-palette, kiln-and-clay, lisbon-trip and taxes-2026. Its sidebar, search, project folders and attachment are illustrative. The chat is live. The working color picker is farther down the page.",
+    "answer": "The folders are examples, including io-palette and kiln-and-clay. Palette.html opens the color picker example further down. The public chat is live.",
     "href": "/#how",
-    "label": "Try the example"
+    "label": "Try the example",
+    "aliases": "папки проекты боковой панели 文件夹 项目 侧栏",
+    "labels": { "ru": "Попробовать пример", "zh": "试用示例" }
   },
   {
     "id": "agent-trust",
     "question": "Why use agents with different retention policies? Do all agents get ZDR?",
     "answer": "A local or zero data retention (ZDR) model can coordinate a job and give a specialist a smaller task, such as a bug report with invented data. Each service sets its own retention policy. Cora’s provider terms never carry over to another agent’s provider.",
     "href": "/privacy/#other-agents",
-    "label": "About other agents"
+    "label": "About other agents",
+    "aliases": "разные правила хранения данных агенты 不同 保留 政策 数据 智能体",
+    "labels": { "ru": "О других агентах", "zh": "关于其他智能体" }
   },
   {
     "id": "pricing",
     "question": "How much does Io cost? Is it free? What is the monthly price?",
     "answer": "Io’s source code is free under Apache 2.0. Pricing for hosted services hasn’t been announced. A model provider you connect may charge separately.",
     "href": "/terms/#pre-alpha",
-    "label": "Pre-alpha terms"
+    "label": "Pre-alpha terms",
+    "aliases": "сколько стоит стоимость цена бесплатно тарифы 多少 钱 价格 费用 免费 收费",
+    "labels": { "ru": "Условия пре-альфа-версии", "zh": "预览版条款" }
   },
   {
     "id": "home-controls",
     "question": "What can I click here? What are the controls below the chat?",
-    "answer": "On this page Take control enables the sample color picker only. Choose a color, then Copy hex. Browser and host buttons simulate access requests. They don’t connect to a real workspace. The dots, project tiles and Palette.html attachment here are examples.",
+    "answer": "Palette.html leads to a sample color picker. Select Take control to try it. Browser and host requests are examples and grant no real access. The dots and project tiles are illustrations.",
     "href": "/#how",
-    "label": "Try the controls"
+    "label": "Try the controls",
+    "aliases": "нажать кнопки управление пример 按钮 控制 点击 示例",
+    "labels": { "ru": "Попробовать управление", "zh": "试用控件" }
   }
 ]

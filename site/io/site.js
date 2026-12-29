@@ -3,18 +3,56 @@
   "use strict";
   const root = document.documentElement, $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
   root.classList.add("js");
+  const DICT = globalThis.__IO_I18N__ || {};
+  const t = (key, fallback, vars) => {
+    let s = typeof DICT[key] === "string" && DICT[key] ? DICT[key] : fallback;
+    if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll("{{" + k + "}}", String(v));
+    return s;
+  };
+  const picker = document.querySelector(".lang-picker");
+  if (picker) {
+    const closeOutside = (event) => {
+      if (picker.open && !picker.contains(event.target)) picker.open = false;
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    picker.addEventListener("toggle", () => {
+      if (picker.open) picker.querySelector(".lang-list").scrollTop = 0;
+    });
+    picker.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !picker.open) return;
+      event.preventDefault();
+      picker.open = false;
+      picker.querySelector("summary").focus();
+    });
+    addEventListener("pageshow", () => picker.open = false);
+  }
+  for (const link of $$(".lang-switch a[hreflang]")) {
+    const target = new URL(link.href);
+    if (target.origin !== location.origin) continue;
+    const keepPlace = () => {
+      const dest = new URL(target);
+      for (const [key, value] of new URLSearchParams(location.search)) {
+        if (key !== "lang" && !target.searchParams.has(key)) dest.searchParams.append(key, value);
+      }
+      dest.hash = location.hash;
+      link.href = dest.href;
+    };
+    link.addEventListener("click", keepPlace);
+    link.addEventListener("auxclick", keepPlace);
+  }
   const APP = document.querySelector("[data-claim]")?.dataset.app || "/app/";
   const NAMES = "/relay/names/";
   const NAME = /^[a-z][a-z0-9-]{1,30}[a-z0-9]$/; // as src/core/setup.ts
 
   // ---- the claim: a name, whether it is free, and on to the app with it ----
   const WORDS = {
-    free: "Available. Finish setup in the extension.",
-    taken: "That one is taken.",
-    reserved: "That one isn't available.",
-    busy: "Someone is setting that one up right now.",
-    bad: "Use 3 to 32 letters, digits or hyphens. Start with a letter and end with a letter or digit.",
-    unknown: "Couldn’t check. You can still try it.",
+    free: t("site.claim.free", "Available. Finish setup in the extension."),
+    existing: t("site.claim.existing", "Already yours? Connect in the extension."),
+    reserved: t("site.claim.reserved", "That one isn't available."),
+    busy: t("site.claim.busy", "Someone is setting that one up right now."),
+    bad: t("site.claim.bad", "Use 3 to 32 letters, digits or hyphens. Start with a letter and end with a letter or digit."),
+    unknown: t("site.claim.unknown", "Couldn’t check. You can still try it."),
   };
   async function availability(name) {
     if (!NAME.test(name)) return "bad";
@@ -24,7 +62,8 @@
       if (!response.ok) return "unknown";
       const answer = await response.json();
       const state = answer.head?.state ?? answer.state;
-      if (state === "bound" || state === "released") return "taken";
+      if (state === "bound") return "existing";
+      if (state === "released") return "reserved";
       if (state === "claimed") return "busy";
       return state === "free" || state === "reserved" ? state : "unknown";
     } catch {
@@ -36,23 +75,34 @@
     const input = form.querySelector("input"), hint = form.parentElement.querySelector("[data-hint]");
     hint.id = `claim-hint-${i}`;
     input.setAttribute("aria-describedby", hint.id);
-    return { form, input, hint, mirror: form.querySelector(".claim-mirror"), go: form.querySelector(".claim-go") };
+    const go = form.querySelector(".claim-go");
+    return { form, input, hint, mirror: form.querySelector(".claim-mirror"), go, claim: go.textContent };
   });
   if (claims.length) bindClaims();
   function bindClaims() {
     let asked = 0, timer = 0, state = "";
     const addresses = $$("[data-address]"), initials = $$("[data-initial]");
+    const suffix = claims[0].form.querySelector(".claim-suffix").textContent;
+    function addressName(value) {
+      const raw = value.trim().replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+      const address = raw.replace(/^https:\/\//, "").replace(/\/$/, "");
+      const name = address.slice(0, -suffix.length);
+      return address.endsWith(suffix) && NAME.test(name) ? name : raw;
+    }
+    const graphemes = typeof Intl.Segmenter === "function" ? new Intl.Segmenter(root.lang, { granularity: "grapheme" }) : undefined;
     function preview(name) {
       const label = name || "you";
       for (const address of addresses) {
         address.textContent = label + "." + address.dataset.address;
         address.title = address.textContent;
       }
-      for (const avatar of initials) avatar.textContent = Array.from(label)[0].toUpperCase();
+      const initial = graphemes?.segment(label).containing(0)?.segment ?? Array.from(label)[0];
+      for (const avatar of initials) avatar.textContent = initial.toLocaleUpperCase(root.lang);
     }
     const disable = (value) => claims.forEach(({ go }) => go.disabled = value);
     function say(text, result = "") {
-      for (const { form, hint } of claims) {
+      for (const { form, hint, go, claim } of claims) {
+        go.textContent = result === "existing" ? t("site.claim.connect", "Connect") : claim;
         form.dataset.state = result;
         hint.textContent = text;
         if (result === "free") hint.dataset.ok = "true";
@@ -62,18 +112,18 @@
       }
     }
     function show(result) {
-      say(WORDS[result], result === "free" ? "free" : result === "unknown" ? "" : "taken");
+      say(WORDS[result], result === "free" || result === "existing" ? result : result === "unknown" ? "" : "taken");
     }
     function guidance(name) {
-      if (!name) return "Choose a name for your address.";
-      if (!/^[a-z]/.test(name)) return "Start with a letter.";
-      if (/[^a-z0-9-]/.test(name)) return "Use only letters, numbers and hyphens.";
-      if (name.length < 3) return "Use at least 3 characters.";
-      if (name.length > 32) return "Use up to 32 characters.";
-      return "End with a letter or number.";
+      if (!name) return t("site.claim.choose", "Choose a name for your address.");
+      if (!/^[a-z]/.test(name)) return t("site.claim.startLetter", "Start with a letter.");
+      if (/[^a-z0-9-]/.test(name)) return t("site.claim.allowedChars", "Use only letters, numbers and hyphens.");
+      if (name.length < 3) return t("site.claim.minLength", "Use at least 3 characters.");
+      if (name.length > 32) return t("site.claim.maxLength", "Use up to 32 characters.");
+      return t("site.claim.endChar", "End with a letter or number.");
     }
     function change(value) {
-      const name = value.toLowerCase().trim(), n = ++asked;
+      const name = addressName(value), n = ++asked;
       for (const { input, mirror } of claims) {
         if (input.value !== name) input.value = name;
         mirror.textContent = name || input.placeholder;
@@ -84,7 +134,7 @@
       disable(false);
       if (!name) return say("");
       if (!NAME.test(name)) return say(guidance(name));
-      say("Checking…", "wait");
+      say(t("site.claim.checking", "Checking…"), "wait");
       timer = setTimeout(async () => {
         const result = await availability(name);
         if (n !== asked) return;
@@ -92,11 +142,19 @@
         show(result);
       }, 300);
     }
-    for (const { form, input, hint } of claims) {
+    for (const { form, input, hint, mirror } of claims) {
+      mirror.textContent = input.value || input.placeholder;
       input.addEventListener("focus", () => {
         for (const entry of claims) entry.hint.setAttribute("aria-live", entry.hint === hint ? "polite" : "off");
       });
-      input.addEventListener("input", () => change(input.value));
+      input.addEventListener("paste", (event) => {
+        const raw = event.clipboardData?.getData("text/plain") ?? "";
+        if (!raw.includes(".") || !NAME.test(addressName(raw))) return;
+        event.preventDefault();
+        change(raw);
+      });
+      input.addEventListener("input", (e) => { if (!e.isComposing) change(input.value); });
+      input.addEventListener("compositionend", () => change(input.value));
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const name = input.value;
@@ -106,14 +164,16 @@
         }
         disable(true);
         clearTimeout(timer);
-        if (!state) say("Checking…", "wait");
-        const n = ++asked, result = state || await availability(name);
-        if (n !== asked) return;
-        if (result !== "free" && result !== "unknown") {
+        if (!state) say(t("site.claim.checking", "Checking…"), "wait");
+        const n = ++asked, result = state && name === mirror.textContent ? state : await availability(name);
+        if (n !== asked || name !== input.value) return;
+        if (result !== "free" && result !== "existing" && result !== "unknown") {
           disable(false);
           return show(result);
         }
-        location.href = APP + "?name=" + encodeURIComponent(name);
+        const url = new URL(APP, location.href);
+        url.searchParams.set("name", name);
+        location.href = url.href;
       });
     }
     addEventListener("pageshow", () => {
@@ -131,8 +191,61 @@
     const name = new URLSearchParams(location.search).get("name") ?? "";
     if (NAME.test(name) && !location.hash.startsWith("#pair=")) {
       for (const b of $$("[data-name]", add)) b.textContent = `${name}.${b.dataset.name}`;
-      void availability(name).then((a) => show(a === "free" ? "claim" : a));
+      // Keep the download in place while checking which instructions to show.
+      add.querySelector("[data-intro]").hidden = true;
+      const pending = add.querySelector("[data-pending]");
+      pending.hidden = false;
+      void availability(name).then((a) => {
+        pending.hidden = true;
+        const route = a === "free" ? "claim" : a;
+        if (route === "claim" || route === "existing") {
+          for (const path of $$("[data-path]", add)) {
+            path.hidden = path.dataset.path !== route;
+            path.querySelector("span").hidden = true;
+          }
+        }
+        show(route);
+      });
+      if (!location.hash && /^\/(?:open|app)\/?$/.test(location.pathname)) continueSetup(add);
     }
+  }
+
+  // Reload the opener in place so the extension gets the address chosen on the homepage.
+  // The toolbar opens a fresh tab without it. No name or token needs to be stored here.
+  function continueSetup(page) {
+    const next = page.querySelector("[data-continue]"), toolbar = page.querySelector("[data-toolbar]");
+    const sync = () => {
+      next.hidden = !!location.hash;
+      toolbar.hidden = !next.hidden;
+    };
+    sync();
+    addEventListener("hashchange", sync);
+    if (history.state === "io:opening") {
+      history.replaceState(null, "");
+      next.querySelector("[data-return]").hidden = true;
+      next.querySelector("[data-retry]").hidden = false;
+    }
+    next.querySelector("button").addEventListener("click", () => {
+      if (location.hash) return;
+      if (history.state === null) history.replaceState("io:opening", "");
+      location.reload();
+    });
+
+    // Firefox runs the opener on installation. Chromium needs a new load. Try once
+    // when the user returns from chrome://extensions, never just on window focus.
+    if (!/Chrome\//.test(navigator.userAgent)) return;
+    const chrome = page.querySelector("#chrome");
+    let awaiting = "";
+    chrome.querySelector(".copy-url").addEventListener("click", () => {
+      if (!location.hash && !document.hidden) awaiting = "leave";
+    });
+    addEventListener("pagehide", () => awaiting = "");
+    document.addEventListener("visibilitychange", () => {
+      if (awaiting === "leave" && document.hidden) awaiting = "return";
+      if (awaiting !== "return" || document.hidden) return;
+      awaiting = "";
+      if (!location.hash && !chrome.hidden) location.reload();
+    });
   }
 
   function selectText(node) {
@@ -151,18 +264,41 @@
     : /Mac/i.test(platform) ? "apple" : /Win/i.test(platform) ? "windows" : /Linux/i.test(platform) ? "linux" : "device";
   for (const icon of $$("[data-os]")) icon.setAttribute("href", "#os-" + os);
 
+  // Copy a public, localized guide address only. The current URL can contain a private pairing fragment.
+  for (const button of $$("[data-setup-link], [data-command]")) {
+    const setup = button.hasAttribute("data-setup-link");
+    const box = button.parentElement;
+    const source = setup ? box.querySelector("code") : button.previousElementSibling;
+    const status = setup ? box.querySelector("[role=status]") : button.nextElementSibling;
+    if (setup) box.hidden = false;
+    else button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(source.textContent);
+        if (setup) source.hidden = true;
+        status.textContent = t("site.copy.copied", "Copied");
+      } catch {
+        source.hidden = false;
+        selectText(source);
+        status.textContent = setup
+          ? t("site.copy.manualUrl", "Copy the selected address manually")
+          : t("site.recover.manualHint", "Clipboard unavailable. Copy the selected line manually.");
+      }
+    });
+  }
+
   const downloads = document.querySelector(".downloads");
   if (downloads) {
     const note = document.querySelector("[data-recommend]");
     const browser = /Firefox\//.test(ua) ? "firefox" : /Chrome\//.test(ua) && !/Edg\/|OPR\//.test(ua) ? "chrome" : null;
     if (ios) {
       downloads.prepend(downloads.querySelector('[data-platform="ios"]'));
-      note.textContent = "The iOS app is planned. For now, use the extension on a desktop with access to a Linux computer with KVM.";
+      note.textContent = t("site.download.ios", "The iOS app is planned. For now, use the extension on a desktop with access to a Linux computer with KVM.");
     } else if (!android && !/Mobile/.test(ua) && browser) {
       const choice = downloads.querySelector(`[data-browser="${browser}"]`);
       choice.classList.add("solid");
       choice.parentElement.prepend(choice);
-      note.textContent = `We recommend the ${browser === "chrome" ? "Chrome" : "Firefox"} extension for this browser. Cora’s workspace needs a Linux computer with KVM, which can be a different machine.`;
+      note.textContent = t("site.download.recommend", "We recommend the {{browser}} extension for this browser. Cora’s workspace needs a Linux computer with KVM, which can be a different machine.", { browser: browser === "chrome" ? "Chrome" : "Firefox" });
     }
   }
 
@@ -175,10 +311,10 @@
       button.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(address.textContent);
-          button.textContent = "Copied";
+          button.textContent = t("site.copy.copied", "Copied");
         } catch {
           selectText(address);
-          button.textContent = "Copy the selected address manually";
+          button.textContent = t("site.copy.manualUrl", "Copy the selected address manually");
         }
         clearTimeout(reset);
         reset = setTimeout(() => (button.textContent = label), 2500);
@@ -232,7 +368,7 @@
     let copied;
     const show = () => {
       clearTimeout(copied);
-      copy.textContent = "Copy the line";
+      copy.textContent = t("site.recover.copyLine", "Copy command");
       input.value = input.value.toLowerCase().trim();
       const ok = NAME.test(input.value);
       name.textContent = ok ? input.value : input.placeholder;
@@ -247,14 +383,14 @@
       try {
         await navigator.clipboard.writeText(command);
         if (line.textContent !== command) return;
-        copy.textContent = "Copied";
-        hint.textContent = "Paste the line into your terminal on the new computer.";
+        copy.textContent = t("site.copy.copied", "Copied");
+        hint.textContent = t("site.recover.pasteHint", "Paste the line into your terminal on the new computer.");
         clearTimeout(copied);
-        copied = setTimeout(() => (copy.textContent = "Copy the line"), 1800);
+        copied = setTimeout(() => (copy.textContent = t("site.recover.copyLine", "Copy command")), 1800);
       } catch {
         if (line.textContent !== command) return;
         selectText(line);
-        hint.textContent = "Clipboard unavailable. Copy the selected line manually.";
+        hint.textContent = t("site.recover.manualHint", "Clipboard unavailable. Copy the selected line manually.");
       }
     });
     show();

@@ -34,8 +34,8 @@ type Runtime = { sendMessage(m: unknown): Promise<unknown> };
 type World = typeof globalThis & {
   __io?: unknown;
   __ioSay?: (s: string) => void;
-  browser?: { runtime: Runtime };
-  chrome?: { runtime: Runtime };
+  browser?: { runtime: Runtime; dom?: { openOrClosedShadowRoot?(el: Element): ShadowRoot | null } };
+  chrome?: { runtime: Runtime; dom?: { openOrClosedShadowRoot?(el: Element): ShadowRoot | null } };
 };
 /** A key as the device gives it (keys.ts). */
 interface Chord {
@@ -74,21 +74,22 @@ type Box = { left: number; top: number; width: number; height: number };
     "opacity:1 !important;z-index:2147483647 !important;overflow:visible !important;transform:none !important;filter:none !important;clip-path:none !important;";
   root.innerHTML = `<style>
     .frame{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 3px #8b7bff,inset 0 0 48px rgba(139,123,255,.55);background:rgba(139,123,255,.06);transition:opacity .3s}
-    :host([data-idle]) .frame{opacity:.45}
+    .frame.is-idle{opacity:.45}
     .bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);pointer-events:auto;display:flex;gap:8px;align-items:center;
       padding:7px 7px 7px 14px;border-radius:999px;background:#16122a;color:#fff;font:500 13px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;
       box-shadow:0 8px 28px rgba(0,0,0,.35);white-space:nowrap;max-width:calc(100vw - 32px)}
     .dot{flex:none;width:8px;height:8px;border-radius:50%;background:#a99bff;animation:p 1.4s ease-in-out infinite}
-    :host([data-idle]) .dot{animation:none;opacity:.6}
+    .bar.is-idle .dot{animation:none;opacity:.6}
     @keyframes p{50%{opacity:.35}}
     .what{overflow:hidden;text-overflow:ellipsis;max-width:46vw}
     button{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.14)}
     button:focus-visible{outline:2px solid #a99bff}
     button.stop{background:#e5484d}
-    :host([data-hidden]) .frame,:host([data-hidden]) .bar{visibility:hidden}
+    .frame.is-hidden,.bar.is-hidden{visibility:hidden}
     .cover{position:fixed;pointer-events:none;background:#16122a;border-radius:3px}
   </style><div class="frame"></div><div class="bar" role="status"><span class="dot"></span><span class="what"></span>
   <button class="take" type="button">Take over</button><button class="stop" type="button">Stop</button></div><div class="veil"></div>`;
+  const frame = root.querySelector(".frame") as HTMLElement, bar = root.querySelector(".bar") as HTMLElement;
   const what = root.querySelector(".what") as HTMLElement, veil = root.querySelector(".veil") as HTMLElement;
   root.querySelector(".stop")!.addEventListener("click", () => say({ t: "stop" }));
   root.querySelector(".take")!.addEventListener("click", () => say({ t: "take" }));
@@ -97,7 +98,40 @@ type Box = { left: number; top: number; width: number; height: number };
   const taken: number[] = [], risen: number[] = [];
   // what of the page's stood in the top layer when Io's layer was last put on top of it
   const over = new Set<Element>();
-  const others = () => [...document.querySelectorAll(":popover-open, dialog:modal, :fullscreen")].filter((o) => o !== host);
+  const ALLOWED_HOST_ATTRS = new Set(["style", "popover"]);
+  const hostClean = () => {
+    if (host.attributes.length !== 2) return false;
+    for (const a of [...host.attributes]) if (!ALLOWED_HOST_ATTRS.has(a.name)) return false;
+    return host.getAttribute("style") === PINNED && host.getAttribute("popover") === "manual";
+  };
+  const scrubHostAttrs = () => {
+    for (const a of [...host.attributes]) if (!ALLOWED_HOST_ATTRS.has(a.name)) host.removeAttribute(a.name);
+    if (host.getAttribute("style") !== PINNED) host.setAttribute("style", PINNED);
+    if (host.getAttribute("popover") !== "manual") host.setAttribute("popover", "manual");
+  };
+  const shadowOf = (el: Element): ShadowRoot | null => {
+    if (el === host) return null;
+    try {
+      const dom = w.chrome?.dom ?? w.browser?.dom;
+      if (dom?.openOrClosedShadowRoot) return dom.openOrClosedShadowRoot(el) ?? null;
+    } catch { /* unavailable */ }
+    return el.shadowRoot ?? (el as unknown as { openOrClosedShadowRoot?: ShadowRoot }).openOrClosedShadowRoot ?? null;
+  };
+  const others = (): Element[] => {
+    const found: Element[] = [];
+    const scan = (from: ParentNode) => {
+      for (const o of from.querySelectorAll(":popover-open, dialog:modal, :fullscreen")) {
+        if (o !== host) found.push(o);
+      }
+      for (const el of from.querySelectorAll("*")) {
+        if (el === host) continue;
+        const sr = shadowOf(el);
+        if (sr) scan(sr);
+      }
+    };
+    scan(document);
+    return found;
+  };
   const open = () => {
     try {
       return host.matches(":popover-open");
@@ -120,14 +154,13 @@ type Box = { left: number; top: number; width: number; height: number };
    */
   const raise = (back = false) => {
     if (ended || fought || !shown) return;
-    const whole = host.parentNode === document.documentElement && host.getAttribute("style") === PINNED && host.getAttribute("popover") === "manual" && open();
+    const whole = host.parentNode === document.documentElement && hostClean() && open();
     if (!whole || others().some((o) => !over.has(o))) {
       // (two observers that undo each other would hold the page's thread: past 20 takings in 5 s, or 60 things put above
       // it, Io stops, takes its layer and its hold away, and says so)
       if (often(back ? taken : risen, back ? 20 : 60)) return void (fought = true, down(), say({ t: "fought" }));
       if (host.parentNode !== document.documentElement) document.documentElement?.append(host);
-      if (host.getAttribute("style") !== PINNED) host.setAttribute("style", PINNED);
-      if (host.getAttribute("popover") !== "manual") host.setAttribute("popover", "manual");
+      scrubHostAttrs();
       try {
         if (open()) host.hidePopover();
         host.showPopover();
@@ -145,15 +178,15 @@ type Box = { left: number; top: number; width: number; height: number };
     host.remove();
   };
   /** Whether the layer stands: in the document, open in the top layer, pinned as it was made, nothing of the page's put above it since. */
-  const up = () => shown && !ended && !fought && host.parentNode === document.documentElement && host.getAttribute("style") === PINNED && open() && !others().some((o) => !over.has(o));
+  const up = () => shown && !ended && !fought && host.parentNode === document.documentElement && hostClean() && open() && !others().some((o) => !over.has(o));
   /** No layer, no step: put up once more if it is not, and where it still is not, nothing is read or done here. */
   function need(): void {
-    if (!up()) raise(!host.isConnected || !open());
+    if (!up()) raise(!host.isConnected || !open() || !hostClean());
     if (!up()) throw new Error(DOWN);
   }
   const keep = new MutationObserver((records) => {
     if (ended || fought) return;
-    if (![...(document.documentElement?.children ?? [])].includes(host) || records.some((r) => r.target === host && r.attributeName !== "data-hidden" && r.attributeName !== "data-idle")) {
+    if (![...(document.documentElement?.children ?? [])].includes(host) || !hostClean() || records.some((r) => r.target === host)) {
       restored++;
       raise(true);
     }
@@ -185,7 +218,7 @@ type Box = { left: number; top: number; width: number; height: number };
   let called = performance.now(), ticks = 0;
   const tick = setInterval(() => {
     if (ended) return;
-    if (shown && !fought && (!host.isConnected || !open())) (restored++, raise(true));
+    if (shown && !fought && (!host.isConnected || !open() || !hostClean())) (restored++, raise(true));
     onTop();
     idle();
     if (bound()) {
@@ -218,8 +251,14 @@ type Box = { left: number; top: number; width: number; height: number };
   let busy = 0, passes: Pass[] = [], held = 0;
   const holding = () => shown && !ended && !fought && performance.now() < busy && open();
   const idle = () => {
-    if (holding()) host.removeAttribute("data-idle");
-    else if (shown && !ended && !host.hasAttribute("data-idle")) (host.setAttribute("data-idle", ""), what.textContent = `${name}'s tab`);
+    if (holding()) {
+      frame.classList.remove("is-idle");
+      bar.classList.remove("is-idle");
+    } else if (shown && !ended && !frame.classList.contains("is-idle")) {
+      frame.classList.add("is-idle");
+      bar.classList.add("is-idle");
+      what.textContent = `${name}'s tab`;
+    }
   };
   function gate(e: Event): void {
     if (!holding() || !e.isTrusted || e.target === host) return;
@@ -250,10 +289,20 @@ type Box = { left: number; top: number; width: number; height: number };
   const MASK = /(^|\s)(cc-number|cc-csc|cc-exp|cc-exp-month|cc-exp-year|one-time-code|current-password|new-password)(\s|$)/;
   const SAYS = /pass(word|wd|phrase|code)|pwd/i;
   const once = new WeakSet<Element>();
+  const watchedShadows = new WeakSet<ShadowRoot>();
   const types = new MutationObserver((records) => {
     for (const r of records) if ((r.oldValue ?? "").toLowerCase() === "password") once.add(r.target as Element);
   });
-  types.observe(document, { subtree: true, attributes: true, attributeFilter: ["type"], attributeOldValue: true });
+  const watchTypes = (rootNode: Node) => {
+    types.observe(rootNode, { subtree: true, attributes: true, attributeFilter: ["type"], attributeOldValue: true });
+  };
+  const noteShadow = (sr: ShadowRoot) => {
+    if (watchedShadows.has(sr)) return;
+    watchedShadows.add(sr);
+    watchTypes(sr);
+    for (const inp of sr.querySelectorAll('input[type="password"]')) once.add(inp);
+  };
+  watchTypes(document);
   function secret(el: Element): boolean {
     if ((el.getAttribute("type") ?? "").toLowerCase() === "password") once.add(el);
     return once.has(el) || MASK.test((el.getAttribute("autocomplete") ?? "").toLowerCase()) || SAYS.test(`${el.getAttribute("name") ?? ""} ${el.id}`);
@@ -436,7 +485,8 @@ type Box = { left: number; top: number; width: number; height: number };
         const t = el.closest("table");
         put(t && (t.tHead || t.querySelector("th")) ? " | " : " ");
       }
-      const sr = el.shadowRoot ?? (el as unknown as { openOrClosedShadowRoot?: ShadowRoot }).openOrClosedShadowRoot;
+      const sr = shadowOf(el);
+      if (sr) noteShadow(sr);
       const hush = quiet || (el.tagName === "LABEL" && !!(el as HTMLLabelElement).control && visible((el as HTMLLabelElement).control!));
       for (const c of (sr ? sr.childNodes : el.childNodes)) visit(c, hush);
       if (block || heading) flush(bottom);
@@ -487,8 +537,15 @@ type Box = { left: number; top: number; width: number; height: number };
           const v = field(el).value ?? "";
           if ((v && secret(el)) || coded(plain(v)) || coded(plain(el.getAttribute("placeholder")))) hide.push(el.getBoundingClientRect());
         } else if (t === "SELECT" && coded(plain((el as HTMLSelectElement).selectedOptions?.[0]?.textContent))) hide.push(el.getBoundingClientRect());
-        const sr = el.shadowRoot ?? (el as unknown as { openOrClosedShadowRoot?: ShadowRoot }).openOrClosedShadowRoot;
-        if (sr) each(sr);
+        else if (((el as HTMLElement).isContentEditable && el.getAttribute("contenteditable") !== null) || el.getAttribute("role") === "textbox") {
+          const v = plain((el as HTMLElement).innerText ?? el.textContent);
+          if ((v && secret(el)) || coded(v)) hide.push(el.getBoundingClientRect());
+        }
+        const sr = shadowOf(el);
+        if (sr) {
+          noteShadow(sr);
+          each(sr);
+        }
       }
     };
     each(document);
@@ -650,9 +707,14 @@ type Box = { left: number; top: number; width: number; height: number };
    */
   function hide(on: boolean): number {
     veil.textContent = "";
-    if (!on) return (host.removeAttribute("data-hidden"), 0);
+    if (!on) {
+      frame.classList.remove("is-hidden");
+      bar.classList.remove("is-hidden");
+      return 0;
+    }
     need();
-    host.setAttribute("data-hidden", "");
+    frame.classList.add("is-hidden");
+    bar.classList.add("is-hidden");
     const boxes = masked();
     for (const r of boxes) {
       const c = document.createElement("div");

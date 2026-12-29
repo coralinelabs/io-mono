@@ -5,6 +5,17 @@ import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { generate } from "../src/core/keys.ts";
 import { memoryBox } from "./boxworld.ts";
 
+async function serviceUrl(svc: Deno.ChildProcess): Promise<string> {
+  const reader = svc.stdout.pipeThrough(new TextDecoderStream()).getReader();
+  let text = "";
+  while (!text.includes("\n")) {
+    const { done, value } = await reader.read();
+    if (done) throw new Error(`the files service stopped before listening (exit ${(await svc.status).code})`);
+    text += value;
+  }
+  return text.match(/http\S+/)![0];
+}
+
 Deno.test({
   name: "files: list, read, write over the version read, refuse a stale write; a guest gets none of the sandbox's files but the shared folder",
   sanitizeOps: false,
@@ -25,9 +36,7 @@ Deno.test({
       ],
       stdout: "piped",
     }).spawn();
-    const reader = svc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-    let url = "";
-    while (!url) url = ((await reader.read()).value ?? "").match(/http\S+/)?.[0] ?? "";
+    const url = await serviceUrl(svc);
     const w = await memoryBox(), { box, logs } = w;
     box.inside.at("files", url);
     const open = (me: Awaited<ReturnType<typeof generate>>, guest = false) => w.open(me, { guest });
@@ -105,6 +114,34 @@ Deno.test({
     box.close();
     await logs.close();
     await svc.shutdown();
+  },
+});
+
+// A file that ends before the size it was said to have, each time and with no race: one of the kernel's, which says it
+// has a page and gives a few characters. (Deno takes --allow-all to read those.)
+const SHORT = "/sys/devices/system/cpu/online";
+const short = Deno.build.os === "linux" && await new Deno.Command("sh", { args: ["-c", `[ "$(stat -c %s ${SHORT})" -gt "$(wc -c < ${SHORT})" ]`], stdout: "null", stderr: "null" }).output().then((o) => o.success, () => false);
+
+Deno.test({
+  name: "files: a file that is cut short while a piece of it is read is an error that says to download it again, never the last piece",
+  ignore: !short,
+  sanitizeOps: false,
+  sanitizeResources: false,
+  fn: async () => {
+    const svc = new Deno.Command(Deno.execPath(), {
+      args: ["run", "--quiet", "--allow-all", new URL("../src/inside/files.ts", import.meta.url).pathname, "--port", "0"],
+      stdout: "piped",
+    }).spawn();
+    try {
+      const at = new URL(await serviceUrl(svc));
+      const r = await fetch(`${at.origin}/chunk?path=${SHORT}&offset=0&len=${1 << 20}`, { headers: { authorization: `Bearer ${at.searchParams.get("token")}` } });
+      assertEquals([r.status, await r.text()], [409, "file changed while downloading: download it again"]);
+    } finally {
+      try {
+        svc.kill();
+      } catch { /* already exited */ }
+      await svc.status;
+    }
   },
 });
 
@@ -186,9 +223,7 @@ Deno.test({
       ],
       stdout: "piped",
     }).spawn();
-    const reader = svc.stdout.pipeThrough(new TextDecoderStream()).getReader();
-    let url = "";
-    while (!url) url = ((await reader.read()).value ?? "").match(/http\S+/)?.[0] ?? "";
+    const url = await serviceUrl(svc);
     const w = await memoryBox(), { box, logs } = w;
     box.inside.at("files", url);
     const device = await w.device();
@@ -258,7 +293,7 @@ Deno.test({
     assertEquals(p3.rev, "done");
     assertEquals(await Deno.readFile(`${work}/up/blob.bin`), payload);
     // never silently overwrites an existing file
-    await assertRejects(() => c.files("put", `${work}/up/blob.bin`, toB64(new Uint8Array([9, 9])), "final", undefined, 0), "changed since you read it");
+    await assertRejects(() => c.files("put", `${work}/up/blob.bin`, toB64(new Uint8Array([9, 9])), "final", undefined, 0), "destination already exists");
     // single-chunk atomic upload
     const tiny = new Uint8Array([0x00, 0x01, 0xff, 0xfe]);
     assertEquals(await c.files("put", `${work}/up/single.bin`, toB64(tiny), "final", undefined, 0), { rev: "done" });

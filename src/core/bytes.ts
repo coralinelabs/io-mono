@@ -70,15 +70,51 @@ export async function sha256(...parts: Uint8Array[]): Promise<Uint8Array> {
   return new Uint8Array(await crypto.subtle.digest("SHA-256", concat(...parts) as BufferSource));
 }
 
-/** A body read only up to `max` bytes: whoever sends it does not decide how much memory the reader spends. */
-export async function readCapped(body: ReadableStream<Uint8Array> | null, max: number): Promise<Uint8Array> {
+/** A body read only up to `max` bytes (with optional timeout/abort): whoever sends it does not decide how much memory or time the reader spends. */
+export async function readCapped(
+  body: ReadableStream<Uint8Array> | null,
+  max: number,
+  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<Uint8Array> {
   const chunks: Uint8Array[] = [];
   let size = 0;
-  if (body) {
-    for await (const c of body) {
-      if ((size += c.length) > max) throw new Error(`more than ${max} bytes`);
-      chunks.push(c);
+  if (!body) return new Uint8Array(0);
+  const reader = body.getReader();
+  let timedOut = false;
+  let aborted = false;
+  const onAbort = () => {
+    aborted = true;
+    void reader.cancel().catch(() => {});
+  };
+  if (opts.signal) {
+    if (opts.signal.aborted) {
+      await reader.cancel().catch(() => {});
+      throw new Error("request aborted");
     }
+    opts.signal.addEventListener("abort", onAbort, { once: true });
+  }
+  const timer = opts.timeoutMs !== undefined && opts.timeoutMs > 0
+    ? setTimeout(() => {
+      timedOut = true;
+      void reader.cancel().catch(() => {});
+    }, opts.timeoutMs)
+    : undefined;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if ((size += value.length) > max) {
+        await reader.cancel().catch(() => {});
+        throw new Error(`more than ${max} bytes`);
+      }
+      chunks.push(value);
+    }
+    if (timedOut) throw new Error("request body timed out");
+    if (aborted) throw new Error("request aborted");
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    opts.signal?.removeEventListener("abort", onAbort);
+    reader.releaseLock();
   }
   return gather(chunks);
 }

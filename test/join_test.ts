@@ -84,7 +84,7 @@ Deno.test("pair: only an empty box at a terminal offers its pinned link, and onl
     assert(result.ok && result.link && parsePairLink(result.link).code !== address.code);
     assert((await door.reading()).roster.devices.has(browser.id));
     const again = await pair();
-    assert(!again.link && !again.ok && again.error.includes("enrolled device"));
+    assert(!again.link && !again.ok && again.error.includes("connect"), again.error);
   } finally {
     socket.close();
     box.close();

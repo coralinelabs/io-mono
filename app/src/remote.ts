@@ -9,6 +9,7 @@ import { Changed, Decided, DoorSilent, NoAnswer, NotSent, removalOf, Said, type 
 import type { Public } from "../../src/core/keys.ts";
 import { Chat, type Entry, type LogName, parseEntry, Roster } from "../../src/core/log.ts";
 import type { KeptSecret, ModelSaid, VaultState } from "../../src/core/seal.ts";
+import { type AgentGraph, type ModelStudioState, type ProviderInput, StudioError, type StudioErrorCode } from "../../src/core/studio.ts";
 import { type AgentInfo, type ModelAnswer, type PairLink, parsePairLink, type ScreenFrame, type ScreenInput } from "../../src/core/wire.ts";
 import { type Belongs, whatLinkDoes } from "./model.ts";
 import { type Press, spend } from "./press.ts";
@@ -21,6 +22,8 @@ export const PORT = "io-view";
 export interface Door {
   confirmed: { box: number; chat: number };
   standing: Standing;
+  unlockingDevices?: readonly string[];
+  freshContext?: boolean;
   ahead: number;
 }
 
@@ -35,12 +38,14 @@ export interface State {
   silent: number; // since when the door has not confirmed where this device stands (0: it has)
   name: string;
   connected: boolean; // a connection is open, and its logs are in
+  hasStudio?: boolean;
 }
 
 /** A failure as it crosses: its kind, so that the view says it in its own words (`explain`), and what that needs. */
 export interface Failure {
-  kind: "Local" | "Unfit" | "DoorSilent" | "Decided" | "Changed" | "NoAnswer" | "NotSent" | "Said" | "Error";
+  kind: "Local" | "Unfit" | "StudioError" | "DoorSilent" | "Decided" | "Changed" | "NoAnswer" | "NotSent" | "Said" | "Error";
   message: string;
+  code?: StudioErrorCode;
   behind?: boolean;
   stored?: boolean;
   long?: { size: number; limit: number };
@@ -54,12 +59,13 @@ export type ToView =
   | { t: "records"; log: LogName; raws: string[] }
   | { t: "opened" }
   | { t: "entry"; log: LogName; raw: string }
-  | { t: "delta"; agent: string; text: string }
+  | { t: "delta"; agent: string; text: string; generation?: number; reset?: boolean }
   | { t: "agents"; list: AgentInfo[] }
   | { t: "screen"; frame: ScreenFrame }
   | { t: "door"; door: Door }
   | { t: "said"; text: string }
   | { t: "refused"; text: string } // the box's own no to something that carried no number (a step on the desktop)
+  | { t: "studio"; n: number }
   | { t: "lend"; lending: Lending }
   | { t: "re"; id: number; ok: true; value?: unknown }
   | { t: "re"; id: number; ok: false; error: Failure };
@@ -84,12 +90,12 @@ export interface Lending {
 /** What a view may ask, by name: the session's own calls, those of its open connection, and browser use's. */
 export const CALLS = [
   "wake", "offer", "stay", "go", "again", "back", "claim", "savedRecovery", "choose", "checkNumbers", "closeCheck", "forget", "decide", "revoke", "giveSecret", "secrets",
-  "forgetSecret", "model", "lookModel", "remove", "pair", "submitLetNote", "say", "stop", "answer", "files", "watchScreen", "screenInput",
+  "forgetSecret", "model", "lookModel", "studio", "saveProvider", "removeProvider", "saveGraph", "activateGraph", "deleteGraph", "remove", "pair", "submitLetNote", "say", "stop", "answer", "files", "watchScreen", "screenInput",
   "lend", "notNow", "stopBrowser", "take", "handBack", "showTab", "showApp", "agentName",
 ] as const;
 export type Call = typeof CALLS[number];
 /** The calls that take a press: their first argument is `{press: true}` as it crosses. */
-export const PRESSED: ReadonlySet<Call> = new Set(["go", "choose", "forget", "decide", "revoke", "giveSecret", "forgetSecret", "model", "remove", "pair", "submitLetNote", "lend"]);
+export const PRESSED: ReadonlySet<Call> = new Set(["go", "choose", "forget", "decide", "revoke", "giveSecret", "forgetSecret", "model", "saveProvider", "removeProvider", "saveGraph", "activateGraph", "deleteGraph", "remove", "pair", "submitLetNote", "lend"]);
 /** The calls a glance (the menu, the panel) may make: browser use's, and the way to the app. */
 export const GLANCE: ReadonlySet<Call> = new Set(["wake", "lend", "notNow", "stopBrowser", "take", "handBack", "showTab", "showApp"]);
 export type ToHost = { t: "call"; id: number; call: Call; args: unknown[] };
@@ -99,6 +105,7 @@ export function failure(e: unknown): Failure {
   const message = e instanceof Error ? e.message : String(e);
   if (e instanceof Local) return { kind: "Local", message };
   if (e instanceof Unfit) return { kind: "Unfit", message };
+  if (e instanceof StudioError) return { kind: "StudioError", code: e.code, message };
   if (e instanceof DoorSilent) return { kind: "DoorSilent", message, behind: e.behind, stored: e.stored };
   if (e instanceof Decided) return { kind: "Decided", message };
   if (e instanceof Changed) return { kind: "Changed", message };
@@ -115,6 +122,8 @@ export function rebuilt(f: Failure): Error {
       return new Local(f.message);
     case "Unfit":
       return new Unfit(f.message);
+    case "StudioError":
+      return new StudioError(f.code ?? "invalid", f.message);
     case "DoorSilent":
       return new DoorSilent(f.message, !!f.behind, !!f.stored);
     case "Decided":
@@ -174,6 +183,8 @@ function listen(port: Port, heard: (m: ToView) => void, gone: () => void): void 
 class Mirror implements Shown {
   readonly entries: Record<LogName, Entry[]> = { box: [], chat: [] };
   agents: AgentInfo[] = [];
+  unlockingDevices?: readonly string[];
+  freshContext?: boolean;
   standing: Standing = "unconfirmed";
   confirmed = { box: -1, chat: -1 };
   private constructor(readonly me: { id: string; pub: Public }, readonly boxId: string, readonly roster: Roster, readonly chat: Chat, private ask: (call: Call, args: unknown[]) => Promise<unknown>) {}
@@ -199,6 +210,8 @@ class Mirror implements Shown {
   door(d: Door): void {
     this.confirmed = d.confirmed;
     this.standing = d.standing;
+    this.unlockingDevices = d.unlockingDevices;
+    this.freshContext = d.freshContext;
   }
   removal(id: string): { keep: string[]; leaving: Set<string> } {
     return removalOf(this.roster, this.me.id, id);
@@ -218,8 +231,8 @@ class Mirror implements Shown {
   watchScreen(on = true): Promise<void> {
     return this.ask("watchScreen", [on]) as Promise<void>;
   }
-  screenInput(input: ScreenInput): Promise<void> {
-    return this.ask("screenInput", [input]) as Promise<void>;
+  screenInput(input: ScreenInput): ReturnType<Shown["screenInput"]> {
+    return this.ask("screenInput", [input]) as ReturnType<Shown["screenInput"]>;
   }
 }
 
@@ -231,6 +244,7 @@ export class RemoteSession implements SessionLike {
   confirmed = -1;
   opened?: { raw: string; until: number };
   name = deviceName();
+  hasStudio?: boolean;
   lending?: Lending; // browser use, as the background last said it (app/ext/browse.ts)
   #port?: Port;
   #calls = new Map<number, { ok: (v: unknown) => void; no: (e: Error) => void }>();
@@ -317,7 +331,7 @@ export class RemoteSession implements SessionLike {
         }).catch((e) => console.error("io: a record did not fold", e));
         return;
       case "delta":
-        return this.ev.delta(m.agent, m.text);
+        return this.ev.delta(m.agent, m.text, m.generation, m.reset);
       case "agents":
         if (this.#mirror) this.#mirror.agents = m.list;
         return this.ev.agents(m.list);
@@ -331,6 +345,8 @@ export class RemoteSession implements SessionLike {
         return this.ev.said(m.text);
       case "refused":
         return this.ev.refused(m.text);
+      case "studio":
+        return this.ev.studio?.(m.n);
       case "lend":
         this.lending = m.lending;
         return this.ev.lend?.();
@@ -351,6 +367,7 @@ export class RemoteSession implements SessionLike {
     this.opened = s.opened;
     this.#silent = s.silent;
     this.name = s.name;
+    this.hasStudio = s.hasStudio;
     // (an open connection is shown once its records are folded here: the background sends them right after this)
     this.#connected = s.connected;
     this.#said = s.stage;
@@ -401,27 +418,28 @@ export class RemoteSession implements SessionLike {
    * A pairing link: the question comes up here at once (the settings step aside for it as they do in the served page),
    * and in the background, whose stage it is and where the press that answers it is taken.
    */
-  offer(text: string): void {
+  offer(text: string, name?: string): void {
     let link: PairLink;
     try {
       link = parsePairLink(text.includes("#pair=") ? decodeURIComponent(text.split("#pair=")[1]) : text.trim());
     } catch {
       return this.ev.said("That isn't a pairing link.");
     }
-    if (["loading", "cannot", "moved", "asked"].includes(this.stage.at)) return;
+    if (["loading", "cannot", "moved", "asked", "connecting", "approvedLocked"].includes(this.stage.at)) return;
     const belongs = this.#belongs;
     const does = whatLinkDoes(this.stage.at === "failed" && belongs ? { ...belongs, joining: undefined } : belongs, link);
-    if (does === "in") return this.ev.said("This browser is in that workspace already.");
-    this.ev.stage(this.stage = { at: "asked", does, link });
-    void this.#call("offer", [text]).catch(() => {});
+    if (does === "in") return this.ev.said("This browser is already connected to that workspace.");
+    // A second tab or a reload must also show the named handoff, never a recovery prompt.
+    this.ev.stage(this.stage = { at: "asked", does, link, name });
+    void this.#call("offer", [text, name]).catch(() => {});
   }
   stay(): void {
     void this.#call("stay", []).catch(() => {});
   }
-  async go(p: Press): Promise<void> {
+  async go(p: Press, name?: string): Promise<void> {
     // (with the link this page shows its question for: the background moves only if that is the one it holds)
     const q = this.stage;
-    await this.#pressed("go", p, q.at === "asked" ? { box: q.link.box, code: q.link.code } : undefined);
+    await this.#pressed("go", p, q.at === "asked" ? { box: q.link.box, code: q.link.code, name } : undefined);
   }
   again(): void {
     void this.#call("again", []).catch(() => {});
@@ -465,11 +483,29 @@ export class RemoteSession implements SessionLike {
   }
   // (the box's model, SPEC §18: asked of the background's session, which seals a key typed here for the door)
   // (with what the page showed as in effect, by its number: the background signs only if that is still so)
-  model(p: Press, q: ModelPress, shown?: number): Promise<ModelAnswer> {
-    return this.#pressed("model", p, q, shown) as Promise<ModelAnswer>;
+  model(p: Press, q: ModelPress, shown?: number, fresh?: boolean): Promise<ModelAnswer> {
+    return this.#pressed("model", p, q, shown, ...(fresh ? [true] : [])) as Promise<ModelAnswer>;
   }
-  lookModel(q: { url: string; name?: string }): Promise<ModelAnswer> {
+  lookModel(q: { url?: string; providerId?: string; name?: string }): Promise<ModelAnswer> {
     return this.#call("lookModel", [q]) as Promise<ModelAnswer>;
+  }
+  studio(): Promise<ModelStudioState> {
+    return this.#call("studio", []) as Promise<ModelStudioState>;
+  }
+  saveProvider(p: Press, input: ProviderInput, shown: number, fresh?: boolean): Promise<ModelStudioState> {
+    return this.#pressed("saveProvider", p, input, shown, ...(fresh ? [true] : [])) as Promise<ModelStudioState>;
+  }
+  removeProvider(p: Press, providerId: string, shown: number): Promise<ModelStudioState> {
+    return this.#pressed("removeProvider", p, providerId, shown) as Promise<ModelStudioState>;
+  }
+  saveGraph(p: Press, graph: AgentGraph, opts: { activate?: boolean; shown: number; fresh?: boolean }): Promise<ModelStudioState> {
+    return this.#pressed("saveGraph", p, graph, opts) as Promise<ModelStudioState>;
+  }
+  activateGraph(p: Press, graphId: string, shown: number, fresh?: boolean): Promise<ModelStudioState> {
+    return this.#pressed("activateGraph", p, graphId, shown, ...(fresh ? [true] : [])) as Promise<ModelStudioState>;
+  }
+  deleteGraph(p: Press, graphId: string, shown: number): Promise<ModelStudioState> {
+    return this.#pressed("deleteGraph", p, graphId, shown) as Promise<ModelStudioState>;
   }
   async remove(p: Press, id: string): Promise<void> {
     // (with the device list as this page had it: what goes with a removal was worked out from that list)

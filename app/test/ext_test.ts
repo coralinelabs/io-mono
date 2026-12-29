@@ -6,10 +6,11 @@ import { assert, assertEquals } from "../../test/assert.ts";
 import { NoAnswer, NotSent } from "../../src/core/client.ts";
 import { failure, Glance, rebuilt } from "../src/remote.ts";
 import { NAME } from "../../src/core/setup.ts";
-import { appAddress, pairingIn, type Site } from "../ext/address.ts";
+import { appAddress, appLanguage, pairingIn, type Site } from "../ext/address.ts";
 import { IO_CODE } from "../ext/codes.ts";
-import { type Build, manifest, POLICY } from "../ext/manifest.ts";
+import { type Build, manifest, manifestLocales, POLICY } from "../ext/manifest.ts";
 import { crc32, unzip, zip } from "../ext/zip.ts";
+import { browserCommand } from "../src/connect.ts";
 import { addressOf, DOMAIN, EXTENSION, nameIn, RELAY } from "../src/target.ts";
 
 Deno.test("the extension distinguishes unsent input from a request that might still arrive", () => {
@@ -23,7 +24,7 @@ interface Manifest {
   manifest_version: number;
   name: string;
   version: string;
-  action: { default_popup?: string };
+  action: { default_popup?: string; default_title: string };
   background: { service_worker: string; scripts: string[] };
   content_scripts: { matches: string[]; js: string[]; run_at: string }[];
   content_security_policy: { extension_pages: string };
@@ -67,6 +68,53 @@ Deno.test("extension: the app's web address is /app or /app/ at the homepage or 
   for (const no of ["http://127.0.0.1:9442/app", "http://localhost:9441/app", "https://io.example/app", "http://127.0.0.1:9441/application"]) assertEquals(read(no, test), undefined, no);
 });
 
+Deno.test("Io Next: only the preview host's /open address opens the preview, leaving /app to Io", () => {
+  const site = { ...LAB, next: true };
+  for (const url of ["https://next.io.example/open", "https://next.io.example/open/"]) {
+    assertEquals(appAddress(url, LAB), undefined);
+    assertEquals(appAddress(url, site), "");
+    assertEquals(appAddress(url + "?name=ada#pair=example", site), "ada");
+    assertEquals(appAddress(url + "?name=bad.name", site), "");
+  }
+  for (const no of [
+    "https://next.io.example/app/", "https://io.example/app/", "https://io.example/open/", "https://ada.io.example/open/",
+    "http://next.io.example/open", "https://next.io.example:8443/open", "https://test@next.io.example/open",
+    "https://next.io.example/opened", "https://next.io.example/open/x", "https://next.io.example/open//",
+  ]) assertEquals(appAddress(no, site), undefined, no);
+});
+
+Deno.test("Io Next: separate identity and launch address, no competing shortcut, same release policy and permissions", () => {
+  const build = { home: "io.example", gecko: "io@io.example", test: false, next: true };
+  for (const firefox of [true, false]) {
+    const stable = manifest({ ...build, firefox, next: false });
+    const preview = manifest({ ...build, firefox }) as unknown as Manifest;
+    assertEquals([preview.name, preview.action.default_title, preview.version], ["Io Next", "Io Next", "0.4.0.12"]);
+    assertEquals(preview.content_scripts, [{ matches: ["https://next.io.example/open*"], js: ["opener.js"], run_at: "document_start" }]);
+    assertEquals(preview.commands, { "stop-cora": { description: "__MSG_stopBrowser__" } });
+    assertEquals(stable.commands, { "stop-cora": { suggested_key: { default: "Alt+Shift+X" }, description: "__MSG_stopBrowser__" } });
+    assertEquals(preview.content_security_policy, { extension_pages: POLICY });
+    for (const key of ["permissions", "host_permissions", "optional_host_permissions", "cross_origin_opener_policy"]) assertEquals(preview[key], stable[key]);
+    if (firefox) {
+      assertEquals((preview.sidebar_action as { default_title: string }).default_title, "Io Next");
+      assertEquals((preview.browser_specific_settings as { gecko: { id: string } }).gecko.id, "next-io@io.example");
+    }
+  }
+  refused(() => manifest({ ...build, test: true }), "local relay in a preview");
+  refused(() => manifest({ ...build, address: "http://127.0.0.1:9441" }), "local opener in a preview");
+});
+
+Deno.test("extension: one supported language can accompany the name only at the validated opener", () => {
+  for (const lang of ["en", "ru", "zh"]) {
+    const url = "https://io.example/app/?name=ada&lang=" + lang + "#pair=example";
+    assertEquals([appLanguage(url, LAB), appAddress(url, LAB), pairingIn(url)], [lang, "ada", "example"]);
+    assertEquals(appLanguage("https://next.io.example/open?lang=" + lang, { ...LAB, next: true }), lang);
+  }
+  for (const url of ["https://elsewhere.example/app?lang=ru", "https://io.example/app/x?lang=ru", "https://name@io.example/app?lang=ru",
+    "https://io.example/app?lang=ru&lang=zh", "https://io.example/app?lang=zh-Hans", "https://io.example/app?lang=ru%2f", "https://io.example/app#lang=ru"]) {
+    assertEquals(appLanguage(url, LAB), undefined, url);
+  }
+});
+
 Deno.test("extension: a pairing link in the app's web address is the text after #pair=, decoded, for the background to hold to a link's form", () => {
   const LINK = "io-claude://pair?relay=https%3A%2F%2Fio.example%2Frelay&box=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&code=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBA";
   assertEquals([pairingIn(`https://io.example/app/#pair=${encodeURIComponent(LINK)}`), pairingIn(`https://io.example/app/?name=ada#pair=${encodeURIComponent(LINK)}`)], [LINK, LINK]);
@@ -86,7 +134,11 @@ Deno.test("extension: its page takes one thing from its own address, a name to c
 
 Deno.test("extension: the manifest limits browser permissions and pins the full policy for extension pages", () => {
   const release: Build = { home: "io.example", gecko: "io@io.example", test: false }, m = manifest(release) as unknown as Manifest;
-  assertEquals([m.manifest_version, m.name], [3, "Io"]);
+  assertEquals([m.manifest_version, m.name, m.default_locale, m.description], [3, "Io", "en", "__MSG_description__"]);
+  for (const language of ["en", "ru", "zh_CN"]) {
+    const messages = manifestLocales[language];
+    assert(messages.description.message && messages.stopBrowser.message);
+  }
   assert(/^\d+(\.\d+){0,3}$/.test(m.version), "a version as both stores read one");
   // Chromium: the debugger (asked for at install, as Chrome has it), the side panel, notifications, tab groups, the session's storage
   assertEquals(m.permissions, ["debugger", "sidePanel", "notifications", "tabGroups", "storage"]);
@@ -100,6 +152,7 @@ Deno.test("extension: the manifest limits browser permissions and pins the full 
   assertEquals(m.content_security_policy, { extension_pages: POLICY });
   // Firefox: content scripts, every site only when the person first lends the browser, and the sidebar; no debugger
   const f = manifest({ ...release, firefox: true }) as unknown as Manifest;
+  assertEquals((f.browser_specific_settings as { gecko: { strict_min_version: string } }).gecko.strict_min_version, "140.0");
   assertEquals([f.permissions, f.optional_host_permissions, f.background.scripts, f.background.service_worker], [["scripting", "storage", "notifications", "tabGroups"], ["<all_urls>"], ["background.js"], undefined]);
   assertEquals([f.host_permissions, f.side_panel, (f.sidebar_action as { default_panel: string }).default_panel, f.action.default_popup], [undefined, undefined, "panel.html", "menu.html"]);
   assertEquals((f.browser_specific_settings as { gecko: { data_collection_permissions: unknown } }).gecko.data_collection_permissions, { required: ["none"], optional: ["websiteContent", "browsingActivity"] });
@@ -181,9 +234,11 @@ Deno.test("extension: the reader never gives the agent Io's own codes: a recover
     groups.slice(0, 12).join("-"), groups.slice(0, 13).join(""), groups.slice(0, 12).join(""), // cut short: the seed is there, or 16 bits of it are missing
   ];
   const notes = (setup.joining as Spelled[]).filter((j) => j.takes).map((j) => j.text);
+  const connects = ["io-connect1.ABCDEFGH_1234567890-abcdefgh"];
+  assertEquals(read("%23pair%3Dprivate"), "[Io's own code, not read]");
   const links = [setup.invitation[0].link, setup.invitation[1].address, ...(setup.invitation as Spelled[]).filter((i) => i.takes).map((i) => i.text)];
   assert(recovery.length === 16 && notes.length === 2 && links.length === 7 && notes.every((n) => n.startsWith("io-let5.")));
-  for (const c of [...recovery, ...notes, ...links]) {
+  for (const c of [...recovery, ...notes, ...connects, ...links]) {
     // on its own, in a sentence, and with short words close by on either side
     for (const text of [c, `Your recovery code: ${c}. Keep it safe.`, `Save this code ${c} once`, `(${c})`]) {
       const out = read(text);
@@ -191,6 +246,17 @@ Deno.test("extension: the reader never gives the agent Io's own codes: a recover
     }
   }
   assertEquals(read(`Your recovery code: ${code}. Keep it safe.`), "Your recovery code: [Io's own code, not read]. Keep it safe.");
+  // a browser's request is hidden whole as its command wraps it (a last line of one character, of some, and a full
+  // one), with its lines as they are or run into one, as the reader takes them; what stands around it is read
+  for (const length of [2 * 512 + 1, 23_300, 4 * 512]) {
+    const command = browserCommand("io-connect1.".padEnd(length, "Xy7_-a"));
+    for (const text of [command, command.replace(/\s+/g, " ")]) {
+      const out = read(`Paste this: ${text} Then wait for Io.`);
+      assert(/^Paste this: ~\/\.io\/bin\/io connect <<'IO_REQUEST'\s\[Io's own code, not read\]\sIO_REQUEST Then wait for Io\.$/.test(out), out.slice(0, 200));
+    }
+  }
+  // (and one with no wrapped lines takes nothing of what comes after it)
+  assertEquals(read("io-connect1.ABC and more words"), "[Io's own code, not read] and more words");
   // what only looks like a code is read: a device's fingerprint and safety code, ids side by side, a hash, a key's
   // fingerprint as gpg writes it, rows of years and of short words, and a code's first eleven groups (36 bits short)
   for (const text of [
@@ -229,4 +295,27 @@ Deno.test("after a silent port at reload the toolbar reconnects, ignores late re
     if (saved) Object.defineProperty(globalThis, "browser", saved);
     else Reflect.deleteProperty(globalThis, "browser");
   }
+});
+
+Deno.test("browser consent: task first, explicit deadline, connected grants only and an immediate offline Stop", async () => {
+  const { drawLend } = await import("../src/lend.ts");
+  const box = { hidden: true, innerHTML: "", classList: { toggle() {} }, querySelectorAll: () => [] } as unknown as HTMLElement;
+  const acts = { call: () => Promise.resolve(), lend: () => Promise.resolve() };
+  const base = { name: "Cora", can: true, steps: [], elsewhere: [] };
+  for (const want of [undefined, { agent: "lead", doing: "Review <notes>" }]) {
+    drawLend(box, { ...base, want }, acts, { always: true, connected: true });
+    const html = box.innerHTML;
+    assert(!box.hidden && html.includes('solid lend-go" data-lend="task"'));
+    assert(html.indexOf('data-lend="task"') < html.indexOf('data-lend="hour"'));
+    assert(html.includes("one hour") && html.includes("screenshots") && !html.includes("<notes>"));
+    assertEquals(html.includes('data-act="notNow"'), !!want);
+    drawLend(box, { ...base, want }, acts, { always: true, connected: false });
+    assert(box.hidden && !box.innerHTML);
+  }
+  drawLend(box, { ...base, can: false }, acts, { always: true });
+  assert(box.hidden);
+  drawLend(box, { ...base, can: false, grant: { task: true, until: Date.now() + 60000 } }, acts, { connected: false });
+  assert(!box.hidden && box.innerHTML.includes('data-act="stopBrowser"') && !box.innerHTML.includes("data-lend"));
+  drawLend(box, { ...base, elsewhere: [{ device: "other", name: "Phone", left: 90, task: true }] }, acts);
+  assert(box.innerHTML.includes("Task access") && box.innerHTML.includes("2 min left") && box.innerHTML.includes("Phone"));
 });

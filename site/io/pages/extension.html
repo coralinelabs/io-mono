@@ -1,16 +1,17 @@
 <!--
-title: Get the extension · Io
+title: Get the extension · {{client}}
 description: Why Io runs in an extension, how to verify the download and how to install it in Firefox or Chrome.
 -->
 <div class="doc-page with-toc wrap"><article class="prose">
   <h1>Get the extension</h1>
   <p class="lede">Your browser runs the encryption code you install. Our website can’t silently change it the next time you open Io. <a href="{{root}}cyber/#app">Why an extension?</a></p>
-  <p>During pre-alpha, install and <a href="#changes">update Io by hand</a>. You can <a href="#checksums">check the ZIP</a> before you open it.</p>
+  <p>During pre-alpha, install and <a href="#changes">update {{client}} by hand</a>. You can <a href="#checksums">check the ZIP</a> before you open it.</p>
+  {{> setup-link}}
   {{> install}}
 
   <h2 id="start">Set up your first workspace</h2>
   <ol class="steps-of">
-    <li><strong>Choose an Io address.</strong> Your name at {{domain}} points to your workspace. It becomes yours when you finish setup.</li>
+    <li><strong>Choose an Io address.</strong> Enter an available name and select <strong>Create workspace</strong>. Finish setup to claim your address at {{domain}}.</li>
     <li><strong>Save your recovery key.</strong> Store it somewhere safe outside the computer that runs Io. The key lets you move your name to a new computer. You'll need a separate backup for your files.</li>
     <li><strong>Install Io on your computer.</strong> Give the setup note to an AI agent you trust there, or choose Terminal and follow the instructions. For the standard setup, use a Linux host with KVM. If several computers answer, use the six numbers on your installer's screen to choose yours.</li>
   </ol>
@@ -19,37 +20,58 @@ description: Why Io runs in an extension, how to verify the download and how to 
     <p>Run Io on an x86_64 or ARM64 Linux computer with kernel 6.12 or newer and KVM. You’ll need curl, bubblewrap, nftables and the ip command. Your browser can be on a different computer.</p>
   </details>
 
-  <h2 id="link">Pair another browser</h2>
+  <h2 id="link">Connect another browser</h2>
+  <p>Approve the new browser on the computer running Io. If the vault is locked, reconnect a previously paired browser with a usable vault key to unlock the conversation. Recovering your name starts a fresh workspace.</p>
   <ol class="steps-of">
-    <li><strong>On a connected device</strong> go to Settings, then Devices. Choose <strong>Create a pairing link</strong>.</li>
-    <li><strong>In the new browser</strong> open Io and choose <strong>Already have Io? Pair this browser</strong>. If it's connected elsewhere, go to Settings, then This browser. Paste the link, select Open and confirm the workspace. Choose <strong>Copy enrollment note</strong>.</li>
-    <li><strong>Back on the connected device</strong> paste the private note under Add a device. Select Review. Approve only if the safety codes on both browsers match.</li>
+    <li><strong>Open {{client}} in the new browser.</strong> Enter your workspace name or full address and select <strong>Connect this browser</strong>. Leave the tab open.</li>
+    <li><strong>Send the request to your computer.</strong>
+      <ul>
+        <li><strong>Terminal</strong> · Select <strong>Copy command</strong>. Run the full <code>io connect</code> command as the user who runs Io.</li>
+        <li><strong>With an AI agent</strong> · Select <strong>Copy prompt</strong>. Give it only to a trusted agent running on that computer. Keep it out of chats with Cora.</li>
+      </ul>
+    </li>
+    <li><strong>Check the workspace, browser and check code.</strong> Io may add a number to a duplicate browser name. All 20 characters of the <strong>Check code</strong> must match. Confirm with the agent or type <kbd>y</kbd> and press Enter in the terminal.</li>
   </ol>
-  <p>Keep the link and note between your devices. If you just <a href="{{root}}recover/#how">recovered your name</a>, return the first note to the waiting terminal.</p>
+  <p>Choose <strong>End now</strong> to stop automatic approvals. Running work continues. Io blocks <code>io connect</code> while timed access is active, covered scripts are running or Io detects remaining processes in their groups from this boot. <a href="{{root}}cyber/#setup">See the limits of this check.</a></p>
+  <p>For other scripts, <strong>Run once</strong> approves just one request.</p>
+  <p>If anything looks wrong, choose <strong>Stop waiting</strong>. For the first browser after name recovery, <a href="{{root}}recover/#how">use the recovery terminal</a>.</p>
 
   <h2 id="lend">When Cora uses your browser</h2>
   <p>Cora has her own browser on her virtual computer. If she needs yours, Io shows you what she wants to do. You can decline, lend it for one task (up to an hour), or lend it for an hour.</p>
   <p>While you lend it, Cora can use open tabs and sites where you're signed in. Page addresses, text and screenshots can reach your computer and <a href="{{root}}privacy/#your-browser-when-you-lend-it-to-cora">the model you chose</a>.</p>
-  <p>Firefox asks for access to sites when you first lend your browser. Chrome asks for broad permissions when you install Io, including access to the debugger and site data. You still decide when to lend your browser.</p>
-  <p>Use <strong>Take over</strong> to take one tab back. Choose <strong>Stop access</strong> to end the whole session, or press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd>.</p>
+  <p>Firefox asks for site access and permission to share page content and browsing activity. Chrome requests broad permissions at installation, including debugger access. You decide when to lend your browser.</p>
+  <p>Use <strong>Take over this tab</strong> to take one tab back. Choose <strong>Stop browser access</strong> to end the whole session{{#stable}}, or press <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>X</kbd>{{/stable}}.</p>
 
-  <h2 id="changes">Update Io</h2>
-  <p>Update the browser extension and your Io installation together. Keep the same browser profile and leave the extension installed to preserve your keys.</p>
-  <p><strong>Firefox</strong> · Load the latest ZIP using the <a href="#firefox">Firefox instructions</a>. If asked, <a href="#link">pair it again</a>, then remove the previous device in Settings.</p>
+  <h2 id="changes">Update {{client}}</h2>
+{{#stable}}  <p>Update the browser extension and your Io installation together. Keep the same browser profile and leave the extension installed to preserve your keys.</p>
+  <p><strong>Firefox</strong> · Follow the <a href="#firefox">Firefox instructions</a>. Before removing an old device, verify that another paired browser can unlock the vault.</p>
   <p><strong>Chrome</strong> · Replace the files in the original folder and press Reload for Io at <code>chrome://extensions</code>. If the toolbar stays on the loading screen, restart Chrome.</p>
 
-  <h2 id="checksums">Check your download</h2>
+{{/stable}}{{#next}}  <p><strong>Io Next {{buildVersion}}</strong> includes Model Studio and lets you <a href="#link">connect another browser</a> directly from the computer running Io. It builds on Io {{version}}. Previews 0.4.0.7, 0.4.0.8 and 0.4.0.9 remain withdrawn.</p>
+  <p><a href="#download">Download the latest ZIP</a> and keep the same browser profile. Leave Io Next installed to preserve your keys.</p>
+  <p><strong>Firefox</strong> · Keep Firefox open. Replace the original ZIP in the same location with the same filename. At <code>about:debugging#/runtime/this-firefox</code>, choose <strong>Reload</strong> beside Io Next.</p>
+  <p><strong>Chrome</strong> · Unzip into the original Io Next folder, replacing its contents. At <code>chrome://extensions</code>, click <strong>Reload</strong> on the existing Io Next card.</p>
+
+{{/next}}  <h2 id="computer">Update the computer running Io</h2>
+  <p>Update the <a href="#changes">extension</a> too. Wait for tasks to finish, then run this command as the user who installed Io. It verifies the download and restarts Io in place.</p>
+  <pre class="line" data-line>{{updateLine}}</pre>
+  <button type="button" class="btn copy-command" data-command hidden>Copy command</button>
+  <p class="small" data-copy-status role="status"></p>
+{{#next}}  <p>After both updates, open <strong>Settings → Cora → Model Studio</strong> to add providers and build a team.</p>
+
+{{/next}}  <h2 id="checksums">Check your download</h2>
   {{> sums}}
-  <p>A site that can change the ZIP can also change the checksum displayed here. You can <a href="https://github.com/coralinelabs/io-mono/tree/v{{version}}/app">inspect the client code</a> and <a href="{{root}}open-source/#build">build the extension from source</a> to compare the files yourself.</p>
+  <p>A site that can change the ZIP can also change the checksum displayed here.{{#stable}} You can <a href="https://github.com/coralinelabs/io-mono/tree/v{{version}}/app">inspect the client code</a> and <a href="{{root}}open-source/#build">build the extension from source</a> to compare the files yourself.{{/stable}}</p>
 </article>
 <nav class="toc" aria-label="On this page">
 <p>On this page</p>
 <ul>
-  <li><a href="#download">Install Io</a></li>
+  <li><a href="#download">Install {{client}}</a></li>
   <li><a href="#start">First workspace</a></li>
-  <li><a href="#link">Pair a browser</a></li>
+  <li><a href="#link">Connect a browser</a></li>
   <li><a href="#lend">Browser access</a></li>
   <li><a href="#changes">Updates</a></li>
+  <li><a href="#computer">Computer update</a></li>
   <li><a href="#checksums">Checksums</a></li>
 </ul>
 </nav>

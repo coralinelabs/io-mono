@@ -59,7 +59,7 @@ const PATH = /^\/(?!\/)[A-Za-z0-9._~\/-]*$/;
 export const OWN = decodeURIComponent(new URL("./deployment.json", import.meta.url).pathname);
 
 /** The zone a route's pattern is on: the longest that its host is, or ends in. */
-function zoneOf(route: string, zones: string[]): string | undefined {
+export function zoneOf(route: string, zones: string[]): string | undefined {
   const host = route.slice(0, route.indexOf("/")).replace(/^\*\./, "");
   return zones.filter((z) => host === z || host.endsWith(`.${z}`)).sort((a, b) => b.length - a.length)[0];
 }

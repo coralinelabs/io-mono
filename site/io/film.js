@@ -3,14 +3,16 @@
 (() => {
   const opening = document.querySelector(".opening");
   const film = opening.querySelector(".coast-film");
+  const base = document.currentScript ? new URL("./", document.currentScript.src).href : "";
+  const at = (p) => base ? new URL(p, base).href : p;
   const sources = {
     wide: {
-      day: ["img/golden-gate-day.mp4", "img/golden-gate-day.webm"],
-      night: ["img/golden-gate-night.mp4", "img/golden-gate-night.webm"],
+      day: [at("img/golden-gate-day.mp4"), at("img/golden-gate-day.webm")],
+      night: [at("img/golden-gate-night.mp4"), at("img/golden-gate-night.webm")],
     },
     narrow: {
-      day: ["img/golden-gate-day-phone.mp4", "img/golden-gate-day-phone.webm"],
-      night: ["img/golden-gate-night-phone.mp4", "img/golden-gate-night-phone.webm"],
+      day: [at("img/golden-gate-day-phone.mp4"), at("img/golden-gate-day-phone.webm")],
+      night: [at("img/golden-gate-night-phone.mp4"), at("img/golden-gate-night-phone.webm")],
     },
   };
   const narrow = matchMedia("(max-aspect-ratio: 3/2)");
