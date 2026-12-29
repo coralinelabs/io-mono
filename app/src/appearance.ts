@@ -1,3 +1,4 @@
+import { shore } from "./shore.ts";
 import { pref } from "./store.ts";
 import { dailyIndex, places, untilTomorrow } from "./places.ts";
 
@@ -9,6 +10,16 @@ let mode: Mode = "system";
 let system: MediaQueryList;
 let pinned: number | undefined;
 let midnight: number | undefined;
+let paint: number | undefined;
+let scenery: HTMLCanvasElement | undefined;
+
+function scheduleSky() {
+  clearTimeout(paint);
+  if (scenery && theme === "sky") {
+    const canvas = scenery;
+    paint = setTimeout(() => shore(canvas, document.documentElement.dataset.bg === "dark"), 90);
+  }
+}
 
 function syncPlace(): void {
   const now = new Date();
@@ -39,8 +50,10 @@ export function choosePlace(action: "previous" | "next" | "daily"): void {
 // The page uses the resolved color scheme. The control stays on System across OS changes.
 export function syncAppearance(): void {
   const root = document.documentElement;
+  const previous = root.dataset.bg, family = root.dataset.theme;
   root.dataset.theme = theme;
   root.dataset.bg = mode === "system" ? (system.matches ? "dark" : "light") : mode;
+  if (previous !== root.dataset.bg || family !== theme) scheduleSky();
   syncPlace();
   for (const button of document.querySelectorAll<HTMLElement>(".swatches [data-theme]")) {
     button.setAttribute("aria-pressed", String(button.dataset.theme === theme));
@@ -64,6 +77,12 @@ export function chooseMode(next: Mode): void {
 }
 
 export function initAppearance(): void {
+  const sky = document.querySelector(".sky");
+  if (sky) {
+    scenery = document.createElement("canvas");
+    sky.append(scenery);
+    new ResizeObserver(scheduleSky).observe(scenery);
+  }
   system = matchMedia("(prefers-color-scheme: dark)");
   const restore = () => {
     const saved = pref.get("bg");
