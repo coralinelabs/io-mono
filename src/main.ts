@@ -639,7 +639,7 @@ async function door() {
     const places = () => {
       const out: string[] = [];
       const seen = new Set<string>();
-      if (relay) (seen.add(relay.at), out.push(`pinned:${relay.at}`));
+      if (relay) (seen.add(relay.at), out.push(`@${relay.at}`));
       for (const r of d.visited()) {
         const p = placeOf(r);
         if (p && !seen.has(p.at)) (seen.add(p.at), out.push(p.at));

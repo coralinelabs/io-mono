@@ -168,7 +168,7 @@ export class Conversation {
   #owed: Turn[] = []; // the turns the lead is still answering, oldest first, while newer words of yours wait behind them (see add)
   #cmdTurns: { turn: Turn; labels: Set<string>; reply: boolean }[] = []; // control command turns awaiting their lead step/reply while an earlier turn is still answering
   #cmdSteps = new Map<string, Turn>(); // running control-command step entry hash -> its command turn (when it may emit a direct lead status reply)
-  #nextCmdReply?: Turn; // command turn whose step just finished with a direct status reply queued next from lead
+  #nextCmdReply?: { turn: Turn; at: number }; // command turn whose step just finished with a direct status reply queued next from lead
 
   /** `notes`: who was let in and out, by the device list; each takes its place in the conversation by its time. */
   constructor(notes: DeviceNote[] = []) {
@@ -230,7 +230,7 @@ export class Conversation {
         const cmdTurn = this.#cmdSteps.get(b.of);
         if (cmdTurn) {
           this.#cmdSteps.delete(b.of);
-          if (b.how === "done" && b.note === undefined) this.#nextCmdReply = cmdTurn;
+          if (b.how === "done" && b.note === undefined) this.#nextCmdReply = { turn: cmdTurn, at: e.at };
         }
         return ran.turn;
       }
@@ -241,20 +241,22 @@ export class Conversation {
       return this.#current(at);
     }
     // Control command status replies (/goal, /goal pause, /goal clear) arrive immediately after `ended`.
-    // Any other lead entry (step, activity, failed) means no direct status reply followed (e.g. legacy v0.3.7 box).
+    // Keep the slot across concurrent tool steps/activities from an answering turn, but expire it after 10s
+    // or on lead failure / next user message (so legacy v0.3.7 boxes without a status reply cannot steal later answers).
     if (b.type === "say" && isLead(e.by) && this.#nextCmdReply) {
-      const t = this.#nextCmdReply;
+      const slot = this.#nextCmdReply;
       this.#nextCmdReply = undefined;
-      t.last = at;
-      const line: Line = { ...at, by: e.by, text: b.text };
-      t.items.push({ kind: "say", line });
-      this.#said.set(e.hash, { line, turn: t });
-      if (this.#said.size > STEPS) this.#said.delete(this.#said.keys().next().value!);
-      return t;
+      if (e.at - slot.at <= 10_000) {
+        const t = slot.turn;
+        t.last = at;
+        const line: Line = { ...at, by: e.by, text: b.text };
+        t.items.push({ kind: "say", line });
+        this.#said.set(e.hash, { line, turn: t });
+        if (this.#said.size > STEPS) this.#said.delete(this.#said.keys().next().value!);
+        return t;
+      }
     }
-    if (isLead(e.by) && (b.type === "step" || b.type === "activity" || b.type === "failed")) {
-      this.#nextCmdReply = undefined;
-    }
+    if (isLead(e.by) && b.type === "failed") this.#nextCmdReply = undefined;
     // Control command steps attach to their own command turn instead of the earlier answering turn.
     if (b.type === "step" && isLead(e.by) && this.#cmdTurns.length) {
       const idx = this.#cmdTurns.findIndex((c) => c.labels.has(b.text));

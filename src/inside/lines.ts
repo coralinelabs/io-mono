@@ -24,7 +24,13 @@ export async function* lines(from: ReadableStream<Uint8Array>, max: number, o: {
     for (const p of parts) (out.set(p, at), at += p.length);
     return out;
   };
-  let parts: Uint8Array[] = [], size = 0, passing = false, eof = false; // passing: in the middle of a line that was too long
+  let parts: Uint8Array[] = [], size = 0, passing = false, eof = false, first = true; // passing: in the middle of a line that was too long
+  const decode = (buf: Uint8Array): string => {
+    const text = dec.decode(buf);
+    if (!first) return text;
+    first = false;
+    return text.startsWith("\uFEFF") ? text.slice(1) : text;
+  };
   try {
     for (;;) {
       const { value, done } = await reader.read();
@@ -47,13 +53,13 @@ export async function* lines(from: ReadableStream<Uint8Array>, max: number, o: {
         const seg = value.subarray(start, nl);
         if (!passing && size + seg.length <= max) {
           if (seg.length) (parts.push(seg), size += seg.length);
-          yield size ? dec.decode(join(parts, size)) : "";
+          yield size ? decode(join(parts, size)) : (first = false, "");
         }
-        parts = [], size = 0, passing = false;
+        parts = [], size = 0, passing = false, first = false;
         start = nl + 1;
       }
     }
-    if (o.last && !passing && size > 0 && !o.signal?.aborted) yield dec.decode(join(parts, size));
+    if (o.last && !passing && size > 0 && !o.signal?.aborted) yield decode(join(parts, size));
   } finally {
     o.signal?.removeEventListener("abort", onAbort);
     if (!eof) await reader.cancel(o.signal?.reason).catch(() => {});

@@ -76,17 +76,20 @@ Deno.test("Conversation keeps /goal status, /goal pause, /goal clear, and /plan 
   feed(eGoal);
   assertEquals(conv.answering()?.you?.text, "Build a table");
 
-  // 3. Lead emits /goal step -> ended(done, no note) -> direct status reply say.
+  // 3. Lead emits /goal step -> ended(done, no note) -> concurrent running-turn activity -> direct status reply say.
   const eStep = await push(lead, { type: "step", text: "Looked at the goal" });
   feed(eStep);
   const eEnd = await push(lead, { type: "ended", of: eStep.hash, how: "done" });
   feed(eEnd);
+  const eWork = await push(lead, { type: "activity", text: "Building table" });
+  const workTurn = feed(eWork);
+  assertEquals(workTurn.you?.text, "Build a table", "concurrent tool activity must attach to the active task");
   const eStatus = await push(lead, { type: "say", text: "Goal: Ship v1\nStatus: active" });
   const landed = feed(eStatus);
 
-  assertEquals(landed.you?.text, "/goal", "/goal status reply must land on the /goal turn");
+  assertEquals(landed.you?.text, "/goal", "/goal status reply must land on the /goal turn even after a concurrent activity");
   assertEquals(conv.answering()?.you?.text, "Build a table", "active task must remain the answering turn");
-  assertEquals(conv.turns[0].steps.length, 0, "Build a table must not receive /goal step");
+  assertEquals(conv.turns[0].steps.length, 1, "Build a table receives its own concurrent activity only");
   assertEquals(conv.turns[0].items.length, 0, "Build a table must not receive /goal status reply");
   assertEquals(conv.turns[1].steps[0]?.text, "Looked at the goal");
   assertEquals(conv.turns[1].items[0]?.kind === "say" ? conv.turns[1].items[0].line.text : "", "Goal: Ship v1\nStatus: active");

@@ -1834,7 +1834,14 @@ export class Gateway {
 
   /** Whether that address and port is one of a network's places now. */
   #place(network: string, ip: string, port: number): boolean {
-    return (this.#places.get(network) ?? []).some((p) => p.port === port && (ip === p.hostname || !!this.#known.get(`${network} ${p.hostname.toLowerCase()}`)?.has(ip)));
+    const n = address(ip);
+    return (this.#places.get(network) ?? []).some((p) =>
+      p.port === port && (
+        ip === p.hostname ||
+        (!!this.#known.get(`${network} ${p.hostname.toLowerCase()}`)?.has(ip) &&
+          (p.pinned === true || (n !== undefined && isPublic(n) && !this.#own.has(ip))))
+      )
+    );
   }
 
   /** Where a connection for that address goes, if anywhere. */
@@ -2100,8 +2107,8 @@ if (import.meta.main) {
   if (loopModel) args.splice(loopIdx, 1);
   const dir = named("--dir"), own = named("--private"), modelsDir = named("--models-dir"), keyed = named("--model-key"), trial = keyed === "trial", later = keyed === "door" || trial;
   const parseCliPlace = (raw: string): Only | undefined => {
-    const pinned = raw.startsWith("pinned:");
-    const parsed = place(pinned ? raw.slice("pinned:".length) : raw);
+    const pinned = raw.startsWith("@");
+    const parsed = place(pinned ? raw.slice(1) : raw);
     return parsed ? (pinned ? { ...parsed, pinned: true } : parsed) : undefined;
   };
   // (`daemon=` with nothing after it: a network of named places that has none yet; the initial CLI relay is door-pinned)

@@ -379,7 +379,7 @@ export class AcpHarness implements Harness {
           throw new Error("chat history was reset while opening session");
         }
         const sid = loaded ? had!.session : String(r?.sessionId);
-        if (loaded) AcpHarness.#restoreFailures.delete(sid);
+        if (had) AcpHarness.#restoreFailures.delete(had.session);
         this.#names.set(sid, name);
         // (a session it had before, which had answered something then: not one that only took a message, and was refused)
         if (loaded && had!.answered) this.#answered.add(name);
@@ -393,6 +393,7 @@ export class AcpHarness implements Harness {
       };
       const fresh = () => this.#call("session/new", { cwd: this.#cwd, mcpServers }).then((r) => made(r, false));
       const restore = async (): Promise<string> => {
+        if ((AcpHarness.#restoreFailures.get(had!.session) ?? 0) >= 2) return await fresh();
         for (let i = 0; i < restoreMethods.length; i++) {
           try {
             const r = await this.#call(restoreMethods[i], { sessionId: had!.session, cwd: this.#cwd, mcpServers });
@@ -400,31 +401,27 @@ export class AcpHarness implements Harness {
           } catch (e) {
             if (isUnsupportedRestore(e)) {
               if (i + 1 < restoreMethods.length) continue;
-              AcpHarness.#restoreFailures.delete(had!.session);
               return await fresh();
             }
-            if (isMissingSession(e)) {
-              AcpHarness.#restoreFailures.delete(had!.session);
-              return await fresh();
-            }
+            if (isMissingSession(e)) return await fresh();
             // Preserve the saved session across one transient unclassified failure, then fall back to session/new
-            // on the second consecutive failure so a stuck or incompatible agent never locks out the user forever.
-            const prev = AcpHarness.#restoreFailures.get(had!.session) ?? 0;
-            if (prev >= 1) {
-              AcpHarness.#restoreFailures.delete(had!.session);
-              return await fresh();
-            }
-            if (AcpHarness.#restoreFailures.size >= 64) {
+            // on the second consecutive failure (keeping the counter until a fresh session actually succeeds so an
+            // agent that crashes on restore does not loop forever).
+            const next = (AcpHarness.#restoreFailures.get(had!.session) ?? 0) + 1;
+            if (AcpHarness.#restoreFailures.size >= 64 && !AcpHarness.#restoreFailures.has(had!.session)) {
               AcpHarness.#restoreFailures.delete(AcpHarness.#restoreFailures.keys().next().value!);
             }
-            AcpHarness.#restoreFailures.set(had!.session, prev + 1);
+            AcpHarness.#restoreFailures.set(had!.session, next);
+            if (next >= 2) return await fresh();
             throw e;
           }
         }
         return await fresh();
       };
       const p = had ? restore() : fresh();
-      p.catch(() => this.#sessions.delete(name));
+      p.catch(() => {
+        if (this.#sessions.get(name) === p) this.#sessions.delete(name);
+      });
       this.#sessions.set(name, p);
     }
     return this.#sessions.get(name)!;
