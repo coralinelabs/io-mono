@@ -91,20 +91,24 @@ cat > "$HOME/.dsh/cordis.patch.yml" << YML
         toolCallTimeoutMs: 960000
         env: { IO_BOX: "$IO_BOX", IO_TOKEN: "$IO_TOKEN", IO_AGENT: "$IO_AGENT", HOME: $HOME }
 ${COMPUTER_MCP:+$COMPUTER_MCP
-}- id: session-log-deepseek
+}- id: session-title-llm
+  disabled: true
+- id: plugin-manager
+  disabled: true
+- id: tool-plugin-manager
   disabled: true
 $MODELS
 YML
 # dsh's own question tool is switched off: asked through it, a question waits for an answer in a page of dsh's own,
 # which nobody is shown. Io's ask is the one that reaches the person. In dsh web a tool is a row of an agent preset,
 # and a preset is changed by stating its whole declaration again (dsh's upgrade guides say so). So each preset of
-# the installed dsh is restated here without that tool or the plugin installer, which could introduce code outside
+# the installed dsh is restated here without that tool or the plugin manager and market, which could install code outside
 # the reviewed lock under full access. Each preset compacts its agents' conversations by a row of its
 # own (`compaction-basic`, with dsh's sizes, which are for a window of a million: its headroom of 65,536 is more than
 # a window of 32,768 holds), so where the address told the model's window, that row is given the headroom for it.
 for preset in "$runtime"/node_modules/@deepseek-ai/dsh-web-app/presets/*.patch.yml; do
   [ -f "$preset" ] || { echo "missing harness presets" >&2; exit 1; }
-  grep -Eq '^ *- id: tool-(ask-user|plugin-manager) *$' "$preset" || [ -n "$HEADROOM" ] || continue
+  grep -Eq '^ *- id: tool-(ask-user|plugin-manager|plugin-market) *$' "$preset" || [ -n "$HEADROOM" ] || continue
   # (a preset's file is one list of declarations to insert; any other shape is one this recipe does not know)
   if grep -v '^ \|^#\|^$' "$preset" | grep -qv '^- insert: *$'; then
     echo "unexpected format for the locked harness preset $(basename "$preset")" >&2
@@ -115,7 +119,7 @@ for preset in "$runtime"/node_modules/@deepseek-ai/dsh-web-app/presets/*.patch.y
     /^- insert: *$/ { next }
     skip && (n > indent || $0 ~ /^ *$/) { next }
     { skip = 0 }
-    /^ *- id: tool-(ask-user|plugin-manager) *$/ { indent = n; skip = 1; next }
+    /^ *- id: tool-(ask-user|plugin-manager|plugin-market) *$/ { indent = n; skip = 1; next }
     { sub(/^    /, "") }
     pending {
       pending = 0
@@ -199,5 +203,5 @@ export PATH="$runtime/node/bin:$runtime/node_modules/.bin:$PATH:/opt/homebrew/bi
 export DSH_PERMISSION_MODE=danger-full-access DSH_TELEMETRY_MODE=DISABLED
 export DEEPSEEK_BASE_URL="${IO_MODEL_URL:-http://10.0.2.2}" DEEPSEEK_API_KEY="${IO_MODEL_KEY:-local}"
 cd "$IO_WORK"
-# (any port: the sandbox's loopback is its own, and the door takes the address from the line dsh prints)
-exec "$node" --no-global-search-paths "$dsh" web --no-open --host "$SANDBOX_IP" --port 3080
+# Let the OS assign a free port even when workspaces share loopback. The door reads the bound URL from dsh.
+exec "$node" --no-global-search-paths "$dsh" web --no-open --host "$SANDBOX_IP" --port 0

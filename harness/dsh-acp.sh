@@ -3,7 +3,7 @@
 # As the person's own agent (the user cora); or as the user `visits`, for the agent that goes to other boxes'
 # conversations (its home is its own, and it may become nobody: everything here goes by $HOME). The same as any ACP agent
 # would be (Claude Code, Codex, Gemini CLI): Io attaches its tool per session through ACP itself (the `host` tool for
-# this box's own conversation, the `shared` tools for a visit), so no harness configuration is written. The harness
+# this box's own conversation, the `shared` tools for a visit), so no MCP configuration is written. The harness
 # is installed and verified in this user's own home (as dsh.sh does for the person's own agent).
 # Inputs (from the door): SANDBOX_IP; optional IO_MODEL_URL, IO_MODEL_KEY (the model as a sandbox has it, and the word
 # the gateway requires in its key's place: dsh reads them under names of its own, which are this recipe's to know).
@@ -33,11 +33,8 @@ if [ "${INSTALL_ONLY:-0}" = 1 ]; then
   "$node" --no-global-search-paths "$dsh" --version
   exit 0
 fi
-# The dsh-web recipe's configuration is not needed here. A few rows are. dsh's own question tool stays off (asked
-# through it, a question waits for an answer nobody is shown; the person's own agent asks through Io's ask). This
-# profile of dsh brings none today (0.2.2-rc.3); where a later dsh gives it one, it is a row of its own, which dsh's
-# configuration switches off by its id (a row that is not there is passed over). The log of each session, which dsh
-# would add to what it sends the model, is switched off the same way, as in dsh.sh. And the model, as in dsh.sh (SPEC
+# The locked ACP profile has no question tool. The bootstrap omits session log uploads for both profiles.
+# Disable the plugin installer under full access and extra model calls for titles. The model, as in dsh.sh (SPEC
 # §13): the one the address serves, as Io's runner reads it there (on the runtime's cache that root fills, never on one
 # in this user's home), by its id and sized by the window it is served with (what one answer may take, also for an id
 # the entry does not list; the conversation is made shorter in time); stated without the two kinds of change dsh would
@@ -90,7 +87,15 @@ else
       - { id: deepseek-flash, name: DeepSeek-V4.1-Flash, contextWindow: 1048576, inputModalities: [text, image] }
       - { id: deepseek-v4-pro, name: DeepSeek-V4-Pro, contextWindow: 1048576 }"
 fi
-printf '%s\n' '- id: tool-ask-user' '  disabled: true' '- id: session-log-deepseek' '  disabled: true' "$MODELS" > "$HOME/.dsh/cordis.patch.yml"
+cat > "$HOME/.dsh/cordis.patch.yml" << YML
+- id: session-title-llm
+  disabled: true
+- id: plugin-manager
+  disabled: true
+- id: tool-plugin-manager
+  disabled: true
+$MODELS
+YML
 # Add the user's tools only after writing the configuration with system utilities.
 export PATH="$runtime/node/bin:$runtime/node_modules/.bin:$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.npm-global/bin" NPM_CONFIG_PREFIX="$HOME/.npm-global"
 export DSH_PERMISSION_MODE=danger-full-access DSH_TELEMETRY_MODE=DISABLED
