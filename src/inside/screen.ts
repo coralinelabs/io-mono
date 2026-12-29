@@ -787,7 +787,7 @@ async function input(d: Desktop, b: Record<string, unknown>, still: () => void, 
   after(d);
 }
 
-async function serve(req: Request, person: boolean): Promise<Response> {
+export async function serve(req: Request, person: boolean): Promise<Response> {
   if (person && PERSON !== undefined && !sameToken(req.headers.get("authorization"), `Bearer ${PERSON}`)) return new Response("no", { status: 401 });
   const url = new URL(req.url), mine = taken;
   // (asked when an agent's call comes in, before each step it takes, and before it is told anything)
@@ -840,7 +840,8 @@ async function serve(req: Request, person: boolean): Promise<Response> {
         taken++;
         // (what the agent had down is let go where it was, before the person's own step)
         if (!pointer.person) await letGo();
-        if (b?.type === "take") return json({ ok: true });
+        // A release can arrive while we wait for the pointer. Only acknowledge a hold that still stands.
+        if (b?.type === "take") return json({ ok: true, granted: Date.now() < held });
       }
       await input(await up(), b ?? {}, still, person);
       still();

@@ -31,34 +31,36 @@ export async function earlier(at: string): Promise<boolean> {
 
 /**
  * Carries into the machine what the folders in `at` hold that has not come over whole yet. What is in a folder goes, by
- * name, and not the folder itself: its own times and rights are the machine's to keep. The shared folder's files are
- * the group's to read and write there as they are their owner's (§12: the Io before the machine made them its user's
- * alone, and nobody closed them on purpose). What cannot be carried is said, kept where it is, and tried again at the
- * next start: it never keeps the workspace from coming up. True when everything has come over.
+ * name, and not the folder itself: its own times and rights are the machine's to keep. On Linux GNU tar makes the
+ * shared folder's files the group's to read and write as they are their owner's (§12). BSD tar keeps the original
+ * modes. What cannot be carried is said, kept where it is, and tried again at the next start: it never keeps the
+ * workspace from coming up. True when everything has come over.
  */
 export async function carry(at: string, put: Put, log: { said(line: string): void; failed(line: string): void } = { said: console.log, failed: console.error }): Promise<boolean> {
   let whole = true;
   for (const [from, to, user] of CARRIED) {
     if (await there(mark(at, from)) || !await folder(`${at}/${from}`)) continue;
     try {
-      // (tar says 1 for a file that changed as it was read, or that is no file: a socket a program left. No failure)
-      const tar = new Deno.Command("/bin/sh", {
-        args: ["-c", 'cd -- "$1" && find . -mindepth 1 -maxdepth 1 -printf "%P\\0" | exec tar $2 --null -T - -cf -', "sh", `${at}/${from}`, from === "shared" ? "--mode=g=u" : ""],
-        clearEnv: true,
-        env: { PATH: "/usr/bin:/bin" },
-        stdin: "null",
-        stdout: "piped",
-        stderr: "null",
-      }).spawn();
+      // NUL-delimited ./names keep newlines and leading dashes literal on GNU and BSD tar.
+      // A failed find can still feed tar a perfectly valid empty list, so check both processes.
+      const stop = new AbortController();
+      const opts = {
+        cwd: `${at}/${from}`, clearEnv: true, env: { PATH: "/usr/bin:/bin", COPYFILE_DISABLE: "1" },
+        stdout: "piped", stderr: "null", signal: stop.signal,
+      } as const;
       try {
-        await put(user, to, tar.stdout);
-      } catch (e) {
-        try {
-          tar.kill();
-        } catch { /* it has ended */ }
-        throw e;
+        const find = new Deno.Command("/usr/bin/find", {
+          ...opts, args: [".", "-mindepth", "1", "-maxdepth", "1", "-print0"], stdin: "null",
+        }).spawn();
+        const mode = from === "shared" && Deno.build.os === "linux" ? ["--mode=g=u"] : [];
+        const tar = new Deno.Command("/usr/bin/tar", {
+          ...opts, args: ["-cf", "-", ...mode, "--null", "-T", "-"], stdin: "piped",
+        }).spawn();
+        const [listed, archived] = await Promise.all([find.status, tar.status, put(user, to, tar.stdout), find.stdout.pipeTo(tar.stdin)]);
+        if (!listed.success || !archived.success) throw new Error("the files could not be read");
+      } finally {
+        stop.abort();
       }
-      if ((await tar.status).code > 1) throw new Error("the files could not be read");
       await Deno.writeTextFile(mark(at, from), `${new Date().toISOString()}\n`, { mode: 0o600 });
       log.said(`door: carried the earlier workspace's ${from} into the machine (${to})`);
     } catch (e) {

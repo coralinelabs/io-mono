@@ -115,11 +115,12 @@ Deno.test({
   ignore: noWall,
   fn: async () => {
     const dir = await folder();
-    const secret = `${Deno.env.get("HOME")}/.io-claude-sandbox-probe`;
+    const secret = `${await folder()}/host-only`;
+    const previous = Deno.env.get("IO_TEST_DOOR_SECRET");
     await Deno.writeTextFile(secret, "host only");
     try {
       const sb = await sandbox([], undefined, dir);
-      const look = await sh(sb, `cat ${secret}; ls /home`);
+      const look = await sh(sb, `cat '${secret.replaceAll("'", "'\\''")}'; ls /home`);
       assert(!look.includes("host only") && look.includes("No such file"), "a host file was visible");
       assert((await sh(sb, "echo x > /usr/bin/io-probe")).includes("Read-only file system"), "the host's programs were writable");
       await sh(sb, "echo kept > /root/note");
@@ -138,8 +139,9 @@ Deno.test({
       assert(seen.includes("bwrap") && !seen.includes("a model's key"), "a secret was on the sandbox's command line");
       const out = await child.output();
       assertEquals(new TextDecoder().decode(out.stdout), "a model's key []\n");
-      Deno.env.delete("IO_TEST_DOOR_SECRET");
     } finally {
+      if (previous === undefined) Deno.env.delete("IO_TEST_DOOR_SECRET");
+      else Deno.env.set("IO_TEST_DOOR_SECRET", previous);
       await Deno.remove(secret);
     }
   },

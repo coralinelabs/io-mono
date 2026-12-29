@@ -12,6 +12,7 @@ import type { KeptSecret, ModelSaid, VaultState } from "../../src/core/seal.ts";
 import { type AgentGraph, type ModelStudioState, type ProviderInput, StudioError, type StudioErrorCode } from "../../src/core/studio.ts";
 import { type AgentInfo, type ModelAnswer, type PairLink, parsePairLink, type ScreenFrame, type ScreenInput } from "../../src/core/wire.ts";
 import { type Belongs, whatLinkDoes } from "./model.ts";
+import type { DesktopGrant } from "./desktop.ts";
 import { type Press, spend } from "./press.ts";
 import { deviceName, Local, type ModelPress, type SessionEvents, type SessionLike, type Shown, type Stage } from "./session.ts";
 
@@ -424,6 +425,10 @@ export class RemoteSession implements SessionLike {
 
   wake(used: boolean): void {
     void this.#call("wake", [used]).catch(() => {});
+  }
+  /** The background answers only this view's call when the box acknowledges the take. */
+  takeControl(): Promise<DesktopGrant> {
+    return this.#call("screenInput", [{ type: "take" }]) as Promise<DesktopGrant>;
   }
   /**
    * A pairing link: the question comes up here at once (the settings step aside for it as they do in the served page),

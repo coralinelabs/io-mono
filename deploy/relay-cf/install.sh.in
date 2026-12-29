@@ -96,14 +96,18 @@ check_sha() {
 # Portable GNU / BSD stat helpers (Linux + macOS)
 stat_dev() { stat -c %d -- "$1" 2> /dev/null || stat -f %d -- "$1"; }
 stat_dev_ino() { stat -c '%d %i' -- "$1" 2> /dev/null || stat -f '%d %i' -- "$1"; }
-stat_file_meta() {
-  if stat -c '%F' -- "$1" > /dev/null 2>&1; then
-    printf '%s|%s\n' "$(stat -c %F -- "$1")" "$(stat -c '%u %a %s' -- "$1")"
-  else
-    t=$(stat -f %HT -- "$1")
-    case $t in "Regular File") t="regular file" ;; esac
-    printf '%s|%s\n' "$t" "$(stat -f '%u %Lp %z' -- "$1")"
+check_note_file() {
+  if [ ! -L "$1" ] && [ -f "$1" ] && [ -r "$1" ]; then
+    meta=$(stat -c '%u %a %s' -- "$1" 2> /dev/null || stat -f '%u %Lp %z' -- "$1")
+    set -- $meta
+    case "$1 $2" in
+    "$(id -u) "[4-7]00)
+      [ "$3" -le "$LINK_MOST" ] || { say "$FILE holds more than a setup note: save the note from the Io app in it, alone; nothing was installed"; exit 1; }
+      return ;;
+    esac
   fi
+  say "$FILE is not a file of yours that only you can read: use a regular file with mode 600; nothing was installed"
+  exit 1
 }
 # a fetched file is what this installer was written for, or nothing of it is used
 verify() {
@@ -175,6 +179,7 @@ FILE= # the file the note is in (read once it is taken into this run's own folde
 if [ -z "$LINK" ] && [ -n "${IO_LINK_FILE:-}" ]; then
   FILE=$IO_LINK_FILE
   [ -e "$FILE" ] || [ -L "$FILE" ] || { say "there is no file $FILE: save the setup note from the Io app in it first"; exit 1; }
+  check_note_file "$FILE"
 fi
 unset IO_LINK
 # A name that is to be recovered at this computer: the name, and where it is kept. (The recovery key's code is asked
@@ -359,14 +364,14 @@ if [ -n "$ASK" ]; then
   [ ${#LINK} -le "$LINK_MOST" ] || { say "that holds more than a setup note: copy the note from the Io app, alone; nothing was installed"; exit 1; }
 fi
 
-# The Io folder, one installer at a time in it, and this run's own folder there (SPEC §10): everything the run fetches,
-# stages and keeps is in that folder, each at a path of its own, and the folder goes with the run.
+# The Io folder, one installer at a time in it, and this run's own folder there (SPEC §10): everything the run fetches
+# goes in that folder. The original setup note has its own folder outside recursive cleanup.
 FRESH=  # this run made the Io folder (and takes it away again if it fails before anything of Io is in place)
 LOCKED= # this run holds the lock
 W=      # this run's own folder
 STAGE=before
 KEPT=   # the Io that ran, by the file system's own number for its folder, once it is to be kept
-TAKEN=  # the note's file is in this run's folder
+NOTE_DIR= # separate from everything that can be recursively removed, including during a later install
 BEGUN=  # the new Io has been started (from then on it may have changed what the box is run with)
 MACHINE= # the workspace had its machine before this run
 NOBOX=   # there was no workspace here before this run (one that it makes for a note that is over goes again, below)
@@ -383,10 +388,16 @@ finish() {
     # if the Io that was here had been stopped and replaced and the new one did not come up, the old one is put
     # back and started again (below)
     [ "$STAGE" != swapped ] || restore
-    # a note that has not done its work goes back where it was, if nothing has been put under that name since (one
-    # that can do no more, 3, does not: it goes with this run's folder)
-    if [ -n "$TAKEN" ] && [ "$code" != 0 ] && [ "$code" != 3 ] && [ -f "$W/link" ] && [ ! -e "$FILE" ] && [ ! -L "$FILE" ]; then
-      ln -- "$W/link" "$FILE" 2> /dev/null && say "the setup note is back in $FILE, for the next run"
+    # Remove only a consumed note (setup succeeded or returned 3) or a file we restored without overwriting
+    # anything. If even that fails, keep the original and tell the person where to find it.
+    if [ -n "$NOTE_DIR" ]; then
+      if [ "$code" = 0 ] || { [ "$code" = 3 ] && [ -n "$BEGUN" ]; }; then
+        unlink "$NOTE_DIR/link"
+      elif [ ! -e "$FILE" ] && [ ! -L "$FILE" ] && ln -- "$NOTE_DIR/link" "$FILE" 2> /dev/null; then
+        unlink "$NOTE_DIR/link"
+        say "the setup note is back in $FILE, for the next run"
+      fi
+      rmdir -- "$NOTE_DIR" 2> /dev/null || say "the original setup note is kept in $NOTE_DIR/link"
     fi
     # This run's folder goes, while it still holds the lock: no other run can be using what is in it. (Unless the
     # Io that ran could not be put back: then it is still in there, and is said to be.)
@@ -419,6 +430,20 @@ if ! mkdir -- "$IO_HOME/installing" 2> /dev/null; then
   say "another installer is at work in $IO_HOME (if none is: rmdir $IO_HOME/installing)"; exit 1
 fi
 LOCKED=1
+# Take the checked file into a private folder, then check it again in case it changed before the rename.
+# Whatever is saved under its name meanwhile (a new note, say) is the person's, and left alone.
+if [ -n "$FILE" ]; then
+  [ "$(stat_dev "$FILE")" = "$(stat_dev "$IO_HOME/installing")" ] || {
+    say "$FILE is on another disk than $IO_HOME: save the setup note in a file in your home folder (as ~/.io-setup-link) and run this again; nothing was installed"
+    exit 1
+  }
+  NOTE_DIR=$(mktemp -d "$IO_HOME/note.XXXXXXXX")
+  mv -- "$FILE" "$NOTE_DIR/link"
+  check_note_file "$NOTE_DIR/link"
+  LINK=$(cat -- "$NOTE_DIR/link")
+  LINK=$(trimmed "$LINK")
+  [ -n "$LINK" ] || { say "$FILE has no setup note; nothing was installed"; exit 1; }
+fi
 mkdir -p -- "$IO_HOME/bin" "$IO_HOME/deno-cache"
 # What a run that died left behind is taken away first, under the lock: its own folder, by its name, and what an
 # earlier installer kept under the names it used. Where such a run had taken the Io that ran away and put nothing in
@@ -442,30 +467,6 @@ if [ -e "$IO_HOME/app" ]; then for left in "$IO_HOME"/app.gone.*; do [ ! -d "$le
 [ ! -e "$IO_HOME/bin/deno" ] || rm -f -- "$IO_HOME/bin/deno.gone"
 W=$(mktemp -d "$IO_HOME/install.XXXXXXXX")
 
-# The note's file is taken into this run's folder before anything of it is read: renamed there (one step, on one file
-# system), so that what is checked, read and in the end removed is that one file, and whatever is saved under its
-# name meanwhile (a new note, say) is the person's, and left alone.
-if [ -n "$FILE" ]; then
-  [ "$(stat_dev "$FILE")" = "$(stat_dev "$W")" ] || {
-    say "$FILE is on another disk than $IO_HOME: save the setup note in a file in your home folder (as ~/.io-setup-link) and run this again; nothing was installed"
-    exit 1
-  }
-  TAKEN=1 # (before the move: a run stopped just after it still gives the file back)
-  mv -- "$FILE" "$W/link"
-  # (other users of this computer need not see the note, nor answer it: a file they can read is not where it is kept)
-  meta=$(stat_file_meta "$W/link")
-  kind=${meta%%|*}
-  set -- ${meta#*|}
-  case "$kind $1 $2" in
-  "regular file $(id -u) "[0-7]00 | "regular empty file $(id -u) "[0-7]00) ;;
-  *)
-    say "$FILE is not a file of yours that only you can read: chmod 600 it (or save the note from the Io app in it again); nothing was installed"
-    exit 1
-    ;;
-  esac
-  [ "$3" -le "$LINK_MOST" ] || { say "$FILE holds more than a setup note: save the note from the Io app in it, alone; nothing was installed"; exit 1; }
-  LINK=$(trimmed "$(cat -- "$W/link")")
-fi
 # A note is looked at before anything is fetched: what is not one leaves nothing behind.
 if [ -n "$LINK" ]; then
   why=$(link_form "$LINK")
@@ -839,7 +840,7 @@ case $AUTO in
   ;;
 esac
 # (which Io is here now is on record; what was replaced goes with this run's folder, last: the
-# new one is up. The note has done its work, and goes with it: the file that was taken, and nothing else.)
+# new one is up. The note has done its work, and goes with it: only the file that was taken.)
 printf '%s\n' "$IO_SHA256" > "$IO_HOME/version"
 rm -rf -- "$W/old"
 # The last line of a run that worked: where to go now. (A name's address is at the domain whose /relay the note named;

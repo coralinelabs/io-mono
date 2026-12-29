@@ -1,4 +1,5 @@
 import { assert, assertEquals } from "./assert.ts";
+import { carry } from "../src/door/earlier.ts";
 import { BareMetal } from "../src/door/workspace/bare-metal.ts";
 import { policy } from "../src/door/workspace/balloon.ts";
 import { checkWorkspace } from "../src/door/workspace/index.ts";
@@ -24,6 +25,26 @@ Deno.test("BareMetal requires explicit bareMetal: true opt-in", () => {
     err = e;
   }
   assert(err instanceof Error && err.message.includes("bareMetal: true"), String(err));
+});
+
+Deno.test("BareMetal imports earlier workspaces including empty folders and literal file names", async () => {
+  const dir = await Deno.realPath(await Deno.makeTempDir());
+  const ws = new BareMetal({
+    dir, network: `${dir}/net`, reach: `${dir}/reach`, tools: { net: "", scope: "" }, kit: "", opt: {}, bareMetal: true,
+  });
+  try {
+    await ws.prepare();
+    await Deno.mkdir(`${dir}/work`);
+    await Deno.mkdir(`${dir}/shared`);
+    const names = ["--version", ".hidden", "two\nlines"];
+    for (const name of names) await Deno.writeTextFile(`${dir}/work/${name}`, name);
+    assert(await carry(dir, ws.put.bind(ws), { said() {}, failed: console.error }));
+    for (const name of names) assertEquals(await Deno.readTextFile(`${ws.workDir}/${name}`), name);
+    assert((await Deno.stat(`${dir}/carried.shared`)).isFile);
+  } finally {
+    await ws.stop();
+    await Deno.remove(dir, { recursive: true });
+  }
 });
 
 Deno.test("BareMetal prepares directories, spawns/ends process groups, and bridges reach() sockets", opts, async () => {

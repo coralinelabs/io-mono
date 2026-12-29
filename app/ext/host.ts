@@ -18,6 +18,7 @@ import { Changed, type Client } from "../../src/core/client.ts";
 import { HASH, ID } from "../../src/core/keys.ts";
 import { type BrowserInfo, parsePairLink, SAY_MAX } from "../../src/core/wire.ts";
 import { carried } from "../src/press.ts";
+import { DesktopTakes } from "../src/desktop.ts";
 import { CALLS, type Call, type Door, failure, GLANCE, GLANCE_PORT, type Lending, PORT, PRESSED, type State, type ToHost, type ToView } from "../src/remote.ts";
 import { Local, Session } from "../src/session.ts";
 import type { Site } from "./address.ts";
@@ -38,6 +39,7 @@ const views = new Set<Port>(), glances = new Set<Port>();
 const given = new WeakMap<Port, Client>();
 // the views that show the desktop now, the connection that was told so, and the view that took the desktop over
 const watching = new Set<Port>();
+const desktopTakes = new DesktopTakes();
 let watched: Client | undefined, taker: Port | undefined;
 
 function tell(m: ToView, to?: Port): void {
@@ -67,7 +69,9 @@ const session = new Session({
     ...(reset !== undefined ? { reset } : {}),
   }),
   agents: (list) => tell({ t: "agents", list }),
-  screen: (frame) => tell({ t: "screen", frame }),
+  screen: (frame) => {
+    if (!desktopTakes.acknowledge(session.client, frame)) tell({ t: "screen", frame });
+  },
   door: () => {
     const c = session.client;
     if (c) tell({ t: "door", door: door(c) });
@@ -220,6 +224,8 @@ function moved(): void {
   // (while what this browser keeps is being read, nothing is known of where it is)
   if (s.at !== "loading") browse.at(["none", "cannot", "claiming", "removed", "parted"].includes(s.at) ? undefined : session.rec?.box?.boxId);
   if (!connected()) {
+    desktopTakes.cancel();
+    taker = undefined;
     browse.want(null);
     if (elsewhere.length) (elsewhere = [], lend());
   }
@@ -419,8 +425,16 @@ function run(port: Port, call: Call, args: unknown[]): Promise<unknown> | unknow
     case "screenInput": {
       if (!c) throw new Local("Not connected to your workspace right now.");
       const type = (args[0] as { type: string }).type;
-      if (type === "take") taker = port;
-      else if (type === "release" && taker === port) taker = undefined;
+      if (type === "take") {
+        if (taker && taker !== port) return { granted: false };
+        taker = port;
+        return desktopTakes.take(c);
+      }
+      if (taker !== port || (desktopTakes.pending && type !== "release")) return;
+      if (type === "release") {
+        desktopTakes.cancel();
+        taker = undefined;
+      }
       return c.screenInput(args[0] as never);
     }
   }
@@ -474,7 +488,11 @@ api.runtime.onConnect.addListener((port) => {
     // (the page that showed the desktop is gone: nobody watches it through this port, and it is handed back if that
     // page had taken it over)
     if (watching.delete(port)) void watch()?.catch(() => {});
-    if (taker === port) (taker = undefined, void session.client?.screenInput({ type: "release" }).catch(() => {}));
+    if (taker === port) {
+      desktopTakes.cancel();
+      taker = undefined;
+      void session.client?.screenInput({ type: "release" }).catch(() => {});
+    }
   });
   port.onMessage.addListener((m) => void heard(port, m as ToHost, isGlance));
   tell(isGlance ? glance() : state(), port);

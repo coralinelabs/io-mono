@@ -12,10 +12,12 @@ import { fingerprint, idOf } from "../../src/core/keys.ts";
 import type { Entry } from "../../src/core/log.ts";
 import { ChatView, hhmm, type Now } from "./chat.ts";
 import { type Command, CommandMenu, ModelPicker, parse } from "./commands.ts";
+import { acceptsAttachments, bytesToBase64, formatSize, uploadFile, UPLOAD_MAX_BYTES } from "./files.ts";
 import { gate, gateSays } from "./gate.ts";
 import { ICON } from "./icons.ts";
 import { initFind } from "./find.ts";
 import { Island } from "./island.ts";
+import { DesktopTakes } from "./desktop.ts";
 import { asking, Conversation, type DeviceNote, removal, windows, working } from "./model.ts";
 import { drawLend } from "./lend.ts";
 import { drawNumbers } from "./numbers.ts";
@@ -69,6 +71,7 @@ const live = (): Shown => session.client ?? (() => {
 const day = (t: number) => new Date(t).toLocaleDateString(locale, { day: "numeric", month: "short" });
 
 // ---- the session: which box, and what it says ----
+const desktopTakes = new DesktopTakes();
 let wanted = wantedName(); // a name the address brought: used once, and only by a browser that has nothing
 // (the served page holds the session itself; the extension's page is a view of the one its background holds, §16)
 const views: SessionEvents = {
@@ -80,6 +83,7 @@ const views: SessionEvents = {
     }
   },
   stage: (s) => {
+    if (!online()) desktopTakes.cancel();
     // signed out, moved, or never in: nothing of a box stays on this page
     if (!["member", "asked", "joining", "failed", "update"].includes(s.at) && shown) leaveWorkspace();
     // (and said beside the pill once it has lasted: looked at again then, whatever else happens meanwhile)
@@ -170,7 +174,9 @@ const views: SessionEvents = {
     status();
     syncSend();
   },
-  screen: (f) => island.frame(f),
+  screen: (f) => {
+    if (!desktopTakes.acknowledge(session.client, f)) island.frame(f);
+  },
   refused: (text) => island.refused(text),
   door: () => (status(), chat.tick(), island.drawDevices()),
   changed: () => (status(), island.drawDevices()),
@@ -396,7 +402,6 @@ const chat = new ChatView(() => conv, at, {
 });
 const island = new Island({
   files: (op, path, text, rev, as, offset, len) => session.client?.files(op, path, text, rev, as, offset, len) ?? Promise.reject(new Local(translate("Io is offline. Try again once it reconnects."))),
-  say: (text) => send(text),
   draft: (task) => {
     const prompt = task === "agent" ? translate("Bring in another agent to ") : translate("Start a new project for ");
     const prefix = task === "agent" ? translate("Bring in another agent to help with this.") : translate("Start a new project for this.");
@@ -427,7 +432,12 @@ const island = new Island({
     input.focus();
   },
   watch: (on) => void session.client?.watchScreen(on),
-  input: async (i) => await live().screenInput(i),
+  input: (i) => {
+    const client = live();
+    if (i.type === "take") return session instanceof RemoteSession ? session.takeControl() : desktopTakes.take(client);
+    if (i.type === "release") desktopTakes.cancel();
+    return client.screenInput(i);
+  },
   stopLead,
   boxId: () => shown?.boxId ?? "",
   how: () => {
@@ -721,8 +731,14 @@ async function drain(): Promise<void> {
         step = "attach";
         const paths: string[] = [];
         for (const f of m.files) {
-          paths.push(await upload(f, here));
-          if (visit !== here) break;
+          paths.push(await uploadFile("/work/uploads", f, {
+            files: (...args) => live().files(...args),
+            active: () => visit === here,
+            progress: (_, sent, total) => {
+              if (sent) note(translate("Uploading {file}… {done} / {total}", { file: f.name, done: formatSize(sent), total: formatSize(total) }));
+            },
+          }));
+          note("");
         }
         if (visit !== here) continue;
         m.said = `${m.text}${m.text && paths.length ? "\n\n" : ""}${paths.map((p) => `Attached: \`${p}\``).join("\n")}`;
@@ -751,48 +767,7 @@ async function drain(): Promise<void> {
   draining = false;
 }
 
-const UPLOAD_CHUNK = 1 << 20;
-const UPLOAD_MAX_BYTES = 100 << 20;
 const CHIP_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
-const formatChipSize = (n: number): string =>
-  n < 1024 ? `${Math.round(n)} B` : n < 1 << 20 ? `${Math.round(n / 1024)} KB` : `${(n / (1 << 20)).toFixed(1)} MB`;
-function bytesToBase64(bytes: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-/**
- * A picked file goes to the sandbox when its message is sent, not when it is picked: one taken back was never there.
- * Under a name of its own: the files service never writes over something it did not read. A long name is cut in its
- * middle, so that it keeps its ending (the kind of file it is). Supports both text files and arbitrary binaries/images.
- */
-async function upload(f: File_, here: number): Promise<string> {
-  const clean = f.name.replace(/[\\/\0]/g, "_") || "file", ext = clean.match(/\.[^.]{1,16}$/)?.[0] ?? "";
-  const safe = clean.length <= 120 ? clean : clean.slice(0, 120 - ext.length) + ext;
-  for (let n = 0;; n++) {
-    const path = `/work/uploads/${n ? safe.replace(/(\.[^.]*)?$/, `-${crypto.randomUUID().slice(0, 6)}$1`) : safe}`;
-    try {
-      const bytes = f.bytes;
-      let offset = 0, rev = "";
-      do {
-        const end = Math.min(bytes.length, offset + UPLOAD_CHUNK);
-        const isFinal = end >= bytes.length;
-        const revArg = offset === 0 ? (isFinal ? "final" : "") : (isFinal ? `${rev}:final` : rev);
-        const res = await live().files("put", path, bytesToBase64(bytes.subarray(offset, end)), revArg, undefined, offset) as { rev: string };
-        if (visit !== here) throw new Local(translate("Workspace changed."));
-        rev = res.rev;
-        offset = end;
-        if (bytes.length > UPLOAD_CHUNK && !isFinal) note(translate("Uploading {file}… {done} / {total}",{file:f.name,done:formatChipSize(offset),total:formatChipSize(bytes.length)}));
-      } while (offset < bytes.length);
-      note("");
-      return path;
-    } catch (e) {
-      if (visit !== here || n >= 3 || !/changed since/.test((e as Error).message)) throw e;
-    }
-  }
-}
-
 const grow = () => {
   input.style.height = "auto";
   input.style.height = `${Math.min(132, input.scrollHeight)}px`;
@@ -821,6 +796,7 @@ $("composer").addEventListener("submit", (e) => {
   // Local commands must never send a waiting attachment. Ordinary paths (including absolute paths)
   // remain message text, and a goal or plan can include files.
   if (c && (!c.cmd.sent || (!c.rest && c.cmd.name !== "plan"))) return command(c.cmd, c.rest);
+  if (c && files.length && !acceptsAttachments(c.cmd.name, c.rest)) return note(finishDraft, "draft");
   menu.close();
   modelPicker.close();
   input.value = "";
@@ -1080,7 +1056,7 @@ function drawChips(): void {
     attached.map((f, i) =>
       `<span class="chip${f.thumb ? " has-img" : ""}">${
         f.thumb ? `<img class="chip-img" alt="" src="${esc(f.thumb)}">` : ICON.clip
-      }<span class="chip-n">${esc(f.name)}</span>${f.size > 0 ? `<span class="chip-sz">${esc(formatChipSize(f.size))}</span>` : ""}<button type="button" class="chip-x" data-i="${i}" aria-label="${esc(translate("Remove {file}",{file:f.name}))}">${ICON.x}</button></span>`
+      }<span class="chip-n">${esc(f.name)}</span>${f.size > 0 ? `<span class="chip-sz">${esc(formatSize(f.size))}</span>` : ""}<button type="button" class="chip-x" data-i="${i}" aria-label="${esc(translate("Remove {file}",{file:f.name}))}">${ICON.x}</button></span>`
     ).join(""),
   );
 }
