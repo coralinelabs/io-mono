@@ -304,15 +304,15 @@ struct IoVzMain {
         if let seed = cfg.seedPath, !seed.isEmpty { disks.append(try! attachDisk(seed, readOnly: true)) }
         vz.storageDevices = disks
 
-        // Virtio network: user-space socketpair fd (zero root / zero vmnet entitlement!) OR NAT fallback
-        let net = VZVirtioNetworkDeviceConfiguration()
-        if let mac = VZMACAddress(string: cfg.macAddress) { net.macAddress = mac }
-        if let fd = cfg.netFd {
+        // Virtio network: fail closed when --net-fd is absent (never fall back to unrestricted NAT).
+        if let fd = cfg.netFd, fd >= 0 {
+            let net = VZVirtioNetworkDeviceConfiguration()
+            if let mac = VZMACAddress(string: cfg.macAddress) { net.macAddress = mac }
             net.attachment = VZFileHandleNetworkDeviceAttachment(fileHandle: FileHandle(fileDescriptor: fd, closeOnDealloc: false))
+            vz.networkDevices = [net]
         } else {
-            net.attachment = VZNATNetworkDeviceAttachment()
+            vz.networkDevices = []
         }
-        vz.networkDevices = [net]
 
         // Virtio serial console -> host stdout
         let serial = VZVirtioConsoleDeviceSerialPortConfiguration()

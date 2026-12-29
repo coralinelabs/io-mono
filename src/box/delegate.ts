@@ -56,6 +56,25 @@ type Door = DoorLink["agent"];
  * own agent's home (and root's). Any other is the kernel's to judge, as that agent (the door says when it refused).
  */
 const CLOSED = /^\/(work|home\/cora|root)(\/|$)/;
+const POOL_RESERVED = /^(pool|sub[0-9]{2})$/;
+
+/**
+ * Lexically normalizes an absolute workspace path and rejects traversal/empty/control segments
+ * so `CLOSED` checks and `/shared` confinement can never be bypassed with `/./work` or `/shared/../work`.
+ */
+function normalizeAbsPath(raw: string): string | undefined {
+  // deno-lint-ignore no-control-regex -- rejects NUL and control characters in workspace paths
+  if (typeof raw !== "string" || !raw.startsWith("/") || raw.length > 4096 || /[\u0000-\u001f\u007f]/.test(raw)) {
+    return undefined;
+  }
+  const trimmed = raw.length > 1 ? raw.replace(/\/+$/, "") : raw;
+  if (trimmed === "/") return "/";
+  const parts = trimmed.slice(1).split("/");
+  for (const p of parts) {
+    if (!p || p === "." || p === "..") return undefined;
+  }
+  return `/${parts.join("/")}`;
+}
 
 interface File {
   path: string;
@@ -108,7 +127,7 @@ export class Delegations {
   #seatPolicy?: (agent: string) => SeatPolicy | undefined;
   #runs = new Map<string, Run>(); // by handle, the newest last
   #latePath?: string;
-  #gone = new Map<string, string>();
+  #gone = new Map<string, { by: string; text: string }>();
   #known = new Set<string>(); // Tier 1 agents that have had a task since the daemon started
   #halted = new Set<string>(); // agents the person stopped: no task until the person writes again
 
@@ -146,7 +165,7 @@ export class Delegations {
       if (typeof k?.handle !== "string" || !/^[0-9a-f]{12}$/.test(k.handle) || typeof k.agent !== "string" || !NAME.test(k.agent)) continue;
       if (typeof k.by !== "string" || !k.by || k.by.length > 130) continue;
       const text = `The task you handed ${k.agent} (handle ${k.handle}) was ended when Io was started again, before it had finished: nothing more is known of it.`;
-      this.#gone.set(k.handle, text);
+      this.#gone.set(k.handle, { by: k.by, text });
       this.#owe(k.by, `[Io] ${text}`);
     }
     this.#keepLate();
@@ -247,21 +266,28 @@ export class Delegations {
     if (a.handle !== undefined) {
       const r = typeof a.handle === "string" ? this.#runs.get(a.handle) : undefined;
       const lost = typeof a.handle === "string" ? this.#gone.get(a.handle) : undefined;
-      if (!r && lost) return lost;
-      if (!r) throw new Error("there is no task with that handle (the 64 newest are kept)");
+      if (!r && lost && lost.by === by) return lost.text;
+      if (!r || r.tier !== 1 || r.by !== by) throw new Error("there is no task with that handle (the 64 newest are kept)");
       return r.told ? (r.late = false, r.told) : await this.#wait(r, wait, gone);
     }
     const agent = typeof a.agent === "string" ? a.agent : "";
-    if (!NAME.test(agent) || agent === "lead") throw new Error("agent: the name of an agent you made with io-agent add (io-agent list says which there are)");
+    if (!NAME.test(agent) || agent === "lead" || POOL_RESERVED.test(agent)) {
+      throw new Error("agent: the name of an agent you made with io-agent add (io-agent list says which there are)");
+    }
     if (typeof a.task !== "string" || !a.task.trim()) throw new Error("task: what it is to do, in plain words");
     // (the door takes a task of so many characters, and no control character but line breaks and tabs)
     // deno-lint-ignore no-control-regex -- what an agent or its program sends is read on one line: control characters are what is looked for
     const task = a.task.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ");
     if (task.length > 16_000) throw new Error("task: at most 16,000 characters (put more into a file in /shared, and name it)");
-    if (a.cwd !== undefined && (typeof a.cwd !== "string" || !a.cwd.startsWith("/"))) throw new Error("cwd: the folder it works in, as an absolute path (in /shared, or its own home)");
-    // (a folder that is closed to every agent beside you is refused at once, in words: the kernel would refuse it)
-    if (typeof a.cwd === "string" && CLOSED.test(a.cwd)) {
-      throw new Error(`${agent} may not enter ${a.cwd}: the person's /work and your own home are closed to the agents beside you. Put what it needs into /shared, and hand it that folder`);
+    let normCwd: string | undefined;
+    if (a.cwd !== undefined) {
+      if (typeof a.cwd !== "string") throw new Error("cwd: the folder it works in, as an absolute path (in /shared, or its own home)");
+      normCwd = normalizeAbsPath(a.cwd);
+      if (!normCwd) throw new Error("cwd: the folder it works in, as an absolute path (in /shared, or its own home)");
+      // (a folder that is closed to every agent beside you is refused at once, in words: the kernel would refuse it)
+      if (CLOSED.test(normCwd)) {
+        throw new Error(`${agent} may not enter ${normCwd}: the person's /work and your own home are closed to the agents beside you. Put what it needs into /shared, and hand it that folder`);
+      }
     }
     // (an agent beside the person's own uses a model of its own, as it was logged in: Io gives it none, SPEC §13)
     if (a.model !== undefined) throw new Error(`model: Io gives a helper no model; ${agent} uses its own, as it was logged in (io-agent run ${agent} -- …)`);
@@ -282,7 +308,7 @@ export class Delegations {
       subsubMax: subsub?.count ?? 0,
       subsubProfile: subsub,
       childSeq: 0,
-      cwd: a.cwd as string | undefined,
+      cwd: normCwd,
       began: Date.now(),
       steps: 0,
       recorded: 0,
@@ -392,11 +418,14 @@ export class Delegations {
       // deno-lint-ignore no-control-regex -- single-line sanitization
       const task = req.task.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, " ");
       if (task.length > 16_000) throw new Error("task: at most 16,000 characters");
-      if (req.cwd !== undefined && (typeof req.cwd !== "string" || !req.cwd.startsWith("/") || /(^|\/)\.\.(\/|$)/.test(req.cwd))) {
-        throw new Error("cwd: normalized absolute path in /shared");
-      }
-      if (typeof req.cwd === "string" && CLOSED.test(req.cwd)) {
-        throw new Error(`subsubagent may not enter ${req.cwd}: use a folder in /shared`);
+      let childCwd: string | undefined;
+      if (req.cwd !== undefined) {
+        const norm = typeof req.cwd === "string" ? normalizeAbsPath(req.cwd) : undefined;
+        if (!norm) throw new Error("cwd: normalized absolute path in /shared");
+        if (CLOSED.test(norm) || (norm !== "/shared" && !norm.startsWith("/shared/"))) {
+          throw new Error(`subsubagent may not enter ${norm}: use a folder in /shared`);
+        }
+        childCwd = norm;
       }
       const activeKids = [...this.#runs.values()].filter((c) => c.tier === 2 && c.parentHandle === parent.handle && !c.told);
       if (activeKids.length >= parent.subsubMax) {
@@ -407,8 +436,9 @@ export class Delegations {
       }
       const idx = ++parent.childSeq;
       const childName = `${parent.agent}/sub-${idx}`;
-      // Inherit parent.cwd only when it is in /shared; never try to enter a Tier 1 parent's private home.
-      const defaultCwd = parent.cwd && (parent.cwd === "/shared" || parent.cwd.startsWith("/shared/")) ? parent.cwd : undefined;
+      // Inherit parent.cwd only when normalized and strictly within /shared; never enter a Tier 1 parent's private home.
+      const parentNorm = parent.cwd ? normalizeAbsPath(parent.cwd) : undefined;
+      const defaultCwd = parentNorm && (parentNorm === "/shared" || parentNorm.startsWith("/shared/")) ? parentNorm : undefined;
       const child: Run = {
         handle: crypto.randomUUID().replaceAll("-", "").slice(0, 12),
         agent: childName,
@@ -420,7 +450,7 @@ export class Delegations {
         seatId: parent.seatId,
         subsubMax: 0,
         childSeq: 0,
-        cwd: typeof req.cwd === "string" ? req.cwd : defaultCwd,
+        cwd: childCwd ?? defaultCwd,
         began: Date.now(),
         steps: 0,
         recorded: 0,

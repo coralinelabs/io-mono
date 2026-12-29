@@ -190,7 +190,8 @@ static int listen_inet(int type, int port) {
   if (guest) at.sin_addr.s_addr = htonl(INADDR_ANY); // (what the kernel turns here from the device arrives at the device's address)
   int s = socket(AF_INET, type | SOCK_CLOEXEC, 0), on = 1;
   if (s < 0) return -1;
-  setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
+  // Never set SO_REUSEADDR on UDP sockets (prevents same-UID UDP DNS listener hijacking on port 15053).
+  if (type == SOCK_STREAM) setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
   if (bind(s, (struct sockaddr *)&at, sizeof at) || (type == SOCK_STREAM && listen(s, 128))) {
     close(s);
     return -1;

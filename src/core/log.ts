@@ -477,6 +477,14 @@ export async function statement(me: Identity, boxId: string, body: Body) {
 /** What only the door signs, each under a name of its own: none can pass for a statement, nor for another. */
 export type DoorBody = Extract<Body, { type: "start" | "result" | "declined" }>;
 
+/** Code-point-safe truncation that never splits a UTF-16 surrogate pair and guarantees a well-formed string. */
+function clipWellFormed(s: string, max: number): string {
+  const wf = s.toWellFormed();
+  if (wf.length <= max) return wf;
+  const end = max > 0 && wf.charCodeAt(max - 1) >= 0xd800 && wf.charCodeAt(max - 1) <= 0xdbff ? max - 1 : max;
+  return wf.slice(0, end);
+}
+
 /**
  * The door says what it did (it started a script, how one ended, or that it would not run one): signed with the
  * computer's own key. The text is the body exactly as the chat stores it.
@@ -484,8 +492,15 @@ export type DoorBody = Extract<Body, { type: "start" | "result" | "declined" }>;
 export async function signDoor(key: Identity, boxId: string, body: DoorBody) {
   // (cut to what the chat takes: the door never signs a text its own rules refuse)
   if (body.type === "result") {
-    body = { ...body, output: body.output?.slice(0, 70_000), ms: body.ms === undefined ? undefined : Math.max(0, Math.round(body.ms)), note: body.note?.replace(CONTROL_ALL, " ").slice(0, 200) || undefined };
-  } else if (body.type === "declined") body = { ...body, why: body.why.replace(CONTROL_ALL, " ").slice(0, 500) || "It was not run." };
+    body = {
+      ...body,
+      output: body.output === undefined ? undefined : clipWellFormed(body.output, 70_000),
+      ms: body.ms === undefined ? undefined : Math.max(0, Math.round(body.ms)),
+      note: body.note === undefined ? undefined : (clipWellFormed(body.note.replace(CONTROL_ALL, " "), 200) || undefined),
+    };
+  } else if (body.type === "declined") {
+    body = { ...body, why: clipWellFormed(body.why.replace(CONTROL_ALL, " "), 500) || "It was not run." };
+  }
   const text = spell(body);
   return { text, sig: await sign(key, body.type, signedBytes(boxId, "chat", text)) };
 }
@@ -1048,7 +1063,7 @@ function modelNamed(b: { to: unknown; name?: unknown; key?: unknown; as?: unknow
     return;
   }
   if (typeof b.to !== "string" || b.to.length > 2000 || !MODEL_URL.test(b.to) || b.to.endsWith("/")) fail("not a model's address");
-  if (b.name !== undefined && (typeof b.name !== "string" || !b.name.length || b.name.length > 200 || CONTROL.test(b.name) || b.name !== b.name.trim())) fail("bad name of a model");
+  if (b.name !== undefined && (typeof b.name !== "string" || !b.name.length || b.name.length > 200 || !b.name.isWellFormed() || CONTROL_ALL.test(b.name) || b.name !== b.name.trim())) fail("bad name of a model");
   if (typeof b.as !== "string" || !MODEL_AS.test(b.as)) fail(`a model's ${what} says what its address was looked at as`);
   if (b.secret !== undefined && (typeof b.secret !== "string" || !SECRET_NAME.test(b.secret))) fail("bad secret of a model");
 }

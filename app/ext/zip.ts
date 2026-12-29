@@ -26,13 +26,22 @@ export function crc32(data: Uint8Array): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
+const MAX_UNZIP_BYTES = 64 << 20;
+
+function isSafeZipName(name: string): boolean {
+  return /^[\x21-\x7e]+$/.test(name) &&
+    !name.startsWith("/") &&
+    !name.includes("\\") &&
+    !name.split("/").some((s) => s === "" || s === "." || s === "..");
+}
+
 /** The package for `entries`, whatever order they come in. A name may be there once, and is plain ASCII without a leading "/". */
 export function zip(entries: Entry[]): Uint8Array<ArrayBuffer> {
   const sorted = [...entries].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
   const parts: Uint8Array[] = [], listed: Uint8Array[] = [];
   let at = 0;
   for (const [i, e] of sorted.entries()) {
-    if (!/^[\x21-\x7e]+$/.test(e.name) || e.name.startsWith("/") || e.name.includes("\\") || e.name.split("/").some((s) => s === "" || s === "." || s === "..")) throw new Error(`not a name for the package: ${e.name}`);
+    if (!isSafeZipName(e.name)) throw new Error(`not a name for the package: ${e.name}`);
     if (i > 0 && sorted[i - 1].name === e.name) throw new Error(`twice in the package: ${e.name}`);
     const name = new TextEncoder().encode(e.name), crc = crc32(e.data), size = e.data.length;
     const head = new DataView(new ArrayBuffer(30));
@@ -81,20 +90,33 @@ export function zip(entries: Entry[]): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-/** What a package holds, read back from its list: for the tests, and for anyone who wants to look. */
+/** What a package holds, read back from its list: validates entry names, bounds, duplicates, and CRCs. */
 export function unzip(pkg: Uint8Array): Entry[] {
   const v = new DataView(pkg.buffer, pkg.byteOffset, pkg.byteLength), end = pkg.length - 22;
   if (end < 0 || v.getUint32(end, true) !== 0x06054b50) throw new Error("not a package of this build");
   const out: Entry[] = [];
-  let at = v.getUint32(end + 16, true);
+  const seen = new Set<string>();
+  let total = 0;
+  const cdStart = v.getUint32(end + 16, true);
+  if (cdStart > end) throw new Error("not a package of this build");
+  let at = cdStart;
   for (let i = v.getUint16(end + 10, true); i > 0; i--) {
-    if (v.getUint32(at, true) !== 0x02014b50 || v.getUint16(at + 10, true) !== 0) throw new Error("not a package of this build");
-    const size = v.getUint32(at + 24, true), n = v.getUint16(at + 28, true), from = v.getUint32(at + 42, true);
-    const name = new TextDecoder().decode(pkg.subarray(at + 46, at + 46 + n));
-    const data = pkg.slice(from + 30 + n, from + 30 + n + size);
+    if (at + 46 > end || v.getUint32(at, true) !== 0x02014b50 || v.getUint16(at + 10, true) !== 0) throw new Error("not a package of this build");
+    const size = v.getUint32(at + 24, true), n = v.getUint16(at + 28, true), extra = v.getUint16(at + 30, true), comment = v.getUint16(at + 32, true), from = v.getUint32(at + 42, true);
+    if (at + 46 + n + extra + comment > end) throw new Error("not a package of this build");
+    const name = new TextDecoder("utf-8", { fatal: true }).decode(pkg.subarray(at + 46, at + 46 + n));
+    if (!isSafeZipName(name)) throw new Error(`not a name for the package: ${name}`);
+    if (seen.has(name)) throw new Error(`twice in the package: ${name}`);
+    seen.add(name);
+    if (from + 30 > cdStart || v.getUint32(from, true) !== 0x04034b50) throw new Error("not a package of this build");
+    const localNameLen = v.getUint16(from + 26, true), localExtraLen = v.getUint16(from + 28, true);
+    const dataStart = from + 30 + localNameLen + localExtraLen;
+    if (dataStart + size > cdStart) throw new Error("not a package of this build");
+    if ((total += size) > MAX_UNZIP_BYTES) throw new Error("package exceeds maximum extracted size");
+    const data = pkg.slice(dataStart, dataStart + size);
     if (crc32(data) !== v.getUint32(at + 16, true)) throw new Error(`${name} is not what the package's list says`);
     out.push({ name, data });
-    at += 46 + n;
+    at += 46 + n + extra + comment;
   }
   return out;
 }

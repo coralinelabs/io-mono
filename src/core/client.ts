@@ -812,7 +812,14 @@ export class Client {
 
   async stop(target = "lead"): Promise<string | undefined> {
     const nonce = b64(random(SIZE.id));
-    return await this.#ask({ t: "stop", target, nonce, sig: await sign(this.me, "stop", stopText(this.boxId, target, nonce)) });
+    const boot = this.#door?.time.boot;
+    return await this.#ask({
+      t: "stop",
+      target,
+      nonce,
+      ...(boot ? { boot } : {}),
+      sig: await sign(this.me, "stop", stopText(this.boxId, target, nonce, boot)),
+    });
   }
 
   /** Asks for a script on the host yourself; resolves with the request it became (decide on that). */

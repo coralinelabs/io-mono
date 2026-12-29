@@ -235,7 +235,7 @@ const id: Is = (v) => typeof v === "string" && ID.test(v);
 const fields = (of: Record<string, Is>): Is => (v) => {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   const o = v as Record<string, unknown>;
-  return Object.keys(o).every((k) => k in of || `${k}?` in of) && Object.entries(of).every(([k, is]) => k.endsWith("?") ? o[k.slice(0, -1)] === undefined || is(o[k.slice(0, -1)]) : is(o[k]));
+  return Object.keys(o).every((k) => Object.hasOwn(of, k) || Object.hasOwn(of, `${k}?`)) && Object.entries(of).every(([k, is]) => k.endsWith("?") ? o[k.slice(0, -1)] === undefined || is(o[k.slice(0, -1)]) : is(o[k]));
 };
 const list = (is: Is, most: number): Is => (v) => Array.isArray(v) && v.length <= most && v.every(is);
 const either = (...of: Is[]): Is => (v) => of.some((is) => is(v));
@@ -419,6 +419,9 @@ function run(port: Port, call: Call, args: unknown[]): Promise<unknown> | unknow
   return s[call].apply(session, args);
 }
 
+/** Read-only calls still safe from an Io view opened in an agent-held tab; all mutating calls are refused. */
+const HELD_TAB_READONLY = new Set<Call>(["wake", "secrets", "studio", "lookModel", "watchScreen", "showTab", "showApp"]);
+
 async function heard(port: Port, m: ToHost, isGlance: boolean): Promise<void> {
   if (!m || m.t !== "call" || !Number.isSafeInteger(m.id) || !CALLS.includes(m.call) || !Array.isArray(m.args)) return;
   if (isGlance && !GLANCE.has(m.call)) return tell({ t: "re", id: m.id, ok: false, error: { kind: "Error", message: "not from this page" } }, port);
@@ -426,10 +429,13 @@ async function heard(port: Port, m: ToHost, isGlance: boolean): Promise<void> {
   const args = m.args.map((a) => a === null ? undefined : a);
   try {
     const pressed = PRESSED.has(m.call), rest = pressed ? args.slice(1) : args, form = FORMS[m.call];
+    // Never accept any mutating/signing/interactive call from a tab currently held by browser use (Hunter A #6).
+    const tabId = port.sender?.tab?.id;
+    if (tabId !== undefined && browse.holds(tabId) && !HELD_TAB_READONLY.has(m.call)) {
+      throw new Local(heldTab());
+    }
     if (pressed) {
       if ((args[0] as { press?: unknown })?.press !== true) throw new Error("nothing is signed without a press on its own control");
-      // (no press is taken from a page in a tab the agent holds: browse.ts keeps it out of Io's pages, and this as well)
-      if (port.sender?.tab?.id !== undefined && browse.holds(port.sender.tab.id)) throw new Local(heldTab());
       args[0] = carried();
     }
     // (held to the call's own form before anything is done: their kinds, their bounds, nothing beside them)

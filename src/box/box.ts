@@ -12,13 +12,14 @@
 //   inside.ts   files, terminal and screen in the sandbox, over sandbox.ts (the one client for everything in there)
 //   browse.ts   the person's own browser, where one of their devices lends it to the agent
 // What a device asks for beyond reading arrives here (`Asks`), where those parts meet.
-import { b64, random, unb64 } from "../core/bytes.ts";
+import { b64, random, unb64, utf8 } from "../core/bytes.ts";
 import type { Pipe } from "../core/channel.ts";
 import { zeroBytes } from "../core/harden.ts";
 import type { Identity } from "../core/keys.ts";
 import { APPROVAL_MINUTES, type Author, type Body, type Entry, isRunning, RULES, STATEMENTS, verifyRunning } from "../core/log.ts";
 import { type KeptSecret, modelWords } from "../core/seal.ts";
 import { type ModelStudioState, type StudioErrorCode } from "../core/studio.ts";
+import { kdf2 } from "../core/suite.ts";
 import type { ToBox } from "../core/wire.ts";
 import { DoorAway, type DoorLink, Kept } from "../exec/link.ts";
 import { Agents, under, why } from "./agents.ts";
@@ -329,7 +330,13 @@ export class BoxServer {
       this.#chatKeySyncAgain = true;
       return this.#chatKeySync;
     }
-    const finishUnlock = async (wasLocked: boolean) => {
+    const finishUnlock = async (wasLocked: boolean, seedKey: Uint8Array) => {
+      const owedKey = await kdf2(seedKey, utf8.encode(this.logs.boxId), "io/7 owed.json", 32);
+      try {
+        await this.#agents.unlockOwed(owedKey);
+      } finally {
+        zeroBytes(owedKey);
+      }
       if (wasLocked && !this.logs.chatLocked) {
         await this.#unfinished();
         await this.#agents.recall();
@@ -351,6 +358,7 @@ export class BoxServer {
             const fileKey = unb64(encoded, 64);
             try {
               const wasLocked = this.logs.chatLocked;
+              let finished = false;
               if (header.version === 6) {
                 await this.logs.unlockChat({ fileKey, fileSalt: header.salt }, { migrateV5: false });
                 const v7Salt = random(32);
@@ -359,6 +367,8 @@ export class BoxServer {
                   const fk7 = unb64(enc7, 64);
                   try {
                     await this.logs.unlockChat({ fileKey: fk7, fileSalt: v7Salt }, { migrateV5: true });
+                    await finishUnlock(wasLocked, fk7);
+                    finished = true;
                   } finally {
                     zeroBytes(fk7);
                   }
@@ -366,7 +376,7 @@ export class BoxServer {
               } else {
                 await this.logs.unlockChat({ fileKey, fileSalt: header.salt }, { migrateV5: false });
               }
-              await finishUnlock(wasLocked);
+              if (!finished) await finishUnlock(wasLocked, fileKey);
             } finally {
               zeroBytes(fileKey);
             }
@@ -378,7 +388,7 @@ export class BoxServer {
             try {
               const wasLocked = this.logs.chatLocked;
               await this.logs.unlockChat({ fileKey, fileSalt: v7Salt }, { migrateV5: true });
-              await finishUnlock(wasLocked);
+              await finishUnlock(wasLocked, fileKey);
             } finally {
               zeroBytes(fileKey);
             }
@@ -390,7 +400,7 @@ export class BoxServer {
           try {
             const wasLocked = this.logs.chatLocked;
             await this.logs.unlockChat(key, { migrateV5: true });
-            await finishUnlock(wasLocked);
+            await finishUnlock(wasLocked, key);
           } finally {
             zeroBytes(key);
           }
@@ -458,8 +468,13 @@ export class BoxServer {
   }
 
   /** The visits account's way to the shared folders of the boxes its agent is in (see `Agents.sharedAbroad`). */
-  abroad(path: string, token: string): Promise<void> {
-    return this.#agents.sharedAbroad(path, token);
+  abroad(path: string, token: string, opts?: { scopedOnly?: boolean }): Promise<void> {
+    return this.#agents.sharedAbroad(path, token, opts);
+  }
+
+  /** Mints or returns a distinct per-visit capability token bound strictly to one `<box>/<agent>` visit. */
+  visitToken(visit: string): string {
+    return this.#agents.visitToken(visit);
   }
 
   /** The person's own agent's `host` tool, on its Unix socket (see agents.ts); `token`: that harness's own, required. */
@@ -660,7 +675,10 @@ export class BoxServer {
           throw new Error("that yes does not name the door's running time of the last quarter of an hour: the door would not take it");
         }
       }
-      // (looked at again after the door was asked: the request may have been withdrawn meanwhile)
+      // (looked at again after the door was asked: the request may have transitioned meanwhile)
+      if (req.result) throw new Error("it has run already");
+      if (req.started) throw new Error("it is running already");
+      if (req.over) throw new Error("the door has said that it will not run that request: it is over");
       if (req.stopped) throw new Error("that request was stopped before it began: it will not run");
       // a window is for its own request's level, and covers what is asked after a request of this chat that is not before its own
       const last = g && requests.get(String(g.after));
@@ -673,6 +691,15 @@ export class BoxServer {
       const device = by.kind === "computer" ? this.logs.boxId : by.kind === "you" ? by.device : "";
       await this.#door.authorize(device, m);
       if (b.type === "device.add") await this.#gate.stage(await this.#door.admission(b.key, b.requestId));
+      // Re-verify decide preconditions after awaiting Door authorization (closes TOCTOU window).
+      if (b.type === "decide") {
+        const req = this.logs.chat.requests.get(String(b.request));
+        if (!req) throw new Error("no such request");
+        if (req.result) throw new Error("it has run already");
+        if (req.started) throw new Error("it is running already");
+        if (req.over) throw new Error("the door has said that it will not run that request: it is over");
+        if (req.stopped) throw new Error("that request was stopped before it began: it will not run");
+      }
     }
     return await this.logs.append("box", by, m.text, m.sig);
   }

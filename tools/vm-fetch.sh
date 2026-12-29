@@ -11,6 +11,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/vm.pins"
 OS=$(uname -s)
 ARCH=$(uname -m)
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 case "$ARCH" in
   x86_64|amd64)
     VMM_URL=$VMM_URL_X86_64 VMM_SHA256=$VMM_SHA256_X86_64

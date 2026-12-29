@@ -596,6 +596,14 @@ export class Trial<S extends Sock> {
     return { status: 200, body: { key, until: now + DAY, ...offerOf(s), ...(s.days ? { ends: first + s.days * DAY } : {}) } };
   }
 
+  /** Cheap pre-body authentication check: whether `hash` currently maps to a live, non-expired trial key. */
+  hasKey(hash: string): boolean {
+    if (typeof hash !== "string" || !hash) return false;
+    const store = this.#o.store, now = this.#now();
+    const name = store.get<string>(`k:${hash}`), row = name === undefined ? undefined : store.get<Row>(`n:${name}`);
+    return name !== undefined && !!row && row.key === hash && row.made !== undefined && now - row.made < DAY;
+  }
+
   /**
    * A request for the model, its body read and edited (`contain`) and its key hashed by whoever took it in: let in if
    * its name's trial, minute and day and the service's day have room, then its turn waited for, and sent to an origin.

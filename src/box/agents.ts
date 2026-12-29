@@ -9,8 +9,10 @@ import type { ToBox } from "../core/wire.ts";
 // A stop of the person's own agent is the end of its programs, the door's to do (`stop`): nothing of a stopped agent
 // is watched afterwards; its harness is started again, and given back its session or told the conversation.
 import { addressees, type Ask, type Body, cleanName, CONTROL, covers, type Ended, type Entry, type LogName, type Option, type Question, SECRET_NAME, type Wanted } from "../core/log.ts";
+import { b64, random, unb64, utf8 } from "../core/bytes.ts";
 import { written } from "../core/data.ts";
 import type { KeptSecret } from "../core/seal.ts";
+import { aead2Open, aead2Seal, kdf2 } from "../core/suite.ts";
 import { ENV_OWN, sameToken } from "../inside/env.ts";
 import { type AgentInfo, type BrowserImage, SAY_MAX } from "../core/wire.ts";
 import { serveLines } from "../door/socket.ts";
@@ -257,6 +259,11 @@ export class Agents {
   #owed: Owed[] = [];
   #lost = new Map<string, number>();
   #owedPath: string;
+  #owedKey?: Uint8Array;
+  #owedPendingSealed?: { salt: string; ct: string };
+  #owedWrite: Promise<void> = Promise.resolve();
+  #owedSeq = 0;
+  #visitTokens = new Map<string, string>(); // visit (<box>/<agent>) -> per-visit capability token
   #torn = false; // the file of what was owed could not be read back: said in the conversation at start
   // Between a stop of the person's own agent and the harness that is started again: what comes for it waits here,
   // and that harness's session is told first that it was stopped (`#stopped`)
@@ -316,10 +323,11 @@ export class Agents {
     // (what was owed when the daemon stopped: read as data, each part checked and bounded. A file that cannot be read
     // is set aside, not taken for nothing: the conversation is told at start that what it held is lost)
     this.#owedPath = `${logs.dir}/owed.json`;
-    let k: { owed?: unknown; lost?: unknown; early?: unknown } | undefined;
+    let k: Record<string, unknown> | undefined;
     try {
-      k = JSON.parse(Deno.readTextFileSync(this.#owedPath));
-      if (!k || typeof k !== "object" || !Array.isArray(k.owed)) throw new Error("not a list of what is owed");
+      const parsed = JSON.parse(Deno.readTextFileSync(this.#owedPath));
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not an object");
+      k = parsed as Record<string, unknown>;
     } catch (e) {
       if (!(e instanceof Deno.errors.NotFound)) {
         this.#torn = true;
@@ -330,21 +338,91 @@ export class Agents {
       }
       k = undefined;
     }
-    const owed = Array.isArray(k?.owed) ? k.owed as { to?: unknown; text?: unknown; given?: unknown }[] : [];
-    this.#owed = owed.filter((o) => typeof o?.to === "string" && o.to.length <= 130 && typeof o.text === "string")
-      .slice(-OWED.items).map((o) => ({ to: o.to as string, text: clip(o.text as string, OWED.each), ...(o.given === true ? { given: true as const } : {}) }));
-    // (how many were let go, for each agent; a file from before that was kept for each says it of the lead)
-    const lost = k?.lost;
-    if (Number.isSafeInteger(lost) && (lost as number) > 0) this.#lost.set("lead", lost as number);
-    else if (lost && typeof lost === "object") {
-      for (const [to, n] of Object.entries(lost).slice(0, OWED.items)) if (to.length <= 130 && Number.isSafeInteger(n) && (n as number) > 0) this.#lost.set(to, n as number);
+    if (k && k.v === 1 && k.sealed === true && typeof k.salt === "string" && typeof k.ct === "string") {
+      // Encrypted owed.json awaits unlockOwed() once the chat journal unlocks; never discard or overwrite it while locked.
+      this.#owedPendingSealed = { salt: k.salt, ct: k.ct };
+    } else if (k) {
+      if (!Array.isArray(k.owed)) {
+        this.#torn = true;
+        console.error("io-box: what was owed to the agents could not be read back (not a list of what is owed): it is set aside as owed.json.bad");
+        try {
+          Deno.renameSync(this.#owedPath, `${this.#owedPath}.bad`);
+        } catch { /* (it is there no more) */ }
+      } else {
+        this.#loadOwedObject(k);
+      }
     }
-    // (what the person said while the agent was getting ready, when the daemon stopped: it waits on, and was said to)
-    this.#early = (Array.isArray(k?.early) ? k.early as { said?: unknown; text?: unknown }[] : [])
+    logs.listen((log, e) => this.#entry(log, e));
+  }
+
+  #loadOwedObject(k: { owed?: unknown; lost?: unknown; early?: unknown }, prepend = false): void {
+    const owedRaw = Array.isArray(k.owed) ? k.owed as { to?: unknown; text?: unknown; given?: unknown }[] : [];
+    const parsedOwed = owedRaw.filter((o) => typeof o?.to === "string" && o.to.length <= 130 && typeof o.text === "string")
+      .slice(-OWED.items).map((o) => ({ to: o.to as string, text: clip(o.text as string, OWED.each), ...(o.given === true ? { given: true as const } : {}) }));
+    this.#owed = (prepend ? [...parsedOwed, ...this.#owed] : parsedOwed).slice(-OWED.items);
+    const lost = k.lost;
+    if (Number.isSafeInteger(lost) && (lost as number) > 0) {
+      this.#lost.set("lead", (prepend ? (this.#lost.get("lead") ?? 0) : 0) + (lost as number));
+    } else if (lost && typeof lost === "object") {
+      for (const [to, n] of Object.entries(lost).slice(0, OWED.items)) {
+        if (to.length <= 130 && Number.isSafeInteger(n) && (n as number) > 0) {
+          this.#lost.set(to, (prepend ? (this.#lost.get(to) ?? 0) : 0) + (n as number));
+        }
+      }
+    }
+    const parsedEarly = (Array.isArray(k.early) ? k.early as { said?: unknown; text?: unknown }[] : [])
       .filter((m) => typeof m?.text === "string" && m.text.length <= SAY_MAX && (m.said === undefined || typeof m.said === "string" && m.said.length <= 128))
       .map((m) => ({ said: m.said as string | undefined, text: m.text as string }));
+    this.#early = prepend ? [...parsedEarly, ...this.#early] : parsedEarly;
     this.#readying = this.#early.length > 0;
-    logs.listen((log, e) => this.#entry(log, e));
+  }
+
+  /**
+   * Unlocks and activates per-write salted AEAD sealing for `owed.json` once the encrypted chat journal unlocks (A09).
+   * Decrypts any sealed snapshot from disk, merges it ahead of any queued RAM entries, and seals the combined state.
+   */
+  async unlockOwed(key: Uint8Array): Promise<void> {
+    this.#owedKey?.fill(0);
+    this.#owedKey = key.slice();
+    const pending = this.#owedPendingSealed;
+    this.#owedPendingSealed = undefined;
+    if (pending) {
+      try {
+        const salt = unb64(pending.salt, 32);
+        const ct = unb64(pending.ct);
+        const writeKey = await kdf2(this.#owedKey, salt, "io/7 owed write", 32);
+        try {
+          const ad = utf8.encode(`io/7 owed\n${this.#logs.boxId}`);
+          const pt = await aead2Open(writeKey, 0n, ad, ct);
+          const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(pt));
+          if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.owed)) throw new Error("invalid sealed owed payload");
+          this.#loadOwedObject(parsed as { owed?: unknown; lost?: unknown; early?: unknown }, true);
+        } finally {
+          writeKey.fill(0);
+        }
+      } catch (e) {
+        this.#torn = true;
+        console.error(`io-box: sealed owed.json could not be opened (${why(e)}): it is set aside as owed.json.bad`);
+        try {
+          Deno.renameSync(this.#owedPath, `${this.#owedPath}.bad`);
+        } catch { /* gone */ }
+      }
+    }
+    this.#saveOwed();
+    await this.#owedWrite;
+  }
+
+  /** Mints or returns a distinct per-visit capability token bound strictly to one active `<box>/<agent>` visit. */
+  visitToken(visit: string): string {
+    for (const v of [...this.#visitTokens.keys()]) {
+      if (!this.#logs.roster.visits.has(v)) this.#visitTokens.delete(v);
+    }
+    let tok = this.#visitTokens.get(visit);
+    if (!tok) {
+      tok = b64(random(32));
+      this.#visitTokens.set(visit, tok);
+    }
+    return tok;
   }
 
   /** Whether a visits agent is attached now. */
@@ -427,9 +505,11 @@ export class Agents {
           if (!mine(name)) return;
           const said = oneLine(text, 500) || "The turn ended in an error.", q = oneLine(quote, 200) || undefined;
           if (visits) {
-            // (a visit's failed turn is said here, under that agent's name: nothing of it can follow it abroad)
-            const visit = String(name).slice("visit:".length), agent = cleanName(visit.slice(visit.indexOf("/") + 1));
-            return void await this.#logs.write({ kind: "agent", name: agent }, { type: "failed", text: oneLine(`In the conversation of box ${visit.slice(0, 8)}: ${said}`, 500), quote: q }).catch(quiet);
+            // (a visit's failed turn is said here only under its verified roster visit identity: never trust the harness substring)
+            const visit = String(name).slice("visit:".length);
+            const v = this.#logs.roster.visits.get(visit);
+            if (!v) return;
+            return void await this.#logs.write({ kind: "agent", name: v.agent }, { type: "failed", text: oneLine(`In the conversation of box ${v.box.slice(0, 8)}: ${said}`, 500), quote: q }).catch(quiet);
           }
           const by = named(name);
           if (!by) return;
@@ -755,12 +835,47 @@ export class Agents {
 
   /** The file of what is owed, written whole, and on the disk before it takes the place of the last one. */
   #saveOwed(): void {
+    // Never write plaintext owed.json while an encrypted chat.log is locked; keep entries in RAM until unlockOwed().
+    if (this.#logs.chatLocked || this.#owedPendingSealed) return;
+    const owed = this.#owed.map((o) => ({ to: o.to, text: o.text, ...(o.given ? { given: true } : {}) }));
+    const lost = Object.fromEntries([...this.#lost].slice(-OWED.items));
+    const payload = JSON.stringify({ owed, lost, ...(this.#early.length ? { early: this.#early } : {}) });
+    if (this.#owedKey) {
+      const seq = ++this.#owedSeq;
+      const key = this.#owedKey.slice();
+      const boxId = this.#logs.boxId;
+      this.#owedWrite = this.#owedWrite.then(async () => {
+        try {
+          if (seq < this.#owedSeq || this.#closed.signal.aborted) return;
+          const salt = random(32);
+          const writeKey = await kdf2(key, salt, "io/7 owed write", 32);
+          try {
+            const ct = await aead2Seal(writeKey, 0n, utf8.encode(`io/7 owed\n${boxId}`), utf8.encode(payload));
+            const wrapped = utf8.encode(JSON.stringify({ v: 1, sealed: true, salt: b64(salt), ct: b64(ct) }));
+            const tmp = `${this.#owedPath}.new`;
+            const f = Deno.openSync(tmp, { write: true, create: true, truncate: true, mode: 0o600 });
+            try {
+              for (let at = 0; at < wrapped.length;) at += f.writeSync(wrapped.subarray(at));
+              f.syncSync();
+            } finally {
+              f.close();
+            }
+            Deno.renameSync(tmp, this.#owedPath);
+          } finally {
+            writeKey.fill(0);
+          }
+        } catch (e) {
+          console.error(`io-box: what is owed to the agents could not be kept: ${why(e)}`);
+        } finally {
+          key.fill(0);
+        }
+      });
+      return;
+    }
     try {
-      const owed = this.#owed.map((o) => ({ to: o.to, text: o.text, ...(o.given ? { given: true } : {}) }));
-      const lost = Object.fromEntries([...this.#lost].slice(-OWED.items));
       const f = Deno.openSync(`${this.#owedPath}.new`, { write: true, create: true, truncate: true, mode: 0o600 });
       try {
-        const bytes = new TextEncoder().encode(JSON.stringify({ owed, lost, ...(this.#early.length ? { early: this.#early } : {}) }));
+        const bytes = new TextEncoder().encode(payload);
         for (let at = 0; at < bytes.length;) at += f.writeSync(bytes.subarray(at));
         f.syncSync();
       } finally {
@@ -970,6 +1085,9 @@ export class Agents {
    * (Whoever owns this has finished the withdrawals a stop left half done before: `withdrawn`.)
    */
   async recall(): Promise<void> {
+    // Rebuild live open-ask index idempotently (critical after encrypted chat.log unlocks post-startup).
+    this.#live.clear();
+    for (const a of this.#logs.chat.asks.values()) if (!a.end) this.#live.add(a.hash);
     // (the file of what was owed could not be read back: said once, in the conversation)
     if (this.#torn) {
       this.#torn = false;
@@ -1649,7 +1767,7 @@ export class Agents {
    * out on the connection the visit runs on, as any guest's would; what comes back is the other box's word, passed
    * on as that and never taken for more. A written text is at most `sharedTool.text` characters.
    */
-  sharedAbroad(path: string, token: string): Promise<void> {
+  sharedAbroad(path: string, token: string, opts: { scopedOnly?: boolean } = {}): Promise<void> {
     if (typeof token !== "string" || !token) throw new Error("the visits account's token is missing: its tool is not served");
     // (how many calls are under way for each box asked: one box that answers late,
     // or is sent a great deal at once, has a few of the places and not all of them, nor more on its way at a time
@@ -1657,8 +1775,26 @@ export class Agents {
     const under = new Map<string, number>();
     return serveLines(path, 0o600, async (m) => {
       if (!m || typeof m !== "object") return { error: "not a request" };
-      if (typeof m.token !== "string" || !sameToken(m.token, token)) return { error: "not this account's token" };
+      if (typeof m.token !== "string" || !m.token) return { error: "not this account's token" };
       const { visit, op, path: at, text, rev } = m as Record<string, unknown>;
+      // Match per-visit capability tokens first so a compromised visit session can never cross-access another visit.
+      let boundVisit: string | undefined;
+      for (const [v, tok] of this.#visitTokens) {
+        if (sameToken(m.token, tok)) {
+          boundVisit = v;
+          break;
+        }
+      }
+      if (boundVisit !== undefined) {
+        if (typeof visit !== "string" || visit !== boundVisit) {
+          return { error: "that token is not authorized for that visit" };
+        }
+      } else {
+        if (opts.scopedOnly || (typeof visit === "string" && this.#visitTokens.has(visit))) {
+          return { error: "not this account's token" };
+        }
+        if (!sameToken(m.token, token)) return { error: "not this account's token" };
+      }
       if (typeof visit !== "string" || visit.length > 200 || !this.abroad?.has(visit)) return { error: "our agent is not in that box's conversation at the moment" };
       if (op !== "list" && op !== "read" && op !== "write") return { error: "list, read or write" };
       if (typeof at !== "string" || !at.startsWith("/") || at.length > 4096) return { error: "an absolute path, please" };
@@ -1709,6 +1845,9 @@ export class Agents {
 
   close(): void {
     this.#closed.abort();
+    this.#owedKey?.fill(0);
+    this.#owedKey = undefined;
+    this.#visitTokens.clear();
     for (const done of [...this.#waiting.values()]) done("");
     void this.#home?.harness.close();
     void this.#away?.harness.close();

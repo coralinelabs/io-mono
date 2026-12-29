@@ -388,11 +388,11 @@ async function door() {
   const app = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
   const staged = async (named: string | undefined, as: string) => {
     if (!named) return undefined;
-    const { bytes, own } = await harnessOf(app, named), host = `${dir()}/door/${as}.sh`, fresh = `${host}.new.${crypto.randomUUID().slice(0, 8)}`;
+    const { bytes, own, speaks } = await harnessOf(app, named), host = `${dir()}/door/${as}.sh`, fresh = `${host}.new.${crypto.randomUUID().slice(0, 8)}`;
     await Deno.writeFile(fresh, bytes, { mode: 0o600 });
     await Deno.rename(fresh, host);
     // (`own`: its harness asks no model of the box's, as its recipe says: started without one, SPEC §18)
-    return { host, inside: RECIPE_INSIDE, own };
+    return { host, inside: RECIPE_INSIDE, own, protocol: speaks };
   };
   const recipes = { harness: await staged(args.harness, "harness"), visits: await staged(args["visit-harness"], "visit-harness") };
   survive("io-door"); // the sandbox dies with the door: nothing the sandbox prints may stop it
@@ -965,7 +965,14 @@ async function door() {
         // only this user can open in the machine.
         // (in the workspace's network, as every user of it is: the model's word is that network's)
         const asks = !recipes.visits!.own;
-        const env: Record<string, string> = { SANDBOX_IP: sandboxIp, IO_ABROAD: "/run/io-visits/shared.sock", IO_TOKEN: cfg.visitToken, ...(asks ? model("visits") : {}) };
+        const visitsIsAcp = recipes.visits!.protocol === "acp";
+        const env: Record<string, string> = {
+          SANDBOX_IP: sandboxIp,
+          IO_ABROAD: "/run/io-visits/shared.sock",
+          // ACP visits mint per-visit capability tokens in mcpServers; keep master visitToken out of container env.
+          ...(visitsIsAcp ? {} : { IO_TOKEN: cfg.visitToken }),
+          ...(asks ? model("visits") : {}),
+        };
         const kept = services["visit-harness"] = keep(ws, ws.as("visits"), "visit-harness", ["sh", "/opt/io/visit-harness.sh"], env, undefined, asks ? modelFirst : undefined, undefined, sandboxIp);
         if (asks) told.push({ network: "visits", env, kept });
       }
@@ -1503,7 +1510,7 @@ async function box() {
   server.delegateSocket(`${dir()}/agents/delegate.sock`).catch((e) => console.error(`box: subsubagent broker failed: ${e.message}`));
   // (the visits account's way to the shared folders of the boxes its agent is in: a socket in a folder of its own)
   if (args["visit-harness"]) {
-    server.abroad(`${dir()}/abroad/shared.sock`, cfg.visitToken).catch((e) => console.error(`box: our agent abroad has no shared folders to reach: ${e.message}`));
+    server.abroad(`${dir()}/abroad/shared.sock`, cfg.visitToken, { scopedOnly: visits === "acp" }).catch((e) => console.error(`box: our agent abroad has no shared folders to reach: ${e.message}`));
   }
   if (cfg.relay) linkRelay(cfg.relay, me, cfg.pub, cfg.box, (p, m1) => server.serve(p, { m1 }), (m) => console.log(`box: ${m}`), (m1) => server.allowM1(m1));
   // Your devices are served from here on, whatever state the sandbox is in. The door says where each of the sandbox's
@@ -1517,7 +1524,7 @@ async function box() {
       // (the account our agent visits from works in its home; the tools for the shared folders are an ACP harness's)
       ? new DshHarness(url, { cwd: visits ? "/home/visits" : "/work", visits, kept: visits ? undefined : kept("dsh") })
       : visits
-      ? new AcpHarness(url, { abroad: "/run/io-visits/shared.sock", token: cfg.visitToken }, { cwd: "/home/visits" })
+      ? new AcpHarness(url, { abroad: "/run/io-visits/shared.sock", token: cfg.visitToken, visitToken: (v) => server.visitToken(v) }, { cwd: "/home/visits" })
       : new AcpHarness(url, { box: "/run/io/host.sock", token: cfg.agentToken }, { kept: kept("acp"), desktop: !bare });
   // `echo`: Io's stand-in, by name only (it answers by repeating, and turns "host …" into a request): a box that
   // was given no harness has no agent, and says so

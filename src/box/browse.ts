@@ -125,6 +125,10 @@ export class Browse {
       this.#paused = true;
       this.#ended("stopped");
       this.#refuse("The person stopped browser use for now. Continue without their browser, or ask them in the conversation.");
+      for (const [id, w] of [...this.#answers]) {
+        this.#answers.delete(id);
+        w.done({ error: "The person stopped browser use for now." });
+      }
       return this.#tell();
     }
     if ("no" in m) return void (this.#asked && this.#refuse("The person said not now: their browser is not lent to you."));

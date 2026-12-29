@@ -358,7 +358,16 @@ export function trialText(op: "key" | "drop", host: string, name: string, at: nu
 
 /** The shell command that fetches the pinned installer, checks its SHA-256, and runs it. */
 export function installLine(relay: string, sha256: string, run = ""): string {
-  return `d=$(mktemp -d) && c=$(curl -sSL -o "$d/install.sh" -w '%{http_code}' ${relay}/install/${sha256}.sh) && ` +
-    `{ [ "$c" = 200 ] || { tr -cd '\\11\\12\\40-\\176' < "$d/install.sh"; false; }; } && ` +
-    `echo "${sha256}  $d/install.sh" | sha256sum -c - && ${run ? `${run} ` : ""}sh "$d/install.sh"`;
+  // deno-lint-ignore no-control-regex -- rejects shell/control metacharacters in relay URLs
+  if (typeof relay !== "string" || !/^https?:\/\/[^\s'"\\`$\u0000-\u001f\u007f]+$/.test(relay)) {
+    throw new Error("setup: invalid relay URL");
+  }
+  if (typeof sha256 !== "string" || !/^[0-9a-f]{64}$/.test(sha256)) {
+    throw new Error("setup: invalid installer SHA-256");
+  }
+  const loopback = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(\/|$)/i.test(relay);
+  const proto = loopback ? "=http,https" : "=https";
+  return `d=$(mktemp -d) && c=$(curl -sSL --proto '${proto}' --proto-redir '${proto}' --max-redirs 3 --max-time 30 --max-filesize 2097152 -o "$d/install.sh" -w '%{http_code}' '${relay}/install/${sha256}.sh') && ` +
+    `{ [ "$c" = 200 ] || { tr -cd '\\11\\12\\40-\\176' < "$d/install.sh"; rm -rf "$d"; false; }; } && ` +
+    `{ echo "${sha256}  $d/install.sh" | { command -v sha256sum >/dev/null 2>&1 && sha256sum -c - || shasum -a 256 -c -; }; } && ${run ? `${run} ` : ""}sh "$d/install.sh"`;
 }

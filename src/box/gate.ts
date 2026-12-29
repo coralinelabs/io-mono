@@ -240,7 +240,9 @@ export class Gate {
   #sessions = new Set<Session>();
   #shaking = new Set<Pipe>();
   #gates = new ReplayCache();
+  #consoleGates = new ReplayCache({ maxEntries: 512, maxPerSlot: 512 });
   #accepted = new ReplayCache();
+  #consoleAccepted = new ReplayCache({ maxEntries: 512, maxPerSlot: 512 });
   #stops = new ReplayCache();
   #pending = new WeakMap<Uint8Array, AcceptOptions>();
   #slots = new Map<string, string>();
@@ -294,7 +296,7 @@ export class Gate {
     const roster = this.#logs.roster;
     if (!header || !roster.root || !rootFp) return [];
     const { slot } = header, slotText = b64(slot);
-    const base = { first, key: this.#me, rootFp, slot, replay: this.#accepted };
+    const base = { first, key: this.#me, rootFp, slot, replay: local ? this.#consoleAccepted : this.#accepted };
     if (local) {
       return this.#console && slotText === this.#logs.boxId
         ? [{ ...base, ...this.#console, peer: roster.root.key }]
@@ -334,10 +336,11 @@ export class Gate {
 
   async allowM1(first: Uint8Array, local = false): Promise<boolean> {
     if (this.#closed) return false;
+    const cache = local ? this.#consoleGates : this.#gates;
     for (const options of await this.#options(first, local)) {
       const gate = await verifyM1Gate(first, options);
       if (!gate.ok) continue;
-      if (!this.#gates.reserve(options.slot, gate.nonce)) return false;
+      if (!cache.reserve(options.slot, gate.nonce)) return false;
       // (a key of an exchange the device was not yet seen to keep: it keeps it, and the one before is dropped here;
       // where that cannot be written down now, the call is answered all the same and the key stands as it was)
       await options.promote?.().catch(() => {});
@@ -475,7 +478,7 @@ export class Gate {
       case "say":
         return void done(await this.#asks.say(s.id, m));
       case "stop":
-        if (!await verify(s.ch.peer, "stop", stopText(this.#logs.boxId, m.target, m.nonce), m.sig) ||
+        if (!await verify(s.ch.peer, "stop", stopText(this.#logs.boxId, m.target, m.nonce, m.boot), m.sig) ||
           !this.#stops.reserve(unb64(s.id, SIZE.id), unb64(m.nonce, SIZE.id))) throw new Error("invalid or repeated stop request");
         if (s.left || !this.#logs.roster.devices.has(s.id)) throw new Error("device removed");
         return void done(await this.#asks.stop(s.id, m));
@@ -631,13 +634,16 @@ export class Gate {
   /** Resumes any device or guest chat sync requests that waited while an encrypted chat.log was locked. */
   chatUnlocked(): void {
     for (const s of this.#sessions) {
-      if (s.left) continue;
+      if (s.left || s.role === "removed" || s.role === "console") {
+        s.pendingChatSync = undefined;
+        continue;
+      }
       if (s.pendingChatSync !== undefined) {
         const from = s.pendingChatSync;
         s.pendingChatSync = undefined;
         const before = s.role !== "guest" ? this.#logs.record("chat", from - 1) : undefined;
         void (before === undefined ? Promise.resolve(undefined) : hashOf(before)).then((prev) => {
-          if (!s.left) this.#page(s, "chat", from, undefined, prev);
+          if (!s.left && s.role !== "removed" && s.role !== "console") this.#page(s, "chat", from, undefined, prev);
         });
       } else if (s.live.chat && this.#logs.length("chat") > 0) {
         s.live.chat = false;
@@ -675,6 +681,9 @@ export class Gate {
       const role = admit(roster, s.ch.peer, s.id, { console: s.role === "console" }); // (who came in at the computer's own socket is the console, and nobody else is)
       if (role === "guest") s.guest = roster.guestOf(s.ch.peer);
       if (role === s.role) continue;
+      // Clear any deferred chat sync immediately on every role transition so a removed/downgraded session can never
+      // receive chat history if the vault unlocks during the grace window.
+      s.pendingChatSync = undefined;
       // A device that was removed stops by the entry that removed it, in a member's own signed words, and by nothing
       // said beside it. One that has been sent that entry is let go now. One that has not (it was still reading the
       // list, or had fallen behind) is from this moment what its key now is: a reader of the list up to its removal

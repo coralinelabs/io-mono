@@ -217,7 +217,7 @@ async function end(conn: Deno.Conn, m: Record<string, unknown>): Promise<void> {
     await new Promise((r) => setTimeout(r, 50));
   }
   if (await programs(user.uid) > 0) throw new Error(`${user.name} still has processes running`);
-  // Reusable Tier 2 pool slots (sub01..sub32) must never carry files, instructions or binaries across parents.
+  // Reusable Tier 2 pool slots (sub01..sub32) must never carry files, transcripts, temp artifacts, or binaries across parents.
   if (user.uid >= SUBAGENTS.first && user.uid <= SUBAGENTS.last && user.home === `/home/${user.name}`) {
     try {
       for await (const entry of Deno.readDir(user.home)) {
@@ -228,6 +228,25 @@ async function end(conn: Deno.Conn, m: Record<string, unknown>): Promise<void> {
     }
     await Deno.chown(user.home, user.uid, user.gid);
     await Deno.chmod(user.home, 0o700);
+    // Wipe previous parent's Tier 2 run transcripts under /var/lib/io-agents/subNN/runs so the next parent cannot read/tamper with them.
+    const runsDir = `/var/lib/io-agents/${user.name}/runs`;
+    try {
+      for await (const entry of Deno.readDir(runsDir)) {
+        await Deno.remove(`${runsDir}/${entry.name}`, { recursive: true });
+      }
+    } catch (e) {
+      if (!(e instanceof Deno.errors.NotFound)) throw e;
+    }
+    // Remove any files owned by this pool UID in shared world-writable scratch locations (/tmp, /var/tmp, /dev/shm).
+    for (const scratch of ["/tmp", "/var/tmp", "/dev/shm"]) {
+      try {
+        for await (const entry of Deno.readDir(scratch)) {
+          const p = `${scratch}/${entry.name}`;
+          const st = await Deno.lstat(p).catch(() => undefined);
+          if (st?.uid === user.uid) await Deno.remove(p, { recursive: true }).catch(() => {});
+        }
+      } catch { /* scratch dir absent */ }
+    }
   }
   await teller(conn)({ ended: had });
 }
