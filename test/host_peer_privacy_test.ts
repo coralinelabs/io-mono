@@ -5,7 +5,7 @@
 // 3. Authenticated door.sock IPC (per-boot token blocks rogue same-UID callers while permitting root.key-signed CLI ops)
 // 4. Local unix:// model endpoints through Gateway probe, point, setProfiles, Model.env, and Studio
 import { assert, assertEquals, assertRejects } from "./assert.ts";
-import { b64, random, unb64 } from "../src/core/bytes.ts";
+import { b64, hash2, random, unb64 } from "../src/core/bytes.ts";
 import { type BoxAddress, pipePair } from "../src/core/channel.ts";
 import { takeEnvSecret, zeroBytes } from "../src/core/harden.ts";
 import { type BoxPublic, certify, fpOf, generate, sign } from "../src/core/keys.ts";
@@ -13,7 +13,7 @@ import { MODEL_AS, MODEL_URL, parseUnixModelUrl, statement } from "../src/core/l
 import { normalizeProviderInput } from "../src/core/studio.ts";
 import { SIZE } from "../src/core/suite.ts";
 import { answerVault, forgetText } from "../src/core/vault.ts";
-import { Follower, isEncryptedJournal, Journal, JournalLocked, readJournal, scan } from "../src/box/journal.ts";
+import { Follower, isEncryptedJournal, Journal, JournalLocked, readJournal, RECORD_OVERHEAD, scan } from "../src/box/journal.ts";
 import { Logs } from "../src/box/logs.ts";
 import { BoxServer } from "../src/box/box.ts";
 import { Client, Read } from "../src/core/client.ts";
@@ -196,18 +196,30 @@ Deno.test("journal6: encrypts records opaquely on disk, rejects missing/wrong ke
     // Wrong key fails authentication (damaged).
     await assertRejects(() => readJournal(path, { key: wrongKey }), "damaged");
 
-    // Single-bit flip in ciphertext (even with recomputed outer hash2) is rejected by AEAD.
-    const tampered = raw.slice();
-    tampered[tampered.length - 5] ^= 0x01;
-    const scanBit = await scan(tampered, true, { key });
-    // Torn/damaged at record 1 (not readable as 2 records).
-    assertEquals(scanBit.records.length, 1);
-
-    // Record-order swap (swapping record 0 and record 1 whole frames) is rejected by per-seq AD binding!
-    // Header is 45 bytes ("io journal 6\n" + 32-byte salt).
+    // A complete final frame with a bad checksum is damage, even when the ciphertext still authenticates.
+    // Header is 45 bytes ("io journal 7\n" + 32-byte salt).
     const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
     const len0 = view.getUint32(45);
-    const frame0End = 45 + 72 + len0;
+    const frame0End = 45 + RECORD_OVERHEAD + len0;
+    const checksum = frame0End + 8, payload = frame0End + RECORD_OVERHEAD;
+    assertEquals(raw.subarray(checksum, payload), await hash2(raw.subarray(payload)));
+    const badChecksum = raw.slice();
+    badChecksum[checksum] ^= 1;
+    assertEquals((await scan(badChecksum, true, { key })).damaged, true);
+
+    const tampered = raw.slice();
+    tampered[payload + SIZE.secret] ^= 1; // first ciphertext byte after recSalt
+    const scanBit = await scan(tampered, true, { key });
+    assertEquals(scanBit.damaged, true, "checksum mismatch at EOF must not be treated as a torn append");
+    assertEquals(scanBit.records, [`record-0:${secretPhrase}`]);
+
+    // Pass the outer checksum with the same modified body. The AEAD tags must still fail.
+    tampered.set(await hash2(tampered.subarray(payload)), checksum);
+    const scanAuth = await scan(tampered, true, { key });
+    assertEquals(scanAuth.damaged, true, "unauthenticated ciphertext must be damage even with a valid checksum");
+    assertEquals(scanAuth.records, scanBit.records);
+
+    // Record-order swap (swapping record 0 and record 1 whole frames) is rejected by per-seq AD binding!
     const frame0 = raw.subarray(45, frame0End);
     const frame1 = raw.subarray(frame0End);
     const swapped = new Uint8Array(raw.length);
@@ -369,7 +381,11 @@ Deno.test("door.sock: per-boot authToken blocks rogue same-UID callers while all
 
     const ready = Promise.withResolvers<void>();
     const serving = serveDoor(door, sock, {}, ready.resolve, stop.signal, { keeper }, { authToken });
-    await ready.promise;
+    // A failed bind must fail this test without leaving an unhandled rejection in the rest of the suite.
+    await Promise.race([ready.promise, serving]).catch((err) => {
+      door.close();
+      throw err;
+    });
 
     // 1. Rogue unauthenticated caller (no token) is rejected across all sensitive RPCs.
     const unauth = doorClient(sock);
@@ -446,7 +462,10 @@ Deno.test("e2e privacy: chat.log encrypts on first device unlock, stays opaque a
     });
     const ready = Promise.withResolvers<void>();
     const serving = serveDoor(door, sock, {}, ready.resolve, stopDoor.signal, { keeper }, { authToken });
-    await ready.promise;
+    await Promise.race([ready.promise, serving]).catch((err) => {
+      door.close();
+      throw err;
+    });
 
     const logs = await Logs.open(`${dir}/box`, keys.id, undefined, { allowLockedChat: true });
     const box = new BoxServer(keys.daemon, logs, doorClient(sock, { authToken }));
@@ -576,7 +595,7 @@ Deno.test("unix model gateway: probe, point, and setProfiles forward OpenAI HTTP
   await Deno.mkdir(modelsDir, { recursive: true, mode: 0o700 });
   const seenHosts: string[] = [];
   const seenPaths: string[] = [];
-  const server = Deno.serve(
+  const startServer = () => Deno.serve(
     { path: sock, onListen: () => {} },
     (req) => {
       seenHosts.push(req.headers.get("host") ?? "");
@@ -592,7 +611,9 @@ Deno.test("unix model gateway: probe, point, and setProfiles forward OpenAI HTTP
     },
   );
   const gw = new Gateway({ private: priv, modelsDir, words: ["AAAAAAAAAAAAAAAAAAAAAA"] });
+  let server: ReturnType<typeof startServer> | undefined;
   try {
+    server = startServer();
     await gw.start();
     const url = "unix://ganymede";
 
@@ -633,7 +654,7 @@ Deno.test("unix model gateway: probe, point, and setProfiles forward OpenAI HTTP
     assert(seenPaths.includes("/v1/models") && seenPaths.includes("/v1/chat/completions"));
   } finally {
     await gw.close();
-    await server.shutdown();
+    await server?.shutdown();
     await Deno.remove(dir, { recursive: true }).catch(() => {});
   }
 });
