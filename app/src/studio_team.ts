@@ -1,5 +1,6 @@
 // Keep the exact live names and steps. A graph edit can change the configured team
 // while a previous run is still working, so nesting comes from the live roster.
+import { t } from "./i18n.ts";
 import type { AgentInfo } from "../../src/core/wire.ts";
 import type { AgentInfoGraphExt } from "./studio_types.ts";
 
@@ -15,7 +16,8 @@ export function teamRows<T extends { agent: string }>(active: readonly T[], agen
     const info = byName.get(row.agent);
     const parent = info?.tier === 2 && info.parent ? byName.get(info.parent) : undefined;
     if (!parent || !listed.has(parent.name) || parent.tier === 2 || parent.name === "lead" ||
-      (parent.graphId && info?.graphId && parent.graphId !== info.graphId)) {
+      (parent.graphId && info?.graphId && parent.graphId !== info.graphId) ||
+      (parent.seatId && info?.seatId && parent.seatId !== info.seatId)) {
       roots.push(row);
       continue;
     }
@@ -29,8 +31,8 @@ export function teamRows<T extends { agent: string }>(active: readonly T[], agen
     const parent = byName.get(row.agent), group = children.get(row.agent) ?? [];
     const running = Math.max(parent?.subsubActive ?? 0, group.length);
     const limit = parent?.subsubMax ?? 0;
-    const count = limit > 0 && limit >= running ? `${running} of ${limit} ${limit === 1 ? "worker" : "workers"}`
-      : running ? `${running} ${running === 1 ? "worker" : "workers"}` : "";
+    const count = limit > 0 && limit >= running ? (limit === 1 ? t("{running} of 1 worker", { running }) : t("{running} of {limit} workers", { running, limit }))
+      : running ? (running === 1 ? t("1 worker") : t("{n} workers", { n: running })) : "";
     rows.push({ ...row, child: false, count });
     for (const child of group) rows.push({ ...child, child: true, count: "" });
   }

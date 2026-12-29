@@ -1,5 +1,7 @@
 // Find only in the messages this tab already has. No index is persisted, and searching
 // never replaces nodes in the transcript (including controls waiting for a press).
+import { t } from "./i18n.ts";
+import { composing } from "./ime.ts";
 import { $ } from "./page.ts";
 
 // Holding a result pauses the conversation's automatic scrolling, just like reviewing a card.
@@ -30,6 +32,13 @@ function words({ body, at }: Match, length: number): Range | undefined {
 export function initFind(): void {
   const toggle = $("find-toggle"), box = $("finder"), query = $<HTMLInputElement>("query");
   const count = $("count"), before = $<HTMLButtonElement>("previous"), after = $<HTMLButtonElement>("next");
+  toggle.setAttribute("aria-label", t("Find in conversation"));
+  toggle.title = t("Find in conversation (Ctrl / ⌘ K)");
+  query.placeholder = t("Find a message");
+  query.setAttribute("aria-label", query.placeholder);
+  before.setAttribute("aria-label", t("Previous result"));
+  after.setAttribute("aria-label", t("Next result"));
+  $("end-find").setAttribute("aria-label", t("Close search"));
   const column = $("column"), scroller = $("scroller");
   let matches: Match[] = [], current = -1, pending = 0;
   const changes = new MutationObserver(() => pending ||= setTimeout(() => find(true), 120));
@@ -38,7 +47,7 @@ export function initFind(): void {
     matches[current]?.message.classList.remove("found");
     before.disabled = after.disabled = matches.length < 2;
     current = matches.length ? (index + matches.length) % matches.length : -1;
-    const label = current >= 0 ? `${current + 1} / ${matches.length}` : query.value.trim() ? "No results" : "";
+    const label = current >= 0 ? `${current + 1} / ${matches.length}` : query.value.trim() ? t("No results") : "";
     if (label !== count.textContent) count.textContent = label;
     const hit = matches[current];
     reviewing = !!hit;
@@ -102,7 +111,7 @@ export function initFind(): void {
   after.addEventListener("click", () => step(1));
   $("end-find").addEventListener("click", () => (close(), toggle.focus()));
   document.addEventListener("keydown", (e) => {
-    if (e.defaultPrevented || e.isComposing) return;
+    if (e.defaultPrevented || composing(e) || !!document.querySelector("dialog[open]")) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !toggle.hidden && $("gate").hidden &&
       !$("chat").inert && (!$("island").contains(e.target as Node) || e.target === toggle || e.target === $("ihead"))) {
       e.preventDefault();

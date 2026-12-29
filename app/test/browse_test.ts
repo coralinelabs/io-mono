@@ -565,3 +565,85 @@ Deno.test("browser use: cloud metadata endpoints are never allowed, in any spell
   }
   await b.stop("the person");
 });
+
+Deno.test("browser use: a permission prompt cannot grant a replacement request, connection or workspace", async () => {
+  for (const change of ["replace", "same", "withdraw", "stop", "disconnect", "switch", "leave", "other-task"]) {
+    const { b, d, on } = device();
+    await b.ready;
+    const asked = { agent: "helper", doing: "check my calendar" };
+    if (change !== "other-task") b.want(asked);
+    const started = Promise.withResolvers<void>(), prompt = Promise.withResolvers<boolean>();
+    d.granted = () => (started.resolve(), prompt.promise);
+    const decision = b.lend(true);
+    await started.promise;
+    if (change === "replace") b.want({ agent: "different", doing: asked.doing });
+    if (change === "same") b.want(asked);
+    if (change === "withdraw") b.want(null);
+    if (change === "stop") await b.stop("done");
+    if (change === "disconnect") on.open = false;
+    if (change === "switch") on.conn = new Conn("another");
+    if (change === "leave") { b.at("another"); b.at("home"); }
+    if (change === "other-task") b.want(asked);
+    prompt.resolve(true);
+    await assertRejects(() => decision, "Browser access changed");
+    assert(!b.lending.grant && !("grant" in kept), change);
+  }
+});
+
+Deno.test("browser use: never restore a Firefox grant after data consent is revoked", async () => {
+  const { b } = device();
+  await b.lend(true);
+  const next = again();
+  next.d.sites = false;
+  await next.b.ready;
+  assert(!next.b.lending.grant && !("grant" in kept));
+  assert(!next.d.did.some((x) => x.startsWith("attach")));
+  await b.stop("the person");
+});
+
+Deno.test("browser use: cross-browser capabilities, both Firefox grants, no origins-only retry", async () => {
+  const { Scripted } = await import("../ext/scripted.ts");
+  const { hasDebugger } = await import("../ext/cdp.ts");
+  const { requestSites } = await import("../src/lend.ts");
+  const g = globalThis as any, chrome = g.chrome;
+  const calls: unknown[] = [], previous = g.browser;
+  const permission = { origins: ["<all_urls>"], data_collection: ["websiteContent", "browsingActivity"] };
+  try {
+    chrome.debugger = {};
+    assert(!hasDebugger());
+    const noop = () => {};
+    chrome.debugger = { attach: noop, detach: noop, getTargets: noop, sendCommand: noop, onEvent: { addListener: noop }, onDetach: { addListener: noop } };
+    assert(hasDebugger());
+    g.browser = { permissions: { request(value: unknown) { calls.push(value); throw new Error("Not supported"); } } };
+    assertEquals(await requestSites(), false);
+    assertEquals(calls, [permission]);
+    let allow = false;
+    chrome.permissions = { contains(value: unknown) { calls.push(value); return Promise.resolve(allow); } };
+    assertEquals(await Scripted.prototype.granted(false), false);
+    allow = true;
+    assertEquals(await Scripted.prototype.granted(true), true);
+    assertEquals(calls, [permission, permission, permission]);
+  } finally {
+    delete chrome.debugger;
+    delete chrome.permissions;
+    if (previous) g.browser = previous;
+    else delete g.browser;
+  }
+});
+
+Deno.test("browser use: a failed focus check prevents typing in either driver", async () => {
+  for (const trusted of [true, false]) {
+    const { b, d, ask } = device();
+    Object.assign(d, { trusted });
+    const call = d.call.bind(d);
+    d.call = <T>(tab: number, fn: string) => fn === "focusField" ? Promise.resolve(false as T) : call<T>(tab, fn);
+    await b.lend(true);
+    try {
+      await ask({ action: "open", url: "https://library.example.org/" });
+      const answer = await ask({ action: "type", n: 1, text: "synthetic" });
+      assert(answer.error?.includes("focus") && !done(d).some((s) => /^(type|fill) /.test(s)), answer.error);
+    } finally {
+      await b.stop("the person");
+    }
+  }
+});

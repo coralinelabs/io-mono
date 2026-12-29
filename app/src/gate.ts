@@ -4,6 +4,7 @@ import { b64, random } from "../../src/core/bytes.ts";
 import { pairLink } from "../../src/core/wire.ts";
 import { connectCard, expiredCard, stopCopy, waitingCard } from "./connect.ts";
 import { fingerprintOf } from "../../src/core/keys.ts";
+import { composing } from "./ime.ts";
 import { ICON } from "./icons.ts";
 import { NAME } from "../../src/core/setup.ts";
 import { $, html } from "./page.ts";
@@ -11,19 +12,20 @@ import { bindMethods, bindPreview, brand, focusTitle, handoffPreview, methodTabs
 import { onPress, REST_MS } from "./press.ts";
 import type { SessionLike as Session, Stage } from "./session.ts";
 import { availability, type Availability, existingWorkspace, handoff, recoveryNote } from "./setup.ts";
+import { t, locale } from "./i18n.ts";
 import { addressOf, DOMAIN, EXTENSION, OWN_PAGE } from "./target.ts";
 import { esc } from "./text.ts";
 
-const PASTE = `<p>Paste the link from your recovery terminal. If the workspace has no devices, run <code>~/.io/bin/io pair</code> on the computer running Io to get a new link.</p>
-  <form class="g-paste" id="g-paste"><input class="s-in" id="g-link" type="password" aria-label="Recovery pairing link"
-  aria-describedby="${EXTENSION ? "g-own " : ""}g-said" placeholder="Paste the link from Terminal" autocapitalize="none" autocomplete="off" spellcheck="false" required>
-  <button class="cbtn solid" type="submit">Review link</button></form>
+const PASTE = `<p>${t("Paste the link from your recovery terminal. If the workspace has no devices, run")} <code>~/.io/bin/io pair</code> ${t("on the computer running Io to get a new link.")}</p>
+  <form class="g-paste" id="g-paste"><input class="s-in" id="g-link" type="password" aria-label="${esc(t("Recovery pairing link"))}"
+  aria-describedby="${EXTENSION ? "g-own " : ""}g-said" placeholder="${esc(t("Paste the link from Terminal"))}" autocapitalize="none" autocomplete="off" spellcheck="false" required>
+  <button class="cbtn solid" type="submit">${t("Review link")}</button></form>
   ${EXTENSION ? `<p class="g-hint g-own" id="g-own">${esc(OWN_PAGE.paste)}</p>` : ""}
   <p class="g-hint" id="g-said" role="status"></p>`;
-const RELOAD = `<div class="g-actions"><button class="cbtn solid" type="button" id="g-reload">Reload</button></div>`;
-const host = (relay: string) => relay.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+const RELOAD = `<div class="g-actions"><button class="cbtn solid" type="button" id="g-reload">${t("Reload")}</button></div>`;
+const host = (relay: string) => relay ? new URL(relay).href : "";
 /** What a screen keeps one press away: the why, the codes, the addresses (`inner` is markup, escaped by its maker). */
-const details = (inner: string) => `<details class="g-peek g-more"><summary>Details</summary>${inner}</details>`;
+const details = (inner: string) => `<details class="g-peek g-more"><summary>${t("Details")}</summary>${inner}</details>`;
 
 /** Something to tell the person while a gate is up (a link that is none): said at the gate. */
 export function gateSays(text: string): boolean {
@@ -44,7 +46,7 @@ let picked = "";
 
 let joining: Extract<Stage, { at: "joining" }> | undefined;
 let reconnect: string | undefined;
-const joinStatus = (waiting: boolean) => waiting ? "Waiting for approval" : "Connecting to your workspace…";
+const joinStatus = (waiting: boolean) => waiting ? t("Waiting for approval") : t("Connecting to your workspace…");
 const lowercase = (text: string) => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
 
 /** Accept a bare name or the complete address shown in Devices. Never strip an unrelated domain or path. */
@@ -60,11 +62,11 @@ export function pastedName(raw: string, domain: string): string | undefined {
 
 /** Which rule a name breaks, in words: the first it breaks (what cannot be typed into the field at all is not among them). */
 function broken(name: string): string {
-  return name.length < 3 ? "A name has at least 3 characters."
-    : name.length > 32 ? "A name has at most 32 characters."
-    : !/^[a-z]/.test(name) ? "A name starts with a letter."
-    : name.endsWith("-") ? "A name ends with a letter or number, not a hyphen."
-    : "Lowercase letters, numbers and hyphens, 3 to 32 long.";
+  return name.length < 3 ? t("A name has at least 3 characters.")
+    : name.length > 32 ? t("A name has at most 32 characters.")
+    : !/^[a-z]/.test(name) ? t("A name starts with a letter.")
+    : name.endsWith("-") ? t("A name ends with a letter or number, not a hyphen.")
+    : t("Lowercase letters, numbers and hyphens, 3 to 32 long.");
 }
 
 /** Draws the gate for `s` (or takes it down). `wanted`: a name the page's address brought (the homepage's claim bar). */
@@ -95,6 +97,17 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
     reconnect = s.name;
     return connectCard(g, session, s, s.name);
   }
+  if (s.at === "approvedLocked") {
+    html(g, `<div class="g-card g-approved">${brand(3, "connect")}
+      <p class="g-meta">${t("Browser approved")}</p><h1>${t("Unlock your workspace")}</h1>${s.name ? workspaceLine(s.name) : ""}
+      <p>${t("Keep this tab open. Open Io on a browser that can still unlock this workspace and leave it connected.")}</p>
+      <button type="button" id="g-check" class="cbtn solid lg">${t("Check again")}</button>
+      <details class="g-peek"><summary>${t("No unlocking browser left?")}</summary>
+        <p>${t("Your recovery key restores your address only. It cannot decrypt your old messages or files. Keep your existing devices and data until you know which browser can unlock them.")}</p>
+      </details></div>`);
+    $("g-check").onclick = () => session.again();
+    return focusTitle(g);
+  }
   if (s.at === "connecting") {
     reconnect = s.name;
     return waitingCard(g, session, s);
@@ -115,38 +128,38 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
     const a = `<button class="cbtn${stayFirst ? "" : " solid"}" type="button" id="g-join">${go}</button>`, b = `<button class="cbtn${stayFirst ? " solid" : ""}" type="button" id="g-stay">${stay}</button>`;
     return `<div class="g-actions">${stayFirst ? b + a : a + b}</div>`;
   };
-  const body = s.at === "cannot" ? `<h1>Io can't open its data in this browser</h1><p>Nothing was changed. Reload to try again.</p>${details(`<p class="g-why">${esc(s.why)}</p>`)}${RELOAD}`
-    : s.at === "asked" && s.does === "join" ? `<h1>Connect the first browser?</h1><p>Continue only if you copied this link from your own terminal. You’ll approve access there.</p><p class="g-meta">Workspace ${mark}</p>${ask("Continue", "Not now")}`
-    : s.at === "asked" && s.does === "again" ? `<h1>Join your workspace again?</h1><p>Continue only if you restored or reinstalled Io yourself.</p>${
-      details(`<p class="g-small">This browser stopped because the workspace history changed. Joining again gives this browser a new key and loads the current history.</p>`)
-    }${ask("Join again", "Not now", true)}`
-    : s.at === "asked" && s.does === "reach" ? `<h1>Use a different relay server?</h1><p>This link changes how this browser connects to the same workspace.</p><p class="g-meta">New server <b>${
+  const body = s.at === "cannot" ? `<h1>${t("Io can't open its data in this browser")}</h1><p>${t("Nothing was changed. Reload to try again.")}</p>${details(`<p class="g-why">${esc(s.why)}</p>`)}${RELOAD}`
+    : s.at === "asked" && s.does === "join" ? `<h1>${t("Connect the first browser?")}</h1><p>${t("Continue only if you copied this link from your own terminal. You’ll approve access there.")}</p><p class="g-meta">${t("Workspace")} ${mark}</p>${ask(t("Continue"), t("Not now"))}`
+    : s.at === "asked" && s.does === "again" ? `<h1>${t("Join your workspace again?")}</h1><p>${t("Continue only if you restored or reinstalled Io yourself.")}</p>${
+      details(`<p class="g-small">${t("This browser stopped because the workspace history changed. Joining again gives this browser a new key and loads the current history.")}</p>`)
+    }${ask(t("Join again"), t("Not now"), true)}`
+    : s.at === "asked" && s.does === "reach" ? `<h1>${t("Use a different relay server?")}</h1><p>${t("This link changes how this browser connects to the same workspace.")}</p><p class="g-meta">${t("New server")} <b>${
       esc(host(s.link.relay))
-    }</b><br>Current server <b>${esc(host(session.rec?.box?.relay ?? ""))}</b></p>${ask("Use new server", "Keep current server", true)}`
+    }</b><br>${t("Current server")} <b>${esc(host(session.rec?.box?.relay ?? ""))}</b></p>${ask(t("Use new server"), t("Keep current server"), true)}`
     // (both by their codes: after a name was brought to a new computer with its recovery key, the link from there is
     // the person's own, and the workspace this browser is in is the one before)
-    : s.at === "asked" ? `<h1>A link for another workspace</h1><p>This browser will leave its current workspace. Continue only if you used your recovery key to move your Io address to another computer.</p><p class="g-meta">Current workspace ${
+    : s.at === "asked" ? `<h1>${t("A link for another workspace")}</h1><p>${t("This browser will leave its current workspace. Continue only if you used your recovery key to move your Io address to another computer.")}</p><p class="g-meta">${t("Current workspace")} ${
       now || "a workspace"
-    }${named}<br>New workspace ${mark}</p>${ask("Move this browser", "Stay", true)}`
-    : s.at === "joining" ? `<h1>Finish recovery in Terminal</h1><p>Paste the private enrollment note into the terminal that gave you the link. Press Enter to approve this browser.</p>
-      <div class="g-actions"><button class="cbtn solid" type="button" id="g-copy-enrollment">${ICON.copy}Copy enrollment note</button><button class="cbtn" type="button" id="g-back">Stop</button></div>
-      <details class="g-peek"><summary>View private enrollment note</summary>
-        <textarea class="s-in" aria-label="Private enrollment note" id="g-enrollment" readonly rows="3" spellcheck="false"></textarea></details>
-      <details class="g-peek"><summary>Browser identity</summary>
-        <dl class="g-codes"><dt>Safety code</dt><dd>${esc(s.safety)}</dd><dt>Fingerprint</dt><dd>${esc(s.fp)}</dd></dl>
+    }${named}<br>${t("New workspace")} ${mark}</p>${ask(t("Move this browser"), t("Stay"), true)}`
+    : s.at === "joining" ? `<h1>${t("Finish recovery in Terminal")}</h1><p>${t("Paste the private enrollment note into the terminal that gave you the link. Press Enter to approve this browser.")}</p>
+      <div class="g-actions"><button class="cbtn solid" type="button" id="g-copy-enrollment">${ICON.copy}${t("Copy enrollment note")}</button><button class="cbtn" type="button" id="g-back">${t("Stop")}</button></div>
+      <details class="g-peek"><summary>${t("View private enrollment note")}</summary>
+        <textarea class="s-in" aria-label="${esc(t("Private enrollment note"))}" id="g-enrollment" readonly rows="3" spellcheck="false"></textarea></details>
+      <details class="g-peek"><summary>${t("Browser identity")}</summary>
+        <dl class="g-codes"><dt>${t("Safety code")}</dt><dd>${esc(s.safety)}</dd><dt>${t("Fingerprint")}</dt><dd>${esc(s.fp)}</dd></dl>
         ${EXTENSION ? `<p class="g-hint g-own">${esc(OWN_PAGE.code)}</p>` : ""}</details>
       <p class="g-wait" role="status"><span class="pulse"></span><span id="g-join-status">${joinStatus(s.waiting)}</span></p><p class="g-hint" id="g-said" role="status"></p>`
-    : s.at === "failed" ? `<h1>Couldn’t connect</h1><p>${esc(s.why)}</p><div class="g-actions"><button class="cbtn solid" type="button" id="g-again">Try again</button><button class="cbtn" type="button" id="g-back">Back</button></div>`
-    : s.at === "removed" ? `<h1>Signed out</h1>${
-        s.own ? "" : s.cleared ? "<p>This browser’s Io data was cleared, or you signed out in another tab.</p>" : "<p>This browser was removed from your workspace.</p>"
-      }<div class="g-actions"><button class="cbtn solid" type="button" id="g-again">Connect this browser</button></div>`
-    : s.at === "parted" ? `<h1>Your workspace changed</h1><p>The history differs from what this browser last saw. Io stopped to protect your data. Only reconnect if you restored or reinstalled Io yourself.</p>${details(`<p class="g-why">${esc(s.why)}</p>`)}
-      <details class="g-peek"><summary>Recover a workspace</summary>${PASTE}</details>`
+    : s.at === "failed" ? `<h1>${t("Couldn’t connect")}</h1><p>${esc(s.why)}</p><div class="g-actions"><button class="cbtn solid" type="button" id="g-again">${t("Try again")}</button><button class="cbtn" type="button" id="g-back">${t("Back")}</button></div>`
+    : s.at === "removed" ? `<h1>${t("Signed out")}</h1>${
+        s.own ? "" : s.cleared ? `<p>${t("This browser’s Io data was cleared, or you signed out in another tab.")}</p>` : `<p>${t("This browser was removed from your workspace.")}</p>`
+      }<div class="g-actions"><button class="cbtn solid" type="button" id="g-again">${t("Connect this browser")}</button></div>`
+    : s.at === "parted" ? `<h1>${t("Your workspace changed")}</h1><p>${t("The history differs from what this browser last saw. Io stopped to protect your data. Only reconnect if you restored or reinstalled Io yourself.")}</p>${details(`<p class="g-why">${esc(s.why)}</p>`)}
+      <details class="g-peek"><summary>${t("Recover a workspace")}</summary>${PASTE}</details>`
     // (a reload fetches the served page anew; the extension's page is the package's, and is as new as the extension)
-    : s.at === "update" && s.newer && EXTENSION ? `<h1>Io in this browser is out of date</h1><p>Update the extension, then reload.</p>${RELOAD}`
-    : s.at === "update" && s.newer ? `<h1>This page is out of date</h1><p>Reload to get the latest version.</p>${RELOAD}`
-    : s.at === "update" ? `<h1>Update Io</h1><p>Run the installer again on the computer running Io. Then reload this page.</p>${RELOAD}`
-    : `<h1>Io changed in another tab</h1><p>Reload this tab to continue.</p>${RELOAD}`;
+    : s.at === "update" && s.newer && EXTENSION ? `<h1>${t("Io in this browser is out of date")}</h1><p>${t("Update the extension, then reload.")}</p>${RELOAD}`
+    : s.at === "update" && s.newer ? `<h1>${t("This page is out of date")}</h1><p>${t("Reload to get the latest version.")}</p>${RELOAD}`
+    : s.at === "update" ? `<h1>${t("Update Io")}</h1><p>${t("Run the installer again on the computer running Io. Then reload this page.")}</p>${RELOAD}`
+    : `<h1>${t("Io changed in another tab")}</h1><p>${t("Reload this tab to continue.")}</p>${RELOAD}`;
   html(g, `<div class="g-card">${brand()}${body}</div>`);
   focusTitle(g);
   wirePaste(g, session);
@@ -157,7 +170,7 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
       field.closest("details")!.open = true;
       field.focus();
       field.select();
-      gateSays("Copy the selected note using your device’s Copy command.");
+      gateSays(t("Copy the selected note using your device’s Copy command."));
     });
   }
   g.querySelector("#g-reload")?.addEventListener("click", () => location.reload());
@@ -169,7 +182,7 @@ export function gate(s: Stage, session: Session, wanted = ""): void {
   });
   // (the control is this question's own: another link is another control, at rest anew before it counts)
   const go = g.querySelector<HTMLElement>("#g-join");
-  if (go && s.at === "asked") onPress(go, `go:${s.does}:${s.link.box}:${s.link.code}`, { still: () => session.stage === s, act: (p) => void session.go(p) });
+  if (go && s.at === "asked") onPress(go, JSON.stringify(["go", s.does, s.link.box, s.link.code, s.link.relay, s.name]), { still: () => session.stage === s, act: (p) => void session.go(p) });
 }
 
 function wirePaste(g: HTMLElement, session: Session): void {
@@ -192,7 +205,7 @@ function wirePaste(g: HTMLElement, session: Session): void {
 function copyActions() {
   const buttons: HTMLButtonElement[] = [];
   let writing = false, restore = () => {};
-  function bind(id: string, value: string, copied: () => void, blocked: () => void, feedback = "Copied") {
+  function bind(id: string, value: string, copied: () => void, blocked: () => void, feedback = t("Copied")) {
     const button = $<HTMLButtonElement>(id), label = button.innerHTML;
     buttons.push(button);
     button.setAttribute("aria-live", "polite");
@@ -225,18 +238,18 @@ function copyActions() {
 }
 
 /** What the name's field says at rest, and of an emptied field. */
-const RESTING = "Use 3–32 letters, numbers or hyphens. Start with a letter.";
+const RESTING = t("Use 3–32 letters, numbers or hyphens. Start with a letter.");
 
 function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: string): void {
   const brought = NAME.test(wanted);
-  html(g, `<div class="g-card wide g-frame g-entry">${brand(1)}<div class="g-main"><h1>Your Io address</h1>
-    <p id="g-intro">Choose a new name or paste your workspace address.</p>
-    <form class="g-claim" id="g-claim"><label class="g-name"><span class="g-stem"><span id="g-width" aria-hidden="true"></span><input class="s-in" id="g-name" aria-label="Io address" aria-describedby="g-domain g-hint" placeholder="you"
+  html(g, `<div class="g-card wide g-frame g-entry">${brand(1)}<div class="g-main"><h1>${t("Your Io address")}</h1>
+    <p id="g-intro">${t("Choose a new name or paste your workspace address.")}</p>
+    <form class="g-claim" id="g-claim"><label class="g-name"><span class="g-stem"><span id="g-width" aria-hidden="true"></span><input class="s-in" id="g-name" aria-label="${esc(t("Io address"))}" aria-describedby="g-domain g-hint" placeholder="${esc(t("you"))}"
       autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></span><span id="g-domain">${esc(DOMAIN && `.${DOMAIN}`)}</span></label>
       <p class="g-hint" id="g-hint" role="status">${RESTING}</p>
-      <button class="cbtn solid lg" type="submit" id="g-go" disabled>Continue</button></form></div>
+      <button class="cbtn solid lg" type="submit" id="g-go" disabled>${t("Continue")}</button></form></div>
     <div class="g-routes">
-      <button class="s-link" id="g-recover" type="button">Recover a workspace</button>
+      <button class="s-link" id="g-recover" type="button">${t("Recover a workspace")}</button>
     </div></div>`);
   const input = $<HTMLInputElement>("g-name"), hint = $("g-hint"), go = $<HTMLButtonElement>("g-go");
   // The name and its suffix read as one address. Never append a second
@@ -252,18 +265,18 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
   let action: "claim" | "connect" | "retry" | undefined;
   $("g-recover").onclick = () => {
     clearTimeout(timer);
-    html(g, `<div class="g-card">${brand()}<h1>Recover a workspace</h1>${PASTE}
-      <div class="g-actions g-foot"><button class="s-link" type="button" id="g-return">Back</button></div></div>`);
+    html(g, `<div class="g-card">${brand()}<h1>${t("Recover a workspace")}</h1>${PASTE}
+      <div class="g-actions g-foot"><button class="s-link" type="button" id="g-return">${t("Back")}</button></div></div>`);
     wirePaste(g, session);
     $("g-return").onclick = () => welcome(g, session, input.value);
     focusTitle(g);
   };
   const words: Record<Exclude<Availability, "bad">, string> = {
-    free: "Available for a new workspace.",
-    taken: "Existing workspace. You’ll approve this browser on your computer.",
-    busy: "Someone is setting up that address.",
-    reserved: "That address isn't available.",
-    unknown: "Couldn’t check the address. Try again.",
+    free: t("Available for a new workspace."),
+    taken: t("Existing workspace. You’ll approve this browser on your computer."),
+    busy: t("Someone is setting up that address."),
+    reserved: t("That address isn't available."),
+    unknown: t("Couldn’t check the address. Try again."),
   };
   /** What is said under the field, and how: an answer that is a yes, one that is a no, or (neither) a plain line. */
   const say = (text: string, ok?: boolean) => {
@@ -295,17 +308,17 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
       input.setSelectionRange(cursor, cursor);
     }
     sizeField();
-    go.textContent = "Continue";
+    go.textContent = t("Continue");
     go.disabled = true;
     if (!name) return say(resting);
     if (!NAME.test(name)) {
-      say(/[^a-z0-9-]/.test(name) ? "Enter a name or a full Io address." : broken(name), name.length < 3 ? undefined : false);
+      say(/[^a-z0-9-]/.test(name) ? t("Enter a name or a full Io address.") : broken(name), name.length < 3 ? undefined : false);
       return;
     }
     // Enter can finish an existing-address lookup immediately. A free name must
     // first be identified as new and explicitly accepted with Create workspace.
     go.disabled = false;
-    say("Checking…");
+    say(t("Checking…"));
     timer = setTimeout(async () => {
       if (!input.isConnected || n !== asked) return;
       const a = await availability(name);
@@ -316,8 +329,8 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
       }
       say(words[a], a === "taken" || a === "unknown" ? undefined : a === "free");
       action = a === "taken" ? "connect" : a === "free" ? "claim" : a === "unknown" ? "retry" : undefined;
-      go.textContent = action === "connect" ? "Connect this browser"
-        : action === "claim" ? "Create workspace" : action === "retry" ? "Try again" : "Continue";
+      go.textContent = action === "connect" ? t("Connect this browser")
+        : action === "claim" ? t("Create workspace") : action === "retry" ? t("Try again") : t("Continue");
       go.disabled = !action;
       if (submitted && action === "connect") form.requestSubmit();
     }, 300);
@@ -327,7 +340,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
     if (go.disabled || input.readOnly || session.stage.at !== "none") return;
     const name = input.value;
     if (!NAME.test(name)) {
-      say(name ? broken(name) : "Enter a name to continue.", false);
+      say(name ? broken(name) : t("Enter a name to continue."), false);
       input.focus();
       return;
     }
@@ -344,7 +357,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
     form.setAttribute("aria-busy", "true");
     go.disabled = true;
     const connecting = action === "connect";
-    say(connecting ? "Checking workspace…" : "Creating workspace…");
+    say(connecting ? t("Checking workspace…") : t("Creating workspace…"));
     try {
       if (!connecting) return await session.claim(name);
       const { box, relay } = await existingWorkspace(name);
@@ -376,7 +389,7 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
     if (claimError) {
       action = "retry";
       go.disabled = false;
-      go.textContent = "Try again";
+      go.textContent = t("Try again");
       say(claimError, false);
     } else input.dispatchEvent(new Event("input"));
   }
@@ -389,22 +402,22 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
  * out, and one quiet way back (a name with a typo in it is noticed here, where the name is said again).
  */
 function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "claiming" }>["pending"]): void {
-  html(g, `<div class="g-card wide g-frame g-save">${brand(2)}<div class="g-main"><h1>Save your recovery key</h1>${workspaceLine(p.name)}${other(p.name)}
-    <p id="g-key-tip">This key restores your address. It can’t unlock your vault or restore chats or files.</p>
+  html(g, `<div class="g-card wide g-frame g-save">${brand(2)}<div class="g-main"><h1>${t("Save your recovery key")}</h1>${workspaceLine(p.name)}${other(p.name)}
+    <p id="g-key-tip">${t("This key restores your address. It can’t unlock your vault or restore chats or files.")}</p>
     <div class="g-keep" id="g-keep">
-      <div class="g-actions"><button class="cbtn solid" type="button" id="g-file-recovery">${ICON.down}Download key</button><button class="cbtn" type="button" id="g-copy-recovery">${ICON.copy}Copy key</button></div>
-      <details class="g-peek"><summary>View recovery key</summary><pre class="g-cmd" id="g-recovery" tabindex="0"></pre></details></div>
-    <p class="g-hint" id="g-saved" role="status">Keep it private. It won’t be shown again.</p>
-    <button class="cbtn lg" type="button" id="g-kept" disabled>I saved it</button></div>
-    <div class="g-routes"><button class="s-link g-other" type="button" id="g-back">Choose another address</button></div></div>`);
+      <div class="g-actions"><button class="cbtn solid" type="button" id="g-file-recovery">${ICON.down}${t("Download key")}</button><button class="cbtn" type="button" id="g-copy-recovery">${ICON.copy}${t("Copy key")}</button></div>
+      <details class="g-peek"><summary>${t("View recovery key")}</summary><pre class="g-cmd" id="g-recovery" tabindex="0"></pre></details></div>
+    <p class="g-hint" id="g-saved" role="status">${t("Keep it private. It won’t be shown again.")}</p>
+    <button class="cbtn lg" type="button" id="g-kept" disabled>${t("I saved it")}</button></div>
+    <div class="g-routes"><button class="s-link g-other" type="button" id="g-back">${t("Choose another address")}</button></div></div>`);
   focusTitle(g);
   const key = $("g-recovery");
   key.textContent = p.recovery.code;
   const details = key.closest("details")!;
   const summary = details.querySelector("summary")!;
-  details.ontoggle = () => { summary.textContent = details.open ? "Hide recovery key" : "View recovery key"; };
+  details.ontoggle = () => { summary.textContent = details.open ? t("Hide recovery key") : t("View recovery key"); };
   details.onkeydown = (e) => {
-    if (e.key !== "Escape" || !details.open) return;
+    if (composing(e) || e.key !== "Escape" || !details.open) return;
     e.preventDefault();
     details.open = false;
     summary.focus({ preventScroll: true });
@@ -412,7 +425,7 @@ function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "cl
   $("g-back").addEventListener("click", () => void session.back());
   // (what the file says is setup.ts's: the code, and how a person recovers the name with it at a new computer)
   const kept = recoveryNote(p);
-  // (a download or a copy: the key turns to a kept one, and "I saved it" is the one main button from then on)
+  // (a download or a copy: the key turns to a kept one, and t("I saved it") is the one main button from then on)
   const next = $<HTMLButtonElement>("g-kept");
   const have = (message: string) => {
     if (key.closest("[inert]")) return;
@@ -429,12 +442,12 @@ function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "cl
     a.download = `io-recovery-key-${p.name}.txt`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    have("Check that your key finished downloading.");
+    have(t("Check that your key finished downloading."));
   });
-  const copied = () => have("Save the key somewhere private before continuing.");
+  const copied = () => have(t("Save the key somewhere private before continuing."));
   onFullCopy(key, copied);
   copyActions().bind("g-copy-recovery", p.recovery.code, copied, () => {
-    $("g-saved").textContent = "Copy the selected key manually or download it.";
+    $("g-saved").textContent = t("Copy the selected key manually or download it.");
     details.open = true;
     key.focus();
     document.getSelection()?.selectAllChildren(key);
@@ -443,7 +456,7 @@ function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "cl
   next.addEventListener("click", async (event) => {
     if (next.disabled || !event.isTrusted) return;
     // The next step deliberately keeps Copy in this same place. A double
-    // click on "I saved it" must not overwrite a just-copied recovery key.
+    // click on t("I saved it") must not overwrite a just-copied recovery key.
     const repeated = (second: MouseEvent) => {
       if (second.detail && Math.hypot(second.clientX - event.clientX, second.clientY - event.clientY) <= 18) {
         second.preventDefault();
@@ -459,7 +472,7 @@ function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "cl
       if (!next.isConnected) return;
       $("g-keep").inert = $("g-back").inert = false;
       next.disabled = false;
-      $("g-saved").textContent = "Keep your key and try again.";
+      $("g-saved").textContent = t("Keep your key and try again.");
     } finally {
       // Start the interval after storage finishes, even on a slow device.
       if (event.detail) setTimeout(() => g.removeEventListener("click", repeated, true), REST_MS);
@@ -469,17 +482,17 @@ function keyScreen(g: HTMLElement, session: Session, p: Extract<Stage, { at: "cl
 
 /** The line for a name that was picked on the homepage while `name`'s setup is under way here (above). */
 const other = (name: string) =>
-  picked ? `<p class="g-hint" id="g-picked" data-ok="false">You chose ${esc(addressOf(picked))} on the homepage. This browser is still setting up ${esc(addressOf(name))}.</p>` : "";
+  picked ? `<p class="g-hint" id="g-picked" data-ok="false">${esc(t("You chose {chosen} on the homepage. This browser is still setting up {current}.", {chosen:addressOf(picked), current:addressOf(name)}))}</p>` : "";
 
 function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at: "claiming" }>, retry = false): void {
   if (s.pending.recovery.code && !s.pending.recovery.saved && s.state === "waiting") return keyScreen(g, session, s.pending);
   const p = s.pending;
   // More than one computer answered this note: the person's installer ended with six numbers, which say which is theirs.
   if (s.state === "several") {
-    html(g, `<div class="g-card wide">${brand(3)}<h1>Which computer is yours?</h1>${other(p.name)}
-      <p>Several computers replied. Choose the six digits on your installer’s screen. If none match, start over.</p>
+    html(g, `<div class="g-card wide">${brand(3)}<h1>${t("Which computer is yours?")}</h1>${other(p.name)}
+      <p>${t("Several computers replied. Choose the six digits on your installer’s screen. If none match, start over.")}</p>
       <div class="g-actions">${(s.answers ?? []).map((a, i) => `<button class="cbtn" type="button" data-answer="${i}"><b class="fp">${esc(a.numbers)}</b></button>`).join("")}</div>
-      <p><button class="s-link" type="button" id="g-back">Start over</button></p></div>`);
+      <p><button class="s-link" type="button" id="g-back">${t("Start over")}</button></p></div>`);
     focusTitle(g);
     for (const b of g.querySelectorAll<HTMLElement>("[data-answer]")) {
       const a = s.answers![Number(b.dataset.answer)];
@@ -493,18 +506,18 @@ function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at:
     const ran = s.state === "expired";
     // A new note keeps the recovery key but cannot continue an earlier note's unfinished workspace.
     const late = p.answered
-      ? "A computer answered, but this browser couldn’t connect in time. A new handoff starts a fresh workspace on that computer. Your recovery key stays the same."
-      : "No computer answered in time. Your recovery key stays the same.";
-    html(g, `<div class="g-card wide">${brand(3)}<h1>${ran ? "The handoff expired" : "That address is taken now"}</h1>
+      ? t("A computer answered, but this browser couldn’t connect in time. A new handoff starts a fresh workspace on that computer. Your recovery key stays the same.")
+      : t("No computer answered in time. Your recovery key stays the same.");
+    html(g, `<div class="g-card wide">${brand(3)}<h1>${ran ? t("The handoff expired") : t("That address is taken now")}</h1>
       <p>${ran ? late : `Someone claimed ${esc(addressOf(p.name))} after your handoff expired. None of your data went to them.`}</p>
       <p class="g-wait" id="g-wait" role="status"></p>
-      <div class="g-actions">${ran ? `<button class="cbtn solid lg" type="button" id="g-renew">Create new handoff</button>` : ""}<button class="cbtn${ran ? "" : " solid lg"}" type="button" id="g-back">Choose another address</button></div></div>`);
+      <div class="g-actions">${ran ? `<button class="cbtn solid lg" type="button" id="g-renew">${t("Create new handoff")}</button>` : ""}<button class="cbtn${ran ? "" : " solid lg"}" type="button" id="g-back">${t("Choose another address")}</button></div></div>`);
     focusTitle(g);
     $("g-back").addEventListener("click", () => void session.back());
     const renew = g.querySelector<HTMLButtonElement>("#g-renew");
     renew?.addEventListener("click", async () => {
       renew.disabled = true;
-      $("g-wait").textContent = "Creating a handoff…";
+      $("g-wait").textContent = t("Creating a handoff…");
       try {
         await session.claim(p.name);
       } catch (err) {
@@ -515,28 +528,28 @@ function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at:
     });
     return;
   }
-  const until = new Date(p.until - p.ahead).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const until = new Date(p.until - p.ahead).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });
   const connecting = p.answered && !retry;
   const handoffPanel = methodTabs("install", preferredMethod(), {
     agent: `${handoffPreview("agent")}
-      <button class="cbtn solid lg" type="button" id="g-copy">${ICON.copy}Copy prompt</button>`,
+      <button class="cbtn solid lg" type="button" id="g-copy">${ICON.copy}${t("Copy prompt")}</button>`,
     terminal: `${handoffPreview("terminal")}
-      <div class="g-actions"><button class="cbtn solid" type="button" id="g-copy-cmd">${ICON.copy}Copy command</button>
-        <button class="cbtn" type="button" id="g-copy-link">${ICON.copy}Copy handoff</button></div>`,
+      <div class="g-actions"><button class="cbtn solid" type="button" id="g-copy-cmd">${ICON.copy}${t("Copy command")}</button>
+        <button class="cbtn" type="button" id="g-copy-link">${ICON.copy}${t("Copy handoff")}</button></div>`,
   });
   html(g, `<div class="g-card wide g-frame g-install">${brand(3)}
     <div class="g-main">
-      <h1>Install Io</h1>${workspaceLine(p.name)}${other(p.name)}
-      ${connecting ? `<p class="g-wait" role="status"><span class="pulse"></span>Connecting to your workspace…</p>` : handoffPanel}
+      <h1>${t("Install Io")}</h1>${workspaceLine(p.name)}${other(p.name)}
+      ${connecting ? `<p class="g-wait" role="status"><span class="pulse"></span>${t("Connecting to your workspace…")}</p>` : handoffPanel}
       <div class="g-manual" id="g-manual" hidden>
         <label for="g-selection" id="g-manual-label" role="status"></label>
         <textarea id="g-selection" readonly spellcheck="false" rows="2"></textarea>
       </div>
     </div>
     <div class="g-out">
-      ${connecting ? `<button class="s-link" id="g-show-note" type="button">Show handoff</button>` :
-        `<p class="g-wait" id="g-progress" role="status" hidden></p><p class="g-small" id="g-expiry">Expires at ${esc(until)}</p>`}
-      <button class="s-link" type="button" id="g-back">Choose another address</button>
+      ${connecting ? `<button class="s-link" id="g-show-note" type="button">${t("Show handoff")}</button>` :
+        `<p class="g-wait" id="g-progress" role="status" hidden></p><p class="g-small" id="g-expiry">${esc(t("Expires at {time}", {time: until}))}</p>`}
+      <button class="s-link" type="button" id="g-back">${t("Choose another address")}</button>
     </div></div>`);
   focusTitle(g);
   if (connecting) {
@@ -569,10 +582,10 @@ function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at:
     }
     $("g-expiry").hidden = true;
     $("g-progress").hidden = false;
-    $("g-progress").textContent = item === "command" ? "Run on Linux. Copy the handoff when asked."
-      : item === "note" ? "Paste in Terminal and press Enter."
-      : item === "file" ? "Attach it to a trusted agent’s chat on Linux."
-      : "Paste into a trusted agent’s chat on Linux.";
+    $("g-progress").textContent = item === "command" ? t("Run on Linux. Copy the handoff when asked.")
+      : item === "note" ? t("Paste in Terminal and press Enter.")
+      : item === "file" ? t("Attach it to a trusted agent’s chat on Linux.")
+      : t("Paste into a trusted agent’s chat on Linux.");
     if (item === "command" || item === "note") {
       $("g-copy-cmd").classList.remove("solid");
       $("g-copy-link").classList.toggle("solid", item === "command");
@@ -583,9 +596,9 @@ function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at:
     copies.bind(id, what, () => handed(item), () => {
       resetGuidance();
       for (const fold of g.querySelectorAll<HTMLDetailsElement>(".g-read[open]")) fold.open = false;
-      $("g-manual-label").textContent = item === "command" ? "Copy the selected command and run it in Terminal."
-        : item === "note" ? "Copy the handoff. Paste only when the installer asks."
-        : "Copy the prompt and paste it into your agent’s chat.";
+      $("g-manual-label").textContent = item === "command" ? t("Copy the selected command and run it in Terminal.")
+        : item === "note" ? t("Copy the handoff. Paste only when the installer asks.")
+        : t("Copy the prompt and paste it into your agent’s chat.");
       manual = item;
       $(id).closest(".g-panel")!.prepend($("g-manual"));
       $("g-manual").hidden = false;
@@ -593,7 +606,7 @@ function handoffScreen(g: HTMLElement, session: Session, s: Extract<Stage, { at:
       selection.focus();
       selection.setSelectionRange(0, what.length, "backward");
       selection.scrollTop = 0;
-    }, item === "command" ? "Command copied" : item === "agent" ? "Prompt copied" : "Handoff copied");
+    }, item === "command" ? t("Command copied") : item === "agent" ? t("Prompt copied") : t("Handoff copied"));
   }
   onFullCopy(selection, () => {
     const focus = manual === "agent" ? "g-copy" : "g-copy-link";

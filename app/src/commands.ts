@@ -1,6 +1,8 @@
 // The composer's commands. "/" at the start of the composer opens a small menu above it, filtered as one types; ↑/↓
 // move, Enter picks, Tab completes, Esc closes. Four of them are said to Cora as the person's message (Cora's software takes
 // them as its own commands: /clear, /compact, /goal, /plan); the others act here and send nothing (/model, /stop, /settings, /help).
+import { locale, t } from "./i18n.ts";
+import { composing } from "./ime.ts";
 import type { ModelSaid } from "../../src/core/seal.ts";
 import type { ModelAnswer } from "../../src/core/wire.ts";
 import { ICON } from "./icons.ts";
@@ -22,14 +24,14 @@ export interface Command {
 }
 
 export const COMMANDS: readonly Command[] = [
-  { name: "model", about: (n) => `Switch ${n}'s model`, takes: "name", sent: false },
-  { name: "clear", about: (n) => `Start fresh with ${n}. Earlier messages stay visible.`, sent: true },
-  { name: "compact", about: (n) => `${n} summarizes earlier messages to make room for more`, sent: true },
-  { name: "plan", about: (n) => `Enter or leave plan mode with ${n}`, takes: "off | task", sent: true },
-  { name: "goal", about: (n) => `Give ${n} a goal to keep working toward`, takes: "goal", sent: true },
-  { name: "stop", about: (n) => `Stop what ${n} is doing`, sent: false },
-  { name: "settings", about: () => "Open Settings", sent: false },
-  { name: "help", about: () => "List these commands", sent: false },
+  { name: "model", about: (n) => t("Switch {name}'s model", { name: n }), takes: "name", sent: false },
+  { name: "clear", about: (n) => t("Start fresh with {name}. Earlier messages stay visible.", { name: n }), sent: true },
+  { name: "compact", about: (n) => t("{name} summarizes earlier messages to make room for more", { name: n }), sent: true },
+  { name: "plan", about: (n) => t("Enter or leave plan mode with {name}", { name: n }), takes: "off | task", sent: true },
+  { name: "goal", about: (n) => t("Give {name} a goal to keep working toward", { name: n }), takes: "goal", sent: true },
+  { name: "stop", about: (n) => t("Stop what {name} is doing", { name: n }), sent: false },
+  { name: "settings", about: () => t("Open Settings"), sent: false },
+  { name: "help", about: () => t("List these commands"), sent: false },
 ];
 
 /** A command as it was typed whole: its name and what follows it. Anything else is a message like any other. */
@@ -72,7 +74,7 @@ export class CommandMenu {
     this.el.className = "cmds";
     this.el.id = "cmds";
     this.el.setAttribute("role", "listbox");
-    this.el.setAttribute("aria-label", "Commands");
+    this.el.setAttribute("aria-label", t("Commands"));
     this.el.hidden = true;
     this.#hint.className = "cmd-hint";
     this.#hint.setAttribute("aria-hidden", "true");
@@ -174,7 +176,7 @@ export class CommandMenu {
   }
 
   #key(e: KeyboardEvent): void {
-    if (!this.open || e.isComposing) return;
+    if (!this.open || composing(e) || !!document.querySelector("dialog[open]")) return;
     const n = this.#shown.length, choice = this.#shown[this.#at];
     const partialClear = choice.name === "clear" && this.#input.value !== "/clear";
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -243,14 +245,14 @@ export class ModelPicker {
     this.el.className = "mpick";
     this.el.id = "mpick";
     this.el.setAttribute("role", "dialog");
-    this.el.setAttribute("aria-label", "Switch model");
+    this.el.setAttribute("aria-label", t("Switch model"));
     this.el.hidden = true;
     place.prepend(this.el);
 
     const toggle = document.getElementById("choose-model")!;
     const outside = (target: Node) => !this.el.contains(target) && target !== this.#input && !toggle.contains(target);
     document.addEventListener("keydown", (e) => {
-      if (this.el.hidden || e.isComposing || e.keyCode === 229 || outside(e.target as Node)) return;
+      if (this.el.hidden || composing(e) || !!document.querySelector("dialog[open]") || outside(e.target as Node)) return;
       // A filter is inside the composer form. Enter only moves to a result. The actual switch
       // still requires a separate, rested press, and never submits the background draft.
       if (e.key === "Enter" && (e.target === this.el.querySelector(".mp-find input") || (e.repeat && this.el.contains(e.target as Node)))) {
@@ -279,7 +281,7 @@ export class ModelPicker {
     }, true);
     for (const event of ["pointerdown", "focusin"]) {
       document.addEventListener(event, (e) => {
-        if (!this.el.hidden && outside(e.target as Node)) this.close();
+        if (!this.el.hidden && !(e.target as Element).closest?.("dialog.destination") && outside(e.target as Node)) this.close();
       });
     }
     input.addEventListener("input", () => {
@@ -400,43 +402,43 @@ export class ModelPicker {
 
   #draw(): void {
     const m = this.#model, own = m && "own" in m ? m : undefined;
-    const activeName = own ? (own.name ?? "Your model") : m && "trial" in m ? `Trial model from ${m.trial.by}` : "None";
+    const activeName = own ? (own.name ?? t("Your model")) : m && "trial" in m ? t("Trial model from {provider}", { provider: m.trial.by }) : t("None");
     const cached = own && this.#cache?.url === own.own ? this.#cache : undefined;
     const q = this.#filter.toLowerCase();
     const list = (cached?.models ?? []).filter((x) => !q || x.id.toLowerCase().includes(q));
-    const head = `<div class="mp-h"><b>Switch model</b><span class="mp-now">${esc(activeName)}</span><button class="mp-x" type="button" aria-label="Close">${ICON.x}</button></div>`;
+    const head = `<div class="mp-h"><b>${esc(t("Switch model"))}</b><span class="mp-now">${esc(activeName)}</span><button class="mp-x" type="button" aria-label="${esc(t("Close"))}">${ICON.x}</button></div>`;
     let body = "";
     if (!this.#act.connected()) {
-      body = `<p class="mp-note">Io is offline. Try again once it reconnects.</p>`;
+      body = `<p class="mp-note">${esc(t("Io is offline. Try again once it reconnects."))}</p>`;
     } else if (this.#loading && !list.length) {
-      body = `<p class="mp-note">Checking models…</p>`;
+      body = `<p class="mp-note">${esc(t("Checking models…"))}</p>`;
     } else if (own) {
       if (list.length) {
         body = `<div class="mp-list">${
           list.map((x) => {
             const isCur = x.id === own.name;
-            const win = x.window ? `${x.window >= 1000 ? `${Math.round(x.window / 1000)}k` : x.window}` : "";
-            return `<button class="mp-i${isCur ? " cur" : ""}" type="button" data-mp="${esc(x.id)}"${isCur || this.#busy ? " disabled" : ""}><span class="mp-id">${esc(x.id)}</span>${win ? `<span class="mp-win" title="Context window">${esc(win)} tokens</span>` : ""}${isCur ? '<span class="mp-tag">Current</span>' : ""}</button>`;
+            const win = x.window?.toLocaleString(locale);
+            return `<button class="mp-i${isCur ? " cur" : ""}" type="button" data-mp="${esc(x.id)}"${isCur || this.#busy ? " disabled" : ""}><span class="mp-id">${esc(x.id)}</span>${win ? `<span class="mp-win" title="${esc(t("Context window"))}">${esc(t("{count} tokens", { count: win }))}</span>` : ""}${isCur ? `<span class="mp-tag">${esc(t("Current"))}</span>` : ""}</button>`;
           }).join("")
         }</div>`;
       } else if (this.#err) {
         body = `<p class="mp-note err">${esc(this.#err)}</p>`;
       } else if (cached?.models.length && q) {
-        body = `<p class="mp-note">No model matching “${esc(this.#filter)}” on ${esc(hostOf(own.own))}.</p>`;
+        body = `<p class="mp-note">${esc(t("No model matching “{query}” on {host}.", { query: this.#filter, host: hostOf(own.own) }))}</p>`;
       } else if (cached?.wants) {
-        body = `<p class="mp-note">${esc(hostOf(own.own))} requires an API key to list models. Enter it in Settings.</p>`;
+        body = `<p class="mp-note">${esc(t("{host} requires an API key to list models. Enter it in Settings.", { host: hostOf(own.own) }))}</p>`;
       } else {
-        body = `<p class="mp-note">Using ${esc(activeName)} at ${esc(hostOf(own.own))}.</p>`;
+        body = `<p class="mp-note">${esc(t("Using {name} at {host}.", { name: activeName, host: hostOf(own.own) }))}</p>`;
       }
     } else if (m && "trial" in m) {
-      body = `<p class="mp-note">${m.trial.ends !== undefined && m.trial.ends <= Date.now() ? "Your trial has ended. Connect a model in Settings to continue." : "To switch models, connect your own model server in Settings."}</p>`;
+      body = `<p class="mp-note">${m.trial.ends !== undefined && m.trial.ends <= Date.now() ? t("Your trial has ended. Connect a model in Settings to continue.") : t("To switch models, connect your own model server in Settings.")}</p>`;
     } else {
-      body = `<p class="mp-note">No model is set yet. Connect one in Settings.</p>`;
+      body = `<p class="mp-note">${esc(t("No model is set yet. Connect one in Settings."))}</p>`;
     }
-    const trialBtn = own && own.lends && (!q || "trial model".includes(q) || "welcome".includes(q))
-      ? `<button class="mp-act" type="button" data-mp-trial${this.#busy ? " disabled" : ""}>Use trial model</button>`
+    const trialBtn = own && own.lends && (!q || t("Trial model").toLowerCase().includes(q) || "trial model".includes(q) || "welcome".includes(q))
+      ? `<button class="mp-act" type="button" data-mp-trial${this.#busy ? " disabled" : ""}>${esc(t("Use trial model"))}</button>`
       : "";
-    const foot = `<div class="mp-f">${trialBtn}<button class="mp-act" type="button" data-mp-prefs>${own ? "Change server or API key…" : "Connect a model…"}</button></div>`;
+    const foot = `<div class="mp-f">${trialBtn}<button class="mp-act" type="button" data-mp-prefs>${own ? t("Change server or API key…") : t("Connect a model…")}</button></div>`;
     const errLine = this.#err && list.length ? `<p class="mp-note err">${esc(this.#err)}</p>` : "";
     html(this.el, `${head}${body}${errLine}${foot}`);
     this.el.querySelector(".mp-x")?.addEventListener("click", () => (this.close(), this.#input.focus()));
@@ -448,7 +450,7 @@ export class ModelPicker {
         onPress(btn, `mp:${own.own}:${id}`, {
           still: () => this.#act.connected() && !this.#busy,
           stale: () => this.#draw(),
-          act: (p) => void this.#switch(p, { url: own.own, name: id, as, ...(own.key === "kept" ? { kept: true } : {}) }, `Selected ${id}.`),
+          act: (p) => void this.#switch(p, { url: own.own, name: id, as, ...(own.key === "kept" ? { kept: true } : {}) }, t("Selected {id}.", { id })),
         });
       }
     }
@@ -457,7 +459,7 @@ export class ModelPicker {
       onPress(tb, "mp:trial", {
         still: () => this.#act.connected() && !this.#busy,
         stale: () => this.#draw(),
-        act: (p) => void this.#switch(p, { trial: true }, "Trial model selected."),
+        act: (p) => void this.#switch(p, { trial: true }, t("Trial model selected.")),
       });
     }
   }
@@ -479,7 +481,7 @@ export class ModelPicker {
       }
       this.close();
       this.#act.onSwitched();
-      const msg = `${okMsg} ${S.name} will restart with this model after the current task.`;
+      const msg = `${okMsg} ${t("{name} will restart with this model after the current task.", { name: S.name })}`;
       this.#act.note(msg);
       setTimeout(() => {
         const n = document.getElementById("c-note");

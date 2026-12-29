@@ -16,6 +16,22 @@ import { nextAddress } from "./address.ts";
 export const VERSION = "0.3.7";
 export const NEXT_VERSION = "0.4.0.12";
 
+/** Browser-owned surfaces follow the browser UI language. The product name stays the same. */
+export const manifestLocales: Record<string, Record<string, { message: string }>> = {
+  en: {
+    description: { message: "Cora works for you on your own computer. Io encrypts the connection between your devices and your workspace." },
+    stopBrowser: { message: "Stop Cora using this browser" },
+  },
+  ru: {
+    description: { message: "Кора работает на вашем компьютере. Io шифрует соединение между вашими устройствами и рабочим пространством." },
+    stopBrowser: { message: "Закрыть Коре доступ к этому браузеру" },
+  },
+  zh_CN: {
+    description: { message: "Cora 在你自己的电脑上为你工作。Io 会加密你的设备与工作区之间的连接。" },
+    stopBrowser: { message: "停止 Cora 对此浏览器的访问" },
+  },
+};
+
 /**
  * The pages' policy (§16), whole: no code runs that is not in the package (none fetched, none evaluated from text,
  * none inline), nothing frames a page, and a page reaches nothing but addresses with TLS. The app's page adds, in its
@@ -49,7 +65,8 @@ export function manifest(b: Build): Record<string, unknown> {
     manifest_version: 3,
     name: b.test ? "Io (a build for tests)" : title,
     version: b.next ? NEXT_VERSION : VERSION,
-    description: "Cora is an agent that lives on your own computer and works there for you. Private end to end, at your own address.",
+    default_locale: "en",
+    description: "__MSG_description__",
     icons,
     // the toolbar button's menu: where this browser is, browser use, the way to the app (app/src/side.ts)
     action: { default_title: title, default_icon: icons, default_popup: "menu.html" },
@@ -63,7 +80,7 @@ export function manifest(b: Build): Record<string, unknown> {
     }],
     content_security_policy: { extension_pages: POLICY.replace("connect-src https: wss:", `connect-src https: wss:${b.test ? HERE : ""}`) },
     // Leave Io's shortcut to Io. The browser can assign a separate one to Io Next.
-    commands: { "stop-cora": { ...(b.next ? {} : { suggested_key: { default: "Alt+Shift+X" } }), description: "Stop Cora using this browser" } },
+    commands: { "stop-cora": { ...(b.next ? {} : { suggested_key: { default: "Alt+Shift+X" } }), description: "__MSG_stopBrowser__" } },
     incognito: "not_allowed",
   };
   // a site that opened the web address in a window of its own keeps no handle on the app's page: in Chromium by the
@@ -78,7 +95,7 @@ export function manifest(b: Build): Record<string, unknown> {
       optional_host_permissions: ["<all_urls>"],
       sidebar_action: { default_panel: "panel.html", default_title: title, default_icon: icons, open_at_install: false },
       browser_specific_settings: {
-        gecko: { id: b.next ? `next-${b.gecko}` : b.gecko, strict_min_version: "130.0", data_collection_permissions: { required: ["none"], optional: ["websiteContent", "browsingActivity"] } },
+        gecko: { id: b.next ? `next-${b.gecko}` : b.gecko, strict_min_version: "140.0", data_collection_permissions: { required: ["none"], optional: ["websiteContent", "browsingActivity"] } },
       },
     };
   }

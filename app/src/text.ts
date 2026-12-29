@@ -334,13 +334,16 @@ function tableAt(L: string[], i: number): string[] | undefined {
  * these lines are inside. With `bare`, a paragraph that comes first is given without its <p>: it is the text of the
  * list item or quote itself, which so takes its direction from it (and its bullet or bar the side that goes with it).
  */
-function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?: Set<number>): string {
+function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?: Set<number>, removed?: Map<number, number>): string {
   const mark = (html: string, from: number, to: number): string => {
     for (let n = from; marked && n < to; n++) if (marked.has(N[n])) return `<span class="chg">${html}</span>`;
     return html;
   };
   let out = "", i = 0;
+  let cursor = 1;
   while (i < L.length) {
+    // Deletions inside multi-line blocks belong beside them. Never split a fence or table.
+    if (removed) while (cursor <= N[i]) out += deletion(removed.get(cursor++));
     const line = L[i], k = lead(line), b = k ? line.slice(k) : line, c = b[0], start = i;
     if (!b.trim()) {
       i++;
@@ -434,6 +437,7 @@ function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?:
     const text = mark(inline(para.join("\n").trimEnd()), start, i);
     out += bare && !out ? text : `<p dir="auto">${text}</p>`;
   }
+  if (removed) for (const [at, n] of removed) if (at >= cursor) out += deletion(n);
   return out;
 }
 
@@ -441,9 +445,9 @@ function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?:
  * Markdown as agents write it and documents hold it, as markup (the top of this file says which, and what bounds
  * it). `marked` holds 1-based line numbers: what stands on one of them gets a mark.
  */
-export function md(text: string, marked?: Set<number>): string {
+export function md(text: string, marked?: Set<number>, removed?: Map<number, number>): string {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  return blocks(lines, lines.map((_, i) => i + 1), 0, false, marked?.size ? marked : undefined);
+  return blocks(lines, lines.map((_, i) => i + 1), 0, false, marked?.size ? marked : undefined, removed);
 }
 
 // code, coloured a little, line by line
@@ -483,27 +487,80 @@ export function hl(line: string, lang?: string): string {
   return out + esc(line.slice(at));
 }
 
+function deletion(n = 0): string {
+  const label = n === 1 ? translate("1 line removed here") : translate("{n} lines removed here", { n });
+  return n ? `<div class="cl del"><i></i><span>${label}</span></div>` : "";
+}
+
+interface CSVRow { cells: string[]; start: number; end: number }
+
+/** Keep quoted newlines, whitespace and leading zeros. Malformed or oversized tables use source view. */
+export function csvRows(text: string): CSVRow[] | undefined {
+  if (text.length >= 200_000) return;
+  const rows: CSVRow[] = [];
+  let cells: string[] = [], value = "", quoted = false, closed = false, count = 0, line = 1, start = 1;
+  for (let i = text.startsWith("\uFEFF") ? 1 : 0; i <= text.length; i++) {
+    const c = text[i], newline = c === "\r" || c === "\n", crlf = c === "\r" && text[i + 1] === "\n";
+    if (quoted) {
+      if (c === undefined) return;
+      if (c === '"') {
+        if (text[i + 1] === '"') { value += '"'; i++; }
+        else { quoted = false; closed = true; }
+      } else {
+        if (newline) line++;
+        value += crlf ? "\r\n" : c;
+        if (crlf) i++;
+      }
+    } else if (c === "," || newline || c === undefined) {
+      if (c === undefined && !value && !closed && !cells.length) break;
+      if (++count > 25_000 || cells.length >= 256) return;
+      cells.push(value);
+      value = "";
+      closed = false;
+      if (c !== ",") {
+        if (rows.length >= MAX_LINES) return;
+        rows.push({ cells, start, end: line });
+        cells = [];
+        start = ++line;
+        if (crlf) i++;
+      }
+    } else if (closed) return;
+    else if (c === '"') {
+      if (value) return;
+      quoted = true;
+    } else value += c;
+  }
+  return rows.length ? rows : undefined;
+}
+
 /** A file for the viewer: documents as documents, tables as tables, everything else as numbered, coloured lines. */
 export function fileHTML(path: string, text: string, marked: Set<number>, removed = new Map<number, number>()): string {
   const ext = extOf(path);
-  // (a document or a table only while it is of a size people write: beyond that it is lines like any other file)
-  if ((ext === "md" || ext === "markdown") && text.length < 200_000) return `<div class="doc">${md(text, marked)}</div>`;
-  if (ext === "csv" && text.trim() && text.length < 200_000) {
-    const rows = text.trim().split("\n").map((r) => r.split(","));
-    return `<div class="doc"><table><thead><tr>${rows[0].map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${
-      rows.slice(1).map((r, n) => `<tr${marked.has(n + 2) ? ' class="chg"' : ""}>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")
-    }</tbody></table></div>`;
+  if ((ext === "md" || ext === "markdown") && text.length < 200_000) return `<div class="doc">${md(text, marked, removed)}</div>`;
+  const rows = ext === "csv" && csvRows(text);
+  if (rows) {
+    const span = Math.max(...rows.map((row) => row.cells.length));
+    const marker = (n: number) => `<tr class="deleted"><td colspan="${span}">${deletion(n)}</td></tr>`;
+    const rendered = rows.map(({ cells, start, end }, i) => {
+      let gone = 0, changed = false;
+      for (let n = start; n <= end; n++) {
+        gone += removed.get(n) ?? 0;
+        changed ||= marked.has(n);
+      }
+      const values = cells.map((value) => i ? `<td>${esc(value)}</td>` : `<th scope="col">${esc(value)}</th>`).join("");
+      return `${gone ? marker(gone) : ""}<tr${changed ? ' class="chg"' : ""}>${values}</tr>`;
+    });
+    for (const [at, n] of removed) if (at > rows.at(-1)!.end) rendered.push(marker(n));
+    return `<div class="doc csv" tabindex="0"><table><caption>${esc(path.split("/").pop())}</caption><thead>${rendered[0]}</thead><tbody>${rendered.slice(1).join("")}</tbody></table></div>`;
   }
   const lines = text.replace(/\n$/, "").split("\n"), lang = LANG.get(ext), more = lines.length - MAX_LINES;
-  // (where lines were taken out: a line of its own that says how many, between the lines they stood between)
-  const out = (n = 0) => n ? `<div class="cl del"><i></i><span>${n} ${n === 1 ? "line" : "lines"} removed here</span></div>` : "";
   const shownTo = Math.min(lines.length, MAX_LINES), atEnd = [...removed].filter(([at]) => at > shownTo).reduce((t, [, n]) => t + n, 0);
   return `<div class="code">${
     lines.slice(0, MAX_LINES).map((l, i) => {
-      const cut = l.length > 4 * MAX_LINE ? `${l.slice(0, 4 * MAX_LINE)} … (${l.length - 4 * MAX_LINE} more characters)` : l;
-      return `${out(removed.get(i + 1))}<div class="cl${marked.has(i + 1) ? " add" : ""}"><i>${i + 1}</i><span>${hl(cut, lang)}</span></div>`;
+      const cut = l.length > 4 * MAX_LINE ? `${l.slice(0, 4 * MAX_LINE)} … (${translate("{n} more characters", {n:l.length - 4 * MAX_LINE})})` : l;
+      return `${deletion(removed.get(i + 1))}<div class="cl${marked.has(i + 1) ? " add" : ""}"><i>${i + 1}</i><span>${hl(cut, lang)}</span></div>`;
     }).join("")
-  }${more > 0 ? "" : out(atEnd)}${more > 0 ? `<div class="cl"><i></i><span>… ${more} more lines are not shown here</span></div>` : ""}</div>`;
+  }${more > 0 ? "" : deletion(atEnd)}${more > 0 ? `<div class="cl"><i></i><span>… ${translate("{n} more lines are not shown here",{n:more})}${atEnd || [...marked].some((line) => line > shownTo) ? ` · ${translate("Changes also exist outside this preview.")}` : ""}</span></div>` : ""}</div>`;
 }
 
 /**
@@ -563,16 +620,26 @@ const TWELVE = /^h1[12]$/.test(new Intl.DateTimeFormat([], { hour: "numeric" }).
 /** A time of day as this device's clock shows it: "9:05 AM", or "09:05". */
 export const hhmm = (t: number): string => new Date(t).toLocaleTimeString([], { hour: TWELVE ? "numeric" : "2-digit", minute: "2-digit" });
 
+import { t as translate, lang, locale } from "./i18n.ts";
 import { LET_PREFIX } from "../../src/core/note.ts";
 import { type ModelSaid, possessive } from "../../src/core/seal.ts";
 
 /** Addresses are resolved on the computer running Io, which may be different from this device. */
 export function modelLocation(as?: string, short = false): string {
   if (!as) return "";
-  if (as === "public") return "a provider on the internet";
-  if (as === "unix") return short ? "the computer running Io (local socket)" : "on the computer running Io (local socket)";
-  if (/^127\./.test(as) || as === "::1") return short ? "the computer running Io" : "on the computer running Io";
-  return short ? "Io's local network" : `on Io's local network at ${as}`;
+  if (as === "public") return translate("a provider on the internet");
+  if (as === "unix") return short ? translate("the computer running Io (local socket)") : translate("on the computer running Io (local socket)");
+  let ip = as.replace(/^\[|\]$/g, "").toLowerCase();
+  if (ip.includes(":")) {
+    try { ip = new URL(`http://[${ip}]`).hostname.slice(1, -1); }
+    catch { return translate("unknown location"); }
+    const mapped = /^::ffff:([0-9a-f]+):([0-9a-f]+)$/.exec(ip);
+    if (mapped) ip = mapped.slice(1).flatMap((part) => [parseInt(part, 16) >> 8, parseInt(part, 16) & 255]).join(".");
+  }
+  if (/^127\./.test(ip) || ip === "::1") return short ? translate("the computer running Io") : translate("on the computer running Io");
+  const local = /^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/.test(ip);
+  if (!local) return translate("a provider on the internet");
+  return short ? translate("Io's local network") : translate("on Io's local network at {address}", { address: as });
 }
 
 /**
@@ -582,28 +649,38 @@ export function modelLocation(as?: string, short = false): string {
  * the settings' words, or "at the computer").
  */
 export function modelLine(m: ModelSaid, agent: string, now = Date.now(), who?: string): string {
-  const day = (at: number) => new Date(at).toLocaleDateString([], { day: "numeric", month: "short" });
-  const set = m.set ? ` Selected ${day(m.set.at)} ${who ?? "on one of your devices"}.` : "";
-  const requests = `can read requests ${agent} sends, including messages and file contents.`;
+  const day = (at: number) => new Date(at).toLocaleDateString(locale, { day: "numeric", month: "short" });
+  const set = m.set ? " " + translate("Selected {date} {device}.", {date:day(m.set.at),device:who ?? translate("on one of your devices")}) : "";
+  const requests = translate("can read requests {agent} sends, including messages and file contents.", {agent});
   if ("own" in m) {
     const place = modelLocation(m.as);
-    const key = m.key === "missing" ? ` Io no longer has the API key. Enter it again so ${agent} can use this model.`
-      : m.key === "given" ? " The API key was provided on the computer running Io."
-      : m.key === "kept" ? (m.secret ? ` The API key comes from the saved secret ${m.secret}.` : " Io uses a saved API key.")
-      : m.set ? " No API key is sent." : "";
-    return `${agent} uses ${m.name ?? "a model"} at ${m.own}${place ? ` (${place})` : ""}.${key} The server operator ${requests}${set}`;
+    const key = m.key === "missing" ? translate("Io no longer has the API key. Enter it again so {agent} can use this model.", {agent})
+      : m.key === "given" ? translate("The API key was provided on the computer running Io.")
+      : m.key === "kept" ? (m.secret ? translate("The API key comes from the saved secret {secret}.", {secret:m.secret}) : translate("Io uses a saved API key."))
+      : m.set ? translate("No API key is sent.") : "";
+    const model = translate("{agent} uses {model} at {address}.", {
+      agent, model:m.name ?? translate("a model"), address:m.own + (place ? ` (${place})` : ""),
+    });
+    return [model,key,translate("The server operator {requests}",{requests})].filter(Boolean).join(" ") + set;
   }
-  if (!("trial" in m)) return `The trial model is no longer available. Connect a model for ${agent} to continue.${set}`;
+  if (!("trial" in m)) return translate("The trial model is no longer available. Connect a model for {agent} to continue.", {agent}) + set;
   const { by, tokens, ends } = m.trial, provider = by.startsWith("the ") ? `The ${by.slice(4)}` : by;
+  const owner = lang === "en" ? possessive(provider) : by;
   if (ends !== undefined && ends <= now) {
-    return `${possessive(provider)} trial ended on ${day(ends)}. It does not renew. Connect a model for ${agent} to continue.${set}`;
+    return translate("{provider} trial ended on {date}. It does not renew. Connect a model for {agent} to continue.", {provider:owner,date:day(ends),agent}) + set;
   }
-  const until = ends !== undefined ? ` until ${day(ends)}` : "";
-  return `${possessive(provider)} trial model includes ${tokens.toLocaleString("en")} ${tokens === 1 ? "token" : "tokens"} per day${until}. ${provider} ${requests} ${agent} can help you connect your own model.${set}`;
+  const until = ends !== undefined ? " " + translate("until {date}", {date:day(ends)}) : "";
+  const quota = tokens === 1 ? translate("{provider} trial model includes 1 token per day{until}.", {provider:owner, until})
+    : translate("{provider} trial model includes {count} tokens per day{until}.", {provider:owner, count:tokens.toLocaleString(locale), until});
+  return [quota, provider, requests, translate("{agent} can help you connect your own model.", {agent})].join(" ") + set;
 }
 
 /** An address's host, as a line says it (`127.0.0.1:8000`); the address as it is, where it is none. */
 export function hostOf(url: string): string {
+  if (url.startsWith("unix://")) {
+    const path = url.slice(7).replace(/:\/v\d+\/?$/, "");
+    return path.split("/").pop() || url;
+  }
   try {
     return new URL(url).host || url;
   } catch {
@@ -616,9 +693,9 @@ export function when(at: number, now = Date.now()): string {
   const d = new Date(at), t = hhmm(at);
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((day(new Date(now)) - day(d)) / 86_400_000);
-  if (days === 0) return `Today at ${t}`;
-  if (days === 1) return `Yesterday at ${t}`;
-  return `${d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })} at ${t}`;
+  if (days === 0) return translate("Today at {time}", {time:t});
+  if (days === 1) return translate("Yesterday at {time}", {time:t});
+  return translate("{date} at {time}", {date:d.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" }), time:t});
 }
 
 /** Enrollment notes belong in the local approval flow. */

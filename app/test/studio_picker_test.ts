@@ -27,7 +27,7 @@ Deno.test("quick picks distinguish same-name models, keep manual IDs and only re
   const state = sample(), before = structuredClone(state), picks = quickPicks(state);
   assertEquals(picks.map((p) => p.label), ["Local", "Solo", "fast", "manual", "fast", "Trial model"]);
   assertEquals(picks.filter((p) => p.current).map((p) => p.label), ["Local", "manual"]);
-  assertEquals(picks[0].detail, "1 agent · 2 workers");
+  assertEquals(picks[0].detail, "1 subagent · 2 workers");
   const cloud = picks[4];
   assertEquals(cloud.graph, { ...before.graphs[0], orchestrator: { providerId: "two", model: "fast" } });
   assert(cloud.recipients.includes("models.example") && !cloud.recipients.includes("127.0.0.1:18000"));
@@ -81,4 +81,23 @@ Deno.test("missing live parents and previous graph workers stay visible without 
   assertEquals(rows.map((row) => row.agent), active.map((row) => row.agent));
   assert(rows.every((row) => !row.child));
   assertEquals(teamRows([], []), []);
+});
+
+Deno.test("a stale worker from the same graph never attaches to a replacement seat", () => {
+  const rows = teamRows([{ agent: "smith" }, { agent: "smith/sub-1" }], [
+    { name: "smith", state: "working", tier: 1, graphId: "one", seatId: "new" },
+    { name: "smith/sub-1", state: "working", tier: 2, parent: "smith", graphId: "one", seatId: "old" },
+  ]);
+  assert(rows.every((r) => !r.child));
+});
+
+Deno.test("an exhausted trial remains visible and disabled even when its model catalog disappeared", () => {
+  const state = sample();
+  const trial = state.providers[2];
+  trial.models = [];
+  trial.trial!.tokens = 0;
+  const picks = quickPicks(state);
+  const item = picks.find((p) => p.kind === "model" && p.graph.orchestrator.providerId === trial.id);
+  assert(item?.issue);
+  assertEquals(item.detail, "Trial limit reached");
 });

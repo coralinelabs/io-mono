@@ -34,10 +34,11 @@ export function appAddress(address: string, site: Site): string | undefined {
   } catch {
     return undefined;
   }
+  if (u.username || u.password) return undefined;
   const name = new RegExp(site.name), host = u.hostname, HOME = site.home;
   if (site.next) {
     const base = nextAddress(HOME), url = u.origin + u.pathname;
-    if (u.username || u.password || (url !== base && url !== base + "/")) return undefined;
+    if (url !== base && url !== base + "/") return undefined;
   } else {
     if (site.origin !== undefined ? u.origin !== site.origin : u.protocol !== "https:" || u.port !== "" || !(host === HOME || (host.endsWith(`.${HOME}`) && name.test(host.slice(0, -HOME.length - 1))))) {
       return undefined;
@@ -46,6 +47,14 @@ export function appAddress(address: string, site: Site): string | undefined {
   }
   const wanted = u.searchParams.get("name") ?? "";
   return name.test(wanted) ? wanted : "";
+}
+
+/** Only a validated app address can pass on a single supported language. */
+export function appLanguage(address: string, site: Site): "en" | "ru" | "zh" | undefined {
+  if (appAddress(address, site) === undefined) return;
+  const values = new URL(address).searchParams.getAll("lang");
+  const lang = values.length === 1 && values[0];
+  return lang === "en" || lang === "ru" || lang === "zh" ? lang : undefined;
 }
 
 /**

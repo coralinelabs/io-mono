@@ -25,6 +25,13 @@ import { chord } from "./keys.ts";
 import { fitted } from "./picture.ts";
 import { allowed, type Away, why } from "./web.ts";
 
+/** An API namespace can exist while the browser lacks one or more required capabilities. */
+export function hasDebugger(): boolean {
+  const d = api?.debugger;
+  return !!d && [d.attach, d.detach, d.sendCommand, d.getTargets, d.onEvent?.addListener, d.onDetach?.addListener]
+    .every((method) => typeof method === "function");
+}
+
 /** Put before this script by the build: the page script, as its own file has it (app/ext/page.ts). */
 declare const __IO_PAGE__: string;
 const PAGE = typeof __IO_PAGE__ === "string" ? __IO_PAGE__ : "";
@@ -373,7 +380,7 @@ export class Debugger implements Driver {
     return this.#held.get(tab)?.dialog;
   }
   granted(): Promise<boolean> {
-    return Promise.resolve(true);
+    return Promise.resolve(hasDebugger());
   }
   async tabs(): Promise<Map<number, { url: string; title: string }>> {
     const m = new Map<number, { url: string; title: string }>();

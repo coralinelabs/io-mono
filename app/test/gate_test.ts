@@ -57,6 +57,11 @@ Deno.test("a refresh restores only the method and setup works without tab storag
       getItem: tab.get.bind(tab), setItem: tab.set.bind(tab), removeItem: tab.delete.bind(tab),
     } });
     assertEquals(preferredMethod(), "agent");
+    assertEquals(preferredMethod("connect"), "terminal");
+    rememberMethod("agent", "connect");
+    assertEquals(preferredMethod("connect"), "agent");
+    rememberMethod();
+    assertEquals(preferredMethod("connect"), "terminal");
     rememberMethod("terminal");
     assertEquals([...tab], [["io-app.setup-method", "terminal"]]);
     assertEquals(preferredMethod(), "terminal");
