@@ -56,6 +56,7 @@ export interface Lockable extends SecretStore {
   readonly locked: boolean;
   readonly openable?: boolean;
   readonly id: string;
+  readonly journalEpoch?: string;
   state(): VaultState;
   request(device: string, fp: Uint8Array, doorKeyD: Uint8Array): Promise<UnlockRequest | "open">;
   unlock(device: string, signer: Public, g: Grant, doorKeyD: Uint8Array): Promise<boolean>;
@@ -64,6 +65,8 @@ export interface Lockable extends SecretStore {
   model(): string | undefined;
   journalKey?(): Uint8Array | undefined;
   ensureJournalKey?(): Promise<Uint8Array>;
+  journalFileKey?(fileSalt: Uint8Array, version?: 6 | 7): Promise<Uint8Array | undefined>;
+  forgetHistory?(sig: string): Promise<void>;
   lock?(): Promise<void>;
 }
 const lockable = (s: SecretStore): s is Lockable => typeof (s as Lockable).request === "function";
@@ -315,6 +318,38 @@ export class Keeper {
       if (!v.ensureJournalKey) return undefined;
       if (v.openable === false) return undefined;
       return await v.ensureJournalKey();
+    });
+  }
+
+  /**
+   * Derives a 64-byte per-file key inside Door for `(fileSalt, version)` so master `K_j` never leaves Door.
+   * Throws `Locked` while locked, or returns `undefined` when no device wrap exists yet.
+   */
+  journalFileKey(fileSalt: Uint8Array, version: 6 | 7 = 7): Promise<Uint8Array | undefined> {
+    return this.#serial(async () => {
+      if (this.locked) throw new Locked();
+      const v = this.#vault();
+      if (!v.journalFileKey) return undefined;
+      if (v.openable === false) return undefined;
+      return await v.journalFileKey(fileSalt, version);
+    });
+  }
+
+  /** Explicitly resets encrypted chat history epochs (`io unlock --forget-history`), separate from `forgetVault`. */
+  forgetHistory(epoch: unknown, sig: unknown): Promise<void> {
+    if (
+      (epoch !== "" && (typeof epoch !== "string" || !ID.test(epoch))) ||
+      typeof sig !== "string" || !SIG.test(sig)
+    ) {
+      return Promise.reject(new Error("not the computer's word to reset chat history"));
+    }
+    return this.#serial(async () => {
+      const v = this.#vault();
+      if (!v.forgetHistory) throw new Error("this door keeps no encrypted journal keyring");
+      if (epoch !== (v.journalEpoch ?? "")) {
+        throw new Error("That is not this computer's active journal epoch.");
+      }
+      await v.forgetHistory(sig);
     });
   }
 

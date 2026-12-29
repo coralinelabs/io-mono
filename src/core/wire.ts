@@ -46,9 +46,11 @@ export async function letRequest(requestId: string): Promise<string> {
   return b64(await hash2(encodeTuple("let-request", unb64(requestId))));
 }
 
-/** The signed bytes for a stop request, scoped to one box, target and nonce. */
-export function stopText(boxId: string, target: string, nonce: string): Uint8Array {
-  return encodeTuple("stop", unb64(boxId, SIZE.id), utf8.encode(target), unb64(nonce, SIZE.id));
+/** The signed bytes for a stop request, scoped to one box, target, nonce, and (when present) Door boot ID. */
+export function stopText(boxId: string, target: string, nonce: string, boot?: string): Uint8Array {
+  return boot === undefined
+    ? encodeTuple("stop", unb64(boxId, SIZE.id), utf8.encode(target), unb64(nonce, SIZE.id))
+    : encodeTuple("stop", unb64(boxId, SIZE.id), utf8.encode(target), unb64(nonce, SIZE.id), unb64(boot, SIZE.id));
 }
 
 export { RELAY };
@@ -62,7 +64,7 @@ export type ToBox =
   | { t: "sync"; log: LogName; from: number } // send me this log from entry `from` on, then live
   // to: participants (default the lead); as: a guest's agent; ref: a mark of the device's, so sending again is harmless
   | { t: "say"; id?: number; text: string; to?: string[]; as?: string; ref?: string }
-  | { t: "stop"; id?: number; target: string; nonce: string; sig: string } // stop an agent's (or a worker's) current work, or a running script
+  | { t: "stop"; id?: number; target: string; nonce: string; boot?: string; sig: string } // stop an agent's (or a worker's) current work, or a running script
   | { t: "ask"; id?: number; command: string; cwd?: string; timeout?: number; sudo?: boolean; ref?: string } // you ask for a host script yourself
   | { t: "sign"; id?: number; text: string; sig: string }
   | { t: "decide"; id?: number; text: string; sig: string; grant?: SignedGrantWire }
@@ -362,7 +364,7 @@ const FROM_FIELDS: Record<string, string> = {
 };
 
 const TO_FIELDS: Record<string, string> = {
-  sync: "t log from", say: "t id text to as ref", stop: "t id target nonce sig", ask: "t id command cwd timeout sudo ref",
+  sync: "t log from", say: "t id text to as ref", stop: "t id target nonce boot sig", ask: "t id command cwd timeout sudo ref",
   sign: "t id text sig", decide: "t id text sig grant", "device.add": "t id text sig grant",
   "door.challenge": "t id action", files: "t id op path text rev as offset len",
   term: "t id op cmd data", screen: "t op input", ping: "t", attest: "t nonce", answer: "t id question picked",
@@ -516,7 +518,7 @@ export function toBox(m: unknown): ToBox | null {
         opt(x.as, (v) => str(v, 40));
       break;
     case "stop":
-      ok = id && str(x.target, 200) && (STOP_TARGET.test(x.target) || hash(x.target)) && identity(x.nonce) && signature(x.sig);
+      ok = id && str(x.target, 200) && (STOP_TARGET.test(x.target) || hash(x.target)) && identity(x.nonce) && opt(x.boot, identity) && signature(x.sig);
       break;
     case "ask":
       ok = id && ref && str(x.command, 8192) && opt(x.cwd, (v) => str(v, 4096)) && opt(x.timeout, (v) => int(v, 1, 3600)) &&

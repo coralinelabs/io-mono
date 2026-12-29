@@ -19,24 +19,23 @@
 //                              exit status says whether it could
 // It is these few source files, copied at install into root's own folder and run as they are: no bundler, no npm, no
 // network, and nothing of the caller's environment (the launcher starts it with a clean one).
-import { hex, sha256, unb64, unutf8, utf8 } from "../core/bytes.ts";
+import { MAX_RECORD } from "../box/journal.ts";
+import { concat, hex, sha256, unb64, unutf8, utf8 } from "../core/bytes.ts";
 import { HASH, ID, type Public, sameKey } from "../core/keys.ts";
 import type { Member, Roster } from "../core/log.ts";
-import { Door, type Mark, Refusal, type RootPermit, rootTrusted } from "./door.ts";
+import { type Mark, Refusal, RootDoor, type RootPermit, rootTrusted } from "./root_door.ts";
 
 /** Where a box's helper lives: root's own folders, one set for each box on the computer. */
 export const sudoHome = (box: string) => `/usr/local/libexec/io/${box}`;
 export const sudoState = (box: string) => `/var/lib/io-sudo/${box}`;
 export const sudoRule = (box: string) => `/etc/sudoers.d/io-sudo-${box}`;
 
-/** The helper's transitive source dependencies, copied into root-owned storage. */
-export const HELPER_DIRS = ["", "/src", "/src/exec", "/src/box", "/src/core", "/src/core/hqc", "/src/core/frodo"];
+/** The helper's minimal transitive source dependencies, copied into root-owned storage (zero vault/KEM/channel TCB). */
+export const HELPER_DIRS = ["", "/src", "/src/exec", "/src/box", "/src/core", "/src/core/hqc"];
 export const HELPER_FILES = [
-  "exec/sudo.ts", "exec/door.ts", "exec/authority.ts", "exec/state.ts", "box/journal.ts", "box/pairing.ts",
-  "core/bytes.ts", "core/keys.ts", "core/log.ts", "core/suite.ts", "core/note.ts", "core/handshake.ts",
-  "core/vault5.ts", "core/door_auth.ts", "core/names5.ts", "core/owner_enrollment.ts", "core/seal.ts", "core/setup.ts", "core/studio.ts", "core/vault.ts",
-  "core/wire.ts", "core/hqc/hqc5.ts", "core/hqc/code.ts", "core/hqc/gf2x.ts", "core/hqc/LICENSE",
-  "core/channel.ts", "core/ws.ts", "core/frodo/frodo1344.ts",
+  "exec/sudo.ts", "exec/root_door.ts", "box/journal.ts",
+  "core/bytes.ts", "core/keys.ts", "core/log.ts", "core/suite.ts", "core/note.ts",
+  "core/names5.ts", "core/hqc/hqc5.ts", "core/hqc/code.ts", "core/hqc/gf2x.ts", "core/hqc/LICENSE",
 ];
 
 export const HELPER_CONFIG = {
@@ -166,33 +165,51 @@ if (import.meta.main) {
       ? JSON.parse(unutf8.decode(unb64(permitText))) as RootPermit
       : undefined;
     const pin = JSON.parse(await Deno.readTextFile(new URL("../../pin.json", import.meta.url))) as HelperPin;
-    let chatKey: Uint8Array | undefined;
-    if (!review && Deno.args.includes("--chat-key-stdin")) {
-      const line: number[] = [];
-      const b = new Uint8Array(1);
-      while (line.length < 128) {
-        const n = await Deno.stdin.read(b);
-        if (n === null || b[0] === 10) break;
-        line.push(b[0]);
+    let chatRecords: string[] | undefined;
+    if (!review && !Deno.args.includes("--ran") && Deno.args.includes("--chat-stdin")) {
+      // Door decrypts encrypted chat.log itself and pipes plaintext JSON entry lines followed by an empty sentinel line.
+      // Root verifies the full chat hash-chain and request signatures without ever holding a decryption key.
+      const MAX_CHAT_TOTAL = 128 << 20;
+      const records: string[] = [];
+      const strict = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+      let pending: Uint8Array = new Uint8Array(0);
+      let total = 0;
+      const chunk = new Uint8Array(65536);
+      let done = false;
+      while (!done) {
+        const nl = pending.indexOf(10);
+        if (nl >= 0) {
+          if (nl > MAX_RECORD) refuse("chat record exceeds maximum size");
+          const lineBytes = pending.subarray(0, nl);
+          pending = pending.slice(nl + 1);
+          if (lineBytes.length === 0) {
+            done = true;
+            break;
+          }
+          total += lineBytes.length + 1;
+          if (total > MAX_CHAT_TOTAL) refuse("chat stream exceeds maximum size");
+          records.push(strict.decode(lineBytes));
+          continue;
+        }
+        if (pending.length > MAX_RECORD) refuse("chat record exceeds maximum size");
+        const n = await Deno.stdin.read(chunk);
+        if (n === null) refuse("unexpected EOF before chat sentinel");
+        pending = pending.length ? concat(pending, chunk.subarray(0, n!)) : chunk.slice(0, n!);
       }
-      const encoded = unutf8.decode(Uint8Array.from(line)).trim();
-      if (!ID.test(encoded)) refuse("invalid chat encryption key");
-      chatKey = unb64(encoded, 32);
+      chatRecords = records;
     }
-    const door = await Door.open({
+    const door = await RootDoor.open({
       logs: pin.logs,
       own: sudoState(pin.box),
       boxId: pin.box,
       root: pin.root,
-      asRoot: true,
       trusted: Array.isArray(pin.trusted) ? pin.trusted : [],
       pinned: pin.head,
       owner: pin.uid,
       home: pin.home,
       permit,
-      chatKey,
+      chatRecords,
     });
-    chatKey?.fill(0);
     // told to stop (a signal sudo passes on, a shutdown): what it runs ends with it, and its record says so
     for (const sig of ["SIGTERM", "SIGINT", "SIGHUP", "SIGQUIT"] as const) Deno.addSignalListener(sig, () => void door.shutdown().then(() => Deno.exit(1)));
     if (review) {

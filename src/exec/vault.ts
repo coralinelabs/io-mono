@@ -1,9 +1,10 @@
 // The Door's symmetric vault. V and the DEK only live in memory while the vault is unlocked.
 import { b64, hash2, random, unb64, unutf8, utf8 } from "../core/bytes.ts";
-import { fpOf, ID, type Identity, type Public, verify } from "../core/keys.ts";
+import { takeEnvSecret } from "../core/harden.ts";
+import { fpOf, HASH, ID, type Identity, type Public, verify } from "../core/keys.ts";
 import { type DoorRecipientPrivate, encodeDoorOffer, makeDoorRecipient, type VaultState } from "../core/seal.ts";
 import { forgetText, type Grant, openGrant, UNREGISTERED_WRAP, type UnlockRequest } from "../core/vault.ts";
-import { SIZE } from "../core/suite.ts";
+import { encodeTuple, kdf2, mac2, same, SIZE } from "../core/suite.ts";
 import {
   addOrReplaceWrap,
   openVaultData,
@@ -14,15 +15,16 @@ import {
 } from "../core/vault5.ts";
 import { type Choice, isChoice, readChoice } from "./model.ts";
 import { isStoredStudio, type KeptProviderKey, slugifyProviderId, type StoredProvider, type StoredStudio, TRIAL_PROVIDER_ID } from "../core/studio.ts";
-import { clock } from "./door.ts";
+import { clock } from "./root_door.ts";
+import { JournalKeyring } from "./journal_keyring.ts";
 import { FileSecrets, type Holding, holding, lasting, Locked, type SecretStore } from "./secrets.ts";
 import { clearReplaced, inTurn, readState, replaceFile } from "./state.ts";
 
 type Metadata = { choice?: Choice; model?: true; rotate?: true; studio?: StoredStudio; providerKeyIds?: string[] };
 type Kept = VaultRecord & Metadata;
-type MetadataRow = { record: string; fields: Metadata };
+type MetadataRow = { record: string; fields: Metadata; mac?: string };
 const recordId = async (record: VaultRecord): Promise<string> => b64(await hash2(utf8.encode(JSON.stringify(record))));
-type Held = Holding & { model?: { key: string; url?: string }; providerKeys?: Record<string, KeptProviderKey>; journalKey?: string };
+type Held = Holding & { model?: { key: string; url?: string }; providerKeys?: Record<string, KeptProviderKey>; journalKey?: string; metaSigned?: true };
 type Offer = {
   request: UnlockRequest;
   recipient: DoorRecipientPrivate;
@@ -77,6 +79,7 @@ export class Vault implements SecretStore {
   #told = false;
   #turn = Promise.resolve();
   #metadata?: MetadataRow;
+  #keyring!: JournalKeyring;
 
   private constructor(o: Options) {
     this.#path = o.path;
@@ -91,6 +94,7 @@ export class Vault implements SecretStore {
 
   static async open(o: Options): Promise<Vault> {
     const v = new Vault(o);
+    v.#keyring = await JournalKeyring.open(`${v.#dir}/journal.json`, o.boxId, o.root);
     // (what a save that was cut off left beside the two files, with what the vault held then, is nobody's: it goes first)
     const [saved, rows] = await inTurn(o.path, async () => {
       await clearReplaced(o.path);
@@ -102,6 +106,9 @@ export class Vault implements SecretStore {
       const id = await recordId(record);
       v.#metadata = rows?.find((row) => row.record === id);
       if (rows && !v.#metadata) throw new Error("vault metadata does not match its record");
+      if (v.#metadata?.mac !== undefined && (typeof v.#metadata.mac !== "string" || !HASH.test(v.#metadata.mac))) {
+        throw new Error("invalid vault metadata MAC");
+      }
       const { choice, model, rotate, studio, providerKeyIds } = v.#metadata?.fields ?? {};
       if (
         (choice !== undefined && !isChoice(choice)) || (model !== undefined && model !== true) ||
@@ -115,6 +122,10 @@ export class Vault implements SecretStore {
     const was = v.choice ? undefined : await readChoice(former);
     const moved = was && was !== "unread" ? was : undefined;
     if (was === "unread") v.notes.push("the previous model choice could not be read");
+    if (o.given !== undefined) {
+      // Scrub IO_MODEL_KEY from Door's environment as soon as Vault consumes it so it does not linger in JS env lookups.
+      takeEnvSecret("IO_MODEL_KEY");
+    }
     if (!v.choice && !moved && o.given !== undefined) {
       if (!MODEL_KEY.test(o.given)) throw new Error("IO_MODEL_KEY is not a key");
       v.#given = o.given;
@@ -159,11 +170,11 @@ export class Vault implements SecretStore {
     return this.#kept?.providerKeyIds?.includes(providerId) ?? false;
   }
 
-  /** Returns the decrypted key for `providerId` only when unlocked and matching `url` (and optional `as` pin). */
+  /** Returns the decrypted key for `providerId` only when unlocked and matching exact `url` and `as` pin. */
   providerKey(providerId: string, url: string, as?: string): string | undefined {
     const entry = this.#held?.providerKeys?.[providerId];
     if (!entry || entry.url !== url) return undefined;
-    if (as !== undefined && entry.as !== undefined && entry.as !== as) return undefined;
+    if ((entry.as ?? undefined) !== (as ?? undefined)) return undefined;
     return entry.key;
   }
 
@@ -264,8 +275,8 @@ export class Vault implements SecretStore {
         this.#kept = await this.#sealed(this.#key, next, held);
         this.#held = held;
       } else {
-        if (needsKeyWrite) throw new Locked();
-        // Keyless studio update while locked: keep existing providerKeyIds minus dropped/cleared ones.
+        if (needsKeyWrite || this.#metadata?.mac !== undefined) throw new Locked();
+        // Keyless studio update while locked (only when metadata has no DEK MAC): keep existing providerKeyIds minus dropped/cleared ones.
         const remainingIds = (this.#kept.providerKeyIds ?? []).filter((id) =>
           studio.providers.some((p) => p.id === id) &&
           !(opts.dropProviderIds ?? []).includes(id) &&
@@ -331,7 +342,10 @@ export class Vault implements SecretStore {
           if (match) {
             providerId = match.id;
             const models = match.models ? [...match.models] : [];
-            if (!models.some((m) => m.id === modelId)) models.push({ id: modelId });
+            if (!models.some((m) => m.id === modelId)) {
+              if (models.length >= 64) models.shift();
+              models.push({ id: modelId });
+            }
             const updated: StoredProvider = {
               id: match.id,
               label: match.label,
@@ -390,6 +404,9 @@ export class Vault implements SecretStore {
           graphs,
           activeGraphId,
         };
+        if (!isStoredStudio(syncedStudio)) {
+          throw new Error("Invalid synced studio state.");
+        }
       }
       const next: Kept = { ...this.#kept, choice, ...(syncedStudio ? { studio: syncedStudio } : {}) };
       if (this.#key && this.#held) {
@@ -412,8 +429,8 @@ export class Vault implements SecretStore {
         this.#kept = await this.#sealed(this.#key, next, held);
         this.#held = held;
       } else {
-        if (key !== undefined) throw new Locked();
-        // A keyless choice is visible while locked. Review clears the old ciphertext once it can be rewritten.
+        if (key !== undefined || this.#metadata?.mac !== undefined) throw new Locked();
+        // A keyless choice is visible while locked (only when metadata has no DEK MAC). Review clears the old ciphertext once it can be rewritten.
         const remainingIds = syncedProviderKey && !syncedProviderKey.entry && this.#kept.providerKeyIds
           ? this.#kept.providerKeyIds.filter((id) => id !== syncedProviderKey!.id)
           : this.#kept.providerKeyIds;
@@ -547,29 +564,50 @@ export class Vault implements SecretStore {
         .finally(() => this.#dropOffer(device));
       const wasLocked = this.locked;
       try {
+        let legacyJournalKey: Uint8Array | undefined;
         if (!this.#key) {
           if (this.#kept.wraps.length) {
             const plain = await openVaultData(this.#root.party.fp, unb64(this.id, SIZE.id), dek, this.#kept.data);
+            let value: Record<string, unknown>;
             try {
-              const value = JSON.parse(unutf8.decode(plain));
-              this.#held = {
-                ...holding(value),
-                model: value.model,
-                ...(value.providerKeys && typeof value.providerKeys === "object" ? { providerKeys: value.providerKeys } : {}),
-                ...(typeof value.journalKey === "string" && ID.test(value.journalKey) ? { journalKey: value.journalKey } : {}),
-              };
+              value = JSON.parse(unutf8.decode(plain));
             } finally {
               plain.fill(0);
             }
+            // M4: verify DEK-derived MAC over vault.json.meta before accepting cleartext choice/studio metadata.
+            const metaRow = this.#metadata;
+            if (metaRow?.mac !== undefined) {
+              const expected = await this.#metaMac(dek, this.id, metaRow.fields);
+              if (!same(unb64(metaRow.mac, SIZE.hash), expected)) {
+                throw new Error("vault metadata integrity check failed");
+              }
+            } else if (value.metaSigned === true) {
+              throw new Error("vault metadata MAC missing");
+            }
+            this.#held = {
+              ...holding(value),
+              model: value.model as Held["model"],
+              ...(value.providerKeys && typeof value.providerKeys === "object" ? { providerKeys: value.providerKeys as Held["providerKeys"] } : {}),
+              ...(typeof value.journalKey === "string" && ID.test(value.journalKey) ? { journalKey: value.journalKey } : {}),
+              ...(value.metaSigned === true ? { metaSigned: true as const } : {}),
+            };
+            if (this.#held.journalKey) legacyJournalKey = unb64(this.#held.journalKey, SIZE.secret);
             this.#key = dek.slice();
           } else {
             if (this.#kept.rotate) throw new Error("no surviving device can unlock the vault");
             await this.#fresh({ kept: [], taken: [] }, this.choice);
           }
           this.#opened = { at: Math.max(0, clock.now()), by: device };
+        } else if (this.#held?.journalKey && ID.test(this.#held.journalKey)) {
+          legacyJournalKey = unb64(this.#held.journalKey, SIZE.secret);
         }
         this.#devices.get(fingerprint)?.fill(0);
         this.#devices.set(fingerprint, vaultSecretV.slice());
+        try {
+          await this.#keyring.unlockWithDevice(fp, vaultSecretV, legacyJournalKey);
+        } finally {
+          legacyJournalKey?.fill(0);
+        }
         // Open from here, by that device, whatever the writing comes to: its copy made anew under the V it brought, and a
         // new key if one is owed, are written now if they can be, and otherwise at the next review that can (§6.9).
         await this.#copies(fingerprint).then(() => this.#rotateIfNeeded()).catch(() => {});
@@ -593,14 +631,18 @@ export class Vault implements SecretStore {
       }
       for (const device of this.#offers.keys()) if (!devices.has(device)) this.#dropOffer(device);
       this.#sweep();
+      await this.#keyring.review(live).catch(() => {});
       if (wraps.length !== this.#kept.wraps.length) {
+        if (wraps.length === 0) {
+          this.notes.push("the last device with a vault wrap was removed; pair a device before restarting or stored secrets will be inaccessible");
+        }
         const next = { ...this.#kept, wraps, rotate: true as const };
         if (this.#key && this.#held && this.#devices.size) {
           await this.#rotateIfNeeded(next);
         } else if (this.#key && this.#held) {
           this.#kept = await this.#sealed(this.#key, next, this.#held);
         } else {
-          await this.#store(next);
+          await this.#store(next, { preserveMac: true });
           this.#kept = next;
         }
       } else if (this.#devices.size) {
@@ -659,7 +701,7 @@ export class Vault implements SecretStore {
     if (!this.#devices.size) {
       throw new Error("vault rotation needs a surviving device to register its vault secret");
     }
-    const plain = this.#plain(this.#held);
+    const plain = this.#plain({ ...this.#held, metaSigned: true });
     try {
       const { record, dek } = await rotateVault(this.#root.party.fp, plain, this.#devices);
       const next = {
@@ -670,12 +712,13 @@ export class Vault implements SecretStore {
         ...(this.#kept.providerKeyIds ? { providerKeyIds: this.#kept.providerKeyIds } : {}),
       };
       try {
-        await this.#store(next);
+        await this.#store(next, { dek });
       } catch (e) {
         dek.fill(0);
         throw e;
       }
       this.#kept = next;
+      this.#held = { ...this.#held, metaSigned: true };
       this.#key = dek;
       old.fill(0);
       for (const device of this.#offers.keys()) this.#dropOffer(device);
@@ -703,44 +746,63 @@ export class Vault implements SecretStore {
     return this.#openable();
   }
 
-  /** Returns a copy of the 32-byte encrypted-journal key while the vault is unlocked; undefined while locked or unset. */
+  /** Active journal keyring epoch ID (empty string if encrypted journals have not been initialized). */
+  get journalEpoch(): string {
+    return this.#keyring.activeEpoch;
+  }
+
+  /** Returns a copy of the 32-byte encrypted-journal key while unlocked; undefined while locked or unset. */
   journalKey(): Uint8Array | undefined {
+    if (!this.#key) return undefined;
+    const fromKeyring = this.#keyring.activeKey();
+    if (fromKeyring) return fromKeyring;
     const raw = this.#held?.journalKey;
-    if (!this.#key || !raw || !ID.test(raw)) return undefined;
+    if (!raw || !ID.test(raw)) return undefined;
     return unb64(raw, SIZE.secret);
   }
 
   /**
-   * Returns the 32-byte encrypted-journal key, creating and sealing one inside the vault on first use.
-   * Rejects with `Locked` while the vault is locked and requires at least one registered device wrap so
-   * the key cannot be lost on restart before a device pairs.
+   * Returns the 32-byte encrypted-journal key from the decoupled `door/journal.json` keyring,
+   * creating an initial epoch on first use. Rejects with `Locked` while locked and requires at least
+   * one registered device wrap so the key cannot be lost on restart before a device pairs.
    */
   ensureJournalKey(): Promise<Uint8Array> {
     return this.#locked(async () => {
       if (!this.#key || !this.#held) throw new Locked();
-      if (this.#held.journalKey && ID.test(this.#held.journalKey)) {
-        return unb64(this.#held.journalKey, SIZE.secret);
-      }
       await this.#rotateIfNeeded();
       if (!this.#openable()) throw new Error("register a device vault secret before enabling encrypted journals");
-      const raw = random(SIZE.secret);
-      try {
-        const held: Held = { ...this.#held, journalKey: b64(raw) };
-        this.#kept = await this.#sealed(this.#key, this.#kept, held);
-        this.#held = held;
-        return raw.slice();
-      } finally {
-        raw.fill(0);
-      }
+      return await this.#keyring.ensureActiveKey();
     });
   }
 
   /**
-   * Zeroes the vault DEK, device secrets, pending offers, and decrypted holdings from RAM, returning
-   * the vault to the locked state (zero-on-lock hygiene). Requires a paired device to unlock again.
+   * Derives the 64-byte per-file key for a journal header `(fileSalt, version)` inside Door
+   * so master `K_j` never needs to cross IPC to the daemon.
+   */
+  journalFileKey(fileSalt: Uint8Array, version: 6 | 7 = 7): Promise<Uint8Array | undefined> {
+    return this.#locked(async () => {
+      if (!this.#key || !this.#held) throw new Locked();
+      await this.#rotateIfNeeded();
+      if (!this.#openable()) return undefined;
+      if (!this.#keyring.hasEpochs) {
+        const created = await this.#keyring.ensureActiveKey();
+        created.fill(0);
+      }
+      return await this.#keyring.deriveFileKey(fileSalt, version);
+    });
+  }
+
+  /** Explicitly resets encrypted chat history epochs (`io unlock --forget-history`), separate from `vault.forget()`. */
+  forgetHistory(sig: string): Promise<void> {
+    return this.#locked(() => this.#keyring.forgetHistory(sig));
+  }
+
+  /**
+   * Zeroes the vault DEK, device secrets, pending offers, decrypted holdings, and journal keyring keys
+   * from RAM, returning the vault to the locked state (zero-on-lock hygiene).
    */
   lock(): Promise<void> {
-    return this.#locked(() => {
+    return this.#locked(async () => {
       this.#key?.fill(0);
       this.#key = undefined;
       for (const v of this.#devices.values()) v.fill(0);
@@ -749,7 +811,7 @@ export class Vault implements SecretStore {
       this.#held = undefined;
       this.#opened = undefined;
       this.#since = Math.max(0, clock.now());
-      return Promise.resolve();
+      await this.#keyring.lock();
     });
   }
 
@@ -791,24 +853,42 @@ export class Vault implements SecretStore {
   }
 
   async #sealed(key: Uint8Array, kept: Kept, held: Held): Promise<Kept> {
-    const plain = this.#plain(held);
+    const signedHeld: Held = { ...held, metaSigned: true };
+    const plain = this.#plain(signedHeld);
     try {
       const data = await sealVaultData(this.#root.party.fp, unb64(kept.epoch, SIZE.id), key, plain);
-      const keyIds = held.providerKeys ? Object.keys(held.providerKeys).sort() : [];
+      const keyIds = signedHeld.providerKeys ? Object.keys(signedHeld.providerKeys).sort() : [];
       const next: Kept = {
         ...kept,
         data,
-        model: held.model ? true as const : undefined,
+        model: signedHeld.model ? true as const : undefined,
         providerKeyIds: keyIds.length ? keyIds : undefined,
       };
-      await this.#store(next);
+      await this.#store(next, { dek: key });
       return next;
     } finally {
       plain.fill(0);
     }
   }
 
-  async #store(kept: Kept): Promise<void> {
+  async #metaMac(dek: Uint8Array, epoch: string, fields: Metadata): Promise<Uint8Array> {
+    const epochBytes = unb64(epoch, SIZE.id);
+    const macKey = await kdf2(dek, epochBytes, "io/5 vault meta mac", SIZE.hash);
+    try {
+      // `rotate` is excluded because `review()` may set `rotate: true` while locked without DEK.
+      const covered = {
+        ...(fields.choice !== undefined ? { choice: fields.choice } : {}),
+        ...(fields.model !== undefined ? { model: fields.model } : {}),
+        ...(fields.studio !== undefined ? { studio: fields.studio } : {}),
+        ...(fields.providerKeyIds !== undefined ? { providerKeyIds: fields.providerKeyIds } : {}),
+      };
+      return await mac2(macKey, encodeTuple("vault-meta", this.#root.party.fp, epochBytes, utf8.encode(JSON.stringify(covered))));
+    } finally {
+      macKey.fill(0);
+    }
+  }
+
+  async #store(kept: Kept, opts?: { dek?: Uint8Array; preserveMac?: boolean }): Promise<void> {
     const { choice, model, rotate, studio, providerKeyIds, ...body } = kept;
     const record = validateVaultRecord(body, this.#root.party.fp);
     const fields: Metadata = {
@@ -818,7 +898,13 @@ export class Vault implements SecretStore {
       ...(studio !== undefined ? { studio } : {}),
       ...(providerKeyIds !== undefined ? { providerKeyIds } : {}),
     };
-    const next = { record: await recordId(record), fields };
+    const macKey = opts?.dek ?? this.#key;
+    const mac = macKey
+      ? b64(await this.#metaMac(macKey, record.epoch, fields))
+      : opts?.preserveMac
+      ? this.#metadata?.mac
+      : undefined;
+    const next: MetadataRow = { record: await recordId(record), fields, ...(mac !== undefined ? { mac } : {}) };
     // Either version of the record can be read after an interrupted update.
     const rows = this.#metadata && this.#metadata.record !== next.record ? [this.#metadata, next] : [next];
     // (under the file's own lock, `vault.json.lock`, as every writing of it and the clearing at a start: §6.9)
