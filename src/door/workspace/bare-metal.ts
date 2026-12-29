@@ -11,7 +11,6 @@ import type { Sandbox, Started } from "../sandbox.ts";
 import type { Workspace, WorkspaceHealth, WorkspaceOptions } from "./index.ts";
 import type { SERVICES } from "./seed.ts";
 
-const enc = new TextEncoder();
 const poolUser = /^sub(?:0[1-9]|[12][0-9]|3[0-2])$/;
 const hostEnv = { PATH: "/usr/bin:/bin", LANG: "C" };
 
@@ -400,7 +399,7 @@ export class BareMetal implements Workspace {
     await Deno.mkdir(dest, { recursive: true, mode: 0o700 });
     this.#under(dest);
     const p = new Deno.Command("/usr/bin/tar", {
-      args: ["--no-overwrite-dir", "--no-same-permissions", "--no-same-owner", "-C", dest, "-xf", "-"],
+      args: [...(Deno.build.os === "linux" ? ["--no-overwrite-dir"] : []), "--no-same-permissions", "--no-same-owner", "-C", dest, "-xf", "-"],
       clearEnv: true, env: hostEnv,
       stdin: "piped",
       stdout: "null",
@@ -436,5 +435,3 @@ export class BareMetal implements Workspace {
     ]);
   }
 }
-
-export const BARE_MARKER = enc.encode("bare-metal\n");

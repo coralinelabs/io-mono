@@ -270,7 +270,13 @@ export class Relay {
       case "none":
         return refusal(a.api, "none", "There is nothing of the trial model's at this address.");
       case "origin":
-        return this.#socket(req, src, (w) => hub.open(w, host), { message: (w, data) => void hub.message(w, data), closed: (w) => (hub.closed(w), this.#origins.drop(w)) });
+        return this.#socket(req, src, (w) => hub.open(w, host), {
+          message: (w, data) => void hub.message(w, data),
+          closed: (w) => {
+            this.#origins.drop(w);
+            hub.closed(w); // May immediately dispatch waiting requests to the remaining origins.
+          },
+        });
       case "key": {
         const said = keyAsk(await readJson(req), (t.now ?? Date.now)());
         if (typeof said === "string") return Response.json({ error: said }, { status: 400, headers: { "cache-control": "no-store" } });
@@ -287,7 +293,7 @@ export class Relay {
         if (!hub.hasKey(hash)) return refusal(a.api, "key", WORDS.key);
         const cl = Number(req.headers.get("content-length"));
         if (Number.isFinite(cl) && cl > BODY) {
-          return refusal(a.api, "big", `The request is larger than the trial takes (${BODY >> 20} MiB).`);
+          return refusal(a.api, "big", WORDS.big);
         }
         let bytes: Uint8Array;
         try {
@@ -295,7 +301,7 @@ export class Relay {
         } catch (e) {
           const msg = String((e as Error)?.message ?? "");
           if (msg.includes("timed out")) return refusal(a.api, "bad", "The request body took too long to arrive.");
-          return refusal(a.api, "big", `The request is larger than the trial takes (${BODY >> 20} MiB).`);
+          return refusal(a.api, "big", WORDS.big);
         }
         const c = contain(a.api, bytes, s);
         if ("why" in c) return refusal(a.api, c.status === 413 ? "big" : "bad", c.why);

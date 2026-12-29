@@ -17,6 +17,7 @@ import { type Data, Exchange, type Note, type Sockets, WAITS } from "../src/rela
 import { BODY, readJson, RECORDS, type NameRec, NOT_GIVEN } from "../src/relay/names.ts";
 import { acceptText, relayText } from "../src/relay/proof.ts";
 import { Relay, SOCKETS } from "../src/relay/relay.ts";
+import { keyHash, MemoryStore, originText } from "../src/relay/trial.ts";
 
 const firstFrame = Uint8Array.of(5, 1).buffer;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -206,6 +207,49 @@ function loose(): Exchange<Loose> {
   };
   return new Exchange(sockets);
 }
+
+own("relay: an origin that disconnects without saying bye cannot take a queued request", async () => {
+  const key = await keyHash("active"), store = new MemoryStore(), identity = await generate();
+  store.put(`k:${key}`, "ivy");
+  store.put("n:ivy", { key, made: Date.now() });
+  const settings = { model: "test", context: 4096, answer: 256, minute: 10, tokens: 10000, all: 10000, atOnce: 1, origins: [identity.fp] };
+  const relay = new Relay({
+    names: () => ({ get: () => Promise.resolve(undefined), put: () => Promise.resolve() }),
+    trial: { settings, store, log() {} },
+  });
+  const host = "127.0.0.1", info = from(host), origin = new Loose(), socket = origin as unknown as WebSocket;
+  const upgrade = Deno.upgradeWebSocket;
+  try {
+    Deno.upgradeWebSocket = () => ({ socket, response: new Response() });
+    await relay.handle(new Request(`http://${host}/model/origin`), info);
+  } finally {
+    Deno.upgradeWebSocket = upgrade;
+  }
+  const controller = new AbortController();
+  try {
+    socket.onopen!(new Event("open"));
+    const { challenge } = JSON.parse(String(origin.got[0]));
+    const sig = await sign(identity, "trial origin", originText(host, challenge));
+    socket.onmessage!(new MessageEvent("message", { data: JSON.stringify({ v: 5, origin: identity.pub, sig, most: 1 }) }));
+    await until(() => origin.got.includes('{"t":"ok"}'));
+    const ask = () => relay.handle(new Request(`http://${host}/model/v1/messages`, {
+      method: "POST", headers: { "x-api-key": "active" }, body: "{}", signal: controller.signal,
+    }), info);
+    const first = ask();
+    await until(() => store.get<{ asked: number }>("n:ivy")?.asked === 1);
+    const next = ask();
+    await until(() => store.get<{ asked: number }>("n:ivy")?.asked === 2);
+    const before = origin.got.length;
+    socket.onclose!(new CloseEvent("close"));
+    assertEquals((await first).status, 502);
+    assertEquals(origin.got.length, before, "the second request must still be waiting");
+    controller.abort();
+    assertEquals((await next).status, 529);
+  } finally {
+    controller.abort();
+    relay.close();
+  }
+});
 
 /**
  * Runs `f` with the clock taken out of it: the deadlines it sets are the test's to ring, at a moment no clock can be

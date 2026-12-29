@@ -26,7 +26,8 @@ function machine(root: string, failing = new Set<string>()) {
     const bytes = new Uint8Array(await new Response(ReadableStream.from(tar)).arrayBuffer());
     if (failing.has(into)) throw new Error("no room left in the machine");
     await Deno.mkdir(`${root}${into}`, { recursive: true });
-    const p = new Deno.Command("tar", { args: ["-C", `${root}${into}`, "-xf", "-", "--no-same-owner", "--no-overwrite-dir"], stdin: "piped", stdout: "null", stderr: "piped" }).spawn();
+    const flags = Deno.build.os === "linux" ? ["--no-overwrite-dir"] : [];
+    const p = new Deno.Command("tar", { args: ["--no-same-owner", ...flags, "-C", `${root}${into}`, "-xf", "-"], stdin: "piped", stdout: "null", stderr: "piped" }).spawn();
     const w = p.stdin.getWriter();
     await w.write(bytes);
     await w.close();
@@ -36,7 +37,7 @@ function machine(root: string, failing = new Set<string>()) {
     const tw = t.stdin.getWriter();
     await tw.write(bytes);
     await tw.close();
-    modes.push(...new TextDecoder().decode((await t.output()).stdout).split("\n").filter(Boolean).map((l) => `${into} ${l.split(/\s+/)[0]} ${l.split(/\s+/).at(-1)}`));
+    modes.push(...new TextDecoder().decode((await t.output()).stdout).split("\n").filter(Boolean).map((l) => `${into} ${l.split(/\s+/)[0]} ${l.split(/\s+/).at(-1)?.replace(/^\.\//, "")}`));
   };
   const modes: string[] = [];
   return { put, got, modes };
@@ -89,16 +90,44 @@ Deno.test("earlier: a start cut off after its machine was made still carries eve
   }
 });
 
-Deno.test("earlier: the shared folder's files come over as the group's to read and write as their owner's; the agents' homes and the projects keep their rights", async () => {
+Deno.test("earlier: the shared folder gains group access on Linux; the agents' homes and the projects keep their rights", async () => {
   const at = await before(), inside = await Deno.makeTempDir();
   try {
     const m = machine(inside);
     assertEquals(await carry(at, m.put, quiet), true);
     const of = (into: string) => m.modes.filter((l) => l.startsWith(`${into} `)).map((l) => l.split(" ").slice(1).join(" ")).sort();
-    assertEquals(of("/shared"), ["-rw-rw---- docs/a.md", "-rw-rw---- from-before.txt", "drwxrwx--- docs/"]);
+    assertEquals(of("/shared"), Deno.build.os === "linux"
+      ? ["-rw-rw---- docs/a.md", "-rw-rw---- from-before.txt", "drwxrwx--- docs/"]
+      : ["-rw------- docs/a.md", "-rw------- from-before.txt", "drwx------ docs/"]);
     assertEquals(of("/work"), ["-rw------- proj/data.txt", "drwx------ proj/"]);
     assertEquals(of("/home/cora/before-machine"), ["-rw------- notes.txt"]);
   } finally {
+    await Deno.remove(at, { recursive: true });
+    await Deno.remove(inside, { recursive: true });
+  }
+});
+
+Deno.test("earlier: neither a failed directory listing nor a failed archive marks a folder as carried", {
+  ignore: Deno.uid() === 0, // root can still read both
+}, async () => {
+  const at = await Deno.makeTempDir(), inside = await Deno.makeTempDir();
+  const work = `${at}/work`, file = `${work}/unreadable`;
+  await Deno.mkdir(work);
+  try {
+    await Deno.writeTextFile(file, "kept");
+    const m = machine(inside);
+    await Deno.chmod(work, 0o100); // find fails, tar can make a valid empty archive
+    assertEquals(await carry(at, m.put, quiet), false);
+    assertEquals(await listed(at), ["work"]);
+    await Deno.chmod(work, 0o700);
+    await Deno.chmod(file, 0o000); // find succeeds, tar fails
+    assertEquals(await carry(at, m.put, quiet), false);
+    assertEquals(await listed(at), ["work"]);
+    await Deno.chmod(file, 0o600);
+    assert(await carry(at, m.put, quiet));
+    assertEquals(await Deno.readTextFile(`${inside}/work/unreadable`), "kept");
+  } finally {
+    await Deno.chmod(work, 0o700);
     await Deno.remove(at, { recursive: true });
     await Deno.remove(inside, { recursive: true });
   }

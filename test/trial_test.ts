@@ -9,7 +9,7 @@ import { claimOf, signBind, trialText } from "../src/core/setup.ts";
 import { fileEvents, type NameRec } from "../src/relay/names.ts";
 import { Relay } from "../src/relay/relay.ts";
 import { type Origin, readKey, startOrigin } from "../src/relay/origin.ts";
-import { contain, counted, DAY, dayOf, keyHash, LETS, MemoryStore, Meter, offerOf, type OriginNote, Trial, type TrialSettings, trialOf, trialSettings, TURNS, WORDS } from "../src/relay/trial.ts";
+import { BODY, contain, counted, DAY, dayOf, keyHash, LETS, MemoryStore, Meter, offerOf, type OriginNote, Trial, type TrialSettings, trialOf, trialSettings, TURNS, WORDS } from "../src/relay/trial.ts";
 
 const text = new TextDecoder(), bytes = new TextEncoder();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -291,7 +291,7 @@ io("trial: the three APIs through a real origin: the model is asked what the har
     assertEquals(usedBy(at, "erin"), before);
     assertEquals((at.store.get<{ used: number }>("all"))!.used, before);
     // too large, or not one object: refused before anything is asked
-    const big = await fetch(`${at.url}/model/v1/messages`, { method: "POST", headers: { "x-api-key": key }, body: "x".repeat((4 << 20) + 1) });
+    const big = await fetch(`${at.url}/model/v1/messages`, { method: "POST", headers: { "x-api-key": key }, body: "x".repeat(BODY + 1) });
     assertEquals([big.status, (await big.json()).error.type], [413, "request_too_large"]);
     const list = await fetch(`${at.url}/model/v1/chat/completions`, { method: "POST", headers: { "x-api-key": key }, body: "[]" });
     assertEquals([list.status, (await list.json()).error.type], [400, "invalid_request_error"]);
@@ -435,6 +435,27 @@ io("trial: a name's places at the model at once: the rest wait their turn, as ma
     await until(() => model.state.aborted >= 3);
   } finally {
     await o.stop(), await at.stop(), await model.stop();
+  }
+});
+
+Deno.test("trial: an authorized request that grows past the byte limit during rewriting gets a 413 before dispatch", async () => {
+  const key = await keyHash("active"), store = new MemoryStore();
+  store.put(`k:${key}`, "ivy");
+  store.put("n:ivy", { key, made: Date.now() });
+  const relay = new Relay({
+    names: () => ({ get: () => Promise.resolve(undefined), put: () => Promise.resolve() }),
+    trial: { settings: SETTINGS, store },
+  });
+  try {
+    // The caller's JSON fits by one byte. Adding the model and answer bound puts it over the origin's limit.
+    const body = JSON.stringify({ messages: ["é".repeat((BODY - 18) / 2)] });
+    assertEquals(bytes.encode(body).length, BODY - 1);
+    const req = new Request("http://127.0.0.1/model/v1/messages", { method: "POST", headers: { "x-api-key": "active" }, body });
+    const info = { remoteAddr: { transport: "tcp", hostname: "192.0.2.1", port: 1 } } as Deno.ServeHandlerInfo;
+    const res = await relay.handle(req, info);
+    assertEquals([res.status, (await res.json()).error.type], [413, "request_too_large"]);
+  } finally {
+    relay.close();
   }
 });
 
