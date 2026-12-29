@@ -213,7 +213,7 @@ Deno.test("deploy: one build for both halves, the relay first and then the pages
     }
     assert(downloads.includes('href="../open-source/#build"'));
     const privacy = await Deno.readTextFile(`${repo}/deploy/site-cf/dist/home/privacy/index.html`);
-    assert(privacy.includes('id="other-agents"') && privacy.includes("four prompts") && privacy.includes("six colors") && privacy.includes("Qwen4-35B-A3B") && !privacy.includes("Each prompt stands alone"));
+    assert(privacy.includes('id="other-agents"') && privacy.includes("four prompts") && privacy.includes("six colors") && privacy.includes("Mistral 5 Nano") && !privacy.includes("Each prompt stands alone"));
     assert(privacy.includes('id="homepage-questions"') && privacy.includes("abuse classifier") && privacy.includes("Homepage prompts"));
     for (const view of ["mont-saint-michel", "landwasser"]) {
       const preview = view === "mont-saint-michel" ? home : await Deno.readTextFile(`${repo}/deploy/site-cf/dist/scenes/${view}.html`);

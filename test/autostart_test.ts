@@ -1,10 +1,12 @@
 // Io started by itself after a restart of the computer, or not (SPEC §14): the runbook's `autostart on|off` and
-// `uninstall` (demo/box.sh), run as the installed `io` runs them, with stand-ins for systemctl, loginctl and crontab
+// `uninstall` (demo/box.sh), run as the installed `io` runs them, with stand-ins for systemctl, loginctl, launchctl and crontab
 // first on the PATH (they note what they are asked, and change nothing of this computer's).
 import { assert, assertEquals } from "./assert.ts";
 
 const repo = decodeURIComponent(new URL("..", import.meta.url).pathname).replace(/\/$/, "");
 const STANDINS = {
+  uname: 'echo "${TEST_OS:-Linux}"',
+  launchctl: 'echo "launchctl $*" >> "$LOG"',
   // the person's systemd answers where the test says it is there; whatever else it is asked it notes, and takes
   systemctl: 'echo "systemctl $*" >> "$LOG"\ncase "$*" in *show-environment*) [ "$SYSTEMD" = yes ] ;; *) [ "$SYSTEMD" = yes ] ;; esac',
   loginctl: 'echo "loginctl $*" >> "$LOG"\ncase "$1" in show-user) echo "$LINGER" ;; enable-linger) [ "$MAY" = yes ] ;; esac',
@@ -111,6 +113,25 @@ Deno.test("autostart: uninstall stops Io, undoes its start by itself, and says w
     assert(said.includes("Io is stopped, and does not start by itself any more") && said.includes(`rm -rf '${w.box}'`) && said.includes("io name release mara"), said);
     assertEquals([await w.read(w.unit), await w.read(`${w.box}/autostart`)], [undefined, undefined]);
     assert((await Deno.stat(`${w.box}/m/setup.json`)).isFile, "the workspace stays");
+  } finally {
+    await w.end();
+  }
+});
+
+
+Deno.test("autostart: simulated Darwin loads and unloads only the temporary LaunchAgent", async () => {
+  const w = await world();
+  try {
+    const env = { SYSTEMD: "no", TEST_OS: "Darwin" };
+    const plist = w.home + "/Library/LaunchAgents/local.io.box.plist";
+    await w.run(["autostart", w.box, "on"], env);
+    assertEquals(await w.read(w.box + "/autostart"), "launchd\n");
+    assert((await w.read(plist))?.includes(w.box));
+    await w.run(["autostart", w.box, "off"], env);
+    assertEquals(await w.read(plist), undefined);
+    assertEquals((await w.log()).split("\n").filter((line) => line.startsWith("launchctl ")), [
+      "launchctl load -w " + plist, "launchctl unload -w " + plist,
+    ]);
   } finally {
     await w.end();
   }
