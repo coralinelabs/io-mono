@@ -18,6 +18,11 @@
 // not come), and not again after: all that waited together passed together when the key came, however many the hour
 // had room for. Now each is measured again as it sets out.
 //
+// BLUE-18 (the red team's "CRYPTO-15"): when the box leaves the trial, the door signs a request that gives the trial's
+// key up, and the gateway asks the trial no more with it. Where that request did not reach the trial, the gateway
+// kept the key, and went on asking the trial with it for as long as its model was the trial. Now it is given up
+// here whether the trial heard of it or not.
+//
 // Everything here is on this computer's loopback: `dial` turns each address the gateway would call into a local server.
 import { Gateway, type GatewayOptions, LIMITS, type Only } from "../src/net/gateway.ts";
 import { assert, assertEquals, assertRejects } from "./assert.ts";
@@ -227,6 +232,63 @@ Deno.test({
       Object.assign(LIMITS, was);
       await gw.close();
       await model.shutdown();
+      await Deno.remove(dir, { recursive: true }).catch(() => {});
+    }
+  },
+});
+
+Deno.test({
+  name: "gateway: a trial key that the door gave up is asked with no more, also where the trial did not hear of it",
+  ...opts,
+  async fn() {
+    const dir = await Deno.makeTempDir({ prefix: "io-blue-gw-" }), word = "BwcHBwcHBwcHBwcHBwcHBw", was = { ...LIMITS };
+    const said: string[] = [], keys: string[] = [];
+    // A trial on the loopback: it lends a key, answers what it is asked with one, and hangs up on a request that
+    // gives the key up (so that the gateway cannot tell whether it was heard).
+    const listener = Deno.listen({ hostname: "127.0.0.1", port: 0 });
+    void (async () => {
+      for await (const conn of listener) {
+        void (async () => {
+          let got = "";
+          const piece = new Uint8Array(65536);
+          for (let n = await conn.read(piece); n !== null; n = await conn.read(piece)) {
+            got += text.decode(piece.subarray(0, n));
+            const end = got.indexOf("\r\n\r\n"), length = Number(/\r\ncontent-length: (\d+)/i.exec(got)?.[1] ?? 0);
+            if (end >= 0 && got.length >= end + 4 + length) break;
+          }
+          if (got.includes('"drop":true')) return conn.close();
+          const auth = /\r\nauthorization: Bearer (\S+)/i.exec(got)?.[1];
+          if (auth) keys.push(auth);
+          const body = got.startsWith("POST /model/key ") ? JSON.stringify({ key: "lent-key-1", until: Date.now() + 86_400_000, model: "m", context: 8192, answer: 512 }) : "{}";
+          await conn.write(bytes.encode(`HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: ${body.length}\r\nconnection: close\r\n\r\n${body}`));
+          conn.close();
+        })().catch(() => {});
+      }
+    })().catch(() => {});
+    const base = `http://127.0.0.1:${(listener.addr as Deno.NetAddr).port}/model`;
+    const gw = new Gateway({ private: dir, model: { base, later: true, trial: true }, words: [word], said: (l) => said.push(l), log: () => {} });
+    await gw.start();
+    const ask = async () => {
+      const conn = await Deno.connect({ transport: "unix", path: `${dir}/model.sock` });
+      await conn.write(bytes.encode(`POST /model/v1/chat/completions HTTP/1.1\r\nHost: model\r\nAuthorization: Bearer ${word}\r\nContent-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}`));
+      return await all(conn);
+    };
+    try {
+      Object.assign(LIMITS, { locked: 300 });
+      await gw.trialKey('{"name":"mara","at":5,"sig":"s"}');
+      assert(said.some((l) => l.startsWith("trial ok ")), said.join(" | "));
+      assertEquals(Number((await ask()).slice(9, 12)), 200);
+      assertEquals(keys, ["lent-key-1"], "the trial was not asked with the key it lent");
+      // The door gives the key up, and the trial hangs up on it.
+      await gw.trialKey('{"name":"mara","at":6,"sig":"s","drop":true}');
+      assertEquals(said.at(-1), "trial dropped 0");
+      // What is asked next waits for a key, and is told none has come: the trial is not asked with the old one.
+      const after = await ask();
+      assertEquals([Number(after.slice(9, 12)), keys], [503, ["lent-key-1"]], after.slice(0, 300));
+    } finally {
+      Object.assign(LIMITS, was);
+      await gw.close();
+      listener.close();
       await Deno.remove(dir, { recursive: true }).catch(() => {});
     }
   },

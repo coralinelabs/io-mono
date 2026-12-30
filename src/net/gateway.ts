@@ -1401,7 +1401,12 @@ export class Gateway {
         } catch { /* not JSON */ }
       }
     } catch (e) {
-      if (drop) return this.#o.said?.("trial dropped 0"); // (it did not go through: that key lapses with its day)
+      // (it did not go through: that key lapses with its day at the trial. Here it is given up all the same, as
+      // the door signed for: this gateway asks the trial no more with it)
+      if (drop) {
+        if (this.#trialKey === had) this.#trialKey = undefined;
+        return this.#o.said?.("trial dropped 0");
+      }
       if (this.#lent()?.href !== at.href) return;
       return this.#o.said?.(`trial no 0 ${JSON.stringify({ error: (e as Error).message.slice(0, 200) })}`);
     } finally {
