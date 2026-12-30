@@ -919,7 +919,7 @@ async function remove(name: string): Promise<void> {
   if ((await users()).some((x) => x.name === name)) await run("/usr/sbin/userdel", [name]);
   await run("/usr/sbin/groupdel", [name]).catch(() => {}); // (userdel may have removed it already)
   await Deno.remove(`${ENTRIES}/${name}`).catch(() => {});
-  // (whatever became of its folders: an agent removed is one whose number owns nothing anywhere)
+  // (whatever became of its folders: what its number still owns on the machine's disk and in /shared is taken back)
   await takeBack(u.uid);
   if (left.length) throw new Error(`${name} is removed, its programs and its user, but ${left.join(" and ")} could not be taken away: what is there is root's now`);
   said(`${name} is removed: its programs, its user, its home and its runs. What it put into /shared is still there, root's now.`);
