@@ -1,0 +1,156 @@
+{
+  "results": [
+    [
+      "navy",
+      "toolbar",
+      43,
+      "10.45",
+      "—",
+      "12.88",
+      11,
+      11,
+      "Pass"
+    ],
+    [
+      "navy",
+      "surfaces",
+      29,
+      "5.93",
+      "7.82",
+      "9.90",
+      5,
+      5,
+      "Pass"
+    ],
+    [
+      "navy",
+      "conversation",
+      103,
+      "6.30",
+      "13.84",
+      "8.44",
+      23,
+      23,
+      "Pass"
+    ],
+    [
+      "navy",
+      "workbench",
+      182,
+      "6.19",
+      "16.10",
+      "8.74",
+      17,
+      25,
+      "Pass"
+    ],
+    [
+      "navy",
+      "decisions",
+      110,
+      "4.70",
+      "16.09",
+      "8.79",
+      17,
+      19,
+      "Pass"
+    ],
+    [
+      "navy",
+      "studio",
+      79,
+      "7.05",
+      "13.38",
+      "9.92",
+      24,
+      25,
+      "Pass"
+    ],
+    [
+      "daylight",
+      "toolbar",
+      43,
+      "6.46",
+      "—",
+      "12.42",
+      11,
+      11,
+      "Pass"
+    ],
+    [
+      "daylight",
+      "surfaces",
+      29,
+      "5.20",
+      "8.90",
+      "11.58",
+      5,
+      5,
+      "Pass"
+    ],
+    [
+      "daylight",
+      "conversation",
+      103,
+      "5.01",
+      "8.90",
+      "6.60",
+      23,
+      23,
+      "Pass"
+    ],
+    [
+      "daylight",
+      "workbench",
+      182,
+      "3.95",
+      "8.90",
+      "5.08",
+      17,
+      25,
+      "Fail"
+    ],
+    [
+      "daylight",
+      "decisions",
+      110,
+      "2.24",
+      "8.91",
+      "7.87",
+      17,
+      19,
+      "Fail"
+    ],
+    [
+      "daylight",
+      "studio",
+      79,
+      "7.76",
+      "8.90",
+      "7.52",
+      24,
+      25,
+      "Pass"
+    ]
+  ],
+  "findings": [
+    "daylight / workbench / files / 107 B · 3.95:1 below 4.5:1",
+    "daylight / decisions / approved / Asked by · 2.81:1 below 4.5:1",
+    "daylight / decisions / approved / Cora · 3.96:1 below 4.5:1",
+    "daylight / decisions / approved / Runs as · 2.59:1 below 4.5:1",
+    "daylight / decisions / approved / Your user account · 3.63:1 below 4.5:1",
+    "daylight / decisions / approved / Folder · 2.50:1 below 4.5:1",
+    "daylight / decisions / approved / Time limit · 2.44:1 below 4.5:1",
+    "daylight / decisions / approved / 1 minute · 3.54:1 below 4.5:1",
+    "daylight / decisions / approved / Approved (decided here). Waiting for the host computer · 3.29:1 below 4.5:1",
+    "daylight / decisions / declined / Asked by · 2.78:1 below 4.5:1",
+    "daylight / decisions / declined / Cora · 3.82:1 below 4.5:1",
+    "daylight / decisions / declined / Runs as · 2.59:1 below 4.5:1",
+    "daylight / decisions / declined / Your user account · 3.63:1 below 4.5:1",
+    "daylight / decisions / declined / Folder · 2.55:1 below 4.5:1",
+    "daylight / decisions / declined / Time limit · 2.50:1 below 4.5:1",
+    "daylight / decisions / declined / 1 minute · 3.54:1 below 4.5:1",
+    "daylight / decisions / declined / – · 2.24:1 below 4.5:1",
+    "daylight / decisions / declined / Not run (decided here) · 3.28:1 below 4.5:1"
+  ]
+}

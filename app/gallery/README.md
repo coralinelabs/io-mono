@@ -31,3 +31,7 @@ The extension and Places tests expect the repository's optional release media. I
 Run `npm run bench` to regenerate the [benchmark report](reports/perf-benchmark.md) and [raw measurements](reports/perf-benchmark.json). The checked-in reference is retained unless you explicitly capture a new reference with `npm run bench -- --baseline`. Run on a quiet machine with the same Chromium version for comparisons. Browser actions, workload counts, final streamed markup, CSV row preservation and compressed and raw size limits are checked automatically. Timing is diagnostic and varies by machine.
 
 The benchmark uses the app's minified browser bundle without deployment-injected variables. The synthetic streaming case calls ChatView for each token to stress the renderer directly. Normal app delivery batches deltas on animation frames. Large CSV data combines four valid previews into one interactive table and the 51-node case uses three maps on one board, preserving production limits.
+
+## Accessibility
+
+Run `npm run a11y` for [the accessibility report](reports/a11y.md) or `npm run a11y -- --check` to check without updating it. The reference results live in `a11y/baseline.json`. The audit samples actual rendered backgrounds under text and controls, compares focused and blurred screenshots during keyboard navigation, checks Chromium's accessibility tree and exercises reduced motion. Results are limited to the sampled content, states and browser.
