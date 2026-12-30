@@ -9,14 +9,16 @@ import { type BoxPublic, idOf } from "../core/keys.ts";
 import { type Author, type Body, Chat, type Entry, FIRST_RULES, type LogName, makeEntry, parseEntry, Roster, spell } from "../core/log.ts";
 import { Journal, type JournalKeyOptions, JournalLocked, RECORD_OVERHEAD, syncDir } from "./journal.ts";
 
-/** Whether an archive from history reset `#resetNum` already exists in `dir`. */
+/**
+ * Whether an archive from history reset `#resetNum` already exists in `dir`. A folder that cannot be read is not a
+ * folder without one: that is thrown, and nothing is put away or forgotten on the strength of it (the conversation
+ * that is there now may be the one that came after that reset, and what is owed in it its own).
+ */
 async function hasResetArchive(dir: string, resetNum: number): Promise<boolean> {
   const prefix = `chat.log.forgotten-${resetNum}-`;
-  try {
-    for await (const e of Deno.readDir(dir)) {
-      if (e.isFile && e.name.startsWith(prefix)) return true;
-    }
-  } catch { /* best-effort check */ }
+  for await (const e of Deno.readDir(dir)) {
+    if (e.isFile && e.name.startsWith(prefix)) return true;
+  }
   return false;
 }
 

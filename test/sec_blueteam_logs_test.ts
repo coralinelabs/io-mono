@@ -12,6 +12,11 @@
 // it is done again later as if the first had not been tried; and where the conversation must be encrypted, no plain
 // file that stands in the journal's place is opened in a failed migration's wake.
 //
+// BLUE-13 (the red team's "CRYPTO-05"): at its start the daemon puts a conversation away that a history reset left
+// behind, unless that reset's archive is there already; whether it is, was "no" whenever the folder could not be
+// read. Then the conversation that came after the reset was put away as if it were the one before, and what is owed
+// in it was removed. Held now: a folder that cannot be read stops the start, and nothing is put away.
+//
 // Not changed, and held here so that it is not changed unseen: a conversation that is open and still plain (one from
 // before conversations were encrypted, which the door has not yet marked as encrypted) stays as it was when its
 // migration fails. Until that mark is set the daemon opens such a log at every start, so a migration that failed
@@ -20,7 +25,8 @@ import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { random } from "../src/core/bytes.ts";
 import { Journal } from "../src/box/journal.ts";
 import { Logs } from "../src/box/logs.ts";
-import { newBox } from "./world.ts";
+import { statement } from "../src/core/log.ts";
+import { computer, lead, newBox } from "./world.ts";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const SAY = (text: string) => ({ type: "say" as const, text });
@@ -135,5 +141,56 @@ Deno.test("logs: an open conversation that is still plain stays as it was when i
       await logs.close().catch(() => {});
       await Deno.remove(dir, { recursive: true }).catch(() => {});
     }
+  }
+});
+
+Deno.test("logs: an archive that could not be looked for is not one that is not there: the conversation is not put away", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "io-blue-logs-" });
+  const keys = await newBox();
+  const first = await Logs.create(dir, keys.pub, { chatKey: random(32) });
+  try {
+    await first.write(lead, SAY("said before the reset"));
+    const rules = await statement(keys.root, keys.id, { type: "rules", v: 6 });
+    await first.append("box", computer, rules.text, rules.sig);
+    const reset = await statement(keys.root, keys.id, { type: "history.reset", n: 1, after: first.roster.after, at: Date.now() });
+    await first.append("box", computer, reset.text, reset.sig);
+  } finally {
+    await first.close().catch(() => {});
+  }
+  const archives = async () => (await Array.fromAsync(Deno.readDir(dir))).map((e) => e.name).filter((n) => n.startsWith("chat.log.forgotten-")).sort();
+  const put = await archives();
+  assertEquals(put.length, 1, "the reset did not put the conversation before it away");
+  // The conversation that came after the reset (encrypted, and locked here), what is owed in it, and no note of which
+  // conversation this is: as a start that was cut short leaves them.
+  (await Journal.open(`${dir}/chat.log`, { key: random(32) })).close();
+  await Deno.writeTextFile(`${dir}/owed.json`, "{}");
+  await Deno.remove(`${dir}/chat.epoch`);
+  const before = await Deno.readFile(`${dir}/chat.log`);
+  const kept = async () => {
+    const now = await Deno.readFile(`${dir}/chat.log`).catch(() => new Uint8Array(0));
+    return now.length === before.length && now.every((b, i) => b === before[i]) && await Deno.stat(`${dir}/owed.json`).then(() => true, () => false);
+  };
+  const realReadDir = Deno.readDir;
+  try {
+    Deno.readDir = (() => {
+      throw new Deno.errors.PermissionDenied("the folder is not read (said for this test)");
+    }) as typeof Deno.readDir;
+    await assertRejects(() => Logs.open(dir, keys.id, undefined, { allowLockedChat: true }), "said for this test");
+    Deno.readDir = realReadDir;
+    assert(await kept(), "the conversation after the reset, or what is owed in it, was put away");
+    assertEquals(await archives(), put, "an archive was made of the conversation after the reset");
+
+    // With the folder read, the archive is found, and the conversation after the reset is kept as it is.
+    const again = await Logs.open(dir, keys.id, undefined, { allowLockedChat: true });
+    try {
+      assertEquals(again.chatLocked, true);
+      assert(await kept(), "the conversation after the reset was not kept");
+      assertEquals(await archives(), put);
+    } finally {
+      await again.close().catch(() => {});
+    }
+  } finally {
+    Deno.readDir = realReadDir;
+    await Deno.remove(dir, { recursive: true }).catch(() => {});
   }
 });
