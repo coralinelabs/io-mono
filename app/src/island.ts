@@ -1547,7 +1547,11 @@ export class Island {
     requestAnimationFrame(() => {
       if (!current()) return;
       const first = this.faces.file.querySelector<HTMLElement>(".cl.add, .cl.del, .chg"), body = this.faces.file.querySelector<HTMLElement>(".vbody");
-      if (first && body) body.scrollTop = Math.max(0, within(first, body) - 80);
+      if (first && body) {
+        const top = within(first, body);
+        // Keep the diff layout controls in view when the first change already fits.
+        if (top + first.offsetHeight > body.clientHeight) body.scrollTop = Math.max(0, top - 80);
+      }
     });
     if (now) await store.update<string[]>(key, () => now).catch(() => {});
   }

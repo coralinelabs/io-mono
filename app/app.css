@@ -2655,7 +2655,7 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #chat .ask .q-l{overflow-wrap:anywhere}
 #chat .ask.q .q-t{font:var(--reading)}
 #chat .ask .q-o .q-l small{line-height:1.45}
-@media (max-width:520px),(max-height:680px){
+@media (max-width:520px),(max-height:780px){
   #chat .column .ask:not(.settled){border-radius:21px;gap:9px;padding:15px}
   #chat .ask:not(.settled) .ask-h>b{font-size:22px;line-height:1.1}
   #chat .ask.host .facts{font-size:13px;row-gap:2px}
@@ -2774,8 +2774,8 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 
 /* Command palette. Use a stable top edge as the results shrink under the field. */
 #palette{
-  margin:clamp(12px,12dvh,130px) auto auto;width:min(564px,calc(100vw - 24px));max-width:none;
-  max-height:min(740px,78dvh);border:0;padding:0;overflow:hidden;border-radius:26px;
+  margin:clamp(24px,calc(50dvh - 390px),130px) auto auto;width:min(564px,calc(100vw - 24px));max-width:none;
+  max-height:min(780px,calc(100dvh - 48px));border:0;padding:0;overflow:hidden;border-radius:26px;
   background:var(--shine),var(--glass-sheet);color:var(--t1);box-shadow:var(--edge),var(--lift);
   -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)
 }
@@ -2801,6 +2801,11 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #palette footer span{gap:6px;color:var(--t2);font:var(--caption)}
 #palette kbd{background:var(--fill);box-shadow:inset 0 0 0 1px var(--ring);padding:3px 7px;border-radius:6px;font:500 12px/1.4 var(--mono)}
 #palette-empty{margin:38px auto;font:var(--heading)}
+@media(min-width:601px) and (max-height:820px){
+  .palette-group{margin:10px 12px 4px}
+  .palette-item{min-height:40px;padding-block:7px}
+  #palette footer{padding-block:10px}
+}
 @media(max-width:600px),(max-height:620px){
   #palette{margin-top:max(12px,env(safe-area-inset-top));max-height:calc(100dvh - 36px)}
   #palette footer{display:none}
@@ -2846,7 +2851,8 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #face-file .diff-split .cl b{flex-basis:2.5ch}
 @container (max-width:550px){
   #face-file .diff-split{font-size:12px}
-  #face-file .diff-split .cl{padding:3px 5px}
+  #face-file .diff-split .cl{padding:3px 8px 3px 5px}
+  #face-file .diff-split bdi{white-space:break-spaces}
   #face-file .diff-split .cl i{font-size:11px;width:auto;min-width:2ch}
   #face-file .diff-split .cl b{flex-basis:2ch}
   #face-file .diff-tools .diff-pages{margin-inline-start:0}
@@ -2919,7 +2925,8 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
   #studio .gs-work:has(.gs-inspector:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(266px,26vw,304px)}
 }
 @media(max-width:860px){
-  #studio .gs-work{grid-auto-rows:max-content}
+  #studio .gs-work:has(.gs-inspector:not([hidden])){grid-template-rows:auto auto;align-content:start}
+  #studio .gs-work:has(.gs-inspector:not([hidden])) .gs-canvas{display:none}
   #studio .gs-inspector{padding:12px 16px;overflow:visible}
   #studio .gs-inspector-head{margin-bottom:10px}
   #studio .gs-inspector :is(.gs-icon,.gs-remove){min-height:44px;min-width:44px}
