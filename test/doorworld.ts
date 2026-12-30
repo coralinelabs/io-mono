@@ -98,7 +98,7 @@ export async function doorWorld(dir?: string, others: Identity[] = []) {
     const sig = await sign(box.root, "helper permit", utf8.encode(`${box.id}\n${body.request}\n${body.decision}\n${body.boot}\n${body.until}`));
     return { ...body, sig };
   };
-  const open = async (own = "door", o: { asRoot?: boolean; trusted?: Public[]; helper?: string[] | string | (() => Promise<string[] | string>); pinned?: Mark; permit?: RootPermit } = {}) => {
+  const open = async (own = "door", o: { asRoot?: boolean; trusted?: Public[]; helper?: string[] | string | (() => Promise<string[] | string>); pinned?: Mark; permit?: RootPermit; chatEncrypted?: () => boolean } = {}) => {
     if (own !== "door" && !o.asRoot) {
       await Deno.mkdir(`${dir}/${own}`, { recursive: true });
       const path = `${dir}/${own}/intents.json`;
@@ -119,6 +119,7 @@ export async function doorWorld(dir?: string, others: Identity[] = []) {
       trusted: o.trusted,
       pinned: o.pinned,
       permit: o.permit,
+      chatEncrypted: o.chatEncrypted,
       helper: o.helper === undefined ? undefined : typeof o.helper === "function" ? o.helper : () => Promise.resolve(o.helper as string[] | string),
       broken: (e) => broken.push(e),
     });

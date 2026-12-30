@@ -102,7 +102,7 @@ import { hourly, INSIDE } from "./net/gateway.ts";
 import { doorClient, type DoorServices, serveDoor } from "./door/socket.ts";
 import { Tasks } from "./exec/tasks.ts";
 import { connectTokensText, Door, lastMark, type Mark, rootTrusted, stagedText } from "./exec/door.ts";
-import { forgetHistoryText, JournalKeyring } from "./exec/journal_keyring.ts";
+import { chatEncryptedSaid, forgetHistoryText, JournalKeyring } from "./exec/journal_keyring.ts";
 import { Keeper } from "./exec/secrets.ts";
 import { TrialAsker } from "./exec/trial.ts";
 import { failedStart, Model, MODEL_URL, noAgent, type Probed, probedOf } from "./exec/model.ts";
@@ -491,6 +491,11 @@ async function door() {
     });
     setTimeout(() => Deno.exit(code), 30_000); // (a record that will not be written, or a machine that will not stop, does not keep it)
   };
+  // Whether this computer keeps its conversation encrypted, as the door's own keyring says (door/journal.json): the
+  // door reads no plain chat.log while it does. Read here, before the door's first reading of the logs, which comes
+  // before the vault is opened; from then on the vault's keeper is asked, where it is set once and stays.
+  const chatEncryptedAtStart = await chatEncryptedSaid(`${dir()}/door/journal.json`);
+  let chatEncryptedNow: () => boolean = () => false;
   const d: Door = await Door.open({
     logs: `${dir()}/box`,
     own: `${dir()}/door`,
@@ -499,6 +504,7 @@ async function door() {
     root: pin.root,
     key,
     helper,
+    chatEncrypted: () => chatEncryptedAtStart || chatEncryptedNow(),
     // an entry of the logs was refused: the door answers nothing more, and a new one must read from the start
     broken: (why) => (console.error(`door: stopping: ${visible(why.message)}`), end(1)),
   });
@@ -546,6 +552,7 @@ async function door() {
   let handleStudio: ((device: string, q: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
   const keeper = await Keeper.open({ key, boxId: pin.box, store: vault, reading: () => d.reading(), authority: d.authority, model: () => modelSaid() });
   up.push({ stop: () => keeper.lock() });
+  chatEncryptedNow = () => keeper.journalEncrypted;
   const latchChatEncrypted = async () => {
     if (keeper.journalEncrypted) return;
     const hdr = await readJournalHeader(`${dir()}/box/chat.log`).catch(() => undefined);

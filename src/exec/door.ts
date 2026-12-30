@@ -4,7 +4,7 @@
 // computer's own key, which it was given at install; runs a script at most once (it records the start before
 // running), and only the exact script that was requested and signed; and signs what it did with the computer's own
 // key, so a device can tell the door's account from anything the daemon might write.
-import { Follower, Journal, JournalLocked, readJournal, syncDir } from "../box/journal.ts";
+import { Follower, Journal, JournalLocked, JournalPlain, readJournal, syncDir } from "../box/journal.ts";
 import { b64, unb64, unutf8, utf8 } from "../core/bytes.ts";
 import { HASH, ID, type Identity, isPublic, type Public, publicBytes, sameKey, SIG, sign, verify } from "../core/keys.ts";
 import { aead2Open, aead2Seal, encodeTuple, kdf2, random, SIZE } from "../core/suite.ts";
@@ -94,6 +94,14 @@ export interface DoorConfig {
   permit?: RootPermit;
   /** Optional 32-byte encryption key for following an encrypted (`io journal 6`) chat.log. */
   chatKey?: Uint8Array;
+  /**
+   * Whether this computer keeps the conversation encrypted: what the door's own keyring says once chat.log has been
+   * seen encrypted (door/journal.json, `chatEncrypted`). Asked at each reading. While it says yes, the door reads no
+   * plain chat.log: the daemon writes that file and can put any file in its place, and the door, which trusts nothing
+   * the daemon says, does not take the daemon's word for it that the conversation is a plain one after all. A plain
+   * file there is to the door a conversation that is locked: nothing in it is read, and nothing is run from it.
+   */
+  chatEncrypted?: () => boolean;
   /** Called when the door can no longer go on (an entry of the logs was refused): its owner stops what runs and ends it. */
   broken?: (why: Error) => void;
 }
@@ -165,6 +173,7 @@ export class Door {
   #chatLog: Follower;
   #chatKey?: Uint8Array;
   #chatLocked = false;
+  #plainSaid = false; // (that chat.log is a plain file where an encrypted one is kept has been said)
   #queue: Promise<unknown> = Promise.resolve();
   #broken?: Error;
   #closing = false;
@@ -179,7 +188,7 @@ export class Door {
     this.#journal = journal;
     // (what it reads is made durable before it counts: a power cut does not take back what the door acted on)
     this.#boxLog = new Follower(`${cfg.logs}/box.log`, { durable: true, owner: cfg.owner });
-    this.#chatLog = new Follower(`${cfg.logs}/chat.log`, { durable: true, owner: cfg.owner, key: cfg.chatKey });
+    this.#chatLog = new Follower(`${cfg.logs}/chat.log`, { durable: true, owner: cfg.owner, key: cfg.chatKey, mustEncrypt: cfg.chatEncrypted });
     if (cfg.chatKey) this.#chatKey = cfg.chatKey.slice();
     for (const r of journal.records) {
       const x = JSON.parse(r) as Record_;
@@ -280,7 +289,7 @@ export class Door {
           if (!(e instanceof Deno.errors.NotFound)) throw e;
         });
       }
-      this.#chatLog = new Follower(chatPath, { durable: true, owner: this.#cfg.owner });
+      this.#chatLog = new Follower(chatPath, { durable: true, owner: this.#cfg.owner, mustEncrypt: this.#cfg.chatEncrypted });
       this.#chatEpoch = this.#roster?.chatEpoch;
       this.#chat = await Chat.create(this.#cfg.boxId, this.#chatEpoch);
       const reset = this.#roster?.historyResets ?? this.#pin?.reset ?? 0;
@@ -309,7 +318,7 @@ export class Door {
     this.#chatKey = undefined;
     this.#chatLocked = false;
     this.#chatLog.close();
-    this.#chatLog = new Follower(`${this.#cfg.logs}/chat.log`, { durable: true, owner: this.#cfg.owner });
+    this.#chatLog = new Follower(`${this.#cfg.logs}/chat.log`, { durable: true, owner: this.#cfg.owner, mustEncrypt: this.#cfg.chatEncrypted });
     this.#chatEpoch = roster.chatEpoch;
     this.#chat = await Chat.create(this.#cfg.boxId, this.#chatEpoch);
     await this.#clearOutbox();
@@ -395,7 +404,7 @@ export class Door {
     }
     const { roster } = await this.reading();
     if (!this.#chatKey) return [];
-    const rows = await readJournal(`${this.#cfg.logs}/chat.log`, { key: this.#chatKey }).catch(() => [] as string[]);
+    const rows = await readJournal(`${this.#cfg.logs}/chat.log`, { key: this.#chatKey, mustEncrypt: this.#cfg.chatEncrypted?.() === true }).catch(() => [] as string[]);
     const chat = await Chat.create(this.#cfg.boxId, roster.chatEpoch);
     const seen = new Set<string>();
     const tokens: string[] = [];
@@ -523,9 +532,15 @@ export class Door {
     try {
       said = await rows(this.#chatLog);
       this.#chatLocked = false;
+      this.#plainSaid = false;
     } catch (e) {
       if (e instanceof JournalLocked) {
         this.#chatLocked = true;
+        // (a plain file where the conversation is kept encrypted: said once, and held as locked for as long as it is there)
+        if (e instanceof JournalPlain && !this.#plainSaid) {
+          this.#plainSaid = true;
+          console.error("door: chat.log is a plain file, and this computer keeps its conversation encrypted: the door does not read it, and runs nothing from it");
+        }
         // Encrypted chat.log awaits vault unlock; still verify box.log decision timestamps BEFORE returning so
         // timedWindowActive() accurately enforces timed-window guards while chat.log is locked (A04).
         await this.#judged(() => this.#times());
@@ -1144,8 +1159,12 @@ export class Door {
       return { refused: STOPPED, over: true };
     }
     let child: Deno.ChildProcess;
+    // (where the conversation is kept encrypted, the helper is given it as the door read it with its key, or not
+    // started: it is never left to read a file of the daemon's for itself, which it would read as a plain one)
+    const must = this.#cfg.chatEncrypted?.() === true;
+    if (must && !this.#chatKey) throw new JournalLocked("the conversation log is locked");
     const pipeChat = !!this.#chatKey;
-    const chatLines = pipeChat ? await readJournal(`${this.#cfg.logs}/chat.log`, { key: this.#chatKey }) : undefined;
+    const chatLines = pipeChat ? await readJournal(`${this.#cfg.logs}/chat.log`, { key: this.#chatKey, mustEncrypt: must }) : undefined;
     if (this.#stopped.has(hash)) {
       if (again) throw new Error("it was stopped, and the sudo helper did not say whether it had begun it");
       return { refused: STOPPED, over: true };

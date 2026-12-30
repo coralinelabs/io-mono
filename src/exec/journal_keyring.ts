@@ -150,6 +150,16 @@ async function unwrapJournalKey(
   }
 }
 
+/**
+ * Whether the keyring kept at `path` says that the conversation is encrypted (`chatEncrypted`), read without its
+ * keys: for the door, which holds chat.log to it from its first reading on, before the vault is opened. No keyring
+ * says nothing of it; one that cannot be read, or is no keyring, is an error (and not "it is not encrypted").
+ */
+export async function chatEncryptedSaid(path: string): Promise<boolean> {
+  const saved = await readState<JournalKeyringRecord>(path);
+  return saved !== undefined && validateJournalKeyring(saved).chatEncrypted === true;
+}
+
 export class JournalKeyring {
   #path: string;
   #boxId: string;
