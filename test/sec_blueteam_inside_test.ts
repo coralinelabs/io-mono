@@ -14,7 +14,13 @@
 // taken away. The folder those records are in (/var/lib/io-agents/subNN) is the worker's own to write as well, and
 // that was left: a file put beside `runs`, and the folder opened to every agent, were there for the next parent's
 // worker. Now the whole of the slot's folder goes, and is made again as it is made at first.
+//
+// BLUE-22 (the red team's "INSIDE-05"): the names of an environment that steer how a program starts are given to no
+// command as a secret's name, and forwarded to no agent (src/inside/env.ts). The list named the shell's, the
+// loader's and some of each interpreter's; it is the whole of what `sudo` takes out of an environment for the same
+// reason now, and the same of git, node, java and TLS.
 import { assert, assertEquals, assertRejects } from "./assert.ts";
+import { ENV_OWN } from "../src/inside/env.ts";
 import { clearPoolFiles } from "../src/inside/guest.ts";
 
 const dec = new TextDecoder();
@@ -151,4 +157,31 @@ Deno.test({
       await Deno.remove(root, { recursive: true }).catch(() => {});
     }
   },
+});
+
+Deno.test("env: a name that steers how a program starts is no secret's name and is forwarded to no agent, and one that says who someone is, is", () => {
+  const steering = [
+    // what the red team's list named
+    "NODE_PATH", "PYTHONHOME", "PERL5LIB", "RUBYLIB", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG_NOSYSTEM", "GIT_SSH", "GIT_ASKPASS",
+    "GIT_EXTERNAL_DIFF", "GIT_EDITOR", "SSL_CERT_DIR", "CURL_CA_BUNDLE", "REQUESTS_CA_BUNDLE", "JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS",
+    "NODE_REPL_EXTERNAL_MODULE", "NODE_TLS_REJECT_UNAUTHORIZED",
+    // the rest of their kinds: git's settings by number, the programs a tool is told to run, where libraries and
+    // settings are looked for, and what `sudo` takes out of an environment
+    "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_17", "GIT_CONFIG", "GIT_SEQUENCE_EDITOR", "GIT_PAGER", "GIT_PROXY_COMMAND", "GIT_TEMPLATE_DIR",
+    "GIT_SSL_NO_VERIFY", "GIT_SSL_CAINFO", "GIT_SSL_CAPATH", "EDITOR", "VISUAL", "PAGER", "MANPAGER", "SSH_ASKPASS", "SUDO_ASKPASS",
+    "PYTHONUSERBASE", "PYTHONINSPECT", "PYTHONBREAKPOINT", "PYTHONWARNINGS", "PYTHONHTTPSVERIFY", "PERLLIB", "PERL5DB", "PERLIO_DEBUG",
+    "JDK_JAVA_OPTIONS", "NO_PROXY", "no_proxy", "LOCALDOMAIN", "RES_OPTIONS", "HOSTALIASES", "NLSPATH", "PATH_LOCALE", "LOCPATH", "GCONV_PATH",
+    "TERMINFO", "TERMINFO_DIRS", "TERMPATH", "TERMCAP", "NULLCMD", "READNULLCMD", "TMPPREFIX",
+    // and what was held before
+    "PATH", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "GLIBC_TUNABLES", "IO_TOKEN", "BASH_ENV", "NODE_OPTIONS", "PYTHONPATH", "PERL5OPT", "RUBYOPT",
+    "GIT_SSH_COMMAND", "GIT_CONFIG_COUNT", "SSL_CERT_FILE", "HTTPS_PROXY", "https_proxy",
+  ];
+  for (const name of steering) assert(ENV_OWN.has(name), `${name} is given to a command, and steers how it starts`);
+  // What a secret is called: who someone is to a service. None of these is refused, whatever it begins with.
+  const given = [
+    "NPM_TOKEN", "NODE_AUTH_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "GIT_TOKEN", "GIT_USERNAME", "GIT_PASSWORD", "GIT_AUTHOR_NAME", "GIT_CONFIG_KEY", "GIT_CONFIG_KEY_X",
+    "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "DATABASE_URL", "PGPASSWORD", "SSH_AUTH_SOCK",
+    "PYTHON_KEYRING_BACKEND", "JAVA_HOME", "LOGIN_CODE", "API_KEY", "TERM", "TZ", "EDITOR_TOKEN",
+  ];
+  for (const name of given) assert(!ENV_OWN.has(name), `${name} is refused, and steers nothing`);
 });
