@@ -1,0 +1,53 @@
+<svg class="orbit" viewBox="0 0 600 520" aria-hidden="true" fill="none">
+  <defs>
+    <linearGradient id="arc-light" x1="0" y1="0" x2=".95" y2=".6">
+      <stop stop-color="var(--ice)" stop-opacity=".32"/>
+      <stop offset=".38" stop-color="var(--ice)" stop-opacity=".94"/>
+      <stop offset=".67" stop-color="var(--tide)" stop-opacity=".52"/>
+      <stop offset="1" stop-color="var(--ice)"/>
+    </linearGradient>
+    <radialGradient id="core">
+      <stop stop-color="var(--ice)" stop-opacity=".9"/>
+      <stop offset=".12" stop-color="var(--tide)" stop-opacity=".45"/>
+      <stop offset=".4" stop-color="var(--tide)" stop-opacity=".15"/>
+      <stop offset="1" stop-color="var(--tide)" stop-opacity="0"/>
+    </radialGradient>
+    <path id="bearing" d="M0 -227v12m0 430v12M-227 0h12m430 0h12"/>
+    <path id="shine" d="M0 -8Q.7 -1 6 0Q.7 1 0 8Q-.7 1 -6 0Q-.7 -1 0 -8Z"/>
+  </defs>
+  <g transform="translate(300 246)">
+    <g stroke="currentColor">
+      <circle r="224" stroke-width="5" stroke-dasharray="1 3.887" opacity=".42"/>
+      <g opacity=".68">
+        <use href="#bearing"/><use href="#bearing" transform="rotate(15)"/><use href="#bearing" transform="rotate(30)"/>
+        <use href="#bearing" transform="rotate(45)"/><use href="#bearing" transform="rotate(60)"/><use href="#bearing" transform="rotate(75)"/>
+      </g>
+      <g opacity=".29" stroke-width=".8">
+        <circle r="212"/><circle r="154"/><circle r="93"/>
+        <circle r="184" stroke-dasharray="1 5"/>
+        <path d="M0 -239V239M-256 0H256M-179 -130L179 130M-179 130L179 -130" stroke-dasharray="2 5"/>
+        <ellipse rx="278" ry="87" transform="rotate(25)" stroke-dasharray="4 5"/>
+      </g>
+    </g>
+    <ellipse rx="290" ry="94" transform="rotate(-24)" stroke="url(#arc-light)" opacity=".72"/>
+    <g stroke="url(#arc-light)" stroke-linecap="round" class="arcs">
+      <path d="M171.51 -124.61A212 212 0 1 0 171.51 124.61" stroke-width="1.6"/>
+      <path d="M124.59 -90.52A154 154 0 1 0 124.59 90.52" stroke-width="2.2"/>
+      <path d="M75.24 -54.66A93 93 0 1 0 75.24 54.66" stroke-width="3"/>
+    </g>
+    <g fill="var(--ice)">
+      <circle cx="171.51" cy="-124.61" r="3"/><circle cx="171.51" cy="124.61" r="3"/>
+      <circle cx="75.24" cy="-54.66" r="3.8"/><circle cx="75.24" cy="54.66" r="3.8"/>
+      <circle cx="-114" cy="-18" r="2"/><circle cx="61" cy="99" r="1.6"/>
+      <use href="#shine" x="-104" y="-114"/><use href="#shine" x="59" y="171"/>
+      <use href="#shine" x="184" y="-36"/><use href="#shine" x="-217" y="-98"/>
+    </g>
+    <g class="beacon">
+      <circle r="90" fill="url(#core)"/>
+      <circle r="49" stroke="currentColor" opacity=".32" stroke-dasharray="1 4"/>
+      <circle r="31" stroke="currentColor" opacity=".46"/>
+      <path stroke="var(--tide)" d="M-17 -17L17 17M-17 17L17 -17M-56 0H56M0 -61V61"/>
+      <use href="#shine" transform="scale(5.5)" fill="var(--spark)"/>
+    </g>
+  </g>
+</svg>

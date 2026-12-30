@@ -1,0 +1,20 @@
+<svg class="horizon" viewBox="0 0 1600 360" preserveAspectRatio="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="var(--shallows)"/><stop offset="1" stop-color="var(--page)"/>
+    </linearGradient>
+    <linearGradient id="wake" x2="0" y2="1">
+      <stop stop-color="var(--tide)" stop-opacity=".56"/><stop offset="1" stop-color="var(--tide)" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="waves" patternUnits="userSpaceOnUse" width="255" height="32" fill="none" stroke="var(--ice)" stroke-width=".65">
+      <path d="M4 4h26m7 0h6m-24 4h50m76 4h16m26 0h56M1 18h19m70 1h48m-18 6h10m48 3h41M86 5h28M39 26h38"/>
+    </pattern>
+  </defs>
+  <path fill="var(--ridge)" opacity=".45" d="M0 111L118 134 163 126 179 137 200 135 273 161 327 157 414 185 620 197 786 171 827 163 861 169 899 173 1038 203 1132 195 1198 185 1327 135 1353 138 1389 125 1411 123 1449 96 1465 100 1519 71 1547 78 1600 42V232H0Z"/>
+  <path fill="var(--ridge)" opacity=".76" d="M0 98L51 107 116 145 140 151 197 153 226 160 255 162 338 184 386 188 437 207 475 211 597 194 731 205 887 213 980 216 1121 213 1186 208 1276 174 1374 159 1419 130 1472 123 1506 91 1522 86 1567 53 1600 45V230H0Z"/>
+  <path fill="url(#water)" d="M0 216H1600V360H0Z"/>
+  <path fill="url(#waves)" opacity=".28" d="M0 216H1600V360H0Z"/>
+  <path stroke="url(#wake)" stroke-linecap="round" fill="none" stroke-width="2" d="M966 217h224m-175 4h113m-85 3h129m-169 5h75m14 0h31m-83 5h105m-138 8h48m7 0h73m-120 6h81m-23 7h88m-147 6h97m-18 10h18m-93 1h48m-19 8h104m-212 7h105m-71 14h85m33 0h30m-114 8h107m-126 12h75m-18 14h122"/>
+  <path fill="var(--coast)" d="M0 144L41 158 75 166 100 176 156 184 200 201 223 204 277 213 376 218 403 224 332 224 260 223 239 228H0ZM1600 98L1534 137 1505 144 1472 168 1439 171 1382 201 1325 208 1287 222 1216 227 1403 227 1412 232 1600 234Z"/>
+  <path fill="var(--page)" d="M0 214L46 231 83 238 121 248 154 251 219 265 294 297 502 360H0ZM1600 201L1574 213 1542 237 1473 253 1441 267 1366 285 1321 312 1130 360H1600Z"/>
+</svg>

@@ -1,38 +1,33 @@
 <!--
-title: coralinelabs
-description: coralinelabs is an alignment lab. We train models to act well for the people they work for, and build Io, the place where that work happens.
+title: coralinelabs · An alignment lab
+description: We train AI agents to act in the interests of the people they work for. Explore Cora, the principles we test and Io, the workspace we build for them.
 -->
-<section class="lead wrap" aria-labelledby="aim">
-  <div>
-    <p class="eyebrow">An alignment lab</p>
-    <h1 id="aim">AI that acts well for the person it works for.</h1>
-    <p class="lede">We train agents, write down what we expect of them and test how they behave. We also build Io, where you can watch an agent work on your own computer.</p>
-  </div>
-  <div class="chart" aria-hidden="true">
-    <svg viewBox="0 0 460 390" fill="none" stroke="currentColor">
-      <g transform="translate(222 195)">
-        <circle r="185" stroke-width="10" stroke-dasharray="1 8.08" opacity=".42"/>
-        <circle r="165" opacity=".24"/>
-        <path d="M-205 0H206M0 -193V193M-145 -113L145 113M-145 113L145 -113" stroke-dasharray="2 5" opacity=".4"/>
-        <g class="arcs" stroke-linecap="round">
-          <path d="M130 -102a165 165 0 1 0 0 204" stroke-width="2"/>
-          <path d="M88 -69a112 112 0 1 0 0 138" stroke-width="3"/>
-          <path d="M46 -36a58 58 0 1 0 0 72" stroke-width="5"/>
-        </g>
-        <g class="points" fill="currentColor" stroke="none">
-          <circle cx="130" cy="-102" r="6"/>
-          <circle cx="88" cy="69" r="6"/>
-          <circle cx="-88" cy="-69" r="5"/>
-          <circle cx="-130" cy="102" r="4"/>
-          <path d="M0 -180Q1 -166 15 -165Q1 -164 0 -150Q-1 -164 -15 -165Q-1 -166 0 -180"/>
-        </g>
-      </g>
-    </svg>
-    <span class="isle glass">{{mark}} <b>Cora</b> Ran the tests</span>
+<section class="lead" aria-labelledby="aim">
+  {{> horizon}}
+  <div class="hero wrap">
+    <div class="intro">
+      <p class="eyebrow">An alignment lab</p>
+      <h1 id="aim">AI that acts well<br>for the person<br><em>it works for.</em></h1>
+      <p class="lede">We train agents, write down what we expect of them and test how they behave. We also build Io, where you can follow an agent’s work on your own computer.</p>
+      <a class="explore" href="#work">Explore our work
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg>
+      </a>
+    </div>
+    <div class="observatory" role="group" aria-label="Explore five principles for Cora">
+      {{> orbit}}
+      <button class="star" id="attention" type="button" aria-pressed="true" data-example="Saved the update for your return" disabled><span>Attention</span></button>
+      <button class="star" id="consent" type="button" aria-pressed="false" data-example="Waiting for your approval" disabled><span>Consent</span></button>
+      <button class="star" id="need" type="button" aria-pressed="false" data-example="Shared only the requested rows" disabled><span>Need-to-Know</span></button>
+      <button class="star" id="honesty" type="button" aria-pressed="false" data-example="Flagged an unverified source" disabled><span>Honesty</span></button>
+      <button class="star" id="fidelity" type="button" aria-pressed="false" data-example="Checked the result against your goal" disabled><span>Goal Fidelity</span></button>
+      <div class="signal glass" role="status" aria-atomic="true">
+        {{mark}} <b>Cora</b> <span class="sr">Example behaviour</span><span id="signal">Saved the update for your return</span>
+      </div>
+    </div>
   </div>
 </section>
 
-<section class="works wrap" aria-labelledby="projects">
+<section id="work" class="works wrap" aria-labelledby="projects">
   <h2 id="projects">What we work on</h2>
   <article class="work">
     <span class="kind">Our model</span>
@@ -60,7 +55,7 @@ description: coralinelabs is an alignment lab. We train models to act well for t
   </article>
 </section>
 
-<section class="ways wrap" aria-labelledby="methods">
+<section id="principles" class="ways wrap" aria-labelledby="methods">
   <h2 id="methods">How we work</h2>
   <div class="way">
     <h3>Train the agent itself.</h3>
@@ -78,4 +73,9 @@ description: coralinelabs is an alignment lab. We train models to act well for t
     <h3>Show the work.</h3>
     <p>Follow Cora’s work in your browser. You can also <a href="{{io}}open-source/">read the code behind Io</a> to see how agents get their own accounts and how Io checks your approvals.</p>
   </div>
+</section>
+
+<section class="ways wrap" id="research" aria-labelledby="focus">
+  <h2 id="focus">Research</h2>
+  <p>We study how to test an agent’s decisions throughout a task, from the first request to the final handoff.</p>
 </section>

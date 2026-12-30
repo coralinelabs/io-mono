@@ -590,6 +590,7 @@ ${home ? homeScript + sceneScript : featureScript}
 async function org(): Promise<void> {
   const dir = "org", dest = `${out}/org`, ioHref = esc(flag("io", "../home/"));
   const css = await stylesheet("org/org.css", dest);
+  await Deno.copyFile(here + "org/org.js", dest + "/org.js");
   const p = await page(dir, "index.html");
   const url = `https://${operator.org ?? DOMAIN}/`;
   await Deno.mkdir(`${dest}/img`, { recursive: true });
@@ -599,9 +600,24 @@ async function org(): Promise<void> {
 <body>
 <div class="page">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top wrap">
+<header class="top wrap glass">
   <a class="brand" href="./" aria-label="coralinelabs, home">${MARK}<span>coralinelabs</span></a>
-  <nav class="top-nav" aria-label="Main"><a class="pill" href="${ioHref}">Io</a></nav>
+  <nav class="top-nav" aria-label="Main">
+    <div id="sections">
+      <a href="#work">Work</a>
+      <a href="#principles">Principles</a>
+      <a href="#research">Research</a>
+    </div>
+    <a class="visit" href="${ioHref}">Io<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+    <button id="theme" type="button" aria-label="Daylight" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11 1.5 1.5M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15A9 9 0 0 1 9 3.5 9 9 0 0 0 20.5 15Z"/></svg>
+      <span>Daylight</span>
+    </button>
+    <button id="menu" type="button" aria-expanded="false" aria-controls="sections" aria-label="Sections" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+    </button>
+  </nav>
 </header>
 <main id="main" tabindex="-1">
 ${await fill(dir, p.body, { io: ioHref, app: esc(APP), mark: MARK, domain: DOMAIN })}
@@ -615,6 +631,7 @@ ${await fill(dir, p.body, { io: ioHref, app: esc(APP), mark: MARK, domain: DOMAI
   </nav>
 </footer>
 </div>
+<script src="./org.js?v=${await stamp("org/org.js")}" defer></script>
 </body>
 </html>
 `;

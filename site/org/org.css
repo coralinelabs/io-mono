@@ -1,38 +1,180 @@
-/* The lab's chart expands the three arcs of the coralinelabs mark. */
-body { background: linear-gradient(153deg, light-dark(#e1eeef, #182c47), transparent 58rem) no-repeat, var(--page) }
-.brand { font-size: 22px; letter-spacing: -.04em }
-.top-nav .pill {
-  gap: 12px; padding-inline: 20px; font-size: 16px;
-  background: var(--pane); box-shadow: var(--edge);
+/* Use the same Shore glass in both palettes. The lab opens in Navy. */
+:root {
+  color-scheme: dark;
+  --sky: #091427; --air: #183555; --glow: #356d84; --ridge: #102947;
+  --coast: #0c1e36; --shallows: #294962; --ice: #c6dcff; --tide: #8be9e0;
+  --spark: #f6ffff; --halo: #76e5ff70; --bar: #11243cb3;
 }
-.pill::after { content: "↗"; font-size: 18px }
+:root[data-theme=daylight] {
+  color-scheme: light;
+  --sky: #e7f1f4; --air: #cadee8; --glow: #fff0d4; --ridge: #94b4c5;
+  --coast: #7599ab; --shallows: #a4c9d1; --ice: #255170; --tide: #094744;
+  --spark: #0b5c66; --halo: #13757840; --bar: #f5fbf9ad;
+}
 h1, h2, h3, p { margin: 0 }
-h1, h2, h3 { font: 450 1em/1.1 var(--serif); letter-spacing: -.03em; text-wrap: balance }
+h1, h2, h3 { font: 450 1em/1.1 var(--serif); letter-spacing: -.035em; text-wrap: balance }
 p { color: var(--t2); line-height: 1.63; text-wrap: pretty }
+.top {
+  position: absolute; top: 24px; inset-inline: 0; min-height: 68px;
+  border-radius: 34px; background: var(--bar); padding: 10px 14px 10px 25px;
+}
+.brand { font-size: 21px; letter-spacing: -.045em; gap: 9px }
+.brand .org-mark { width: 30px; height: 30px; color: var(--ice) }
+.top-nav { gap: 16px }
+#sections { display: flex; gap: 8px }
+#sections a, .top-nav button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  padding: 8px 14px; text-decoration: none; border: none; border-radius: 24px;
+  color: var(--t2); background: transparent; transition: color var(--press), background var(--press);
+}
+.top-nav .visit { gap: 7px; color: var(--t1); border-radius: 24px }
+.top-nav svg, .explore svg {
+  width: 18px; height: 18px; fill: none; stroke: currentColor;
+  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.visit svg { width: 13px; height: 13px }
+#theme { background: var(--fill); box-shadow: var(--edge); gap: 9px; min-width: 112px; color: var(--t1) }
+#theme[aria-pressed=true] svg:first-child, #theme[aria-pressed=false] svg + svg, #menu { display: none }
+#sections a:hover, .top-nav button:hover, #theme:hover { color: var(--t1); background: var(--line) }
 .lead {
-  display: grid; grid-template-columns: 1.42fr 1fr; gap: 4%; align-items: center;
-  padding-block: calc(.65 * var(--space)) var(--space);
+  position: relative; isolation: isolate; padding-block: 124px 84px;
+  background: radial-gradient(ellipse 60% 46% at 69% 77%, var(--glow), transparent),
+    linear-gradient(180deg, var(--sky) 10%, var(--air) 77%, var(--page) 94%);
 }
-.eyebrow, .kind {
-  font: 500 13px/1.5 var(--mono); color: var(--acc); letter-spacing: .015em;
+.lead::before {
+  content: ""; position: absolute; inset: 0; z-index: -2; opacity: .48;
+  background: radial-gradient(circle at 13% 37%, var(--ice) .7px, transparent 1.4px) 0 0 / 193px 156px,
+    radial-gradient(circle at 75% 71%, var(--ice) .6px, transparent 1.2px) 0 0 / 117px 123px,
+    radial-gradient(circle at 27% 13%, var(--ice) .4px, transparent 1px) 0 0 / 87px 77px;
+  mask-image: radial-gradient(ellipse 55% 55% at 76% 38%, #000, transparent);
 }
-.eyebrow { display: flex; align-items: center; gap: 12px }
-.eyebrow::before { content: ""; width: 36px; height: 1px; background: currentColor }
-h1 { margin-block: 22px; font-size: clamp(46px, 5.9vw, 78px); line-height: 1.02; letter-spacing: -.045em }
-.lede { max-width: 32em; font-size: clamp(17px, 1.4vw, 19px) }
-.chart { display: grid; place-items: center; color: var(--acc) }
-.chart > svg, .isle { grid-area: 1/1 }
-.chart > svg { display: block; width: 100%; height: auto }
-.arcs { stroke: var(--acc) }
-.points { color: var(--ok) }
-.isle {
-  display: inline-flex; align-items: center; gap: 10px; justify-self: end;
-  color: var(--t2); font-size: 14px; padding: 14px 22px; border-radius: 50px;
+.lead::after {
+  content: ""; position: absolute; inset: 84% 0 0; z-index: -1;
+  background: linear-gradient(transparent, var(--page));
 }
-.isle b { font-weight: 600; color: var(--t1) }
-.isle .org-mark { width: 22px; height: 22px }
-.isle::after, .state::before {
-  content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
+.horizon { position: absolute; z-index: -1; bottom: 0; width: 100%; height: 45%; mask-image: linear-gradient(black 72%, transparent) }
+.hero { display: grid; grid-template-columns: 46% 54%; align-items: center; min-height: 520px }
+.intro { padding-bottom: 12px }
+.eyebrow {
+  display: flex; align-items: center; gap: 14px; color: var(--tide);
+  font: 530 12px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em;
+}
+.eyebrow::before { content: ""; width: 34px; height: 1px; background: currentColor }
+h1 { margin-block: 22px 24px; font-size: clamp(48px, 5.5vw, 76px); line-height: 1.025; letter-spacing: -.049em }
+h1 em { color: var(--ice); font-style: normal }
+.lede { max-width: 45ch; font-size: clamp(16px, 1.3vw, 18px) }
+.explore {
+  display: inline-flex; align-items: center; gap: 17px; margin-top: 30px;
+  min-height: 50px; padding-inline: 22px; font: 570 15px var(--sans);
+  border-radius: 30px; background: var(--acc); color: var(--inverse); text-decoration: none;
+  box-shadow: var(--lift); transition: transform var(--press) var(--ease);
+}
+.explore:hover { transform: translateY(-2px) }
+
+/* Star positions share the orbit's 600 by 520 coordinate system. */
+.observatory { position: relative; aspect-ratio: 600/520; width: 100%; color: var(--ice); isolation: isolate }
+.orbit { display: block; position: absolute; width: 100%; inset: 0; pointer-events: none }
+.arcs, .beacon { filter: drop-shadow(0 0 7px var(--halo)) }
+.star {
+  position: absolute; transform: translate(-50%, -50%); width: 44px; height: 44px;
+  padding: 0; border: 0; border-radius: 50%; background: none;
+  color: var(--t1); font: 520 clamp(12px, 1.12vw, 15px)/1.2 var(--sans);
+}
+#attention { left: 37.92%; top: 8.997% }
+#consent { left: 70.765%; top: 29.9% }
+#need { left: 70.765%; top: 64.715% }
+#honesty { left: 28.25%; top: 79.43% }
+#fidelity { left: 24.333%; top: 47.308% }
+.star::before, .star::after {
+  content: ""; position: absolute; inset: 0; margin: auto; border-radius: 50%;
+  transition: transform var(--expand) var(--ease), background var(--press);
+}
+.star::before {
+  width: 21px; height: 21px; border: 1px solid color-mix(in srgb, var(--ice) 61%, transparent);
+  background: var(--air); box-shadow: 0 0 16px var(--halo), inset 0 0 8px var(--halo);
+}
+.star::after { width: 9px; height: 9px; background: var(--spark); box-shadow: 0 0 8px var(--ice) }
+.star span {
+  position: absolute; right: 100%; top: 50%; transform: translateY(-50%); white-space: nowrap;
+  padding-block: 14px; text-shadow: 0 0 1px var(--air), 0 0 2px var(--air), 0 0 2px var(--air), 0 0 4px var(--air), 0 0 8px var(--air);
+}
+#consent span, #need span { left: 100%; right: auto }
+.star.lit, .star:disabled[aria-pressed=true] { color: var(--tide) }
+.star.lit::before { transform: scale(1.46); border-color: var(--tide); box-shadow: 0 0 18px var(--halo), inset 0 0 10px var(--halo) }
+.star.lit::after { background: var(--tide); transform: scale(1.35) }
+.star:disabled { cursor: default }
+.signal {
+  position: absolute; bottom: -12px; inset-inline: 0; margin-inline: auto;
+  display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 21px;
+  width: max-content; max-width: 100%; min-height: 56px; border-radius: 32px;
+  background: var(--bar); color: var(--t2); font-size: 14px;
+}
+.signal b { color: var(--t1); font-weight: 580 }
+.signal .org-mark { width: 23px; height: 23px; color: var(--tide) }
+#signal { border-left: 1px solid var(--line); padding-left: 14px; margin-left: 4px }
+@media (prefers-reduced-motion: no-preference) {
+  .beacon { transition: transform var(--expand) var(--ease) }
+  .observatory:has(.star:is(:hover,:focus-visible)) .beacon { transform: scale(1.08) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .star::before, .star::after, #sections a, .top-nav button, .explore { transition: none }
+}
+@media (max-width: 1050px) {
+  .hero { min-height: 460px }
+  .top-nav, #sections { gap: 4px }
+  .intro { padding-right: 10px }
+  .signal { font-size: 13px; padding: 10px 16px }
+}
+@media (max-width: 860px) {
+  .lead::before { mask-image: radial-gradient(ellipse 66% 45% at 50% 76%, #000, transparent) }
+  .hero { grid-template-columns: minmax(0,1fr); gap: 28px }
+  .intro { padding: 0; text-align: center }
+  .eyebrow { justify-content: center }
+  .eyebrow::after { content: ""; width: 34px; height: 1px; background: currentColor }
+  h1 { font-size: clamp(37px, 10vw, 64px); margin-block: 16px }
+  .lede { margin-inline: auto }
+  .explore { margin-top: 22px }
+  .observatory { width: min(100%, 540px); justify-self: center }
+  .lead { padding-block: 126px 54px }
+  .horizon { height: 29% }
+  #sections a { padding-inline: 8px }
+  .top { padding-inline: 18px 10px; min-height: 60px }
+  #theme { min-width: 44px; padding: 0 }
+  #theme span { display: none }
+}
+@media (max-width: 720px) {
+  .top { top: 14px; padding: 6px 8px 6px 15px; flex-wrap: wrap }
+  .brand { font-size: 18px }
+  .brand .org-mark { width: 24px; height: 24px }
+  .top-nav { gap: 1px }
+  .top-nav .visit { padding-inline: 7px; gap: 4px }
+  #menu { display: flex; padding: 0; width: 44px }
+  #menu svg { width: 21px; height: 21px }
+  #sections {
+    display: none; position: absolute; inset: calc(100% + 6px) 0 auto;
+    justify-content: center; border-radius: 24px; padding: 6px; gap: 0;
+    background: var(--sheet); box-shadow: var(--edge), var(--lift-far);
+  }
+  .top-nav:has(#menu[aria-expanded=true], #menu[hidden]) #sections { display: flex }
+  .lead { padding-block: 112px 46px }
+  .lead:has(.star:disabled) { padding-top: 158px }
+  .observatory { margin-bottom: 34px }
+  .signal { bottom: -30px; min-height: 50px }
+  .star { font-size: 12px }
+}
+@media (max-width: 490px) {
+  .lede { font-size: 15px; max-width: 38ch }
+  .hero { gap: 38px }
+  #fidelity span, #need span { right: auto; left: 50%; top: 33px; transform: translateX(-50%); padding-block: 6px }
+  #attention span, #honesty span { right: 94% }
+  .signal { font-size: 12px; line-height: 1.35; gap: 7px; padding-inline: 14px }
+  #signal { padding-left: 10px }
+}
+@media (max-width: 370px) {
+  .brand { font-size: 16px; gap: 5px }
+  .top { padding-inline: 10px 4px }
+  .top-nav .visit { padding-inline: 4px }
+  #honesty span { right: auto; left: 50%; top: 33px; transform: translateX(-50%); padding-block: 6px }
 }
 .works { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
 h2 {
@@ -70,16 +212,9 @@ article.work { background: var(--pane); box-shadow: var(--edge) }
 .way p { max-width: 38em }
 .way a { color: var(--acc) }
 .way a:hover { color: var(--t1) }
-@media (max-width: 1024px) {
-  .lead { grid-template-columns: 3fr 2fr }
-  .isle { gap: 7px; font-size: 13px; padding: 10px 13px }
-  .isle .org-mark { display: none }
-}
+
 @media (max-width: 720px) {
-  .lead, .works, .way { grid-template-columns: minmax(0, 1fr) }
-  .lead { gap: 30px; padding-block: 44px }
-  h1 { font-size: clamp(39px, 10.5vw, 56px); max-width: 14em }
-  .chart { width: min(88%, 300px); justify-self: center }
+  .works, .way { grid-template-columns: minmax(0, 1fr) }
   .works { gap: 14px }
   .work { border-radius: var(--r-m) }
   h2 { gap: 14px; margin-bottom: 8px }
