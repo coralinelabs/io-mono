@@ -7,7 +7,7 @@ type Theme = "sky" | "places" | "horizon";
 type Mode = "system" | "light" | "dark";
 
 let theme: Theme = "sky";
-let mode: Mode = "system";
+let mode: Mode = "dark";
 let system: MediaQueryList;
 let pinned: number | undefined;
 let midnight: number | undefined;
@@ -73,16 +73,22 @@ export function chooseTheme(next: Theme): void {
   syncAppearance();
 }
 
+// An unset preference opens in Navy even on a light desktop. Keep System
+// explicit so choosing it survives reloads and changes in other tabs.
+export function savedMode(value: string | null): Mode {
+  return value === "light" || value === "system" ? value : "dark";
+}
+
 export function chooseMode(next: Mode): void {
   mode = next;
-  if (next === "system") pref.del("bg");
-  else pref.set("bg", next);
+  pref.set("bg", next);
   syncAppearance();
 }
 
 // The header and Settings share preferences, including other tabs' updates.
 function initSceneMenu(): void {
-  const menu = document.getElementById("scene-menu")!;
+  const menu = document.getElementById("scene-menu");
+  if (!menu) return; // The extension popup and side panel also use these preferences.
   const add = (row: string, name: string, key: string, value: string, choose: () => void) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -118,8 +124,7 @@ export function initAppearance(): void {
     const index = places.findIndex((place) => place.id === id);
     pinned = index < 0 ? undefined : index;
     theme = family === "places" || family === "horizon" ? family : "sky";
-    mode = saved === "sky" || saved === "canvas" ? "dark"
-      : saved === "light" || saved === "dark" ? saved : "system";
+    mode = savedMode(saved);
     syncAppearance();
   };
   restore();

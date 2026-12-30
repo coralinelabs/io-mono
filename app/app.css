@@ -5,12 +5,12 @@
 @font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/inter-cyrillic.woff2") format("woff2");unicode-range:U+0400-052F}
 @font-face{font-family:"Source Serif 4";font-style:normal;font-weight:200 900;font-display:swap;src:url("fonts/serif-cyrillic.woff2") format("woff2");unicode-range:U+0400-052F}
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("fonts/mono-cyrillic.woff2") format("woff2");unicode-range:U+0400-052F}
-/* Sky shares the homepage's sunset. Places pairs local day and night images.
+/* Shore uses the original Sky preference. Places pairs local day and night images.
    Theme previews share the backgrounds used in the workspace. */
 :root{
   --acc:rgb(var(--accent));--ring-acc:rgba(var(--accent),.44);
   --fill:rgba(var(--neutral),.08);--fill-2:rgba(var(--neutral),.13);
-  --blur:blur(20px) saturate(145%);
+  --blur:blur(24px) saturate(150%);
   --edge:inset 0 0 0 1px var(--ring),inset 0 1px 0 var(--glass-hi);
   --r-xs:8px;--r-sm:12px;--r-md:16px;--r-lg:20px;--r-xl:26px;
   --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -30,10 +30,8 @@
     radial-gradient(72% 50% at 42% 18%,#e3eeff7d,transparent 72%),
     linear-gradient(#9fc1ee,#bbd1f5 34%,#ddd6ef 62%,#fed5cb 84%,#ffe1bd);
   --sky-night:
-    radial-gradient(60% 38% at 80% 74%,#e2886d56,transparent 70%),
-    radial-gradient(48% 32% at 14% 88%,#f893683d,transparent 70%),
-    radial-gradient(72% 50% at 42% 18%,#527dd64d,transparent 72%),
-    linear-gradient(#0b1730,#17305c 34%,#373e6c 62%,#6b4966 84%,#a36656);
+    radial-gradient(58% 31% at 16% 68%,#f9a89145,transparent 64%),
+    linear-gradient(#06132d,#102d58 36%,#344e7a 61%,#ba8691 76%,#183763 84%,#06162f);
   --paper-day:radial-gradient(110% 92% at 22% -5%,#fffdf9,#f6f3ee 62%,#efede9);
   --paper-night:radial-gradient(105% 85% at 28% -12%,#302b29,#1e1c1c 58%,#171617);
   --me-text:var(--t1);--me-shine:var(--shine);--me-edge:var(--edge);
@@ -95,36 +93,38 @@
   --lift:0 16px 46px -20px #2b487c47,0 2px 7px #3553810d;
   --shadow:0 5px 18px -6px #2b437e29;
 }
+/* Navy is the default. Denser glass protects documents and decisions,
+   while the smaller floating controls pick up more of the water and sky. */
 :root:is([data-theme="sky"],[data-theme="places"]){
-  --base:#191d34;--haze:transparent;--glint:#fff4e75c;
-  --landscape:var(--sky-night);--veil:none;--clouds:.19;
-  --t1:#fcf5eb;--t2:#e0dfea;--t3:#c8c6ce;--t4:#b4b3c0;
-  --neutral:252,245,235;--accent:255,206,170;--on-accent:#35241e;--acc-hover:#ffdbbf;
-  --ok:#a7dcce;--warn:#ffcf90;--danger:#ffb4b2;--lend:#d9c8ff;
-  --glass:#252531ed;--glass-card:#252531e8;--glass-sheet:#252531fa;
-  --menu:#262633;--me:#564664f7;--me-text:#fff8f2;
-  --me-shine:linear-gradient(155deg,#ffdeca13,transparent 60%);
-  --me-edge:inset 0 0 0 1px #fff1df25,inset 0 1px 0 #ffffff15;
-  --glass-hi:#fffaff18;--ring:#ffffff23;--well:#100f1f57;
-  --shine:linear-gradient(125deg,#dcc4ff0e,transparent 52%,#ffd8b405);
-  --lift:0 20px 54px -12px #080a214f,0 4px 10px #080a211f;
-  --shadow:0 5px 16px -7px #080a214d;
-  --dialog-tint:linear-gradient(175deg,#10132470,#24233780);
-  --cover-tint:linear-gradient(173deg,#14133b27,#15133378 67%);
+  --base:#081932;--haze:transparent;--glint:#cceaffbd;
+  --landscape:var(--sky-night);--veil:none;--clouds:.22;
+  --t1:#f7faff;--t2:#dbe7fc;--t3:#c3d4ee;--t4:#a7bbdc;
+  --neutral:228,240,255;--accent:238,246,255;--on-accent:#0b2247;--acc-hover:#d8eaff;
+  --ok:#9be8cb;--warn:#ffd094;--danger:#ffb5ad;--lend:#d6cfff;
+  --glass:#0a214666;--glass-card:#091f448a;--glass-sheet:#071b3ba3;
+  --menu:#0a1e3ddd;--me:#2858aabf;--me-text:#fff;
+  --me-shine:linear-gradient(145deg,#98c8ff2e,transparent 58%);
+  --me-edge:inset 0 0 0 1px #c5e0ff4f,inset 0 1px 0 #f5fbff38;
+  --glass-hi:#edf7ff38;--ring:#d0e7ff33;--well:#020d274d;
+  --shine:linear-gradient(148deg,#d3e9ff1c,transparent 36%,transparent 66%,#adcaff0e);
+  --lift:0 20px 54px -16px #010c2a80,0 3px 9px #020a201f;
+  --shadow:0 6px 19px -7px #020e2f52;
+  --dialog-tint:linear-gradient(160deg,#05173547,#0a214563);
+  --cover-tint:linear-gradient(173deg,#102b5627,#07183878 67%);
 }
 :root:is([data-theme="sky"],[data-theme="places"])[data-bg="light"]{
-  --base:#dce9ed;--glint:#ffffffe0;
+  --base:#e2ecff;--glint:#fff;
   --landscape:var(--sky-day);--clouds:.46;
-  --t1:#1c3037;--t2:#344a53;--t3:#536269;--t4:#5d6a6f;
-  --neutral:28,48,55;--accent:36,84,87;--on-accent:#fffaf1;--acc-hover:#163e42;
-  --ok:#29654e;--warn:#864707;--danger:#a82b3d;--lend:#643f89;
-  --glass:#fcfaf5ef;--glass-card:#fcfaf5e6;--glass-sheet:#fcfaf5fa;
-  --menu:#fcfaf5;--me:#27545af5;
-  --glass-hi:#ffffffd4;--ring:#24343c25;--well:#24343c0f;
-  --shine:linear-gradient(150deg,#ffffff42,transparent 46%,#fff9fa2e);
-  --lift:0 16px 48px -15px #0f233845,0 2px 8px #0f233811;
-  --shadow:0 5px 18px -8px #2433652b;
-  --dialog-tint:#344e793d;
+  --t1:#102440;--t2:#243c5a;--t3:#3c526f;--t4:#4b607e;
+  --neutral:28,53,92;--accent:21,53,98;--on-accent:white;--acc-hover:#0f2647;
+  --ok:#105d49;--warn:#87460b;--danger:#a3263a;--lend:#543295;
+  --glass:#f8fcff78;--glass-card:#fcfdffa1;--glass-sheet:#f5faffa8;
+  --menu:#f7fbffe0;--me:#214c9cdb;
+  --glass-hi:#ffffffde;--ring:#395a902b;--well:#334c7815;
+  --shine:linear-gradient(150deg,#ffffff75,transparent 46%,#e5f6ff35);
+  --lift:0 16px 44px -18px #293e764a,0 2px 8px #2c467017;
+  --shadow:0 5px 18px -8px #24336536;
+  --dialog-tint:#344e792e;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -137,12 +137,12 @@ button{cursor:pointer}
 /* A narrow reflection on the near and far edges of the floating panes.
    Only the rim is masked so the underlying glass can still sample the sky. */
 @supports (mask-composite:exclude){
-  :is(.composer,.island,.b,.g-card)::before{content:"";position:absolute;inset:0;pointer-events:none;
+  :where(.composer,.island,.b,.g-card,.ask,#arrival,#studio,.s-sheet)::before{content:"";position:absolute;inset:0;pointer-events:none;
     border-radius:inherit;padding:1px;background:linear-gradient(142deg,var(--glint),transparent 25%,transparent 68%,var(--glint));
-    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;opacity:.62}
-  .b::before{opacity:.36}
+    mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;opacity:.78}
+  .b::before{opacity:.52}
 }
-.g-card{position:relative}
+.g-card,.s-sheet,#arrival,.ask{position:relative}
 
 /* Backdrops stay behind the conversation and extend under the floating panes. */
 .backdrop,.sky{position:absolute;inset:0;pointer-events:none}
@@ -162,16 +162,13 @@ button{cursor:pointer}
 }
 :root[data-theme="places"][data-bg="light"]{
   --landscape:var(--place-day);--veil:linear-gradient(164deg,#e3f1ff54,#eaf6ff1f 44%,#ebeefe15);
-  --haze:#eff7ff32;--glass:#fcfaf5db;--glass-card:#fcfaf5df;--glass-sheet:#fcfaf5f5;
+  --haze:#eff7ff32;--glass:#f6fbffa3;--glass-card:#f9fcffb5;--glass-sheet:#f7fbffc2;
 }
 :root[data-theme="places"][data-bg="dark"]{
   --landscape:var(--place-night);--veil:linear-gradient(163deg,#0b1e3626,#0b1a331a 55%,#090f1e14);
-  --glass:#252531dd;--glass-card:#252531da;--glass-sheet:#252531f5;
+  --glass:#0a214694;--glass-card:#091f44a8;--glass-sheet:#071b3bbb;
 }
 [data-theme="places"] .sky{background-position:var(--framing);background-size:cover}
-/* Clipping the scroll container would also cut off the background sampled by the bubbles. */
-[data-theme="places"] .chat .scroller{clip-path:none;top:var(--clear)}
-[data-theme="places"] .chat .scroller .column{padding-top:max(8px,calc(96px - var(--clear)))}
 [data-theme="places"] .chat .edge{display:none}
 [data-theme="places"] .hello-card{position:relative;isolation:isolate}
 [data-theme="places"] .hello-card::before{content:"";position:absolute;z-index:-1;
@@ -233,10 +230,10 @@ button:disabled{cursor:default}
 }
 /* ---- the conversation ---- */
 .chat{position:absolute;top:0;bottom:0;left:0;right:var(--island-room,0px);z-index:1;transition:right var(--grow) var(--ease)}
-/* Clip controls behind the header so they cannot receive taps there. The frosted
-   edge starts its fade at that same line, including when search moves it down. */
+/* Inset the scroller to keep controls clear of the header. A mask on the
+   scroller would block backdrop blur, so the fade lives on a separate layer. */
 .chat{--clear:max(64px,calc(env(safe-area-inset-top) + 44px))}
-.scroller{position:absolute;inset:0;clip-path:inset(var(--clear) 0 0);overflow-y:auto;overflow-x:hidden;padding:0 24px;scrollbar-width:thin;scrollbar-color:var(--ring) transparent}
+.scroller{position:absolute;inset:calc(var(--clear) + 7px) 0 0;overflow-y:auto;overflow-x:hidden;padding:0 24px;scrollbar-width:thin;scrollbar-color:var(--ring) transparent}
 .edge{position:absolute;left:0;right:0;z-index:2;pointer-events:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .edge.top{top:0;height:calc(var(--clear) + 25px);width:100vw;background:var(--haze);
   -webkit-mask-image:linear-gradient(#000 var(--clear),transparent);mask-image:linear-gradient(#000 var(--clear),transparent)}
@@ -380,14 +377,15 @@ button:disabled{cursor:default}
 .hello p{margin:0;max-width:48ch;color:var(--t2);font:var(--reading);overflow-wrap:anywhere;text-wrap:balance}
 #starters{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:18px 12px 0}
 .draft #starters{visibility:hidden;pointer-events:none}
-#starters button{display:inline-flex;align-items:center;gap:8px;padding:0 14px;height:38px;border:1px solid var(--ring);border-radius:24px;background:var(--glass);color:var(--t2);font-size:13px;transition:background var(--quick)}
+#starters button{display:inline-flex;align-items:center;gap:8px;padding:0 14px;height:38px;border:0;border-radius:24px;background:var(--shine),var(--glass-card);color:var(--t1);font-size:13px;
+  box-shadow:var(--edge),var(--shadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);transition:background-color var(--quick)}
 #starters svg{color:var(--acc);width:16px}
-#starters button:hover{background:var(--fill-2);color:var(--t1)}
+#starters button:hover{background-color:var(--glass-sheet)}
 @media(max-width:620px){
   .hello h2{font-size:clamp(29px,7.5vw,37px)}
   .welcome .hello{margin-bottom:22px}
   #starters{gap:6px;flex-direction:column;align-items:stretch;margin-top:10px}
-  #starters button{background:var(--glass);color:var(--t1);font-size:13px;height:40px;padding-inline:18px}
+  #starters button{height:40px;padding-inline:18px}
   .chat.welcome{padding:72px 0 30px}
 }
 @media(max-height:690px){.chat.welcome{padding:78px 0 12px}.welcome .hello{margin-bottom:16px}.hello h2{margin:0 0 6px;font-size:30px}}
@@ -1078,7 +1076,7 @@ html.side[data-view="panel"] body.side{min-width:0;min-height:100vh;background:v
 .filtering + .cmd-filter{display:block}
 .cmds,.cmd-hint{position:absolute;z-index:20}
 .cmds{left:12px;width:var(--cmd-width);bottom:calc(100% + 8px);max-height:var(--menu-space,50dvh);overflow-y:auto;
-  overscroll-behavior:contain;scrollbar-width:thin;padding:6px;border-radius:17px;background:linear-gradient(var(--menu),var(--menu)),var(--base);box-shadow:var(--edge),var(--lift)}
+  overscroll-behavior:contain;scrollbar-width:thin;padding:6px;border-radius:17px;background:var(--shine),var(--menu);box-shadow:var(--edge),var(--lift)}
 .cmd{display:flex;width:100%;align-items:center;padding:7px 11px;min-height:35px;border:0;border-radius:10px;background:none;
   text-align:left;font:425 15px/1.32 var(--sans);letter-spacing:-.01em;color:var(--t1)}
 .cmd[aria-selected="true"]{background:rgba(var(--neutral),.105)}
@@ -1151,7 +1149,7 @@ html.side[data-view="panel"] body.side{min-width:0;min-height:100vh;background:v
 
 /* inline /model picker above composer + quick endpoint selector in Settings */
 .mpick{position:absolute;max-height:min(420px,var(--menu-space,50dvh));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;left:12px;right:12px;bottom:calc(100% + 8px);padding:8px;border-radius:18px;display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:max-content;gap:6px;z-index:20;
-  background:linear-gradient(var(--menu),var(--menu)),var(--base);box-shadow:var(--edge),var(--lift)}
+  background:var(--shine),var(--menu);box-shadow:var(--edge),var(--lift)}
 .mpick[hidden]{display:none}
 .mp-h{display:flex;align-items:center;gap:8px;padding:4px 8px 2px}
 .mp-h b{flex:none;font:500 13px/1.2 var(--sans);color:var(--t1)}
@@ -1299,8 +1297,6 @@ html.side[data-view="panel"] body.side{min-width:0;min-height:100vh;background:v
 /* Questions, permissions and secrets. A settled decision recedes, while its contents remain inspectable. */
 .column .ask{width:100%;max-width:100%;border-radius:var(--r-lg);background:var(--shine),var(--glass-sheet);padding:18px 20px;gap:13px;
   box-shadow:var(--edge);font-size:14px}
-.column .ask.host:not(.settled){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 45%,transparent)}
-.column .ask.host.sudo:not(.settled){box-shadow:inset 0 0 0 1px var(--warn)}
 .column .ask.settled{background:var(--glass-card);box-shadow:inset 0 0 0 1px var(--ring)}
 .column .ask-h b{font-size:16px;font-weight:550;letter-spacing:-.014em}
 .column .ask.settled .ask-h b{font-size:14px;color:var(--t2)}
@@ -1721,10 +1717,10 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 }
 
 /* Compact screens keep desktop ownership and file actions in reach. */
-.scrim:not([hidden]) + .island{background:var(--menu)}
-/* When the workspace covers the chat, keep the sky under its glass and the messages out of sight. */
-[data-theme="sky"] .scrim:not([hidden]) + .island{
-  background:var(--shine),linear-gradient(var(--glass-sheet),var(--glass-sheet)),var(--landscape)}
+/* On a phone the workbench still looks onto the lake. Suppress the inert
+   conversation behind it so text never bleeds through the document. */
+.app:has(> .scrim:not([hidden])) > .chat{visibility:hidden}
+.scrim:not([hidden]) + .island{background:var(--shine),var(--glass-sheet)}
 @media(max-width:720px){
   .chat{--clear:max(58px,calc(env(safe-area-inset-top) + 46px))}
   .chat:has(#finder:not([hidden])) .bar{top:calc(max(12px,env(safe-area-inset-top)) + 110px)}
@@ -1760,11 +1756,18 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
   .cap{padding:0 6px}
 }
 
+.cmds,.mpick,.task-confirm,dialog.destination,.side .lend,.csv-filter{
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)
+}
 @media (prefers-reduced-transparency:reduce){
-  :root[data-theme][data-bg]{--glass:var(--base);--glass-card:var(--base);--glass-sheet:var(--base);--menu:var(--base);--shine:none}
+  :root[data-theme][data-bg]{--blur:none;--glass:var(--base);--glass-card:var(--base);--glass-sheet:var(--base);--menu:var(--base);--shine:none}
   :root:is([data-theme="sky"],[data-theme="places"])[data-bg]{--me:#365ca8}
   :root:is([data-theme="sky"],[data-theme="places"])[data-bg="light"]{--glass-card:#fff;--glass:#fff}
   :root[data-theme="horizon"][data-bg]{--me:#294d9c}
+}
+
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root[data-theme][data-bg]{--glass:var(--base);--glass-card:var(--base);--glass-sheet:var(--base);--menu:var(--base)}
 }
 
 /* Model Studio uses the workspace's own materials. Diagram nodes are real controls,
@@ -1776,14 +1779,14 @@ body.scene-notes{height:auto;color-scheme:light dark;background:Canvas;color:Can
 .gs-entry #open-studio{display:flex;align-items:center;gap:5px;margin:0}
 .gs-entry svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;transform:rotate(-90deg)}
 #studio,.gs-prompt{
-  --gs-paper:color-mix(in srgb,var(--menu) 54%,var(--glass-sheet));
+  --gs-paper:color-mix(in srgb,var(--menu) 18%,var(--glass-sheet));
   margin:auto;padding:0;border:0;border-radius:28px;overflow:hidden;color:var(--t1);color-scheme:inherit;
-  background:var(--shine),linear-gradient(var(--gs-paper),var(--gs-paper)),var(--base);box-shadow:var(--edge),var(--lift),0 30px 100px -28px #09112957;
+  background:var(--shine),var(--gs-paper);box-shadow:var(--edge),var(--lift),0 30px 100px -28px #09112957;
   -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
 #studio{width:min(1190px,calc(100vw - 76px));height:min(760px,calc(100dvh - 72px));max-height:100dvh;max-width:100vw;
   font:400 15px/1.4 var(--sans);--gs-side:clamp(18px,2.45vw,34px)}
 #studio[open]{display:flex;flex-direction:column}
-#studio::backdrop,.gs-prompt::backdrop{background:var(--dialog-tint);backdrop-filter:blur(5px)}
+#studio::backdrop,.gs-prompt::backdrop{background:var(--dialog-tint);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 #studio [hidden]{display:none}
 #studio button:disabled{cursor:default;opacity:.48}
 #studio svg:not(.gs-lines){flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
@@ -2088,9 +2091,8 @@ select.gs-field{cursor:pointer}
 }
 
 /* Floating controls and the reading area share measurements from ResizeObserver. */
-#chat .column{padding-block:calc(var(--clear) + 12px) var(--dock-height,150px)}
-[data-theme="places"] #chat .scroller .column{padding-top:12px}
-#chat #scroller{scroll-padding-block:var(--clear) var(--dock-height,150px)}
+#chat .column{padding-block:5px var(--dock-height,150px)}
+#chat #scroller{scroll-padding-block:5px var(--dock-height,150px)}
 #chat:has(#finder:not([hidden])) .bar{top:var(--above,76px)}
 @media(max-width:1100px){#chat .bar{top:var(--above,76px)}}
 #chat .column :is(.ask,.found){scroll-margin-block:12px}
@@ -2215,7 +2217,7 @@ button:focus-visible{box-shadow:0 0 0 3px var(--menu)}
 @media(max-height:480px){
   .gs-content[data-view="graphs"]{display:block}
   .gs-work{overflow:visible}
-  .gs-foot{position:relative;background:var(--menu)}
+  .gs-foot{position:relative;background:var(--well)}
   .gs-operations{z-index:2}
 }
 /* Shared by Studio, settings, the quick picker and model requests. */
@@ -2489,7 +2491,7 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #scene-button b{font:500 24px/1 var(--serif);letter-spacing:-.045em}
 #scene-name{max-width:18vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-left:11px;border-left:1px solid var(--ring)}
 #scene-button svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
-#scene-menu{inset:max(72px,calc(env(safe-area-inset-top) + 52px)) auto auto 22px;margin:0;padding:9px;max-height:70dvh;border-radius:20px;background:var(--menu)}
+#scene-menu{inset:max(72px,calc(env(safe-area-inset-top) + 52px)) auto auto 22px;margin:0;padding:9px;max-height:70dvh;border-radius:20px;background:var(--shine),var(--menu)}
 #scene-menu>div{display:grid;grid-template-columns:repeat(3,minmax(80px,1fr));gap:3px}
 #scene-menu>div:not(:first-child){border-top:1px solid var(--ring);padding-top:6px;margin-top:6px}
 :root:not([data-theme=places]) #scene-menu .places,.chat:has(#finder:not([hidden])) #scene-button{display:none}
@@ -2631,14 +2633,16 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #face-file .copy.done::after{content:attr(aria-label);position:absolute;right:100%;white-space:nowrap;background:var(--menu);padding:8px;border-radius:8px}
 #face-file .artifact-nav svg{transform:rotate(-90deg)}
 
-/* Decisions use the same paper as a document. Scope, command and duration remain distinct. */
+/* Decisions use the same glass as a document. Scope, command and duration remain distinct. */
 #chat .column .ask:not(.settled){
-  background:var(--shine),var(--glass-sheet);border-radius:24px;
+  border-radius:24px;
   box-shadow:var(--edge),var(--lift);padding:clamp(16px,2vw,24px);gap:13px
 }
 #chat .ask:not(.settled) .ask-h{align-items:center;gap:12px;letter-spacing:normal}
 #chat .ask:not(.settled) .ask-h>b{font:var(--heading);letter-spacing:-.025em;overflow-wrap:anywhere}
 #chat .ask .ask-i{border-radius:13px;flex-shrink:0}
+#chat .column .ask.host:not(.settled){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 54%,transparent),var(--lift)}
+#chat .column .ask.host.sudo:not(.settled){box-shadow:inset 0 0 0 1.5px var(--warn),var(--lift)}
 #chat .ask.host .ask-i{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--warn)}
 #chat .ask.host .facts{font:450 14px/1.5 var(--sans);column-gap:18px;row-gap:4px}
 #chat .ask.host .facts dt{color:var(--t2)}
@@ -2682,7 +2686,7 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #studio .gs-lead-name strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #studio .gs-lead-name small{flex:none}
 #studio .gs-ident i{background:color-mix(in srgb,var(--tone) 70%,var(--t1))}
-#studio .gs-node{background:var(--shine),var(--glass-card);box-shadow:var(--edge),var(--shadow)}
+#studio .gs-node{background:var(--shine),color-mix(in srgb,var(--glass-card) 85%,var(--t1));box-shadow:var(--edge),var(--shadow)}
 #studio .gs-node[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--acc),var(--lift)}
 #studio .gs-node.gs-invalid{box-shadow:inset 0 0 0 1.5px var(--danger)}
 #studio .gs-count,#studio .gs-empty-pool{white-space:normal;overflow-wrap:anywhere;text-align:center}
@@ -2699,7 +2703,6 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
   #studio .gs-icon{min-width:44px}
 }
 
-#studio .gs-node:not(.gs-empty-pool){background:var(--shine),color-mix(in srgb,var(--glass-sheet) 91%,var(--t1))}
 #studio .gs-node:not(.gs-empty-pool):enabled:hover{box-shadow:var(--edge),0 0 0 1px var(--t3),var(--lift)}
 #studio .gs-node[aria-pressed=true]:enabled:hover{box-shadow:inset 0 0 0 1.5px var(--acc),var(--lift)}
 #studio .gs-node.gs-invalid[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--danger),0 0 0 3px color-mix(in srgb,var(--danger) 22%,transparent)}
@@ -2769,9 +2772,3 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #work-supplement h2{margin-bottom:12px}
 #work-supplement h2+p{max-width:34ch;color:var(--t2)}
 @media (max-width:360px){#face-file .vh .vnav button{min-width:38px}}
-
-/* On Shore a clipped bubble should fade out before it can blur into the header. */
-:root[data-theme=sky] #scroller{
-  mask-image:linear-gradient(transparent calc(var(--clear) + 7px),#000 calc(var(--clear) + 16px))
-}
-:root[data-theme=sky] .edge.top{display:none}

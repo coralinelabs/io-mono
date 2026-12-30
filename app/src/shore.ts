@@ -27,21 +27,21 @@ export function shore(canvas: HTMLCanvasElement, dark: boolean) {
     c!.fill();
   }
   gradient(0, sea, dark
-    ? ["#14192e", "#262c4b", "#393c5c", "#505175", "#696081", "#f5a28d"]
+    ? ["#06132d", "#0d2349", "#163564", "#264876", "#505f86", "#e39b90"]
     : ["#8dbcd8", "#b8d5e6", "#d8e7e8", "#f9e9da", "#ffd9bb", "#ffbe98"]);
   const glow = c.createRadialGradient(x, y, 0, x, y, sun * 7);
-  glow.addColorStop(0, dark ? "#ffb4887e" : "#ffde8ea1");
+  glow.addColorStop(0, dark ? "#ffb48e6b" : "#ffde8ea1");
   glow.addColorStop(1, "#ffb86600");
   c.fillStyle = glow;
   c.fillRect(0, 0, w, sea);
   for (let i = 0; i < w / 3; i++) {
     c.globalAlpha = .16 + random() * .53;
-    fleck(random() * w, random() * sea * .77, random() * .9, dark ? "#fff4dc" : "transparent");
+    fleck(random() * w, random() * sea * .77, random() * .9, dark ? "#deebff" : "transparent");
   }
   c.globalAlpha = 1;
   fleck(x, y, sun, dark ? "#ffe0ae" : "#fff9dd");
   gradient(sea, h, dark
-    ? ["#a27888", "#514d6f", "#293c5a", "#172539", "#101626"]
+    ? ["#886c87", "#364a76", "#173762", "#10284a", "#06162f"]
     : ["#d7b3a0", "#8caeb5", "#5d8e9b", "#356175", "#1c3c46"]);
   for (let i = 0; i < w * 6; i++) {
     const d = random() ** 1.3, z = sea + d * (h - sea);
@@ -54,7 +54,7 @@ export function shore(canvas: HTMLCanvasElement, dark: boolean) {
     }
   }
   c.globalAlpha = 1;
-  const hills = dark ? ["#a27787", "#756483", "#53506d", "#363957", "#232e48", "#142138", "#0c1729"]
+  const hills = dark ? ["#976c84", "#67618a", "#414d73", "#253a61", "#162e53", "#0a2041", "#06152d"]
     : ["#e4b098", "#ba9fa1", "#9c969c", "#728293", "#49667a", "#284959", "#163140"];
   // Successive headlands get craggier as they get closer.
   function ridge(from: number, to: number, base: number, height: number, layer: number) {
