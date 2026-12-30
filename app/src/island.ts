@@ -296,23 +296,7 @@ export class Island {
       b.type = "button";
       b.textContent = name;
       b.dataset.workbench = tab;
-      b.onclick = () => {
-        if (tab === "files") {
-          if (this.state === "file") {
-            if (this.file && (this.#text || this.#blob)) this.#saved = { path: this.file, folder: this.#location };
-            this.open();
-          } else {
-            this.#tab("files");
-            this.drawOpen();
-          }
-        } else if (tab === "preview" && this.state === "open" && this.#saved) {
-          this.#fileFrom = this.#location;
-          this.#location = this.#saved.folder;
-          this.file = this.#saved.path;
-          this.setState("file");
-          this.refreshOpen();
-        } else this.#tab(tab);
-      };
+      b.onclick = () => this.showBench(tab);
       group.append(b);
     }
     group.addEventListener("keydown", (e) => {
@@ -354,6 +338,30 @@ export class Island {
       } else if (e.key === "Home") resize(368);
       else if (e.key === "End") resize(innerWidth);
     };
+  }
+
+  get folders(): ReadonlyMap<string, Directory> {
+    return this.#pages;
+  }
+
+  showBench(tab: string) {
+    if (this.state === "rest" && this.#resume === "file" && this.file) this.setState("file");
+    if (this.state !== "file" && this.state !== "open") this.open();
+    if (tab === "files") {
+      if (this.state === "file") {
+        if (this.file && (this.#text || this.#blob)) this.#saved = { path: this.file, folder: this.#location };
+        this.open();
+      } else {
+        this.#tab("files");
+        this.drawOpen();
+      }
+    } else if (tab === "preview" && this.state === "open" && this.#saved) {
+      this.#fileFrom = this.#location;
+      this.#location = this.#saved.folder;
+      this.file = this.#saved.path;
+      this.setState("file");
+      this.refreshOpen();
+    } else this.#tab(tab);
   }
 
   #tab(tab: string) {
@@ -406,7 +414,6 @@ export class Island {
     this.#initBench();
     html($("io-mark"), ICON.team);
     this.#editName();
-    $("find-toggle").addEventListener("click", () => this.#showChat());
     $("agent-panel").addEventListener("toggle", () => {
       if (!$("agent-panel").matches(":popover-open")) $("atwork").scrollTop = 0;
     });
@@ -420,7 +427,7 @@ export class Island {
     };
     $("add-agent").addEventListener("click", () => {
       $("agent-panel").hidePopover();
-      this.#showChat();
+      this.showChat();
       act.draft("agent");
     });
     // A press in the empty part of the header still opens or folds the sidebar.
@@ -708,18 +715,19 @@ export class Island {
 
   // Leave a side-by-side view and its scroll position alone. Only a sheet covering chat has to
   // fold away. Returning to a desktop always means watching it, never taking control.
-  #showChat(): void {
+  showChat(): void {
     if (!$("scrim").hidden) this.setState("rest", this.state === "file" || this.state === "screen" ? this.state : undefined);
   }
 
-  #review(): void {
+  review(hash?: string): void {
     const cards = [...$("column").querySelectorAll<HTMLElement>(".ask:not(.settled)")];
     const ready = cards.filter((card) => card.querySelector("[data-press]:enabled"));
     const last = ready.findIndex((card) => card.dataset.k === this.#lastReview);
-    const request = ready[last + 1] ?? ready[0] ?? cards[0];
+    const request = hash ? cards.find((c) => c.dataset.k === "ask:" + hash || c.dataset.k === "card:" + hash)
+      : ready[last + 1] ?? ready[0] ?? cards[0];
     if (!request) return;
     this.#lastReview = request.dataset.k;
-    this.#showChat();
+    this.showChat();
     request.tabIndex = -1;
     request.classList.add("reviewed");
     request.focus({ preventScroll: true });
@@ -2503,7 +2511,7 @@ export class Island {
     input.value = input.value.trim() ? `${input.value.trimEnd()}\n${text}` : text;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     // (where the open file lies over the conversation, it steps aside so the composer can be seen)
-    this.#showChat();
+    this.showChat();
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
   }
@@ -2599,19 +2607,19 @@ export class Island {
         this.#filterFiles();
         return;
       case "start-project":
-        this.#showChat();
+        this.showChat();
         return this.#act.draft("project");
       case "filter":
       case "unfilter":
         return this.#toggleFilter();
       case "discuss":
         if (this.file) {
-          this.#showChat();
+          this.showChat();
           this.#act.discuss(this.file);
         }
         return;
       case "review":
-        if (e.isTrusted) this.#review();
+        if (e.isTrusted) this.review();
         return;
       case "screen":
         return this.screen();

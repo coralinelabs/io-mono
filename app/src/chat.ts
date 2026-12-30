@@ -285,6 +285,17 @@ export class ChatView {
     if (end !== this.outbox.offsetTop) this.follow();
   }
 
+  /** Search navigates to a turn without activating anything inside it. */
+  reveal(n: number): void {
+    const turn = this.#els.get(n);
+    if (!turn?.isConnected) return;
+    this.#away();
+    turn.tabIndex = -1;
+    turn.focus({ preventScroll: true });
+    const { top } = readingArea();
+    this.scroller.scrollTop += turn.getBoundingClientRect().top - top - 8;
+  }
+
   #draw(t: Turn): void {
     let node = this.#els.get(t.n);
     if (!node) {

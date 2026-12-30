@@ -7,7 +7,9 @@ import type { ModelStudioState } from "./studio_types.ts";
 import { modelLabel, workerCount } from "./studio_graph.ts";
 import { CLIENT_NAME } from "./client_name.ts";
 import { arrived, bookmark } from "./arrival.ts";
-import { initAppearance } from "./appearance.ts";
+import { createPalette } from "./palette.ts";
+import { type PaletteItem, pendingDecisions, searchPalette } from "./palette_search.ts";
+import { chooseMode, initAppearance } from "./appearance.ts";
 import { RemoteSession } from "./remote.ts";
 import { fingerprint, idOf } from "../../src/core/keys.ts";
 import type { Entry } from "../../src/core/log.ts";
@@ -93,7 +95,9 @@ const views: SessionEvents = {
     if ((s.at !== "member" || s.link !== "open") && (S.agents.length || S.live.size)) (S.agents = [], S.live.clear(), chat.live());
     // (a gate is the whole screen: the island folds and the settings close under it, with whatever they said)
     if (s.at !== "member" && s.at !== "loading") island.rest();
+    if (s.at !== "member") palette.close();
     gate(s, session, wanted);
+    palette.refresh();
     // (a question about a link that came with the name stands over the first screen for a moment: the name waits for it)
     if (s.at !== "asked" && s.at !== "loading") wanted = "";
     status();
@@ -166,6 +170,7 @@ const views: SessionEvents = {
     for (const x of changed) if (x && x !== t) chat.update(x, false);
     chat.update(t);
     island.refreshActivity();
+    palette.refresh();
     status();
   },
   delta: (agent, text, generation, reset) => {
@@ -589,7 +594,7 @@ function hello(link: string | undefined, on: boolean): void {
   helloDrawn = `${state}:${S.name}`;
   h.hidden = !state;
   chat.classList.toggle("welcome", !!state && on);
-  $("find-toggle").hidden = !said;
+  $("find-toggle").hidden = false;
   starters.hidden = !state || !on;
   // Keep the optional invitation after the welcome actions. In conversation
   // the dock reserves space for it above the composer.
@@ -685,6 +690,7 @@ let draining = false, visit = 0;
 // Reconnecting to the same workspace keeps the draft. Leaving it discards all
 // pending local work, including any file reads that finish after the switch.
 function leaveWorkspace(): void {
+  palette.close();
   clearArrival();
   visit++;
   modelReview?.close();
@@ -1004,7 +1010,74 @@ visualViewport?.addEventListener("resize", fitViewport);
 visualViewport?.addEventListener("scroll", fitViewport);
 addEventListener("resize", fitViewport);
 fitViewport();
-initFind();
+const transcript = initFind(() => island.showChat());
+const decisions = () => pendingDecisions(conv, online() ? at() : undefined, S.name);
+const canNavigate = () => !!shown && session.stage.at === "member" && $("gate").hidden && !island.control;
+
+function paletteResults(query: string) {
+  const group = translate("Views"), appearance = translate("Appearance");
+  const commands: PaletteItem[] = [
+    { id: "chat", group, label: translate("Chat") },
+    { id: "preview", group, label: translate("Preview") },
+    { id: "activity", group, label: translate("Activity") },
+    { id: "files", group, label: translate("Files") },
+  ];
+  if (bridge && !studioUnsupported && bridge.hasStudio !== false && online()) {
+    commands.push({ id: "studio", group, label: translate("Model Studio") });
+  }
+  commands.push(
+    { id: "island", group, label: translate("Island") },
+    { id: "find", group, label: translate("Find in conversation"), shortcut: navigator.platform.startsWith("Mac") ? "⇧ ⌘ K" : "Ctrl Shift K" },
+    { id: "dark", group: appearance, label: translate("Dark Navy") },
+    { id: "light", group: appearance, label: translate("Light") },
+    { id: "system", group: appearance, label: translate("System") },
+  );
+  return searchPalette(query, commands, conv.turns, island.folders, decisions(), S.name);
+}
+
+function navigate({ id }: PaletteItem): void {
+  if (!canNavigate()) return;
+  if (id === "light" || id === "dark" || id === "system") return chooseMode(id);
+  if (id === "studio") return void openStudio();
+  if (id === "find") return transcript.open();
+  if (id === "chat") {
+    if (island.state !== "rest") island.setState("rest", island.state === "file" ? "file" : undefined);
+    return input.focus();
+  }
+  if (id === "island") {
+    if (island.state === "rest") island.open();
+    return $("ihead").focus();
+  }
+  if (id.startsWith("decision:")) {
+    // A command only focuses an outstanding card. The card still owns every signed action.
+    if (decisions().some((item) => item.id === id)) island.review(id.slice(9));
+    return;
+  }
+  if (id.startsWith("turn:")) {
+    island.showChat();
+    return chat.reveal(Number(id.slice(5)));
+  }
+  if (id.startsWith("file:")) void island.openPath(id.slice(5));
+  else island.showBench(id);
+  $("workbench").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
+const palette = createPalette(paletteResults, navigate);
+function openPalette() {
+  if (!canNavigate() || document.querySelector("dialog[open]")) return;
+  transcript.close();
+  modelPicker.close();
+  menu.close();
+  palette.open();
+}
+$("find-toggle").addEventListener("click", openPalette);
+document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || composing(e) || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) ||
+    (e.key.toLowerCase() !== "k" && e.code !== "KeyK") || !canNavigate()) return;
+  if (!palette.isOpen() && document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  if (!e.repeat) palette.isOpen() ? palette.close() : openPalette();
+}, true);
 $("command-toggle").addEventListener("click", () => {
   modelPicker.close();
   input.focus();
