@@ -180,8 +180,14 @@ export { doorKey };
 
 export async function provisionDoor(dir: string, root: Identity, ...members: Identity[]): Promise<void> {
   await Deno.mkdir(dir, { recursive: true });
+  // (as a door of this start of the computer keeps them: each with the running time it runs out at, §6.2; one kept
+  // without it has run out for a door that starts)
+  const boot = await bootMark(await clock.boot()), up = clock.up(), now = Date.now();
   await replaceFile(`${dir}/intents.json`, {
     journal: "", proofs: {}, receipts: [],
-    enrollments: members.map((me) => ({ ...admission(root.id, me), door: b64(doorKey(me)), by: root.id })),
+    enrollments: members.map((me) => {
+      const row = { ...admission(root.id, me), door: b64(doorKey(me)), by: root.id };
+      return { ...row, running: { boot, end: up + row.expires - now } };
+    }),
   });
 }

@@ -10,8 +10,19 @@
 // Held now: while the keyring says the conversation is encrypted, the door reads no plain chat.log, where its reading
 // starts and after it, in its follower and in its two whole readings (for the helper, and for connect tokens). A
 // plain file there is a locked conversation to it: nothing in it is read or run, and the box's own log is read on.
+//
+// BLUE-19 (the red team's "DOOR-02"): an enrollment the door has taken (a note that lets a device in) holds for what
+// its note left of it as running time of the computer, whatever becomes of the time of day (SPEC §6.2). The door
+// kept the note's time of day only, and a door that started again worked the running time out anew from it: with
+// the computer's clock set back an hour, a note of a minute held for an hour and a minute. Now the running time an
+// enrollment ends at is kept with it, with the start of the computer it is counted in; a door that starts again in
+// the same start goes by it, and in another start (or with none kept) the enrollment has run out.
 import { assert, assertEquals, assertRejects } from "./assert.ts";
-import { random } from "../src/core/bytes.ts";
+import { b64, hex, random, utf8 } from "../src/core/bytes.ts";
+import { generate, publicBytes, sign } from "../src/core/keys.ts";
+import { Roster } from "../src/core/log.ts";
+import { encodeLetNote } from "../src/core/note.ts";
+import { Authority } from "../src/exec/authority.ts";
 import { Follower, Journal, JournalLocked, JournalPlain, readJournal } from "../src/box/journal.ts";
 import { chatEncryptedSaid, JournalKeyring } from "../src/exec/journal_keyring.ts";
 import { doorWorld } from "./doorworld.ts";
@@ -155,5 +166,76 @@ Deno.test("door: where the conversation is kept encrypted, a plain chat.log is a
     w.door.close();
     w.close();
     await Deno.remove(w.dir, { recursive: true }).catch(() => {});
+  }
+});
+
+/** A computer's first note for a device (as its setup signs it), taken by a door whose two clocks the test sets. */
+async function enrolling() {
+  const root = await generate({ extractable: true }), phone = await generate();
+  const dir = await Deno.makeTempDir({ prefix: "io-blue-enroll-" }), path = `${dir}/intents.json`, realNow = Date.now;
+  const time = { wall: 1_700_000_000_000, run: 5_000_000 };
+  Date.now = () => time.wall;
+  const roster = await Roster.create(root.id), boot = random(32), requestId = random(32), id = b64(requestId), token = random(32);
+  const note = encodeLetNote({ target: hex(root.party.id), requestId, expires: time.wall + 60_000, label: "phone", public: publicBytes(phone.pub), token });
+  const sig = await sign(root, "bootstrap let", utf8.encode(note));
+  /** The door, started (again): in the same start of the computer, or in another. */
+  const door = (start = boot) => Authority.open(path, root, start, [root.id, hex(root.party.id)], () => time.run);
+  const held = (a: Authority) => {
+    try {
+      return a.admission(phone.pub, id).requestId === id;
+    } catch (e) {
+      if ((e as Error).message !== "the device has no prepared enrollment") throw e;
+      return false;
+    }
+  };
+  const close = async () => {
+    Date.now = realNow;
+    await Deno.remove(dir, { recursive: true }).catch(() => {});
+  };
+  return { time, path, roster, note, sig, boot, door, held, close };
+}
+
+Deno.test("authority: an enrollment holds for the running time its note left of it, also in a door that starts again with the clock set back", async () => {
+  const w = await enrolling();
+  try {
+    const first = await w.door();
+    await first.bootstrap(w.roster, w.note, w.sig);
+    assert(w.held(first));
+    // Half of its minute on, the door starts again: held, by the running time that was kept with it.
+    w.time.run += 30_000, w.time.wall += 30_000;
+    const second = await w.door();
+    assert(w.held(second), "an enrollment was lost with the door's start");
+    // (the same note again is the same enrollment, and gives it no new minute)
+    await second.bootstrap(w.roster, w.note, w.sig);
+    // Its minute of running time is over, and the computer's clock is set back an hour: by the time of day the
+    // note has almost an hour left. Not held: in the door that ran on, and in one that starts now.
+    w.time.run += 31_000, w.time.wall += 31_000 - 3_600_000;
+    assert(!w.held(second), "an enrollment outlived its running time in a door that ran on");
+    assert(!w.held(await w.door()), "a door that started again gave an enrollment the time the clock was set back by");
+    await assertRejects(() => second.bootstrap(w.roster, w.note, w.sig), "expired");
+  } finally {
+    await w.close();
+  }
+});
+
+Deno.test("authority: an enrollment taken in another start of the computer, or kept without its running time, has run out", async () => {
+  const w = await enrolling();
+  try {
+    const first = await w.door();
+    await first.bootstrap(w.roster, w.note, w.sig);
+    w.time.run += 1000, w.time.wall += 1000;
+    assert(w.held(await w.door()));
+    // The computer started again (its running time counts from nothing): what the note has left cannot be told.
+    w.time.run = 4000;
+    assert(!w.held(await w.door(random(32))), "an enrollment was held across a start of the computer");
+    // As a door before this one kept it (no running time with it): not worked out from the time of day.
+    const kept = JSON.parse(await Deno.readTextFile(w.path));
+    assertEquals(kept.enrollments.map((e: { running?: { boot: string; end: number } }) => e.running), [{ boot: b64(w.boot.subarray(0, 16)), end: 5_060_000 }]);
+    for (const e of kept.enrollments) delete e.running;
+    await Deno.writeTextFile(w.path, JSON.stringify(kept));
+    w.time.run = 5_001_000;
+    assert(!w.held(await w.door()), "an enrollment kept without its running time was given one from the time of day");
+  } finally {
+    await w.close();
   }
 });
