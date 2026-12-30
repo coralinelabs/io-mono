@@ -387,6 +387,14 @@ export class Island {
     $("agent-panel").addEventListener("toggle", () => {
       if (!$("agent-panel").matches(":popover-open")) $("atwork").scrollTop = 0;
     });
+    $("team-activity").textContent = t("Activity");
+    $("team-activity").onclick = () => {
+      $("agent-panel").hidePopover();
+      if (this.state !== "file" && this.state !== "open") this.open();
+      const tab = $("workbench").querySelector<HTMLButtonElement>('[data-workbench="activity"]')!;
+      tab.click();
+      tab.focus({ preventScroll: true });
+    };
     $("add-agent").addEventListener("click", () => {
       $("agent-panel").hidePopover();
       this.#showChat();
@@ -442,6 +450,7 @@ export class Island {
       if (this.#menu) return void this.#acctMenu(false, true);
       if (!this.#pane.hidden) {
         this.#tab(this.state === "file" ? "preview" : "files");
+        if (this.state === "open") this.drawOpen();
         $("workbench").querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
         return;
       }
@@ -736,12 +745,13 @@ export class Island {
   /** Activity lives behind the dots so adding helpers never displaces projects or files. */
   atWork(list: Work[]): void {
     const rows = teamRows(list, S.agents);
+    $("team-activity").hidden = !rows.length;
     const drawn = JSON.stringify(rows);
     if (drawn === this.#workDrawn) return;
     this.#workDrawn = drawn;
     html($("atwork"), rows.map((w) =>
-      `<div class="wk${w.child ? " nested" : ""}"><span class="pulse"></span><span class="wk-t"><b>${esc(w.name)}</b>${w.since ? `<small>${esc(w.since)}</small>` : ""}${w.count ? `<small class="wk-count">${esc(w.count)}</small>` : ""}${
-        !w.doing ? "" : `<span title="${esc(w.doing)}">${esc(w.doing)}</span>`
+      `<div class="wk${w.child ? " nested" : ""}"><span class="pulse"></span><span class="wk-t"><b dir="auto">${esc(w.name)}</b>${w.since ? `<small>${esc(w.since)}</small>` : ""}${w.count ? `<small class="wk-count">${esc(w.count)}</small>` : ""}${
+        !w.doing ? "" : `<span dir="auto" title="${esc(w.doing)}">${esc(w.doing)}</span>`
       }</span></div>`
     ).join(""));
   }

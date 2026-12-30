@@ -2630,3 +2630,84 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #face-file .copy svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.4;fill:none}
 #face-file .copy.done::after{content:attr(aria-label);position:absolute;right:100%;white-space:nowrap;background:var(--menu);padding:8px;border-radius:8px}
 #face-file .artifact-nav svg{transform:rotate(-90deg)}
+
+/* Decisions use the same paper as a document. Scope, command and duration remain distinct. */
+#chat .column .ask:not(.settled){
+  background:var(--shine),var(--glass-sheet);border-radius:24px;
+  box-shadow:var(--edge),var(--lift);padding:clamp(16px,2vw,24px);gap:13px
+}
+#chat .ask:not(.settled) .ask-h{align-items:center;gap:12px;letter-spacing:normal}
+#chat .ask:not(.settled) .ask-h>b{font:var(--heading);letter-spacing:-.025em;overflow-wrap:anywhere}
+#chat .ask .ask-i{border-radius:13px;flex-shrink:0}
+#chat .ask.host .ask-i{background:color-mix(in srgb,var(--warn) 13%,transparent);color:var(--warn)}
+#chat .ask.host .facts{font:450 14px/1.5 var(--sans);column-gap:18px;row-gap:4px}
+#chat .ask.host .facts dt{color:var(--t2)}
+#chat .ask.host .facts dd{font-weight:560}
+#chat .ask.host .script{background:var(--well);color:var(--t1);font:500 14px/1.6 var(--mono);box-shadow:inset 0 0 0 1px var(--ring);border-radius:15px}
+#chat .ask.host .hour{background:var(--fill);border-radius:14px;min-height:48px;padding:10px 12px;line-height:1.5}
+#chat .ask.host .hour[aria-checked=true]{background:color-mix(in srgb,var(--warn) 11%,transparent);box-shadow:inset 0 0 0 1px var(--warn)}
+#chat .ask.host .ask-b{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px}
+#chat .ask.host .ask-b button{min-height:46px}
+#chat .ask.q:not(.settled) .q-o{padding:12px 14px;border-radius:14px;min-height:46px}
+#chat .ask .q-l{overflow-wrap:anywhere}
+#chat .ask.q .q-t{font:var(--reading)}
+#chat .ask .q-o .q-l small{line-height:1.45}
+@media (max-width:520px),(max-height:680px){
+  #chat .column .ask:not(.settled){border-radius:21px;gap:9px;padding:15px}
+  #chat .ask:not(.settled) .ask-h>b{font-size:22px;line-height:1.1}
+  #chat .ask.host .facts{font-size:13px;row-gap:2px}
+  #chat .ask.host .script{font-size:13px}
+  #chat .ask.host .ask-b button{padding-inline:8px}
+}
+@media(max-width:360px){
+  #chat .column .ask:not(.settled){padding:12px;gap:6px}
+  #chat .ask:not(.settled) .ask-h>b{font-size:20px}
+}
+
+/* The same name follows a helper from the conversation into the Island. */
+#chat .step .who{display:inline-block;font:var(--caption);color:var(--acc);border-radius:8px;background:var(--fill);padding:2px 7px}
+#chat .step-with-stop{align-items:center;gap:4px}
+#agent-panel{padding:19px;border-radius:23px;box-shadow:var(--edge),var(--lift);background:var(--shine),var(--menu)}
+#agent-panel #team-state{font:480 24px/1.13 var(--serif);letter-spacing:-.025em}
+#agent-panel .wk{padding:10px 8px;border-radius:13px;background:var(--fill);gap:10px}
+#agent-panel .atwork{gap:5px;margin:14px 0}
+#agent-panel .wk-t>b{font-weight:600}
+#agent-panel .wk-t>span{color:var(--t2)}
+#agent-panel #add-agent{min-height:44px;width:100%}
+#agent-panel #team-graph{min-height:44px;border-radius:14px}
+#studio .gs-head h2{font:500 23px/1.15 var(--serif);letter-spacing:-.03em}
+#studio .gs-select strong{font:480 29px/1.08 var(--serif);letter-spacing:-.035em}
+#studio .gs-runtime{color:var(--t2)}
+#studio .gs-lead-name{display:flex;align-items:baseline;min-width:0}
+#studio .gs-lead-name strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#studio .gs-lead-name small{flex:none}
+#studio .gs-ident i{background:color-mix(in srgb,var(--tone) 70%,var(--t1))}
+#studio .gs-node{background:var(--shine),var(--glass-card);box-shadow:var(--edge),var(--shadow)}
+#studio .gs-node[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--acc),var(--lift)}
+#studio .gs-node.gs-invalid{box-shadow:inset 0 0 0 1.5px var(--danger)}
+#studio .gs-count,#studio .gs-empty-pool{white-space:normal;overflow-wrap:anywhere;text-align:center}
+#studio .gs-pool-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:var(--caption)}
+@media(max-width:590px){
+  #studio .gs-select strong{font-size:24px}
+  #studio .gs-stage.gs-tree{gap:10px;padding-block:10px 18px}
+  #studio .gs-tree .gs-branches{gap:10px}
+  #studio .gs-summary{margin-top:4px}
+  #studio .gs-work{padding-bottom:8px}
+}
+@media(pointer:coarse) and (min-width:861px) and (max-width:1080px){
+  #studio :is(.gs-icon,.gs-btn,.gs-tabs button,.gs-remove,.gs-field,.gs-empty-pool){min-height:44px}
+  #studio .gs-icon{min-width:44px}
+}
+
+#studio .gs-node:not(.gs-empty-pool){background:var(--shine),color-mix(in srgb,var(--glass-sheet) 91%,var(--t1))}
+#studio .gs-node:not(.gs-empty-pool):enabled:hover{box-shadow:var(--edge),0 0 0 1px var(--t3),var(--lift)}
+#studio .gs-node[aria-pressed=true]:enabled:hover{box-shadow:inset 0 0 0 1.5px var(--acc),var(--lift)}
+#studio .gs-node.gs-invalid[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--danger),0 0 0 3px color-mix(in srgb,var(--danger) 22%,transparent)}
+#studio .gs-node.gs-invalid:not([aria-pressed=true]):hover{box-shadow:inset 0 0 0 1.5px var(--danger),var(--lift)}
+#agent-panel{max-height:calc(var(--view-height,100dvh) - 94px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#agent-panel #team-state{display:block;overflow-wrap:anywhere;text-wrap:balance}
+
+#agent-panel #team-activity{background:none;color:var(--acc);border-radius:14px;box-shadow:inset 0 0 0 1px var(--ring);min-height:42px;width:100%;margin-bottom:8px}
+#agent-panel #team-activity:hover{background:var(--fill)}
+#agent-panel .wk-t>span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+#studio .gs-empty-pool:not([aria-pressed=true]){background:none;box-shadow:none}

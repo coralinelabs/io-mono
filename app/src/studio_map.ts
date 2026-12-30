@@ -48,7 +48,8 @@ function branch(state: ModelStudioState, s: SubAgentSeat, i: number, selection: 
   const short = b.kind === "provider" ? modelCaption(state, b.providerId, b.model, collisions) : target;
   const name = seatName(s);
   const poolShown = pool ? modelCaption(state, pool.providerId, pool.model, collisions) : "";
-  const workerLabel = pool ? `${pool.count} × ${poolShown}` : t("Add workers");
+  const role = pool?.label?.trim();
+  const workerLabel = pool ? [role, `${pool.count} × ${poolShown}`].filter(Boolean).join(" · ") : t("Add workers");
   const selected = selection.kind !== "lead" && selection.id === s.id;
   const seatInvalid = issues.some(({ target }) => target?.kind === "seat" && target.id === s.id);
   const poolInvalid = issues.some(({ target }) => target?.kind === "pool" && target.id === s.id);
@@ -61,8 +62,8 @@ function branch(state: ModelStudioState, s: SubAgentSeat, i: number, selection: 
     </button>
     <button type="button" data-workers="${esc(s.id)}" class="gs-node gs-pool${pool ? pool.count > 1 ? " gs-stack" : "" : " gs-empty-pool"}${poolInvalid ? " gs-invalid" : ""}"
       aria-pressed="${selected && selection.kind === "pool"}"${poolInvalid ? ' aria-invalid="true"' : ""}
-      aria-label="${esc(t("Workers for {name}", { name }))}, ${esc(workerLabel)}${poolInvalid ? ", " + esc(t("Needs attention")) : ""}" title="${esc(pool ? providerLabel(state, pool.providerId) + " · " + pool.model : t("Add workers to {name}", { name }))}">
-      ${pool ? `<span class="gs-count">${stack}${esc(pool.count === 1 ? t("1 worker") : t("{n} workers", { n: pool.count }))}</span>
+      aria-label="${esc(t("Workers for {name}", { name }))}, ${esc(workerLabel)}${poolInvalid ? ", " + esc(t("Needs attention")) : ""}" title="${esc(pool ? [role, providerLabel(state, pool.providerId), pool.model].filter(Boolean).join(" · ") : t("Add workers to {name}", { name }))}">
+      ${pool ? `${role ? `<strong class="gs-pool-name" dir="auto">${esc(role)}</strong>` : ""}<span class="gs-count">${stack}${esc(pool.count === 1 ? t("1 worker") : t("{n} workers", { n: pool.count }))}</span>
       <span class="gs-model" dir="auto">${esc(poolShown)}</span>` : `${plus} ${esc(t("Add workers"))}`}</button></div>`;
 }
 
@@ -98,7 +99,7 @@ export class StudioMap {
       <button type="button" data-seat="lead" class="gs-node gs-lead${leadInvalid ? " gs-invalid" : ""}" aria-pressed="${selection.kind === "lead"}"${leadInvalid ? ' aria-invalid="true"' : ""}
         title="${esc(label)} · ${esc(model)}" aria-label="${esc(S.name)}, ${esc(t("Lead"))}, ${esc(label)}, ${esc(model)}${leadInvalid ? ", " + esc(t("Needs attention")) : ""}">
         <span class="gs-mark">${ICON.mark}</span>
-        <span><strong dir="auto">${esc(S.name)} <small>${esc(t("Lead"))}</small></strong><span class="gs-model" dir="auto">${esc(modelCaption(state, providerId, model, collisions))}</span></span>
+        <span><span class="gs-lead-name"><strong dir="auto">${esc(S.name)}</strong><small>${esc(t("Lead"))}</small></span><span class="gs-model" dir="auto">${esc(modelCaption(state, providerId, model, collisions))}</span></span>
       </button>
       <div class="gs-branches">${subs.length ? subs.map((s, i) => branch(state, s, i, selection, collisions, issues)).join("") :
         available ? `<button type="button" class="gs-node gs-start" data-add-seat>${plus} ${esc(t("Add subagent"))}</button>`
