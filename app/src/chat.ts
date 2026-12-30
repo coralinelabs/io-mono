@@ -206,6 +206,8 @@ export class ChatView {
     if (!conv.turns.length && !read) this.#split = -1; // (nothing of a box is on the page: the next one read is a first visit)
     // (a conversation in which nothing was said yet, only who joined, has no past to tear off)
     const said = conv.turns.some((t) => t.you || t.steps.length || t.items.some((i) => i.kind !== "device"));
+    // A live history reset may replace the fold with a shorter conversation.
+    if (this.#split > conv.turns.length) this.#split = 0;
     if (first) this.#split = said && Date.now() - conv.last.at > 30 * 60_000 ? conv.turns.length : 0;
     // A reconnect can interrupt someone reading a request. Remember only which explanations were open.
     const expanded = new Set([...this.column.querySelectorAll<HTMLElement>(".ask:has(> details[open])")].map((c) => c.dataset.k));

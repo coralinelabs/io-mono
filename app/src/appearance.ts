@@ -1,3 +1,4 @@
+import { t } from "./i18n.ts";
 import { shore } from "./shore.ts";
 import { pref } from "./store.ts";
 import { dailyIndex, places, untilTomorrow } from "./places.ts";
@@ -25,6 +26,9 @@ function syncPlace(): void {
   const now = new Date();
   const place = places[pinned ?? dailyIndex(now)];
   document.documentElement.dataset.place = place.id;
+  const heading = document.getElementById("scene-name");
+  if (heading) heading.textContent = theme === "sky" ? t("Shore") : theme === "places" ? place.name : t("Horizon");
+  document.querySelector('#scene-menu [data-wall="daily"]')?.setAttribute("aria-pressed", String(pinned === undefined));
   const label = document.getElementById("place-name");
   if (label && label.textContent !== place.name) {
     label.textContent = place.name;
@@ -55,10 +59,10 @@ export function syncAppearance(): void {
   root.dataset.bg = mode === "system" ? (system.matches ? "dark" : "light") : mode;
   if (previous !== root.dataset.bg || family !== theme) scheduleSky();
   syncPlace();
-  for (const button of document.querySelectorAll<HTMLElement>(".swatches [data-theme]")) {
+  for (const button of document.querySelectorAll<HTMLElement>(".swatches [data-theme], .scenes [data-theme]")) {
     button.setAttribute("aria-pressed", String(button.dataset.theme === theme));
   }
-  for (const button of document.querySelectorAll<HTMLElement>(".modes [data-mode]")) {
+  for (const button of document.querySelectorAll<HTMLElement>(".modes [data-mode], .lights [data-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   }
 }
@@ -76,7 +80,30 @@ export function chooseMode(next: Mode): void {
   syncAppearance();
 }
 
+// The header and Settings share preferences, including other tabs' updates.
+function initSceneMenu(): void {
+  const menu = document.getElementById("scene-menu")!;
+  const add = (row: string, name: string, key: string, value: string, choose: () => void) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.dataset[key] = value;
+    button.onclick = choose;
+    menu.querySelector(row)!.append(button);
+  };
+  add(".scenes", t("Shore"), "theme", "sky", () => chooseTheme("sky"));
+  add(".scenes", t("Places"), "theme", "places", () => chooseTheme("places"));
+  add(".scenes", t("Horizon"), "theme", "horizon", () => chooseTheme("horizon"));
+  add(".lights", t("System"), "mode", "system", () => chooseMode("system"));
+  add(".lights", t("Light"), "mode", "light", () => chooseMode("light"));
+  add(".lights", t("Dark"), "mode", "dark", () => chooseMode("dark"));
+  add(".places", t("Previous"), "wall", "previous", () => choosePlace("previous"));
+  add(".places", t("Daily"), "wall", "daily", () => choosePlace("daily"));
+  add(".places", t("Next"), "wall", "next", () => choosePlace("next"));
+}
+
 export function initAppearance(): void {
+  initSceneMenu();
   const sky = document.querySelector(".sky");
   if (sky) {
     scenery = document.createElement("canvas");

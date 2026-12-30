@@ -2476,3 +2476,46 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
   .column .ask.host .facts{line-height:1.35}
   #chat .column .ask.host .ask-b{margin-top:2px}
 }
+
+/* A quiet landmark opposite the Island. Small screens retain the same controls in Settings. */
+#scene-button,#scene-menu,#arrival{
+  background:var(--shine),var(--glass-card);box-shadow:var(--edge),var(--lift);
+  backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);color:var(--t1);border:0
+}
+#scene-button{
+  position:absolute;z-index:4;top:max(20px,env(safe-area-inset-top));left:22px;
+  display:flex;align-items:center;gap:11px;border-radius:24px;height:44px;padding:0 15px;font:var(--caption)
+}
+#scene-button b{font:500 24px/1 var(--serif);letter-spacing:-.045em}
+#scene-name{max-width:18vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-left:11px;border-left:1px solid var(--ring)}
+#scene-button svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5}
+#scene-menu{inset:max(72px,calc(env(safe-area-inset-top) + 52px)) auto auto 22px;margin:0;padding:9px;max-height:70dvh;border-radius:20px;background:var(--menu)}
+#scene-menu>div{display:grid;grid-template-columns:repeat(3,minmax(80px,1fr));gap:3px}
+#scene-menu>div:not(:first-child){border-top:1px solid var(--ring);padding-top:6px;margin-top:6px}
+:root:not([data-theme=places]) #scene-menu .places,.chat:has(#finder:not([hidden])) #scene-button{display:none}
+#scene-menu button,#arrival button{font:var(--caption);border:none;color:var(--t2);border-radius:14px;min-height:40px;padding:6px 12px;background:transparent}
+#scene-menu button:is(:hover,[aria-pressed=true]),#arrival button:is(:hover,:focus-visible){background:var(--fill);color:var(--t1)}
+#scene-menu button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--ring)}
+#arrival:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;border-radius:23px;padding:14px 18px}
+#arrival h2{font:var(--heading);letter-spacing:-.03em;margin:0}
+#arrival-count{font:var(--caption);color:var(--t2);white-space:pre-wrap}
+#arrival #arrival-file{max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;justify-self:start;background:var(--fill);color:var(--t1)}
+#arrival #arrival-close{justify-self:end;font:400 22px/1 var(--sans);min-width:42px}
+#arrival #arrival-jump{grid-column:2}
+.chat .composer{background:var(--shine),var(--glass-card);transition:box-shadow var(--quick),background-color var(--quick)}
+.chat .composer:focus-within{box-shadow:var(--edge),0 0 0 2px rgba(var(--accent),.18),var(--lift)}
+.crow button:not(:disabled):active{transform:translateY(1px)}
+@media(min-width:721px){.chat .composer{padding:15px;gap:10px}.crow{gap:5px}}
+@media(max-width:760px){#scene-button,#scene-menu{display:none}}
+@media(max-width:540px){
+  #arrival:not([hidden]){padding:10px 12px;gap:5px;grid-template-columns:minmax(0,1fr) auto}
+  #arrival h2{font-size:22px}
+  #arrival button{min-height:44px;padding-inline:8px}
+}
+@media(max-height:590px){#arrival:not([hidden]){display:none}}
+@media(prefers-reduced-motion:no-preference){
+  #arrival{animation:shore-arrive .28s var(--ease)}
+  .app[data-working] #io-mark{animation:shore-breathe 3.6s ease-in-out infinite}
+}
+@keyframes shore-arrive{from{opacity:0;transform:translateY(6px)}}
+@keyframes shore-breathe{50%{opacity:.62;transform:scale(.92)}}

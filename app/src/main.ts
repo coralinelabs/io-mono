@@ -6,6 +6,7 @@ import { ModelStudio, studioRPC } from "./studio.ts";
 import type { ModelStudioState } from "./studio_types.ts";
 import { modelLabel, workerCount } from "./studio_graph.ts";
 import { CLIENT_NAME } from "./client_name.ts";
+import { arrived, bookmark } from "./arrival.ts";
 import { initAppearance } from "./appearance.ts";
 import { RemoteSession } from "./remote.ts";
 import { fingerprint, idOf } from "../../src/core/keys.ts";
@@ -112,6 +113,7 @@ const views: SessionEvents = {
     lefts = notes.filter((n) => n.what === "left");
     conv = Conversation.from(c.entries.chat, c.chat, notes);
     shown = c;
+    if (!arrival.hidden) clearArrival();
     away = 0;
     note(""); // (what was said of a connection that was down is over: the words are still in the composer)
     S.agents = c.agents;
@@ -526,6 +528,9 @@ function status(): void {
   const text = !link ? "" : (link === "connecting" || link === "away") ? (!shown ? translate("Connecting…") : long ? translate("Reconnecting…") : "") : link === "resting" ? translate("Io is open in another tab")
     : link === "garbled" ? translate("Reconnecting…")
     : needs ? translate("Needs you") : leadComing() ? translate("Getting ready…") : working(S.agents) ? busy(now?.now) : leadGone() ? translate("Starting again…") : "";
+  $("app").toggleAttribute("data-working", on && working(S.agents));
+  if (on && receipt && !document.hidden) catchUp();
+  if (!arrival.hidden && (needs || !on)) clearArrival();
   island.pill(text, needs, on);
   document.title = st.at === "member" && needs ? translate("{name} needs you ({app})", {name:S.name, app:CLIENT_NAME}) : CLIENT_NAME;
   const quiet = session.quiet();
@@ -677,6 +682,7 @@ let draining = false, visit = 0;
 // Reconnecting to the same workspace keeps the draft. Leaving it discards all
 // pending local work, including any file reads that finish after the switch.
 function leaveWorkspace(): void {
+  clearArrival();
   visit++;
   modelReview?.close();
   stopping?.close();
@@ -781,6 +787,7 @@ const grow = () => {
 };
 const finishDraft = translate("Finish or clear your draft before using this command.");
 input.addEventListener("input", () => {
+  if (!arrival.hidden) clearArrival();
   if (noteKind === "draft") note("");
   grow();
 });
@@ -792,6 +799,7 @@ $("composer").addEventListener("submit", (e) => {
   if (reading) return;
   const text = input.value.trim(), files = attached;
   if (!text && !files.length) return;
+  if (!arrival.hidden) clearArrival();
   const why = sensitive(text, true);
   if (why) return note(why);
   const c = parse(text), sub = said(text);
@@ -1173,6 +1181,55 @@ function wantedName(): string {
 
 // ---- start ----
 S.name = store.pref.get("name") || "Cora";
+// Count only entries verified since this tab went into the background.
+// Keep the cursor through a reconnect, until the matching fold is available.
+let receipt: ReturnType<typeof bookmark> | undefined;
+const arrival = $("arrival"), review = $<HTMLButtonElement>("arrival-file");
+function clearArrival() {
+  receipt = undefined;
+  arrival.hidden = true;
+  review.textContent = $("arrival-count").textContent = "";
+  review.removeAttribute("title");
+  review.onclick = null;
+}
+function catchUp() {
+  if (!receipt || document.hidden || !shown || !online()) return;
+  const summary = arrived(shown, conv, receipt);
+  clearArrival();
+  if (!summary) return;
+  const { replies, steps, path } = summary;
+  $("arrival-count").textContent = [
+    replies && translate("Replies · {count}", { count: replies }),
+    steps && translate("Steps · {count}", { count: steps }),
+  ].filter(Boolean).join("   /   ");
+  review.hidden = !path;
+  if (path) {
+    review.textContent = path.split("/").pop()!;
+    review.title = path;
+    review.onclick = () => {
+      clearArrival();
+      void island.openPath(path);
+    };
+  }
+  arrival.hidden = false;
+}
+$("arrival-heading").textContent = translate("While you were away");
+$("arrival-close").onclick = () => {
+  clearArrival();
+  input.focus({ preventScroll: true });
+};
+$("arrival-jump").textContent = translate("Jump to latest");
+$("arrival-jump").onclick = () => {
+  clearArrival();
+  chat.follow(true);
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && shown && !receipt) {
+    clearArrival();
+    receipt = bookmark(shown, conv.last.seq);
+  } else if (receipt) status();
+});
+
 initAppearance();
 names();
 grow();
