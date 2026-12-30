@@ -461,9 +461,27 @@ function liveGone(head: NameHead | undefined, now: number): GoneClaim[] {
   return (head.gone ?? []).filter((g) => g.until > now);
 }
 
+/**
+ * The origin a bound name's history is of: every event of it says that origin and is signed over it
+ * (`verifyNameHistory`), so the history takes events of that origin and of no other. Read from the event that names
+ * the name's box, which every bound name has.
+ */
+async function historyOrigin(kv: EventKV, head: BoundHead): Promise<string | undefined> {
+  return (await kv.getEvent(head.name, head.boxEventDigest))?.origin;
+}
+
+/** What is answered to a change asked under another origin than the name's history is of (a relay that goes by more than one name). */
+const OTHER_ORIGIN: OpResult = { ok: false, status: 409, error: "name is kept under another origin" };
+
 async function maturePending(kv: EventKV, head: BoundHead, origin: string, now: number): Promise<BoundHead> {
   if (!head.pending || now < head.pending.at + RECOVERY_DELAY_MS) return head;
   if (head.chainDigests.length >= NAME_LINKS_MAX) return { ...head, pending: undefined };
+  // The change that waited becomes an event of the name's history, and only of the origin that history is of: it
+  // was signed over that origin. Whoever reads the name under another of the relay's names leaves it waiting (this
+  // is done on reading, by anyone: an event of the reader's origin with that signature is one nobody can verify,
+  // at the tip of the history for good, and the name with it).
+  const boxEv = await kv.getEvent(head.name, head.boxEventDigest);
+  if (!boxEv || !("box" in boxEv) || boxEv.origin !== origin) return head;
   const ev: Extract<NameEvent, { kind: "recovery" }> = {
     v: 5,
     kind: "recovery",
@@ -475,6 +493,8 @@ async function maturePending(kv: EventKV, head: BoundHead, origin: string, now: 
     key: head.pending.key,
     sig: head.pending.sig,
   };
+  // (and it is the event its signature is of, by the computer the name is bound to: one that is not is never written)
+  if (!await verifyPubSig(boxEv.box.root, "name", recoveryRotateSignBytes(ev), ev.sig)) return { ...head, pending: undefined };
   const d = await eventDigest(ev);
   await kv.putEvent(head.name, d, ev);
   return {
@@ -733,6 +753,7 @@ export class NameService5 {
     if (typeof body.after !== "string" || typeof body.sig !== "string") return { ok: false, status: 400, error: "malformed rebind fields" };
     const saved = await this.kv.getHead(name);
     if (!saved || saved.state !== "bound") return { ok: false, status: 404, error: "name not bound" };
+    if (await historyOrigin(this.kv, saved) !== this.origin) return OTHER_ORIGIN;
     const cur = await maturePending(this.kv, saved, this.origin, now);
     if (body.n !== cur.n + 1 || body.after !== cur.sinceDigest) return { ok: false, status: 409, error: "sequence or after mismatch" };
     const boxCheck = await verifyBox5(body.box);
@@ -772,6 +793,7 @@ export class NameService5 {
     if (saved?.state === "bound") base = await maturePending(this.kv, saved, this.origin, now);
     else if (saved?.state === "released" && saved.until > now && saved.kept) base = saved.kept;
     if (!base) return { ok: false, status: 404, error: "name cannot be recovered" };
+    if (await historyOrigin(this.kv, base) !== this.origin) return OTHER_ORIGIN;
     if (base.chainDigests.length >= NAME_LINKS_MAX) return { ok: false, status: 409, error: "recovery chain limit reached" };
     const nextN = (saved?.state === "released" ? saved.was : base.n) + 1;
     if (body.n !== nextN || body.after !== base.tipDigest) return { ok: false, status: 409, error: "sequence or after mismatch" };
@@ -834,6 +856,7 @@ export class NameService5 {
     }
     const saved = await this.kv.getHead(name);
     if (!saved || saved.state !== "bound") return { ok: false, status: 404, error: "name not bound" };
+    if (await historyOrigin(this.kv, saved) !== this.origin) return OTHER_ORIGIN;
     const cur = await maturePending(this.kv, saved, this.origin, now);
     if (cur.chainDigests.length >= NAME_LINKS_MAX) return { ok: false, status: 409, error: "recovery chain limit reached" };
     if (body.n !== cur.n + 1 || body.after !== cur.tipDigest) return { ok: false, status: 409, error: "sequence or after mismatch" };
@@ -884,6 +907,7 @@ export class NameService5 {
     }
     const saved = await this.kv.getHead(name);
     if (!saved || saved.state !== "bound") return { ok: false, status: 404, error: "name not bound" };
+    if (await historyOrigin(this.kv, saved) !== this.origin) return OTHER_ORIGIN;
     const cur = await maturePending(this.kv, saved, this.origin, now);
     if (body.n !== cur.n + 1 || body.after !== cur.tipDigest) return { ok: false, status: 409, error: "sequence or after mismatch" };
     const ev: Extract<NameEvent, { kind: "release" }> = {
