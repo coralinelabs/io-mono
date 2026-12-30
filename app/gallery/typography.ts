@@ -119,9 +119,7 @@ export const typography: Specimen[] = [
 
 北码头（North Pier）与 **South Jetty** 共用 \`Asia/Shanghai\` 时区。CSV 文件保留 \`站点_ID\` 和 \`height_m\` 两列。
 
-${
-          tr("Example", "Пример", "示例")
-        } · \`report.get("北码头")?.height_m\` → **3.62 m**`,
+${tr("Example", "Пример", "示例")} · \`report.get("北码头")?.height_m\` → **3.62 m**`,
       ),
   },
   {

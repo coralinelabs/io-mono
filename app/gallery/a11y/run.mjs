@@ -126,11 +126,12 @@ ${list(before.findings)}
 
 ## Verification scope
 
-- Chromium ${version} at 1440 × 900, English, with reduced motion requested. Each area runs in both Shore themes. Samples include the toolbar, token dialog and glass popover.
+- Chromium ${version} at 1440 × 900, English, with reduced motion requested. Both themes cover the toolbar, token dialog, glass popover, eight sections, VRT sample and default lab presets.
 - The ratio columns show the minimum per category. The check uses unrounded values. WCAG AA requires 4.5:1 for normal text, 3:1 for large text (24 CSS px or 18.67 px at weight 700+) and 3:1 for control icons and resize grips.
 - The browser hides text and icon paint while keeping the same layout and translucent layers. Screenshots at successive scroll positions capture the effective background. Up to three visible points per text line or graphic are compared against its computed ink, composited with alpha and ancestor opacity. Repeated lines in overlapping views count again. Disabled and hidden content is excluded.
 - Every rendered Tab stop is traversed forwards and backwards. Screenshot pairs compare focused and blurred edges, requiring a 3:1 change on at least 12 pixels and the browser's visible focus state. Chromium's accessibility tree supplies roles and accessible names. Icon buttons are also checked for explicit ARIA names.
-- Keyboard journeys exercise Enter and Escape in the token dialog, specimen isolation, a popover, the composer and traces, CSV filtering, sorting and column resizing, carousel arrows, file drawer, answer choices, Island, Studio node selection and setup tabs. Motion checks cover CSS animations, transitions, smooth scrolling and the automatic typing indicator.
+- Keyboard journeys cover the dialog, isolation, composer, traces, CSV, carousel, file drawer, decisions, Island and Studio. Additional paths traverse gallery tabs, long labels, helper retry, command dismissal, the focus walkthrough, swipe curtain, heatmap, sliders and CSS disclosure.
+- Native range and checkbox values are excluded from text sampling. These controls have separate checks for names, keyboard actions and visible focus. Motion checks cover CSS animations, transitions, smooth scrolling and the automatic typing indicator.
 - These are regression checks. They do not certify WCAG conformance, every possible scroll position or the contents of artwork and images.
 `,
   );

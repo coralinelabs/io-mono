@@ -184,6 +184,7 @@ function shell() {
     width = $<HTMLSelectElement>("viewport");
   const narrow = matchMedia("(max-width:640px)");
   const fitLabels = () => {
+    searchInput.placeholder = narrow.matches ? tr("Search", "Поиск", "搜索") : search;
     theme.options[0].text = narrow.matches ? tr("Navy", "Ночной", "海军蓝") : navy;
     for (const [i, [w, name]] of widths.entries()) {
       width.options[i].text = w

@@ -27,8 +27,8 @@ const report = [
   "# Shore zero-stub audit",
   summary + " Run `npm run audit` in `app/gallery` to reproduce the checks. Browser checks used Chromium " + version +
   ".",
-  "The first pass identified 16 unreferenced CSS class names. Review confirmed obsolete folder, account, welcome, screen, keyboard, decision and setup selectors. These were removed while keeping the active selectors in shared rules. The helper list also extended 5 px beyond its preview area. It now uses the card margins.",
-  "Visual review of the 24 captures in the [screenshot matrix](../screenshots/README.md) led to two more changes. Completed steps use the app’s check icon so their appearance no longer depends on a font glyph. The code example now fits on a phone across multiple lines. See the [accessibility audit](a11y.md) for contrast, keyboard, focus and reduced motion results.",
+  "The 320px review exposed an Island grid track wider than its card and split diff line numbers extending beyond their scroll pane. Both now stay within the available width. The toolbar keeps the three tabs together while translated controls wrap into rows.",
+  "The [screenshot matrix](../screenshots/README.md) covers all eight sections, three comparison modes, the token lab and gallery toolbar. See the [accessibility audit](a11y.md) for rendered contrast, keyboard focus and reduced motion results.",
   ...checks.map((row) => row.markdown.trim()),
 ].join("\n\n") + "\n";
 mkdirSync(here + "reports", { recursive: true });
