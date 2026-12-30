@@ -140,9 +140,9 @@ function save(file, data, width, height) {
 
 // Check the interactive layouts too. Use the same local requests, CSP and
 // error listeners as the initial load, without contacting any live service.
-async function exercise(page, route, errors) {
+async function exercise(page, route, group, errors) {
   const feature = route.name.replace(/^(ru|zh)-/, "");
-  if (!["home", "teams", "docs"].includes(feature)) return 0;
+  if (!["home", "teams", "docs", "showcase", "compare"].includes(feature)) return 0;
   await page.emulateMedia({ reducedMotion: "reduce" });
   let states = 0;
   async function check(selector) {
@@ -170,6 +170,101 @@ async function exercise(page, route, errors) {
       if (await drawer.isVisible()) await drawer.click();
       await page.locator(`.docs-nav a[href="#${id}"]`).click();
       await check("#" + id + " h2:focus");
+      // Print once per language. A dark screen should still yield a light guide.
+      if (group === "desktop-dark") {
+        await page.emulateMedia({ media: "print" });
+        if (await page.locator(".docs-reader article:visible").count() !== 1 || !await page.locator("#" + id).isVisible()) {
+          errors.push("Wrong guide in print: " + id);
+        }
+        const chrome = ".top:visible,.foot:visible,.docs-nav:visible,.docs-pager:visible,.docs-copy:visible";
+        if (await page.locator(chrome).count()) errors.push("Controls in print: " + id);
+        for (const format of ["A4", "Letter"]) {
+          const file = route.name + "-" + id + "-" + format + ".pdf";
+          const pdf = await page.pdf({ format, printBackground: true, path: path.join(out, file) });
+          if (pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length !== 1) errors.push("Check pagination of " + file);
+        }
+        await page.emulateMedia({ media: "screen" });
+      }
+    }
+  } else if (feature === "compare" || feature === "showcase") {
+    const selected = async (id) => {
+      const tab = `[role=tab][aria-controls="${id}"][aria-selected=true][tabindex="0"]:focus`;
+      if (!await page.locator(tab).count() || await page.locator("[role=tab][aria-selected=true]").count() !== 1) {
+        errors.push("Wrong selection or focus for " + id);
+      }
+      if (await page.locator("[role=tabpanel]:visible").count() !== 1) errors.push("Panel count for " + id);
+    };
+    if (feature === "compare") {
+      await page.locator("#choose-close").focus();
+      for (const [key, id] of [
+        ["", "close"], ["ArrowLeft", "local"], ["Home", "close"], ["ArrowRight", "pair"], ["End", "local"], ["click", "pair"],
+      ]) {
+        if (key === "click") await page.locator("#choose-pair").click();
+        else if (key) await page.keyboard.press(key);
+        await selected("trace-" + id);
+        await check("#trace-" + id + " .trace-notes a");
+      }
+    } else {
+      const previews = {
+        shore: ["route-answer", "cover-answer"], island: [],
+        studio: ["kit-role", "iris-role"], workbench: ["cover-print", "route-print"],
+      };
+      const modes = [["navy", "desktop"], ["daylight", "desktop"], ["daylight", "phone"], ["navy", "phone"]];
+      let previous = "shore";
+      for (const [id, choices] of Object.entries(previews)) {
+        const tab = page.locator("#view-" + previous);
+        if (id === "shore") await tab.focus();
+        else await tab.press("ArrowRight");
+        await selected(id);
+        previous = id;
+        let active = 0, desktopWidth;
+        for (const [theme, device] of modes) {
+          await page.locator(`[data-theme="${theme}"]`).click();
+          await page.locator(`[data-device="${device}"]`).click();
+          const width = await page.locator(".surface-stage").evaluate((stage, [theme, device]) => {
+            const pressed = document.querySelectorAll(".surface-tools [aria-pressed=true]");
+            const matches = stage.dataset.scheme === theme && stage.dataset.viewport === device &&
+              getComputedStyle(stage).colorScheme === (theme === "navy" ? "dark" : "light") &&
+              pressed.length === 2 && pressed[0].dataset.theme === theme && pressed[1].dataset.device === device;
+            return matches ? stage.querySelector(".surface-frame").offsetWidth : 0;
+          }, [theme, device]);
+          if (device === "desktop") desktopWidth = width;
+          if (!width || device === "phone" && width >= desktopWidth) errors.push(`Preview mismatch: ${id} ${theme} ${device}`);
+          // Check the retained choice, then switch to its alternative.
+          for (const change of [false, true]) {
+            if (change) {
+              active = 1 - active;
+              const control = choices.length ? `[aria-controls="${choices[active]}"]` : "#island summary";
+              await page.locator(control).press("Enter");
+            }
+            if (choices.length) {
+              const pressed = page.locator(`#${id} [aria-pressed=true]`);
+              if (await pressed.count() !== 1 || await pressed.getAttribute("aria-controls") !== choices[active]) {
+                errors.push("Wrong choice in " + id);
+              }
+              if (await page.locator("#" + choices[1 - active]).isVisible()) errors.push("Multiple choices in " + id);
+              await check("#" + choices[active]);
+            } else await check(active ? "#island details:not([open]) summary" : "#island details[open] .surface-job:first-of-type");
+          }
+        }
+        // At narrow widths the Island's desktop cap gives way to the available
+        // space. The phone frame should still be smaller than the desktop one.
+        if (id === "island" && group.startsWith("mobile-")) {
+          const viewport = page.viewportSize();
+          const frame = page.locator(".surface-frame");
+          for (const width of [320, 375]) {
+            await page.setViewportSize({ ...viewport, width });
+            await page.locator('[data-device="desktop"]').click();
+            await check("#island details[open] .surface-job:first-of-type");
+            const desktop = await frame.evaluate((el) => el.offsetWidth);
+            await page.locator('[data-device="phone"]').click();
+            await check("#island details[open] .surface-job:first-of-type");
+            const phone = await frame.evaluate((el) => el.offsetWidth);
+            if (phone >= desktop) errors.push("Island phone width at " + width);
+          }
+          await page.setViewportSize(viewport);
+        }
+      }
     }
   } else {
     const story = page.locator("#day-with-cora");
@@ -235,6 +330,8 @@ async function review(browser, device, colorScheme, queue) {
     route = queue.shift();
     errors.length = 0;
     resources.clear();
+    // Previous interactions should not leave a hover highlight in the next capture.
+    await page.mouse.move(0, 0);
     await page.goto(route.url);
     await page.evaluate(async () => {
       await document.fonts.ready;
@@ -279,7 +376,7 @@ async function review(browser, device, colorScheme, queue) {
       await page.locator(".skip").press("Enter");
       if (!(await page.locator("main:focus").count())) errors.push("Skip link missed main");
     }
-    const states = await exercise(page, route, errors);
+    const states = await exercise(page, route, group, errors);
     const entry = {
       route: route.name, group, ...layout, controls: controls.length, states, initialTransfer, ...weight(resources),
     };

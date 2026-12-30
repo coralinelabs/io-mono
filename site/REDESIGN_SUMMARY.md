@@ -1,5 +1,32 @@
 # Io · Shore, Navy and Glass
 
+## Wave 4
+
+Deep Navy remains the default, with Daylight following the system preference. The live examples use local artwork, sample data and translucent glass panels. They make no requests to an agent, model provider or CDN.
+
+| Milestone | Local commit | What to try |
+| --- | --- | --- |
+| W4-1 | `b0b6378` | Open `/showcase/` and follow the Heron Island field guide. Ask Cora about the route or cover, expand the floating Island, inspect a Studio helper and switch files in Workbench. Change the preview palette and device without losing those choices. The arrow keys, Home and End move between surfaces. |
+| W4-2 | `3ad0f0c` | On `/compare/`, close a tab, switch devices or plan an on-site model. The diagrams and tables trace a tide survey through a browser, relay, Linux host and workspace. The Blackwell appliance is a proposed deployment. All three scenarios are readable with scripts disabled. |
+| W4-3 | `0cbe084` | Share a page or print a guide from `/docs/`. Every HTML output has a title, description, canonical URL and Open Graph and Twitter metadata. Pages without custom artwork use the localized homepage image. Printing hides navigation and copy controls. |
+| W4-4 | This commit | On narrow screens the header moves secondary links to the footer and the gallery stacks its controls. The introduction wraps more evenly in all three languages. Switching Floating Island to Phone now narrows the preview even on a 320-pixel screen. |
+
+### Search and verification
+
+The Io sitemap lists 36 public URLs, 12 in each language. The lab has its own sitemap with one URL. Each locale’s three homepage scenes share one canonical URL. The archive, setup opener and error pages stay out of the sitemap. Local previews keep the draft indexing restriction while showing the production route inventory.
+
+Each milestone passed `deno task check`, `deno task i18n:check`, the site tests, a local build and Chromium review. The final run covered 1,088 segments per language, 22 site tests and six additional translation tests. The branch diff against `origin/main` stays within `site/` and `test/site_test.ts`.
+
+The automated site test builds an isolated copy with stand-ins for release packages and untracked media. It checks links, fragments, assets, landmarks, translated metadata and sitemap membership, then injects broken references and markup to check that the audit fails. A separate preview with restored media and the sibling checkout’s fonts, installer and extension packages passed the crawl across 50 HTML files and 2,880 references.
+
+### Browser and print review
+
+The [first Chromium pass](.review/w4-verify/first/verification.json) and [final pass](.review/w4-verify/second/verification.json) each covered all 50 HTML outputs in Navy and Daylight at 1440 × 900, 1024 × 768 and 390 × 844. Both passes included English, Russian and Simplified Chinese, all daily scenes, the lab and the archive. Each produced 600 screenshots across 300 layouts. The final pass also exercised 1,014 interaction states, including additional checks at 320 and 375 pixels. No overflow, clipping, missing control names, browser errors or resource budget failures surfaced.
+
+A [separate review](.review/w4-verify/preview/results.json) exercised the gallery and comparison at 20 widths from 320 to 1,440 pixels. Across 1,464 layouts and 5,744 sampled text runs, the lowest contrast was 4.86 to 1. The compiled scripts also passed 411 simulated DOM checks for selection, keyboard navigation and retained choices.
+
+Chromium produced [48 PDFs](.review/W4-doc-print/) across A4 and Letter in all three languages. Each selected guide fit on one page. With JavaScript disabled, the six complete handbooks each had seven pages, one per guide. Poppler verified the text and margins on all 84 pages. Screenshots, PDFs and logs stay local. Nothing was deployed.
+
 ## Wave 3
 
 Deep Navy remains the default. Daylight follows a light system preference. Both use translucent surfaces, local fonts and the same high-contrast controls. English, Russian and Simplified Chinese share the templates and client scripts. Every resource needed to use these features ships with the site.
@@ -9,7 +36,7 @@ Deep Navy remains the default. Daylight follows a light system preference. Both 
 | W3-1 | `8a1942e` | On `/teams/#economics`, vary the team size, daily workflows and context depth. Drag the chart or step through months with the keyboard. Expand the assumptions below it. This file now includes the original root summary and the Wave 2 notes. |
 | W3-2 | `c2d1838` | At `/docs/`, search 19 sections across seven guides. Try `/compact`, follow the result, copy the command and move to the next guide. The search index comes from the translated page. All seven guides remain readable without scripting. |
 | W3-3 | `59c58a2` | On `/#day-with-cora`, follow a concert poster from a Shore conversation through two helpers on the Island to a phone decision. Approve 18:00 to reveal the finished artwork. Click the timeline or use the left and right arrow keys, Home and End. |
-| W3-4 | This commit | Review all three viewport sizes in both themes. Calculator focus indicators have more space. Keyboard combinations stay together, with the Mac key spelled `Cmd` so every local font can display it. |
+| W3-4 | `d50b056` | Review all three viewport sizes in both themes. Calculator focus indicators have more space. Keyboard combinations stay together, with the Mac key spelled `Cmd` so every local font can display it. |
 
 ### Reading the estimates
 
@@ -107,8 +134,8 @@ Run from the repository root with a local site build, Node 22.24 or newer, `play
 ```sh
 deno task check
 deno task i18n:check
-deno check site/io/showcase.ts site/io/explorer.ts site/io/docs/docs.ts site/io/story.ts
-deno lint site/io/economics.ts site/io/explorer.ts site/io/docs/docs.ts site/io/story.ts site/review.cjs
+deno check site/io/showcase.ts site/io/explorer.ts site/io/docs/docs.ts site/io/story.ts site/io/showcase/showcase.ts site/io/compare/compare.ts site/audit.ts
+deno lint site/io/economics.ts site/io/explorer.ts site/io/docs/docs.ts site/io/story.ts site/io/showcase/showcase.ts site/io/compare/compare.ts site/audit.ts site/review.cjs
 deno test --cached-only --allow-all test/site_test.ts test/i18n_test.ts
 node site/review.cjs site/.review/first
 REFERENCE=site/.review/first node site/review.cjs site/.review/second

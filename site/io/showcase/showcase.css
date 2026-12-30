@@ -5,7 +5,7 @@
 .surfaces :is(h1,h2,p,figure) { margin: 0 }
 .surfaces h1 { font: 450 clamp(40px,4.6vw,62px)/1.06 var(--serif); letter-spacing: -.04em; text-wrap: balance }
 .surfaces h1:lang(zh) { letter-spacing: 0; line-height: 1.2 }
-.surface-intro p { max-width: 56ch; color: var(--t2); margin-top: 14px; text-wrap: pretty }
+.surface-intro p { max-width: 56ch; color: var(--t2); margin-top: 14px; text-wrap: balance }
 .surface-tools, .surface-switch, .surfaces button, .surface-choices { display: flex; align-items: center }
 .surface-tools { gap: 10px; flex-wrap: wrap }
 .surface-switch, .surface-list { border-radius: var(--r-m); padding: 4px; gap: 3px }
@@ -15,18 +15,18 @@
   font: 530 14px/1.35 var(--sans); transition: background var(--press),color var(--press);
 }
 .surfaces button:focus-visible { outline-offset: -2px }
-.surfaces button:enabled:hover { background: var(--fill) }
+.surfaces button:where(:enabled:hover) { background: var(--fill) }
 .surfaces button:is([aria-selected=true],[aria-pressed=true]) { color: var(--inverse); background: var(--acc) }
 .surfaces button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round }
 .surface-layout { grid-column: 1/-1 }
 .surface-list { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 14px }
-.surface-list button { font-size: 15px; letter-spacing: -.014em }
+.surface-list button { padding-inline: 8px; font-size: 15px; letter-spacing: -.014em }
 .surface-list button svg { height: 21px; width: 21px }
 .surface-stage {
   --zenith: #152e56; --horizon: #c98b86; --ridge: #415676;
   --water: #798995; --deep: #183052; --rock: #12243d; --glint: #ffdea7;
   color-scheme: dark; color: var(--t1); background: var(--zenith);
-  display: grid; place-items: center; position: relative; isolation: isolate;
+  display: grid; grid-template-columns: minmax(0,1fr); place-items: center; position: relative; isolation: isolate;
   border-radius: var(--r-l); overflow: clip; min-height: 508px; padding: 28px;
   box-shadow: var(--lift-far);
 }
@@ -42,7 +42,7 @@
 }
 .surface-stage::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--edge); pointer-events: none }
 .surface-frame {
-  width: min(580px,78%); border-radius: 23px; font-size: 15px; line-height: 1.5;
+  min-width: 0; width: min(580px,78%); border-radius: 23px; font-size: 15px; line-height: 1.5;
   box-shadow: var(--edge),var(--lift-far);
   background: linear-gradient(130deg, var(--pane), transparent), var(--sheet);
 }
@@ -55,7 +55,7 @@
 .surface-bar time { font: 12px var(--mono) }
 .surface-frame section { padding: 22px clamp(16px,3vw,32px) 26px; border-radius: 0 0 22px 22px }
 .surface-frame section:focus-visible { outline-offset: -4px }
-.surface-frame section + section { border-top: 1px solid var(--line) }
+.surface-frame section:not([hidden]) + section { border-top: 1px solid var(--line) }
 .surface-frame h2, .surface-lead, .surface-island summary { display: flex; align-items: center; gap: 8px; font: 610 18px/1.4 var(--sans) }
 .surface-frame .org-mark { width: 20px; height: 20px }
 .surface-frame p { max-width: 46ch; margin-top: 14px; text-wrap: pretty }
@@ -97,7 +97,7 @@
 [data-viewport=phone] .surface-frame section { padding: 16px 14px 22px }
 [data-viewport=phone] .surface-graph { padding-inline: 10px }
 [data-viewport=phone] #island { padding-inline: 8px }
-[data-viewport=desktop]:has(#island:not([hidden])):has(#shore[hidden]) .surface-frame { width: min(370px,90%) }
+[data-viewport=desktop]:has(#island:not([hidden])):has(#shore[hidden]) .surface-frame { width: min(370px,100%) }
 .surface-more { display: inline-flex; min-height: 44px; align-items: center; gap: 10px; justify-self: start; color: var(--acc) }
 .surface-more::after { content: "→" }
 @media (max-width: 1050px) {
@@ -112,10 +112,12 @@
   .surface-graph { padding-inline: 12px }
   .surface-stage::before { right: 5%; width: 11%; top: 5% }
 }
+@media (max-width: 630px) {
+  .surface-tools { display: grid; gap: 6px; justify-content: stretch }
+  .surface-switch button { flex: 1; padding-inline: 8px }
+}
 @media (max-width: 580px) {
   .surfaces h1 { font-size: clamp(32px,9.6vw,44px) }
-  .surface-tools { display: grid; gap: 6px }
-  .surface-switch button { flex: 1 }
   .surface-list button { flex-direction: column; gap: 4px; font-size: 13px; padding: 9px 5px }
   .surface-frame { width: 100%; font-size: 14px }
   .surface-bar { padding-inline: 14px }

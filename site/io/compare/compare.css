@@ -103,6 +103,9 @@
   .compare .table :is(th,td):first-child { width: 20% }
   .compare .table th:nth-child(2) { width: 40% }
 }
+@media (min-width: 721px) and (max-width: 850px) {
+  .compare .table :is(th,td):first-child { width: 22% }
+}
 @media (max-width: 940px) {
   .trace { grid-template-columns: minmax(0,1fr) }
   .trace-map { border-radius: 0; padding-inline: 6% }
@@ -124,6 +127,9 @@
   .trace-map { padding-inline: 2% }
   .trace-map li { font-size: 13px; gap: 9px }
   .trace-notes p { font-size: 15px; margin-top: 12px }
+}
+@media (max-width: 350px) {
+  .trace-map span { font-size: 12px; padding-inline: 2px }
 }
 @media (forced-colors: active) {
   .compare-tabs button[aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px }

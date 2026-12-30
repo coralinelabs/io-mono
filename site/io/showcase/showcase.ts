@@ -43,9 +43,12 @@
   tabs.forEach((tab, i) => {
     tab.onclick = () => select(tab, true);
     tab.onkeydown = (event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const index = new Map([
-        ["ArrowRight", i + 1], ["ArrowLeft", i - 1], ["Home", 0], ["End", tabs.length - 1],
+        ["ArrowRight", i + 1],
+        ["ArrowLeft", i - 1],
+        ["Home", 0],
+        ["End", tabs.length - 1],
       ]).get(event.key);
       if (index === undefined) return;
       event.preventDefault();

@@ -53,7 +53,7 @@
 .top-nav .nav-download { background: var(--fill); box-shadow: var(--edge); margin-left: 12px }
 .top-nav .nav-download:hover { background: var(--line) }
 .foot .nav-cyber { display: none }
-@media(max-width: 620px) {
+@media(max-width: 650px) {
   .top-nav .nav-cyber { display: none }
   .foot .nav-cyber { display: inline-flex }
 }
@@ -61,12 +61,18 @@
   .top-nav .nav-teams { display: none }
 }
 .foot .nav-source { display: none }
-@media(max-width: 900px) {
+@media (min-width: 721px) and (max-width: 1100px) {
+  .top-nav { gap: 2px }
+  .top-nav > a { padding-inline: 8px }
+}
+@media(max-width: 1000px) {
   .top-nav .nav-download { display: none }
 }
-@media(max-width: 760px) {
+@media(max-width: 860px) {
   .top-nav .nav-source { display: none }
   .foot .nav-source { display: inline-flex }
+}
+@media(max-width: 760px) {
   .inner .page::before { width: 96vw }
 }
 /* what a field says back: a dot for its state, then a few words */
