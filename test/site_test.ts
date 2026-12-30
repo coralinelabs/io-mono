@@ -3,6 +3,7 @@
 // site's for a browser without the extension. Whose pages they are, the Worker is told (its deployment's): here, an
 // operator that does not exist.
 import site, { fileOf, NAME } from "../deploy/site-cf/worker.ts";
+import { estimate } from "../site/io/economics.ts";
 import { cardPages, cardSvg } from "../site/cards.ts";
 import { LOCALES, TARGET_LOCALES } from "../site/i18n/locales.ts";
 import { type LocaleCatalog, processHtml } from "../site/i18n/pipeline.ts";
@@ -428,4 +429,22 @@ Deno.test("site: each social card has a localized standalone SVG and a 1200 by 6
     }
   }
   assertEquals([vectors.size, rasters.size], [9, 9]);
+});
+
+Deno.test("site: private hardware sizing uses daily input volume and charges the purchase only once", () => {
+  const low = estimate(5, 1, 8);
+  assertEquals([low.tier, low.price, low.breakEven], [0, 6000, null]);
+  assert(low.cloud < low.power);
+  assertEquals(estimate(25, 5, 40).tier, 0);
+  assertEquals(estimate(26, 5, 40).tier, 1);
+  assertEquals(estimate(50, 10, 80).tier, 1);
+  assertEquals(estimate(51, 10, 80).tier, 2);
+  assertEquals(estimate(5, 5, 32).breakEven, null); // Positive savings, outside the 36-month horizon.
+  const team = estimate(20, 12, 64);
+  assertEquals([team.price, team.power, team.cloud, team.breakEven], [24000, 115.2, 1140.48, 24]);
+  assertEquals(team.spend(0), { api: 0, own: team.price });
+  assert(Math.abs(team.local * 36 - team.spend(36).own) < 1e-8);
+  assert(team.spend(23).api < team.spend(23).own && team.spend(24).api >= team.spend(24).own);
+  const high = estimate(100, 40, 256);
+  assertEquals([high.tier, high.price, high.breakEven], [2, 72000, 2]);
 });

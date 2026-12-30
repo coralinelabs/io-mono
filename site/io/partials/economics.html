@@ -1,0 +1,75 @@
+<section class="economics" id="economics" aria-labelledby="economics-title">
+  <h2 id="economics-title">Private hardware &amp; economics explorer</h2>
+  <p>Compare a cloud API with equipment you buy and run. This illustrative model uses fictional prices and capacity limits. Benchmark your own workload before choosing hardware.</p>
+  <div class="estimate glass" hidden>
+    <div class="workload">
+      <div>
+        <label for="seats">Team size</label>
+        <b id="seat-count"></b>
+        <input id="seats" type="range" min="5" max="100" value="20">
+      </div>
+      <div>
+        <label for="workflows">Daily workflows per person</label>
+        <b id="workflow-count"></b>
+        <input id="workflows" type="range" min="1" max="40" value="12">
+      </div>
+      <div>
+        <label for="depth">Average context (tokens)</label>
+        <b id="depth-count"></b>
+        <input id="depth" type="range" min="8" max="256" step="8" value="64">
+      </div>
+      <div class="sizing">
+        <h3>Suggested hardware</h3>
+        <strong data-hardware></strong>
+        <p>Purchase <b data-price></b></p>
+        <p>Monthly power <b data-power></b></p>
+      </div>
+    </div>
+    <div class="comparison">
+      <dl class="monthly" aria-live="polite" aria-atomic="true">
+        <div><dt>Cloud API / month</dt><dd data-cloud></dd></div>
+        <div><dt>Local / month</dt><dd data-local></dd></div>
+        <div><dt>Break-even month</dt><dd data-break></dd></div>
+      </dl>
+      <h3>Cumulative spend</h3>
+      <div class="totals">
+        <p>Cloud <b data-api-total></b></p>
+        <p>Local <b data-own-total></b></p>
+      </div>
+      <div class="cost-plot">
+        <svg aria-hidden="true">
+          <line class="grid" x2="100%" y1="50%" y2="50%"/>
+          <line class="api-line" y1="100%" x2="100%"/>
+          <line class="own-line" x2="100%"/>
+          <line class="cursor" y2="100%"/>
+          <circle class="parity" r="6"/>
+          <circle class="api-point" r="5"/>
+          <circle class="own-point" r="5"/>
+        </svg>
+      </div>
+      <input id="month" type="range" min="0" max="36" value="24" aria-describedby="cumulative">
+      <div class="timeline">
+        <span>0</span>
+        <label for="month">Month <b data-month></b></label>
+        <span>36</span>
+      </div>
+      <output class="sr" id="cumulative" for="month"></output>
+    </div>
+  </div>
+  <details>
+    <summary>Model assumptions and calculations</summary>
+    <p>Multiply people by daily workflows and context depth for daily input tokens. Each workflow reads the full context once and writes 2,000 tokens. We count 22 workdays per month.</p>
+    <div class="table card">
+      <table>
+        <thead><tr><th>Equipment</th><th>Daily input tokens</th><th>Purchase (USD)</th><th>Average draw</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Single workstation</th><td>Up to 5 million</td><td>$6,000</td><td>250 W</td></tr>
+          <tr><th scope="row">Multi-Blackwell appliance</th><td>Over 5 to 40 million</td><td>$24,000</td><td>1,000 W</td></tr>
+          <tr><th scope="row">Spark pod</th><td>Over 40 million</td><td>$72,000</td><td>3,000 W</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Cloud rates are $3 per million input tokens and $12 per million output tokens. Monthly local cost spreads the purchase over 36 months and adds 720 hours of power at $0.16 per kWh. We exclude staffing, cooling, taxes and resale.</p>
+    <p>The chart counts the full purchase up front, then adds power each month. Break-even is the first whole month when cloud spending reaches that total. A dash means this never happens within 36 months.</p>
+  </details>
+</section>

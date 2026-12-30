@@ -338,8 +338,16 @@ async function io(): Promise<void> {
   // Keep the setup guide and architecture explorer off the homepage.
   const features = new Map<string, { style: string; script: string }>();
   for (const name of ["teams", "download"]) {
-    for (const ext of ["css", "js"]) await Deno.copyFile(here + `io/${name}.${ext}`, `${dest}/${name}.${ext}`);
-    features.set(name, { style: await stamp(`io/${name}.css`), script: await stamp(`io/${name}.js`) });
+    await Deno.copyFile(here + `io/${name}.css`, `${dest}/${name}.css`);
+    let script = await read(`io/${name}.js`);
+    if (name === "teams") {
+      const model = stripTypeScriptTypes(await read("io/economics.ts"));
+      await Deno.writeTextFile(`${dest}/economics.js`, model);
+      const explorer = stripTypeScriptTypes(await read("io/explorer.ts"));
+      script += "\n" + explorer.replace("./economics.ts", `./economics.js?v=${await hash(model)}`);
+    }
+    await Deno.writeTextFile(`${dest}/${name}.js`, script);
+    features.set(name, { style: await stamp(`io/${name}.css`), script: await hash(script) });
   }
 
   const files = ["teams.html", "open-source.html", "download.html", "cyber.html", "privacy.html", "terms.html", "recover.html", "extension.html", "app.html", "404.html"];
@@ -452,7 +460,7 @@ async function io(): Promise<void> {
       const social = image ? preview(p, image, loc, home ? str("chrome.ogAlt") : p.title) : "";
       const feature = features.get(p.name);
       const featureStyle = feature ? `<link rel="stylesheet" href="${assetRoot}${p.name}.css?v=${feature.style}">` : "";
-      const featureScript = feature ? `<script src="${assetRoot}${p.name}.js?v=${feature.script}" defer></script>` : "";
+      const featureScript = feature ? `<script type="module" src="${assetRoot}${p.name}.js?v=${feature.script}" defer></script>` : "";
       const homeStyle = `<link rel="stylesheet" href="${assetRoot}home.css?v=${homeStyleHash}">`;
       const placeStyle = `<link rel="stylesheet" href="${assetRoot}places.css?v=${placeStyleHash}">`;
       const homeScript = `<script src="${assetRoot}home.js?v=${homeJsHash}" defer></script>`;

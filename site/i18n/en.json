@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 844,
+  "count": 873,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -2927,6 +2927,151 @@
       "source": "pages/teams.html",
       "en": "<1>Try Io</1>",
       "hash": "75267a613ff0"
+    },
+    "partials/economics.html:h2#economics-title.0": {
+      "source": "partials/economics.html",
+      "en": "Private hardware & economics explorer",
+      "hash": "e829a849f69a"
+    },
+    "partials/economics.html:p.0": {
+      "source": "partials/economics.html",
+      "en": "Compare a cloud API with equipment you buy and run. This illustrative model uses fictional prices and capacity limits. Benchmark your own workload before choosing hardware.",
+      "hash": "8dd1726fdbd5"
+    },
+    "partials/economics.html:label.0": {
+      "source": "partials/economics.html",
+      "en": "Team size",
+      "hash": "62bc7da1d31a"
+    },
+    "partials/economics.html:label.1": {
+      "source": "partials/economics.html",
+      "en": "Daily workflows per person",
+      "hash": "30459b323da2"
+    },
+    "partials/economics.html:label.2": {
+      "source": "partials/economics.html",
+      "en": "Average context (tokens)",
+      "hash": "dd934ce2c48e"
+    },
+    "partials/economics.html:h3.0": {
+      "source": "partials/economics.html",
+      "en": "Suggested hardware",
+      "hash": "46d662503d34"
+    },
+    "partials/economics.html:p.1": {
+      "source": "partials/economics.html",
+      "en": "Purchase [[1]]",
+      "hash": "71221eafb44a"
+    },
+    "partials/economics.html:p.2": {
+      "source": "partials/economics.html",
+      "en": "Monthly power [[1]]",
+      "hash": "2b838db74569"
+    },
+    "partials/economics.html:dt.0": {
+      "source": "partials/economics.html",
+      "en": "Cloud API / month",
+      "hash": "58a9946f50a1"
+    },
+    "partials/economics.html:dt.1": {
+      "source": "partials/economics.html",
+      "en": "Local / month",
+      "hash": "8d4690b57be5"
+    },
+    "partials/economics.html:dt.2": {
+      "source": "partials/economics.html",
+      "en": "Break-even month",
+      "hash": "1adb0999e286"
+    },
+    "partials/economics.html:h3.1": {
+      "source": "partials/economics.html",
+      "en": "Cumulative spend",
+      "hash": "129feec5f974"
+    },
+    "partials/economics.html:p.3": {
+      "source": "partials/economics.html",
+      "en": "Cloud [[1]]",
+      "hash": "fcc58a40bda2"
+    },
+    "partials/economics.html:p.4": {
+      "source": "partials/economics.html",
+      "en": "Local [[1]]",
+      "hash": "a635a6b18574"
+    },
+    "partials/economics.html:label.3": {
+      "source": "partials/economics.html",
+      "en": "Month [[1]]",
+      "hash": "9eefce7d5156"
+    },
+    "partials/economics.html:summary.0": {
+      "source": "partials/economics.html",
+      "en": "Model assumptions and calculations",
+      "hash": "8261e299704c"
+    },
+    "partials/economics.html:p.5": {
+      "source": "partials/economics.html",
+      "en": "Multiply people by daily workflows and context depth for daily input tokens. Each workflow reads the full context once and writes 2,000 tokens. We count 22 workdays per month.",
+      "hash": "513cd61dfa06"
+    },
+    "partials/economics.html:th.0": {
+      "source": "partials/economics.html",
+      "en": "Equipment",
+      "hash": "7f2465ac7cef"
+    },
+    "partials/economics.html:th.1": {
+      "source": "partials/economics.html",
+      "en": "Daily input tokens",
+      "hash": "a6c2d3ba43b0"
+    },
+    "partials/economics.html:th.2": {
+      "source": "partials/economics.html",
+      "en": "Purchase (USD)",
+      "hash": "9f5706008e5d"
+    },
+    "partials/economics.html:th.3": {
+      "source": "partials/economics.html",
+      "en": "Average draw",
+      "hash": "f0f342dc80f7"
+    },
+    "partials/economics.html:th.4": {
+      "source": "partials/economics.html",
+      "en": "Single workstation",
+      "hash": "3983be3979ff"
+    },
+    "partials/economics.html:td.0": {
+      "source": "partials/economics.html",
+      "en": "Up to 5 million",
+      "hash": "0d822bdace9f"
+    },
+    "partials/economics.html:th.5": {
+      "source": "partials/economics.html",
+      "en": "Multi-Blackwell appliance",
+      "hash": "e0dac07eae32"
+    },
+    "partials/economics.html:td.1": {
+      "source": "partials/economics.html",
+      "en": "Over 5 to 40 million",
+      "hash": "7f9f7697dcc0"
+    },
+    "partials/economics.html:th.6": {
+      "source": "partials/economics.html",
+      "en": "Spark pod",
+      "hash": "ff1ca7d85c3b"
+    },
+    "partials/economics.html:td.2": {
+      "source": "partials/economics.html",
+      "en": "Over 40 million",
+      "hash": "f753288b150f"
+    },
+    "partials/economics.html:p.6": {
+      "source": "partials/economics.html",
+      "en": "Cloud rates are $3 per million input tokens and $12 per million output tokens. Monthly local cost spreads the purchase over 36 months and adds 720 hours of power at $0.16 per kWh. We exclude staffing, cooling, taxes and resale.",
+      "hash": "fa45407abbf5"
+    },
+    "partials/economics.html:p.7": {
+      "source": "partials/economics.html",
+      "en": "The chart counts the full purchase up front, then adds power each month. Break-even is the first whole month when cloud spending reaches that total. A dash means this never happens within 36 months.",
+      "hash": "3e4f48135887"
     },
     "pages/download.html:meta.title": {
       "source": "pages/download.html",

@@ -141,3 +141,71 @@
 @media (forced-colors: active) {
   .topology button[aria-pressed=true] span { outline: 2px solid Highlight }
 }
+
+.economics { margin-bottom: clamp(54px,6vw,88px) }
+.economics > p { max-width: 76ch; margin: 16px 0 26px }
+.estimate {
+  --pad: clamp(20px,2.6vw,34px);
+  display: grid; grid-template-columns: minmax(300px,2fr) minmax(0,3fr);
+  border-radius: var(--r-l);
+  font-size: 15px; font-variant-numeric: tabular-nums;
+  background: radial-gradient(ellipse at bottom right, color-mix(in srgb,var(--ok) 9%,transparent), transparent 70%), var(--glass);
+}
+.estimate h3 { font: 550 15px/1.4 var(--sans); color: var(--t2) }
+.estimate input {
+  display: block; width: 100%; height: 44px; margin: 0; cursor: pointer;
+  accent-color: var(--acc);
+}
+.workload, .comparison { padding: var(--pad) }
+.workload { display: grid; gap: 16px; align-content: space-between; border-right: 1px solid var(--line) }
+.workload > div:not(.sizing), .sizing p, .timeline, .totals {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 10px;
+}
+.estimate b { font-weight: 620; color: var(--t1) }
+.workload > div > b { color: var(--acc) }
+.sizing { padding: 18px 22px; border-radius: var(--r-m); background: var(--pane); box-shadow: var(--edge) }
+.sizing strong { display: block; font-size: 20px; font-weight: 560; color: var(--ok); margin: 4px 0 12px; line-height: 1.3 }
+.sizing p { font-size: 14px }
+.monthly {
+  margin: 0 0 22px; padding-bottom: 22px; border-bottom: 1px solid var(--line);
+  display: grid; grid-template-columns: repeat(3,1fr); gap: 6px 16px;
+}
+.monthly div { display: grid; grid-row: span 2; grid-template-rows: subgrid }
+.monthly dt { font-size: 14px; color: var(--t2); line-height: 1.4 }
+.monthly dd { margin: 0; font: 510 clamp(22px,2.2vw,32px)/1.2 var(--sans); letter-spacing: -.04em }
+.monthly dd[data-break] { color: var(--acc) }
+.totals { justify-content: flex-start; margin-top: 8px; gap: 4px 22px; font-size: 14px }
+.totals p::before { content: ""; display: inline-block; width: 22px; border-top: 3px dashed var(--warn); margin-right: 7px; vertical-align: middle }
+.totals p + p::before { border-top: 3px solid var(--ok) }
+.cost-plot { margin: 22px 8px 2px; border-block: 1px solid var(--ring) }
+.cost-plot svg { display: block; overflow: visible; width: 100%; height: 160px; cursor: crosshair; touch-action: pan-y }
+.cost-plot .grid { stroke: var(--ring) }
+.cost-plot .cursor { stroke: var(--t2); stroke-dasharray: 2 3 }
+.cost-plot .api-line { stroke: var(--warn); stroke-width: 3; stroke-dasharray: 7 5 }
+.cost-plot .own-line { stroke: var(--ok); stroke-width: 3 }
+.cost-plot circle { stroke: var(--page); stroke-width: 2 }
+.cost-plot .parity { fill: var(--page); stroke: var(--t1) }
+.cost-plot .api-point { fill: var(--warn) }
+.cost-plot .own-point { fill: var(--ok) }
+.timeline { color: var(--t3); font-size: 14px }
+.timeline label { color: var(--t1) }
+.economics summary { padding: 16px 0; color: var(--acc) }
+.economics details p { max-width: 84ch; font-size: 15px }
+.economics details p + p { margin-top: 10px }
+.economics .table { margin-block: 18px }
+
+@media (max-width: 840px) {
+  .estimate { grid-template-columns: minmax(0,1fr) }
+  .workload { border: 0; border-bottom: 1px solid var(--line); gap: 8px }
+  .sizing { padding: 16px }
+}
+@media (max-width: 560px) {
+  .monthly { grid-template-columns: 1fr; gap: 10px }
+  .monthly div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px }
+  .monthly dd { white-space: nowrap }
+  .totals { display: grid }
+  .cost-plot svg { height: 124px }
+}
+@media (forced-colors: active) {
+  .cost-plot line, .cost-plot circle { stroke: CanvasText }
+}

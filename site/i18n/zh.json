@@ -2927,6 +2927,151 @@
       "hash": "75267a613ff0",
       "text": "<1>试用 Io</1>"
     },
+    "partials/economics.html:h2#economics-title.0": {
+      "en": "Private hardware & economics explorer",
+      "hash": "e829a849f69a",
+      "text": "自建设备与成本估算"
+    },
+    "partials/economics.html:p.0": {
+      "en": "Compare a cloud API with equipment you buy and run. This illustrative model uses fictional prices and capacity limits. Benchmark your own workload before choosing hardware.",
+      "hash": "8dd1726fdbd5",
+      "text": "比较使用云端 API 与自行购置和运行设备的成本。这里的价格和负载上限仅用于演示。选择设备前，请用自己的工作负载进行测试。"
+    },
+    "partials/economics.html:label.0": {
+      "en": "Team size",
+      "hash": "62bc7da1d31a",
+      "text": "团队人数"
+    },
+    "partials/economics.html:label.1": {
+      "en": "Daily workflows per person",
+      "hash": "30459b323da2",
+      "text": "每人每天的工作流次数"
+    },
+    "partials/economics.html:label.2": {
+      "en": "Average context (tokens)",
+      "hash": "dd934ce2c48e",
+      "text": "平均上下文长度（词元）"
+    },
+    "partials/economics.html:h3.0": {
+      "en": "Suggested hardware",
+      "hash": "46d662503d34",
+      "text": "建议设备"
+    },
+    "partials/economics.html:p.1": {
+      "en": "Purchase [[1]]",
+      "hash": "71221eafb44a",
+      "text": "购置费 [[1]]"
+    },
+    "partials/economics.html:p.2": {
+      "en": "Monthly power [[1]]",
+      "hash": "2b838db74569",
+      "text": "每月电费 [[1]]"
+    },
+    "partials/economics.html:dt.0": {
+      "en": "Cloud API / month",
+      "hash": "58a9946f50a1",
+      "text": "云端 API 月费"
+    },
+    "partials/economics.html:dt.1": {
+      "en": "Local / month",
+      "hash": "8d4690b57be5",
+      "text": "本地月均成本"
+    },
+    "partials/economics.html:dt.2": {
+      "en": "Break-even month",
+      "hash": "1adb0999e286",
+      "text": "回本月份"
+    },
+    "partials/economics.html:h3.1": {
+      "en": "Cumulative spend",
+      "hash": "129feec5f974",
+      "text": "累计支出"
+    },
+    "partials/economics.html:p.3": {
+      "en": "Cloud [[1]]",
+      "hash": "fcc58a40bda2",
+      "text": "云端 [[1]]"
+    },
+    "partials/economics.html:p.4": {
+      "en": "Local [[1]]",
+      "hash": "a635a6b18574",
+      "text": "本地 [[1]]"
+    },
+    "partials/economics.html:label.3": {
+      "en": "Month [[1]]",
+      "hash": "9eefce7d5156",
+      "text": "第 [[1]] 个月"
+    },
+    "partials/economics.html:summary.0": {
+      "en": "Model assumptions and calculations",
+      "hash": "8261e299704c",
+      "text": "模型假设与计算方法"
+    },
+    "partials/economics.html:p.5": {
+      "en": "Multiply people by daily workflows and context depth for daily input tokens. Each workflow reads the full context once and writes 2,000 tokens. We count 22 workdays per month.",
+      "hash": "513cd61dfa06",
+      "text": "每日输入词元数等于人数乘以每人每天的工作流次数，再乘以上下文长度。每次读取一次完整上下文，输出 2,000 个词元。每月按 22 个工作日计算。"
+    },
+    "partials/economics.html:th.0": {
+      "en": "Equipment",
+      "hash": "7f2465ac7cef",
+      "text": "设备"
+    },
+    "partials/economics.html:th.1": {
+      "en": "Daily input tokens",
+      "hash": "a6c2d3ba43b0",
+      "text": "每日输入词元数"
+    },
+    "partials/economics.html:th.2": {
+      "en": "Purchase (USD)",
+      "hash": "9f5706008e5d",
+      "text": "购置费（美元）"
+    },
+    "partials/economics.html:th.3": {
+      "en": "Average draw",
+      "hash": "f0f342dc80f7",
+      "text": "平均功率"
+    },
+    "partials/economics.html:th.4": {
+      "en": "Single workstation",
+      "hash": "3983be3979ff",
+      "text": "单台工作站"
+    },
+    "partials/economics.html:td.0": {
+      "en": "Up to 5 million",
+      "hash": "0d822bdace9f",
+      "text": "不超过 500 万"
+    },
+    "partials/economics.html:th.5": {
+      "en": "Multi-Blackwell appliance",
+      "hash": "e0dac07eae32",
+      "text": "多卡 Blackwell 一体机"
+    },
+    "partials/economics.html:td.1": {
+      "en": "Over 5 to 40 million",
+      "hash": "7f9f7697dcc0",
+      "text": "超过 500 万，至多 4,000 万"
+    },
+    "partials/economics.html:th.6": {
+      "en": "Spark pod",
+      "hash": "ff1ca7d85c3b",
+      "text": "Spark 集群"
+    },
+    "partials/economics.html:td.2": {
+      "en": "Over 40 million",
+      "hash": "f753288b150f",
+      "text": "超过 4,000 万"
+    },
+    "partials/economics.html:p.6": {
+      "en": "Cloud rates are $3 per million input tokens and $12 per million output tokens. Monthly local cost spreads the purchase over 36 months and adds 720 hours of power at $0.16 per kWh. We exclude staffing, cooling, taxes and resale.",
+      "hash": "fa45407abbf5",
+      "text": "云端每百万输入词元收费 3 美元，每百万输出词元收费 12 美元。本地月均成本按 36 个月分摊购置费，再加上每月 720 小时的用电费用，每千瓦时 0.16 美元。未计入人工、制冷、税费和转售收入。"
+    },
+    "partials/economics.html:p.7": {
+      "en": "The chart counts the full purchase up front, then adds power each month. Break-even is the first whole month when cloud spending reaches that total. A dash means this never happens within 36 months.",
+      "hash": "3e4f48135887",
+      "text": "图中将全部购置费计入初始支出，之后每月加上电费。回本月份为云端累计支出首次达到本地累计支出的整月。横线表示 36 个月内无法回本。"
+    },
     "pages/download.html:meta.title": {
       "en": "Download {{client}}",
       "hash": "49733464902e",

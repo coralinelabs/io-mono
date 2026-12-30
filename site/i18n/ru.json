@@ -2927,6 +2927,151 @@
       "hash": "75267a613ff0",
       "text": "<1>Попробовать Io</1>"
     },
+    "partials/economics.html:h2#economics-title.0": {
+      "en": "Private hardware & economics explorer",
+      "hash": "e829a849f69a",
+      "text": "Своё оборудование и затраты"
+    },
+    "partials/economics.html:p.0": {
+      "en": "Compare a cloud API with equipment you buy and run. This illustrative model uses fictional prices and capacity limits. Benchmark your own workload before choosing hardware.",
+      "hash": "8dd1726fdbd5",
+      "text": "Сравните облачный API с покупкой и эксплуатацией своего оборудования. Цены и пределы нагрузки в этом примере условны. Перед покупкой проведите испытания на своих задачах."
+    },
+    "partials/economics.html:label.0": {
+      "en": "Team size",
+      "hash": "62bc7da1d31a",
+      "text": "Человек в команде"
+    },
+    "partials/economics.html:label.1": {
+      "en": "Daily workflows per person",
+      "hash": "30459b323da2",
+      "text": "Задач на человека в день"
+    },
+    "partials/economics.html:label.2": {
+      "en": "Average context (tokens)",
+      "hash": "dd934ce2c48e",
+      "text": "Средний контекст в токенах"
+    },
+    "partials/economics.html:h3.0": {
+      "en": "Suggested hardware",
+      "hash": "46d662503d34",
+      "text": "Подходящее оборудование"
+    },
+    "partials/economics.html:p.1": {
+      "en": "Purchase [[1]]",
+      "hash": "71221eafb44a",
+      "text": "Покупка [[1]]"
+    },
+    "partials/economics.html:p.2": {
+      "en": "Monthly power [[1]]",
+      "hash": "2b838db74569",
+      "text": "Энергия за месяц [[1]]"
+    },
+    "partials/economics.html:dt.0": {
+      "en": "Cloud API / month",
+      "hash": "58a9946f50a1",
+      "text": "Облако в месяц"
+    },
+    "partials/economics.html:dt.1": {
+      "en": "Local / month",
+      "hash": "8d4690b57be5",
+      "text": "Локально в месяц"
+    },
+    "partials/economics.html:dt.2": {
+      "en": "Break-even month",
+      "hash": "1adb0999e286",
+      "text": "Месяц окупаемости"
+    },
+    "partials/economics.html:h3.1": {
+      "en": "Cumulative spend",
+      "hash": "129feec5f974",
+      "text": "Суммарные расходы"
+    },
+    "partials/economics.html:p.3": {
+      "en": "Cloud [[1]]",
+      "hash": "fcc58a40bda2",
+      "text": "Облако [[1]]"
+    },
+    "partials/economics.html:p.4": {
+      "en": "Local [[1]]",
+      "hash": "a635a6b18574",
+      "text": "У себя [[1]]"
+    },
+    "partials/economics.html:label.3": {
+      "en": "Month [[1]]",
+      "hash": "9eefce7d5156",
+      "text": "Месяц [[1]]"
+    },
+    "partials/economics.html:summary.0": {
+      "en": "Model assumptions and calculations",
+      "hash": "8261e299704c",
+      "text": "Допущения и расчёты"
+    },
+    "partials/economics.html:p.5": {
+      "en": "Multiply people by daily workflows and context depth for daily input tokens. Each workflow reads the full context once and writes 2,000 tokens. We count 22 workdays per month.",
+      "hash": "513cd61dfa06",
+      "text": "Чтобы получить число входных токенов в день, умножьте размер команды на число задач в день на человека и длину контекста. Каждая задача один раз читает весь контекст и выдаёт 2 000 токенов. В месяце 22 рабочих дня."
+    },
+    "partials/economics.html:th.0": {
+      "en": "Equipment",
+      "hash": "7f2465ac7cef",
+      "text": "Оборудование"
+    },
+    "partials/economics.html:th.1": {
+      "en": "Daily input tokens",
+      "hash": "a6c2d3ba43b0",
+      "text": "Входных токенов в день"
+    },
+    "partials/economics.html:th.2": {
+      "en": "Purchase (USD)",
+      "hash": "9f5706008e5d",
+      "text": "Покупка (долл. США)"
+    },
+    "partials/economics.html:th.3": {
+      "en": "Average draw",
+      "hash": "f0f342dc80f7",
+      "text": "Средняя мощность"
+    },
+    "partials/economics.html:th.4": {
+      "en": "Single workstation",
+      "hash": "3983be3979ff",
+      "text": "Одна рабочая станция"
+    },
+    "partials/economics.html:td.0": {
+      "en": "Up to 5 million",
+      "hash": "0d822bdace9f",
+      "text": "До 5 млн"
+    },
+    "partials/economics.html:th.5": {
+      "en": "Multi-Blackwell appliance",
+      "hash": "e0dac07eae32",
+      "text": "Сервер с несколькими Blackwell"
+    },
+    "partials/economics.html:td.1": {
+      "en": "Over 5 to 40 million",
+      "hash": "7f9f7697dcc0",
+      "text": "Свыше 5 до 40 млн"
+    },
+    "partials/economics.html:th.6": {
+      "en": "Spark pod",
+      "hash": "ff1ca7d85c3b",
+      "text": "Кластер Spark"
+    },
+    "partials/economics.html:td.2": {
+      "en": "Over 40 million",
+      "hash": "f753288b150f",
+      "text": "Свыше 40 млн"
+    },
+    "partials/economics.html:p.6": {
+      "en": "Cloud rates are $3 per million input tokens and $12 per million output tokens. Monthly local cost spreads the purchase over 36 months and adds 720 hours of power at $0.16 per kWh. We exclude staffing, cooling, taxes and resale.",
+      "hash": "fa45407abbf5",
+      "text": "Облако стоит 3 доллара за миллион входных токенов и 12 за миллион выходных. Для локального запуска делим цену покупки на 36 месяцев и прибавляем электричество за 720 часов по 0,16 доллара за кВт·ч. Зарплаты, охлаждение, налоги и перепродажу не учитываем."
+    },
+    "partials/economics.html:p.7": {
+      "en": "The chart counts the full purchase up front, then adds power each month. Break-even is the first whole month when cloud spending reaches that total. A dash means this never happens within 36 months.",
+      "hash": "3e4f48135887",
+      "text": "График учитывает всю покупку сразу, а затем каждый месяц добавляет расходы на электричество. Срок окупаемости — первый полный месяц, когда расходы на облако достигают этой суммы. Прочерк означает, что за 36 месяцев оборудование не окупится."
+    },
     "pages/download.html:meta.title": {
       "en": "Download {{client}}",
       "hash": "49733464902e",
