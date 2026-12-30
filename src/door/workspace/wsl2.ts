@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { checkOptName } from "./cloud-hypervisor.ts";
 import type { Sandbox, Started } from "../sandbox.ts";
-import { PORTABLE_FIRST as FIRST, SERVICES, USERS } from "./seed.ts";
+import { FIRST_AGENT, LAST_SUBAGENT, PORTABLE_FIRST as FIRST, SERVICES, USERS } from "./seed.ts";
 import type { Workspace, WorkspaceHealth, WorkspaceOptions } from "./index.ts";
 
 const dec = new TextDecoder();
@@ -56,6 +56,25 @@ async function verifyRootfs(path: string, pin?: string): Promise<void> {
  * the `"$1"` of the scripts below would be that outer shell's, which has none.
  */
 const RUN = "--exec";
+
+/** A user's name as `wsl.exe -u` is given it: a plain account name, never a word wsl.exe could read as an option. */
+const USER_NAME = /^[a-z_][a-z0-9_-]{0,31}$/;
+/** An agent's name, which is its user's in the distro (src/exec/tasks.ts, and BareMetal.agent): none of the forms above that Io's own accounts do not have. */
+const AGENT_NAME = /^[a-z][a-z0-9-]{0,30}$/;
+/** A name in a program's environment: env(1) reads a word without `=` as the program, and one that begins with `-` as an option of its own. */
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,255}$/;
+
+/**
+ * What an agent's program is started through, as that agent's own user, before anything of the caller's (its
+ * environment, its program) is read: it goes on only where that user's number is one the agents have (FIRST_AGENT to
+ * LAST_SUBAGENT, src/door/workspace/seed.ts), as the guest of a machine holds to it (src/inside/guest.ts,
+ * tools/io-guest.c). The workspace itself holds to this (Workspace.agent, index.ts): a name the door let through that
+ * is some other account of the distro's (`daemon`, `sync`, `www-data`, an image's default user) starts nothing. A
+ * number that cannot be read is no agent's.
+ */
+export const AGENT_WALL = `u=$(/usr/bin/id -u 2>/dev/null || /bin/id -u) || exit 126; ` +
+  `if [ "$u" -ge ${FIRST_AGENT} ] && [ "$u" -le ${LAST_SUBAGENT} ]; then exec "$@"; fi; ` +
+  `echo "io: user $u is not one of the agents' users" >&2; exit 126`;
 
 /** Keep host credentials and WSLENV out of the distribution. */
 function wsl(options: Deno.CommandOptions): Deno.Command {
@@ -199,11 +218,18 @@ export class Wsl2Workspace implements Workspace {
   }
 
   as(user: string): Sandbox {
+    if (typeof user !== "string" || !USER_NAME.test(user)) throw new Error("invalid workspace user");
     return { kind: this.kind, spawn: (argv, opts = {}) => this.#run(user, argv, opts) };
   }
 
+  /**
+   * An agent's programs: started only under an agent's name, and through AGENT_WALL, which the distro runs as that
+   * user before anything else and which goes on only for a user whose number the agents have. Never one of Io's own
+   * accounts or the distro's, whatever name was let through to here.
+   */
   agent(user: string): Sandbox {
-    return { kind: this.kind, spawn: (argv, opts = {}) => this.#run(user, argv, opts) };
+    if (typeof user !== "string" || !AGENT_NAME.test(user)) throw new Error(`invalid agent name: ${String(user).slice(0, 64)}`);
+    return { kind: this.kind, spawn: (argv, opts = {}) => this.#run(user, argv, opts, true) };
   }
 
   async end(user: string): Promise<number> {
@@ -212,14 +238,18 @@ export class Wsl2Workspace implements Workspace {
     return Number(dec.decode(out.stdout).trim()) || 0;
   }
 
-  #run(user: string, argv: string[], opts: { env?: Record<string, string>; cwd?: string }): Started {
+  #run(user: string, argv: string[], opts: { env?: Record<string, string>; cwd?: string }, agent = false): Started {
     // Pass env securely inside WSL2 via env(1) without exposing secrets on Windows cmdline where avoidable
-    const envPairs = Object.entries(opts.env ?? {}).map(([k, v]) => `${k}=${v}`);
+    const env = Object.entries(opts.env ?? {});
+    for (const [k] of env) if (!ENV_NAME.test(k)) throw new Error("invalid environment name");
+    const envPairs = env.map(([k, v]) => `${k}=${v}`);
     const wslArgs = [
       "-d", this.distroName,
       "-u", user,
       ...(opts.cwd ? ["--cd", opts.cwd] : []),
       RUN,
+      // (the wall comes first, as the agent's user: nothing the caller gave is read before it has held)
+      ...(agent ? ["/bin/sh", "-c", AGENT_WALL, "sh"] : []),
       ...(envPairs.length ? ["/usr/bin/env", ...envPairs] : []),
       ...argv,
     ];
