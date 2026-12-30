@@ -151,3 +151,40 @@
   .docs-nav, .docs-nav [aria-current], .docs-pager a, .docs-command { outline: 1px solid CanvasText; outline-offset: -1px }
   .docs-nav [aria-current] { outline: 2px solid Highlight; outline-offset: -3px }
 }
+
+/* Print the selected guide. The script-free handbook starts each guide on a fresh page. */
+@media print {
+  @page { margin: 16mm 20mm }
+  :root { color-scheme: light }
+  .inner { background: white; --t1: #101e2b; --t2: #202e37; --line: #bcc8cd }
+  .inner .page::before, .top, .foot, .skip, .docs-nav, .docs-pager,
+  .docs-intro p:last-child, .docs-copy, .docs-command [role=status] { display: none }
+  .page, main, .docs-layout, .docs-command { display: block; min-height: auto }
+  .docs { width: 100%; padding: 0; font-size: 11pt }
+  .docs-intro {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-bottom: 7pt;
+    border-bottom: 1pt solid var(--acc);
+    break-after: avoid;
+  }
+  .docs-intro p:first-child, .docs h1 { margin: 0; font: 530 10pt/1.4 var(--mono); letter-spacing: 0; color: var(--acc) }
+  .docs-layout { margin-top: 16pt }
+  .docs article:not([hidden]) + article { margin-top: 0; break-before: page }
+  .docs h2 { font-size: 24pt }
+  .docs h3 { font-size: 13pt }
+  .docs :is(h2,h3) { break-after: avoid; outline: none }
+  .docs .docs-reader article > h2 + p { font-size: 12pt; margin-top: 9pt }
+  .docs section { margin-top: 14pt; padding-top: 12pt; break-inside: avoid }
+  .docs section p { margin-top: 6pt; line-height: 1.48; orphans: 3; widows: 3 }
+  .docs-command, .docs section > pre {
+    margin-top: 8pt;
+    padding: 5pt 9pt;
+    border-left: 2pt solid var(--acc);
+    break-inside: avoid;
+  }
+  .docs-command, .docs section > pre, .docs p :is(code,kbd) { background: none; box-shadow: none; border-radius: 0 }
+  .docs p code { padding: 0 }
+  .docs pre code { font-size: 10pt; color: var(--t1) }
+}

@@ -6,10 +6,10 @@
 //   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
 //       [--org URL] [--deployment FILE] [--installer FILE] [--fonts FOLDER]
 import { stripTypeScriptTypes } from "node:module";
-import { cardPages, cardSvg } from "./cards.ts";
+import { type CardPage, cardPages, cardSvg } from "./cards.ts";
 import { homepageFile, type Place, places } from "./places.ts";
 import { languagePicker } from "./i18n/picker.ts";
-import { appPath, DEFAULT_LOCALE, LOCALES, localePath, type LocaleSpec } from "./i18n/locales.ts";
+import { appPath, DEFAULT_LOCALE, LOCALES, localePath } from "./i18n/locales.ts";
 import { escapeAttrValue as esc, type ExtractedSegment, type LocaleCatalog, processHtml, renderMasked, type TagSpec, validateTranslation } from "./i18n/pipeline.ts";
 import { EN_STRINGS, type StringKey } from "./i18n/strings.en.ts";
 import { NEXT_VERSION, VERSION } from "../app/ext/manifest.ts";
@@ -127,10 +127,10 @@ async function page(dir: string, file: string, lookup?: (seg: ExtractedSegment) 
   const text = lookup ? (await processHtml(source, raw, lookup)).html : raw;
   const head = text.match(/^<!--\n([\s\S]*?)\n-->\n/);
   if (!head) throw new Error(`${dir}/${source} has no heading comment`);
-  const meta = new Map(head[1].replaceAll("{{domain}}", DOMAIN).split("\n").map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]));
+  const meta = new Map(head[1].replaceAll("{{domain}}", DOMAIN).replaceAll("{{client}}", CLIENT).split("\n").map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]));
   return {
     name: file.replace(/(?:\/index)?\.html$/, ""),
-    title: (meta.get("title") ?? "").replaceAll("{{client}}", CLIENT),
+    title: meta.get("title") ?? "",
     description: meta.get("description") ?? "",
     flags: new Set((meta.get("flags") ?? "").split(/\s+/).filter(Boolean)),
     body: text.slice(head[0].length),
@@ -188,15 +188,27 @@ const MARK =
 const ICON = (fill: string) =>
   `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23${fill}'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' transform='translate(1.6 1.6) scale(1.2)'%3E%3Cpath d='M18.8 7.6A7.6 7.6 0 1 0 18.8 16.4'/%3E%3Cpath d='M15.6 9.3A4.1 4.1 0 1 0 15.6 14.7'/%3E%3C/g%3E%3C/svg%3E`;
 
-// One stable link preview for all daily views. Link fetchers read the initial HTML.
-function preview(p: Page, image: string, loc: LocaleSpec, alt: string): string {
-  const path = p.name === "index" ? "/" : `/${p.name}/`;
-  const url = `https://${SITE}${localePath(loc.code, path)}`;
-  const imgUrl = `https://${SITE}/${image}`;
+// Ship the committed 1200 × 630 raster beside the vector master, even on the
+// lab's separate origin. Building the site never requires a browser.
+async function publishCard(dest: string, page: CardPage, code: string) {
+  const key = `${page}-${code}`;
+  const png = `io/cards/${key}.png`;
+  const path = `img/io-${key}-${await stamp(png)}`;
+  await Deno.copyFile(here + png, `${dest}/${path}.png`);
+  await Deno.writeTextFile(`${dest}/${path}.svg`, cardSvg(page, code));
+  return path + ".png";
+}
+
+const ogLocales: Record<string, string> = { en: "en_US", ru: "ru_RU", zh: "zh_CN" };
+
+function preview(p: Pick<Page, "title" | "description">, url: string, image: string, alt: string, code = DEFAULT_LOCALE): string {
+  const imgUrl = esc(new URL("/" + image, url).href);
   return `
+<link rel="canonical" href="${esc(url)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="coralinelabs">
-<meta property="og:url" content="${url}">
+<meta property="og:locale" content="${ogLocales[code]}">
+<meta property="og:url" content="${esc(url)}">
 <meta property="og:title" content="${esc(p.title)}">
 <meta property="og:description" content="${esc(p.description)}">
 <meta property="og:image" content="${imgUrl}">
@@ -205,8 +217,19 @@ function preview(p: Page, image: string, loc: LocaleSpec, alt: string): string {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(alt)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(p.title)}">
+<meta name="twitter:description" content="${esc(p.description)}">
 <meta name="twitter:image" content="${imgUrl}">
 <meta name="twitter:image:alt" content="${esc(alt)}">`;
+}
+
+async function sitemap(dest: string, urls: Set<string>) {
+  const entries = [...urls].sort().map((url) => `  <url><loc>${esc(url)}</loc></url>`);
+  await Deno.writeTextFile(`${dest}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${entries.join("\n")}
+</urlset>
+`);
 }
 
 function head(
@@ -362,21 +385,24 @@ async function io(): Promise<void> {
   const pages: { file: string; place?: Place }[] = files.map((file) => ({ file }));
   for (const place of places) pages.push({ file: "index.html", place });
 
+  const urls = new Set<string>();
   for (const loc of LOCALES) {
     const isDefault = loc.code === DEFAULT_LOCALE;
     const catalog = await loadCatalog(loc.code);
     const { lookup, str } = makeTranslator(catalog);
 
-    // The static SVGs are available alongside social crawlers' PNGs. The
-    // PNGs are committed so production builds never need a browser.
     const images = new Map<string, string>();
-    for (const page of cardPages) {
-      const key = `${page}-${loc.code}`;
-      const png = `io/cards/${key}.png`;
-      const path = `img/io-${key}-${await stamp(png)}`;
-      await Deno.copyFile(here + png, `${dest}/${path}.png`);
-      await Deno.writeTextFile(`${dest}/${path}.svg`, cardSvg(page, loc.code));
-      images.set(page, path + ".png");
+    for (const page of cardPages) images.set(page, await publishCard(dest, page, loc.code));
+    const cover = images.get("index")!;
+    if (isDefault) {
+      // Keep the archive script-free and retain its original noindex policy.
+      const archive = await read("io/old/index.html");
+      const title = archive.match(/<title>(.+)<\/title>/)![1];
+      const description = "An archived view of Io’s start screen, projects and chats from October 18, 2026.";
+      const social = preview({ title, description }, `https://${SITE}/old/`, cover, str("chrome.ogAlt"));
+      await Deno.mkdir(`${dest}/old`, { recursive: true });
+      await Deno.copyFile(here + "io/old/old.css", `${dest}/old/old.css`);
+      await Deno.writeTextFile(`${dest}/old/index.html`, archive.replace("</head>", `<meta name="description" content="${esc(description)}">${social}\n</head>`));
     }
 
     // Emit external static JS dictionary for non-English locales (zero inline scripts -> strict CSP)
@@ -464,8 +490,12 @@ async function io(): Promise<void> {
         return `${assetRoot}${prefix}${suffix}`;
       });
 
-      const image = images.get(p.name);
-      const social = image ? preview(p, image, loc, home ? str("chrome.ogAlt") : p.title) : "";
+      const url = `https://${SITE}${opener ? appPath(loc.code, next) : localePath(loc.code, canonicalPath)}`;
+      // Draft previews also emit the production route inventory for inspection.
+      // Daily scene files share their locale's single public homepage.
+      if (!p.flags.has("noindex")) urls.add(url);
+      const image = images.get(p.name) ?? cover;
+      const social = preview(p, url, image, image === cover ? str("chrome.ogAlt") : p.title, loc.code);
       const feature = features.get(p.name);
       const featureStyle = feature ? `<link rel="stylesheet" href="${assetRoot}${p.name}.css?v=${feature.style}">` : "";
       const featureScript = feature ? `<script type="module" src="${assetRoot}${p.name}.js?v=${feature.script}" defer></script>` : "";
@@ -539,11 +569,10 @@ ${home ? homeScript + sceneScript : featureScript}
   await Deno.writeTextFile(`${dest}/film.js`, film);
   await Deno.writeTextFile(`${dest}/home.js`, homeJs);
   for (const f of ["site.js", "ambience.js"]) await Deno.copyFile(`${here}io/${f}`, `${dest}/${f}`);
-  await Deno.mkdir(`${dest}/old`, { recursive: true });
-  for (const file of ["index.html", "old.css"]) await Deno.copyFile(`${here}io/old/${file}`, `${dest}/old/${file}`);
+  await sitemap(dest, urls);
   for (const pkg of Object.values(PACKAGES)) await Deno.copyFile(`${EXTENSION}/${pkg}`, `${dest}/extension/${pkg}`);
   await Deno.writeTextFile(`${dest}/favicon.svg`, decodeURIComponent(ICON("3c5a94").slice("data:image/svg+xml,".length)));
-  const robots = (await read("io/agents.txt")).replaceAll("{{domain}}", DOMAIN);
+  const robots = (await read("io/agents.txt")).replaceAll("{{domain}}", DOMAIN) + `\nSitemap: https://${SITE}/sitemap.xml\n`;
   await Deno.writeTextFile(`${dest}/agents.txt`, robots);
   await Deno.writeTextFile(`${dest}/robots.txt`, robots);
   await copyDir(fonts, `${dest}/fonts`);
@@ -562,7 +591,11 @@ async function org(): Promise<void> {
   const dir = "org", dest = `${out}/org`, ioHref = esc(flag("io", "../home/"));
   const css = await stylesheet("org/org.css", dest);
   const p = await page(dir, "index.html");
-  const html = `${head(p, "./", "org.css", css, ICON("182c47"))}
+  const url = `https://${operator.org ?? DOMAIN}/`;
+  await Deno.mkdir(`${dest}/img`, { recursive: true });
+  const image = await publishCard(dest, "index", DEFAULT_LOCALE);
+  const social = preview(p, url, image, EN_STRINGS["chrome.ogAlt"]);
+  const html = `${head(p, "./", "org.css", css, ICON("182c47"), social)}
 <body>
 <div class="page">
 <a class="skip" href="#main">Skip to content</a>
@@ -585,7 +618,8 @@ ${await fill(dir, p.body, { io: ioHref, app: esc(APP), mark: MARK, domain: DOMAI
 </body>
 </html>
 `;
-  await Deno.mkdir(dest, { recursive: true });
+  await sitemap(dest, new Set([url]));
+  await Deno.writeTextFile(`${dest}/robots.txt`, `Sitemap: ${url}sitemap.xml\n`);
   await Deno.writeTextFile(`${dest}/index.html`, html);
   await copyDir(fonts, `${dest}/fonts`);
 }

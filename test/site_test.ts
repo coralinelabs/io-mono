@@ -3,6 +3,7 @@
 // site's for a browser without the extension. Whose pages they are, the Worker is told (its deployment's): here, an
 // operator that does not exist.
 import site, { fileOf, NAME } from "../deploy/site-cf/worker.ts";
+import { auditSite } from "../site/audit.ts";
 import { estimate } from "../site/io/economics.ts";
 import { cardPages, cardSvg } from "../site/cards.ts";
 import { LOCALES, TARGET_LOCALES } from "../site/i18n/locales.ts";
@@ -559,5 +560,111 @@ Deno.test("site: workflow scenarios and comparison tables stay readable without 
       assert(html.includes(term), code + " " + term);
     }
     assert((await localizedFragment("pages/teams.html", code)).includes('href="{{root}}compare/"'));
+  }
+});
+
+// Build a fresh site without relying on a previous deploy or touching site/dist.
+// Only the file names of the untracked media and release packages matter here.
+async function buildForAudit(dir: string) {
+  const root = decodeURIComponent(new URL("..", import.meta.url).pathname);
+  const link = (path: string) => Deno.symlink(root + path, dir + "/" + path);
+  await Deno.mkdir(dir + "/site/io", { recursive: true });
+  await Deno.mkdir(dir + "/deploy/relay-cf", { recursive: true });
+  for (const path of ["app", "src", "deploy/deployment.ts", "site/i18n", "site/org", "site/shore.css", "site/places.ts", "site/cards.ts"]) {
+    await link(path);
+  }
+  await Deno.copyFile(root + "site/build.ts", dir + "/site/build.ts");
+  for await (const entry of Deno.readDir(root + "site/io")) {
+    if (!["img", "fonts", "places"].includes(entry.name)) await link("site/io/" + entry.name);
+  }
+  const media = JSON.parse(await Deno.readTextFile(root + "media.json"));
+  for (const path of Object.keys(media)) {
+    if (!/^(site\/io\/(fonts|places|img)|app\/fonts)\//.test(path)) continue;
+    const file = dir + "/" + path.replace(/^app\//, "");
+    await Deno.mkdir(file.slice(0, file.lastIndexOf("/")), { recursive: true });
+    await Deno.writeTextFile(file, "");
+  }
+  for (const path of ["deploy/relay-cf/install.sh", "io-chrome.zip", "io-firefox.zip"]) await Deno.writeTextFile(dir + "/" + path, "fixture");
+  const dist = dir + "/site/dist";
+  const result = await new Deno.Command(Deno.execPath(), {
+    args: [
+      "run", "--cached-only", "--allow-read", "--allow-write=" + dist, dir + "/site/build.ts",
+      "--deployment", root + "test/deployment.json", "--extension", dir, "--fonts", dir + "/fonts",
+      "--io", `https://${HOME}/`, "--org", `https://${ORG}/`,
+    ],
+  }).output();
+  assert(result.success, new TextDecoder().decode(result.stderr));
+  return dist;
+}
+
+Deno.test("site: all built documents have local assets, working links, landmarks and consistent social metadata", async () => {
+  const scratch = decodeURIComponent(new URL("../site/.review", import.meta.url).pathname);
+  await Deno.mkdir(scratch, { recursive: true });
+  const dir = await Deno.makeTempDir({ dir: scratch, prefix: "audit-" });
+  try {
+    const dist = await buildForAudit(dir);
+    const { documents, errors } = await auditSite(dist, HOSTS);
+    assertEquals(errors, []);
+    const indexed = new Set<string>();
+    const read = (file: string) => Deno.readTextFile(dist + "/" + file);
+    for (const file of documents) {
+      const head = (await read(file)).split("</head>")[0];
+      assert(!/\{\{|undefined/.test(head), file);
+      const [, siteName, language, part] = file.match(/^(\w+)\/(?:(ru|zh)\/)?(.*)$/)!;
+      const code = language || "en", prefix = language ? "/" + code : "";
+      const host = siteName === "org" ? ORG : HOME;
+      const route = siteName === "scenes" ? "" : part.replace(/index\.html$/, "");
+      const url = `https://${host}` + (route === "app/" ? `/app/?lang=${code}` : `${prefix}/${route}`);
+      const noindex = ["app/", "404.html", "old/"].includes(route);
+      assertEquals(head.includes('name="robots" content="noindex'), noindex, file);
+      if (!noindex) indexed.add(url);
+      assert(head.includes(`<html lang="${code === "zh" ? "zh-Hans" : code}">`), file);
+      assert(head.includes(`<link rel="canonical" href="${url}">`), file);
+      const titles = [...head.matchAll(/<title>([^<]+)<\/title>/g)];
+      assertEquals(titles.length, 1, file);
+      const tags = [...head.matchAll(/<meta (?:name|property)="(description|og:[^"]+|twitter:[^"]+)" content="([^"]+)">/g)];
+      const meta = new Map(tags.map((m) => [m[1], m[2]]));
+      assertEquals(meta.size, tags.length, file);
+      const title = titles[0][1], description = meta.get("description");
+      assert(description && title.trim(), file);
+      for (const value of [title, description]) {
+        if (code === "ru") assert(/\p{Script=Cyrillic}/u.test(value), file);
+        if (code === "zh") assert(/\p{Script=Han}/u.test(value), file);
+      }
+      assertEquals(meta.get("og:url"), url, file);
+      assertEquals(meta.get("og:locale"), { en: "en_US", ru: "ru_RU", zh: "zh_CN" }[code], file);
+      assertEquals(meta.get("twitter:card"), "summary_large_image", file);
+      const image = meta.get("og:image");
+      assert(image?.startsWith(`https://${host}/img/`) && image.endsWith(".png") && meta.get("og:image:alt"), file);
+      for (const network of ["twitter", "og"]) {
+        assertEquals(meta.get(network + ":title"), title, file);
+        assertEquals(meta.get(network + ":description"), description, file);
+        assertEquals(meta.get(network + ":image"), image, file);
+        assertEquals(meta.get(network + ":image:alt"), meta.get("og:image:alt"), file);
+      }
+    }
+    for (const { prefix } of LOCALES) {
+      for (const page of ["", "docs/", "showcase/", "compare/"]) assert(indexed.has(`https://${HOME}${prefix}/${page}`));
+      const compare = await read("home" + prefix + "/compare/index.html");
+      assertEquals(compare.match(/<td data-label="[^"]+">/g)?.length, 14);
+    }
+    for (const [folder, host] of Object.entries(HOSTS)) {
+      const xml = await read(folder + "/sitemap.xml");
+      const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+      assertEquals(urls, [...indexed].filter((url) => new URL(url).host === host).sort());
+      assert((await read(folder + "/robots.txt")).includes(`Sitemap: https://${host}/sitemap.xml`));
+    }
+
+    // Prove the crawler rejects broken references, including cross-page anchors
+    // and CSS requests which aren't visible in a scan of navigation alone.
+    await Deno.writeTextFile(dist + "/home/probe.html", `<html lang="en"><h1>One</h1><h1>Two</h1>
+      <a href="/zh/docs/#absent">Missing</a><img srcset="/lost.png 1x, //cdn.example/art.jpg 2x">
+      <button aria-controls="absent">Open</button><style>body {background:url(https://cdn.example/paper)}</style></html>`);
+    const issues = (await auditSite(dist, HOSTS)).errors.join("\n");
+    for (const expected of ["<main>", "<h1>", "aria-controls", "/zh/docs/#absent", "lost.png", "cdn.example/art.jpg", "cdn.example/paper"]) {
+      assert(issues.includes(expected), expected);
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true });
   }
 });
