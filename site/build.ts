@@ -188,8 +188,8 @@ const MARK =
 const ICON = (fill: string) =>
   `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23${fill}'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' transform='translate(1.6 1.6) scale(1.2)'%3E%3Cpath d='M18.8 7.6A7.6 7.6 0 1 0 18.8 16.4'/%3E%3Cpath d='M15.6 9.3A4.1 4.1 0 1 0 15.6 14.7'/%3E%3C/g%3E%3C/svg%3E`;
 
-// Ship the committed 1200 × 630 raster beside the vector master, even on the
-// lab's separate origin. Building the site never requires a browser.
+// Ship Io's committed 1200 × 630 raster beside the vector master.
+// Building the site never requires a browser.
 async function publishCard(dest: string, page: CardPage, code: string) {
   const key = `${page}-${code}`;
   const png = `io/cards/${key}.png`;
@@ -240,8 +240,13 @@ function head(
   icon: string,
   extra = "",
   lang = DEFAULT_LOCALE,
+  themeColor?: string,
 ): string {
   const subset = lang === "ru" ? "-cyrillic" : "";
+  const theme = themeColor
+    ? `<meta name="theme-color" content="${themeColor}">`
+    : `<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f5">
+<meta name="theme-color" content="#0b1425">`;
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -250,8 +255,7 @@ function head(
 <title>${esc(p.title)}</title>
 <meta name="description" content="${esc(p.description)}">
 ${draft || p.flags.has("noindex") ? '<meta name="robots" content="noindex">\n' : ""}<meta name="referrer" content="no-referrer">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f5">
-<meta name="theme-color" content="#0b1425">
+${theme}
 <link rel="icon" href="${icon}">
 <link rel="preload" href="${assetRoot}fonts/inter${subset}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${assetRoot}fonts/serif${subset}.woff2" as="font" type="font/woff2" crossorigin>
@@ -594,9 +598,23 @@ async function org(): Promise<void> {
   const p = await page(dir, "index.html");
   const url = `https://${operator.org ?? DOMAIN}/`;
   await Deno.mkdir(`${dest}/img`, { recursive: true });
-  const image = await publishCard(dest, "index", DEFAULT_LOCALE);
-  const social = preview(p, url, image, EN_STRINGS["chrome.ogAlt"]);
-  const html = `${head(p, "./", "org.css", css, ICON("182c47"), social)}
+  const image = `img/lab-${await stamp("org/lab.png")}.png`;
+  await Deno.copyFile(here + "org/lab.png", dest + "/" + image);
+  const alt = "Five principles orbit a star above the water beside the coralinelabs mission statement.";
+  const profiles = ["https://github.com/coralinelabs", "https://huggingface.co/coralinelabs"];
+  // JSON-LD is data. Escape markup delimiters without introducing HTML entities into the JSON.
+  const organization = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "ResearchOrganization",
+    name: "coralinelabs",
+    url,
+    description: p.description,
+    image: new URL(image, url).href,
+    sameAs: profiles,
+  }).replaceAll("<", "\\u003c");
+  const social = `${preview(p, url, image, alt)}
+<script type="application/ld+json">${organization}</script>`;
+  const html = `${head(p, "./", "org.css", css, ICON("182c47"), social, DEFAULT_LOCALE, "#091427")}
 <body>
 <div class="page">
 <a class="skip" href="#main">Skip to content</a>
@@ -611,7 +629,6 @@ async function org(): Promise<void> {
     <a class="visit" href="${ioHref}">Io<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
     <button id="theme" type="button" aria-label="Daylight" aria-pressed="false" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11 1.5 1.5M5 19l1.5-1.5m11-11L19 5"/></svg>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15A9 9 0 0 1 9 3.5 9 9 0 0 0 20.5 15Z"/></svg>
       <span>Daylight</span>
     </button>
     <button id="menu" type="button" aria-expanded="false" aria-controls="sections" aria-label="Sections" hidden>
@@ -625,8 +642,8 @@ ${await fill(dir, p.body, { io: ioHref, app: esc(APP), mark: MARK, domain: DOMAI
 <footer class="foot wrap">
   <span>${MARK} © 2026 coralinelabs</span>
   <nav aria-label="Elsewhere">
-    <a href="https://github.com/coralinelabs" rel="noopener">GitHub</a>
-    <a href="https://huggingface.co/coralinelabs" rel="noopener">Hugging Face</a>
+    <a href="${profiles[0]}" rel="noopener">GitHub</a>
+    <a href="${profiles[1]}" rel="noopener">Hugging Face</a>
     <a href="${ioHref}">Io <span aria-hidden="true">↗</span></a>
   </nav>
 </footer>

@@ -6,29 +6,30 @@ theme.addEventListener("click", () => {
   const daylight = theme.getAttribute("aria-pressed") !== "true";
   document.documentElement.dataset.theme = daylight ? "daylight" : "navy";
   theme.setAttribute("aria-pressed", String(daylight));
-  theme.querySelector("span").textContent = daylight ? "Navy" : "Daylight";
+  document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement)
+    .getPropertyValue("--sky").trim();
 });
 
 const menu = document.getElementById("menu");
 const sections = document.getElementById("sections");
 menu.hidden = false;
-const close = () => menu.setAttribute("aria-expanded", "false");
+const closeMenu = () => menu.setAttribute("aria-expanded", "false");
 menu.addEventListener("click", () => {
-  if (menu.getAttribute("aria-expanded") === "true") return close();
+  if (menu.getAttribute("aria-expanded") === "true") return closeMenu();
   menu.setAttribute("aria-expanded", "true");
   sections.querySelector("a").focus({ preventScroll: true });
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
-    close();
+    closeMenu();
     menu.focus();
   }
 });
 document.addEventListener("click", (event) => {
-  if (!menu.contains(event.target)) close();
+  if (!menu.contains(event.target)) closeMenu();
 });
 document.addEventListener("focusin", (event) => {
-  if (!menu.contains(event.target) && !sections.contains(event.target)) close();
+  if (!menu.contains(event.target) && !sections.contains(event.target)) closeMenu();
 });
 
 const signal = document.getElementById("signal");
@@ -52,7 +53,14 @@ stars.forEach((star, i) => {
   star.addEventListener("pointerleave", () => illuminate(selected));
   star.addEventListener("keydown", (event) => {
     if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-    const index = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: stars.length - 1 }[event.key];
+    const index = {
+      ArrowRight: i + 1,
+      ArrowDown: i + 1,
+      ArrowLeft: i - 1,
+      ArrowUp: i - 1,
+      Home: 0,
+      End: stars.length - 1,
+    }[event.key];
     if (index === undefined) return;
     event.preventDefault();
     stars[(index + stars.length) % stars.length].focus();

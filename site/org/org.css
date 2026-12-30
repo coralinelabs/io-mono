@@ -34,8 +34,9 @@ p { color: var(--t2); line-height: 1.63; text-wrap: pretty }
 }
 .visit svg { width: 13px; height: 13px }
 #theme { background: var(--fill); box-shadow: var(--edge); gap: 9px; min-width: 112px; color: var(--t1) }
-#theme[aria-pressed=true] svg:first-child, #theme[aria-pressed=false] svg + svg, #menu { display: none }
+#menu { display: none }
 #sections a:hover, .top-nav button:hover, #theme:hover { color: var(--t1); background: var(--line) }
+#theme[aria-pressed=true] { color: var(--inverse); background: var(--acc) }
 .lead {
   position: relative; isolation: isolate; padding-block: 124px 84px;
   background: radial-gradient(ellipse 60% 46% at 69% 77%, var(--glow), transparent),
@@ -314,6 +315,9 @@ h1 em { color: var(--ice); font-style: normal }
   .shore-inlet path:last-child { display: none }
 }
 @media (forced-colors: active) {
+  .star::before { border: 2px solid ButtonText }
+  .star.lit::after { background: Highlight; forced-color-adjust: none }
+  #theme[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -4px }
   .project, .shore-study .glass { border: 1px solid CanvasText }
   .shore-inlet, .swatches, .study { display: none }
   .pillars summary { list-style: revert; display: list-item }

@@ -7,7 +7,7 @@ import { auditSite } from "../site/audit.ts";
 import { estimate } from "../site/io/economics.ts";
 import { cardPages, cardSvg } from "../site/cards.ts";
 import { LOCALES, TARGET_LOCALES } from "../site/i18n/locales.ts";
-import { type LocaleCatalog, processHtml } from "../site/i18n/pipeline.ts";
+import { escapeAttrValue, type LocaleCatalog, processHtml } from "../site/i18n/pipeline.ts";
 import guide from "../site/io/answers.json" with { type: "json" };
 import { NAME as SPELLED } from "../src/core/setup.ts";
 import { assert, assertEquals } from "./assert.ts";
@@ -597,6 +597,61 @@ async function buildForAudit(dir: string) {
   return dist;
 }
 
+// The shared crawl checks all internal destinations and assets. Check the lab's
+// controls and the relationships between its metadata and the published files.
+async function checkLab(dist: string) {
+  const url = `https://${ORG}/`, io = `https://${HOME}/`;
+  const html = await Deno.readTextFile(dist + "/org/index.html");
+  const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? "";
+  const footer = html.match(/<footer\b[\s\S]*?<\/footer>/)?.[0] ?? "";
+  assert(header.includes("<nav") && footer.includes("<nav"));
+  for (const href of ["#work", "#principles", "#research", io]) assert(header.includes(`href="${href}"`), href);
+  for (const path of ["privacy/", "open-source/"]) assert(html.includes(`href="${io}${path}"`), path);
+  assert(footer.includes(`href="${io}"`));
+  assertEquals(html.match(/<meta name="theme-color"/g)?.length, 1);
+  assert(header.includes('aria-controls="sections"') && header.includes('aria-expanded="false"'));
+  assertEquals(html.match(/<details>/g)?.length, 4);
+  const theme = header.match(/<button\b[^>]*\bid="theme"[^>]*>/)?.[0];
+  assert(theme?.includes('aria-label="Daylight"') && theme.includes('aria-pressed="false"'), "Daylight must start off");
+  const stars = html.match(/<button\b[^>]*class="[^"]*\bstar\b[^"]*"[^>]*>[\s\S]*?<\/button>/g) ?? [];
+  assertEquals(stars.length, 5);
+  for (const name of ["Attention", "Consent", "Need-to-know", "Honesty", "Goal fidelity"]) {
+    assert(stars.some((star) => star.toLowerCase().includes(name.toLowerCase())), name);
+  }
+  assertEquals(stars.filter((star) => star.includes('aria-pressed="true"')).length, 1);
+  assertEquals(stars.filter((star) => star.includes('aria-pressed="false"')).length, 4);
+  assert(/<[^>]+id="signal"/.test(html) && /role="status"|aria-live="polite"/.test(html));
+
+  // Only the stamped local script is executable. JSON-LD is inert data.
+  assert(!/<style\b|\s(?:style|on\w+)\s*=|\{\{/i.test(html));
+  assertEquals(html.match(/<script\b/g)?.length, 2);
+  const data = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/);
+  assert(data, "Missing lab metadata");
+  const info = JSON.parse(data[1]);
+  assertEquals([info["@context"], info["@type"], info.name, info.url], ["https://schema.org", "ResearchOrganization", "coralinelabs", url]);
+  assert(html.includes(`<meta name="description" content="${escapeAttrValue(info.description)}">`));
+  for (const profile of ["https://github.com/coralinelabs", "https://huggingface.co/coralinelabs"]) {
+    assert(info.sameAs.includes(profile) && footer.includes(`href="${profile}"`), profile);
+  }
+
+  const script = await Deno.readFile(dist + "/org/org.js");
+  const png = await Deno.readFile(dist + "/org" + new URL(info.image).pathname);
+  const stamp = async (bytes: Uint8Array<ArrayBuffer>) =>
+    [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].slice(0, 5).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const src = `./org.js?v=${await stamp(script)}`;
+  assert(html.includes(`src="${src}"`));
+  assertEquals(info.image, `${url}img/lab-${await stamp(png)}.png`);
+  assert(html.includes(`<meta property="og:image" content="${info.image}">`));
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  assertEquals([view.getUint32(0), view.getUint32(16), view.getUint32(20)], [0x89504e47, 1200, 630]);
+
+  const s = store({ "/org/index.html": html, "/org/org.js": "lab" });
+  const csp = (await get(s, url)).headers.get("Content-Security-Policy")!;
+  assert(!/https?:|unsafe-|\*/.test(csp) && csp.includes("script-src 'self'") && csp.includes("style-src 'self'"), csp);
+  assertEquals(await (await get(s, new URL(src, url).href)).text(), "lab");
+  assertEquals((await get(s, new URL(src, io).href)).status, 404);
+}
+
 Deno.test("site: all built documents have local assets, working links, landmarks and consistent social metadata", async () => {
   const scratch = decodeURIComponent(new URL("../site/.review", import.meta.url).pathname);
   await Deno.mkdir(scratch, { recursive: true });
@@ -605,6 +660,7 @@ Deno.test("site: all built documents have local assets, working links, landmarks
     const dist = await buildForAudit(dir);
     const { documents, errors } = await auditSite(dist, HOSTS);
     assertEquals(errors, []);
+    await checkLab(dist);
     const indexed = new Set<string>();
     const read = (file: string) => Deno.readTextFile(dist + "/" + file);
     for (const file of documents) {
