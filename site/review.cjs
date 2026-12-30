@@ -1,0 +1,249 @@
+// Optional local QA. From the repository root, build site/dist first. Requires
+// Node 22, playwright-core 1.50.1 on NODE_PATH and a matching Chromium binary.
+// CHROMIUM=/path/to/chromium node site/review.cjs OUTPUT [home ru-home teams ...]
+// With no page names, capture all built HTML, including the lab and daily scenes.
+// Set REFERENCE to a previous output directory to compare the two sets of PNGs.
+const fs = require("node:fs");
+const path = require("node:path");
+const { gzipSync } = require("node:zlib");
+const { chromium } = require("playwright-core");
+const { PNG } = require("playwright-core/lib/utilsBundle");
+
+const root = path.resolve("site/dist");
+const limits = { gzipCode: 96 * 1024, transfer: 4 * 1024 * 1024, elements: 1200 };
+const [out, ...requested] = process.argv.slice(2);
+if (!out) throw Error("Provide an output directory");
+fs.mkdirSync(out, { recursive: true });
+
+// The alternate scenes are served at the homepage URL, not their storage paths.
+const routes = new Map();
+for (const file of fs.readdirSync(root, { recursive: true }).sort()) {
+  if (!file.endsWith(".html")) continue;
+  const [site, ...parts] = file.split(path.sep);
+  const scene = site === "scenes";
+  const host = site === "org" ? "lab.test" : "io.test";
+  const url = "https://" + host + "/" + parts.join("/").replace(scene ? /[^/]+$/ : /index\.html$/, "");
+  const id = parts.join("-").replace(/-?index\.html$|\.html$/, "");
+  const home = !scene && /^([a-z]{2}-)?index\.html$/.test(parts.join("-"));
+  const name = site === "org" ? "org" : home ? parts.with(-1, "home").join("-") : id;
+  if (routes.has(name)) throw Error("Duplicate route " + name);
+  routes.set(name, { file, url, name });
+}
+const pages = requested.length
+  ? requested.map((name) => {
+    if (!routes.has(name)) throw Error("No built page named " + name);
+    return routes.get(name);
+  })
+  : [...routes.values()];
+
+// Cold page estimate using one request per URL, gzip for text and original
+// bytes for precompressed media/fonts. No HTTP overhead or opt-in downloads.
+const sizes = new Map();
+function weight(resources) {
+  let raw = 0, gzipCode = 0, transfer = 0;
+  for (const file of resources) {
+    if (!sizes.has(file)) {
+      const bytes = fs.readFileSync(file);
+      const compressed = /\.(html|js|css|svg|json)$/.test(file) ? gzipSync(bytes).length : bytes.length;
+      sizes.set(file, { bytes: bytes.length, compressed });
+    }
+    const size = sizes.get(file);
+    raw += size.bytes;
+    transfer += size.compressed;
+    if (/\.(html|css|js)$/.test(file)) gzipCode += size.compressed;
+  }
+  return { raw, gzipCode, transfer, resources: resources.size };
+}
+
+function audit() {
+  const errors = [], ids = new Set();
+  const all = document.querySelectorAll("*");
+  for (const selector of ["h1", "main"]) {
+    if (document.querySelectorAll(selector).length !== 1) errors.push("Expected one " + selector);
+  }
+  if (!document.title || !document.documentElement.lang) errors.push("Missing title or language");
+  if (document.documentElement.scrollWidth > innerWidth) errors.push("Horizontal page overflow");
+  for (const el of all) {
+    if (el.id && ids.has(el.id)) errors.push("Duplicate id " + el.id);
+    if (el.id) ids.add(el.id);
+    for (const attr of ["aria-controls", "aria-labelledby", "aria-describedby", "for"]) {
+      for (const id of el.getAttribute(attr)?.split(/\s+/) ?? []) {
+        if (!document.getElementById(id)) errors.push("Missing " + attr + " target " + id);
+      }
+    }
+    if (el.matches("img:not([alt])")) errors.push("No alt attribute on " + el.src);
+    if (!(el instanceof HTMLElement) || !el.checkVisibility() || el.closest(".coast,.sr,.skip,.fan,.study")) continue;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) continue;
+    const name = el.tagName + "." + el.className;
+    if (rect.left < -1 || rect.right > innerWidth + 1) errors.push("Outside viewport " + name);
+    if (
+      el.clientWidth && el.scrollWidth > el.clientWidth + 2 && !el.matches("textarea,input,thead,.claim-name") &&
+      ["clip", "hidden"].includes(getComputedStyle(el).overflowX)
+    ) errors.push("Clipped " + name);
+  }
+  return { elements: all.length, height: document.documentElement.scrollHeight, errors };
+}
+
+// Chromium may truncate tall images past the GPU's texture size. Capture
+// vertical tiles in one coordinate space, without scrolling sticky elements.
+async function fullPage(page, session, height) {
+  const width = page.viewportSize().width;
+  const capture = async (y, rows) => {
+    const clip = { x: 0, y, width, height: rows, scale: 1 };
+    const { data } = await session.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip });
+    return Buffer.from(data, "base64");
+  };
+  if (height < 16000) return capture(0, height);
+  const png = new PNG({ width, height });
+  for (let y = 0; y < height; y += 6400) {
+    const rows = Math.min(6400, height - y);
+    const part = PNG.sync.read(await capture(y, rows));
+    if (part.width !== width || part.height !== rows) throw Error("Incomplete tile");
+    part.data.copy(png.data, 4 * width * y);
+  }
+  return PNG.sync.write(png, { deflateLevel: 3, filterType: 0 });
+}
+
+const reference = process.env.REFERENCE;
+const differences = [], reports = [];
+function save(file, data, width, height) {
+  if (data.readUInt32BE(16) !== width || data.readUInt32BE(20) !== height) throw Error("Unexpected PNG size " + file);
+  fs.writeFileSync(path.join(out, file), data);
+  if (reference && !data.equals(fs.readFileSync(path.join(reference, file)))) differences.push(file);
+}
+
+async function review(browser, mobile, colorScheme, queue) {
+  const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
+  const group = (mobile ? "mobile-" : "desktop-") + colorScheme;
+  const page = await browser.newPage({
+    viewport,
+    isMobile: mobile,
+    hasTouch: mobile,
+    colorScheme,
+    serviceWorkers: "block",
+  });
+  const session = await page.context().newCDPSession(page);
+  const errors = [], resources = new Set();
+  let route;
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text().slice(0, 200));
+  });
+  // No server or external network. Serve only built files with the site's
+  // script/style limits, and require explicit interaction to load any video.
+  await page.route("**/*", async (request) => {
+    const url = new URL(request.request().url());
+    const site = url.hostname === "io.test" ? "home" : "org";
+    const subpath = url.href === route.url ? route.file : site + url.pathname;
+    const file = path.resolve(root, subpath);
+    if (
+      !["io.test", "lab.test"].includes(url.host) || !file.startsWith(root + path.sep) ||
+      !fs.existsSync(file) || !fs.statSync(file).isFile() || /\.(mp4|webm)$/.test(file)
+    ) {
+      errors.push("Unexpected request " + url.href);
+      return request.abort();
+    }
+    resources.add(file);
+    const scripts = route.name === "old" ? "" : "script-src 'self'; connect-src 'self'; ";
+    const policy = "default-src 'none'; " + scripts +
+      "style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+    await request.fulfill({ path: file, headers: { "Content-Security-Policy": policy } });
+  });
+
+  while (queue.length) {
+    route = queue.shift();
+    errors.length = 0;
+    resources.clear();
+    await page.goto(route.url);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await Promise.all([...document.images].filter((img) => img.loading !== "lazy").map((img) => img.decode()));
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    const initialTransfer = weight(resources).transfer;
+    if (route.name !== "old") {
+      await page.keyboard.press("Tab");
+      if (!(await page.locator(".skip:focus-visible").count())) errors.push("First Tab missed skip link");
+      await page.evaluate(() => document.activeElement.blur());
+    }
+    await page.evaluate(async () => {
+      for (const image of document.querySelectorAll("img[loading=lazy]")) {
+        image.scrollIntoView({ behavior: "instant" });
+        await image.decode();
+      }
+    });
+    if (await page.locator(".brief").count()) {
+      await page.evaluate(() => document.querySelector(".handoff").scrollIntoView({ behavior: "instant" }));
+      await page.locator(".brief").waitFor({ timeout: 8000 });
+    }
+    await page.evaluate(async () => {
+      scrollTo({ top: 0, behavior: "instant" });
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    const layout = await page.evaluate(audit);
+    const loaded = weight(resources);
+    const { nodes } = await session.send("Accessibility.getFullAXTree");
+    const controls = nodes.filter((node) =>
+      !node.ignored &&
+      ["button", "link", "tab", "textbox", "combobox", "checkbox", "radio", "DisclosureTriangle"].includes(
+        node.role.value,
+      )
+    );
+    for (const node of controls) if (!node.name?.value.trim()) errors.push("Unnamed " + node.role.value);
+
+    const base = route.name + "-" + group;
+    save(base + ".png", await page.screenshot({ animations: "disabled" }), viewport.width, viewport.height);
+    save(base + "-full.png", await fullPage(page, session, layout.height), viewport.width, layout.height);
+
+    if (route.name !== "old") {
+      await page.locator(".skip").press("Enter");
+      if (!(await page.locator("main:focus").count())) errors.push("Skip link missed main");
+    }
+    const entry = { route: route.name, group, ...layout, controls: controls.length, initialTransfer, ...loaded };
+    for (const [key, limit] of Object.entries(limits)) if (entry[key] > limit) errors.push(key + " over " + limit);
+    entry.errors.push(...errors);
+    if (entry.errors.length) console.error(entry);
+    reports.push(entry);
+    await page.goto("about:blank");
+  }
+  await page.close();
+}
+
+async function main() {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ["--disable-gpu"] });
+  try {
+    const workers = [];
+    for (const mobile of [false, true]) {
+      for (const mode of ["dark", "light"]) {
+        const queue = [...pages];
+        for (let i = 0; i < Math.min(2, pages.length); i++) workers.push(review(browser, mobile, mode, queue));
+      }
+    }
+    await Promise.all(workers);
+  } finally {
+    await browser.close();
+    reports.sort((a, b) => (a.route + a.group).localeCompare(b.route + b.group));
+    fs.writeFileSync(path.join(out, "audit.json"), JSON.stringify(reports, null, 2) + "\n");
+  }
+  const stats = {
+    pages: pages.length,
+    layouts: reports.length,
+    screenshots: reports.length * 2,
+    failures: reports.filter((item) => item.errors.length).length,
+    limits,
+    maxima: Object.fromEntries(["raw", "gzipCode", "initialTransfer", "transfer", "elements", "height"].map((key) => {
+      const record = reports.reduce((a, b) => a[key] > b[key] ? a : b);
+      return [key, [record[key], record.route, record.group]];
+    })),
+    reference,
+    differences: differences.sort(),
+  };
+  fs.writeFileSync(path.join(out, "verification.json"), JSON.stringify(stats, null, 2) + "\n");
+  console.log({ ...stats, differences: reference ? differences.length : undefined });
+  if (stats.failures || reports.length !== 4 * pages.length) process.exitCode = 1;
+}
+main().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

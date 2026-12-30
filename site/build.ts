@@ -6,6 +6,7 @@
 //   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
 //       [--org URL] [--deployment FILE] [--installer FILE] [--fonts FOLDER]
 import { stripTypeScriptTypes } from "node:module";
+import { cardPages, cardSvg } from "./cards.ts";
 import { homepageFile, type Place, places } from "./places.ts";
 import { languagePicker } from "./i18n/picker.ts";
 import { appPath, DEFAULT_LOCALE, LOCALES, localePath, type LocaleSpec } from "./i18n/locales.ts";
@@ -188,7 +189,8 @@ const ICON = (fill: string) =>
 
 // One stable link preview for all daily views. Link fetchers read the initial HTML.
 function preview(p: Page, image: string, loc: LocaleSpec, alt: string): string {
-  const url = `https://${SITE}${localePath(loc.code, "/")}`;
+  const path = p.name === "index" ? "/" : `/${p.name}/`;
+  const url = `https://${SITE}${localePath(loc.code, path)}`;
   const imgUrl = `https://${SITE}/${image}`;
   return `
 <meta property="og:type" content="website">
@@ -326,7 +328,6 @@ async function io(): Promise<void> {
       views += (phone ? `@media(max-aspect-ratio:2/3){${rule}}` : rule) + "\n";
     }
   }
-  const image = `img/io-${await stamp("io/io-share.png")}.png`;
   const placeStyleHash = await hash(views);
 
   async function poster(slug: string, light: string, assetRoot: string) {
@@ -349,6 +350,18 @@ async function io(): Promise<void> {
     const isDefault = loc.code === DEFAULT_LOCALE;
     const catalog = await loadCatalog(loc.code);
     const { lookup, str } = makeTranslator(catalog);
+
+    // The static SVGs are available alongside social crawlers' PNGs. The
+    // PNGs are committed so production builds never need a browser.
+    const images = new Map<string, string>();
+    for (const page of cardPages) {
+      const key = `${page}-${loc.code}`;
+      const png = `io/cards/${key}.png`;
+      const path = `img/io-${key}-${await stamp(png)}`;
+      await Deno.copyFile(here + png, `${dest}/${path}.png`);
+      await Deno.writeTextFile(`${dest}/${path}.svg`, cardSvg(page, loc.code));
+      images.set(page, path + ".png");
+    }
 
     // Emit external static JS dictionary for non-English locales (zero inline scripts -> strict CSP)
     let dictTag = "";
@@ -414,6 +427,8 @@ async function io(): Promise<void> {
         studyTitle: esc(localizedPlaceName).replace("Mont-Saint-Michel", "Mont-<br>Saint-Michel"),
         paletteDay: await poster(landscape?.slug ?? "golden-gate", "day", assetRoot),
         paletteNight: await poster(landscape?.slug ?? "golden-gate", "night", assetRoot),
+        paletteDayPhone: await poster(landscape?.slug ?? "golden-gate", "day-phone", assetRoot),
+        paletteNightPhone: await poster(landscape?.slug ?? "golden-gate", "night-phone", assetRoot),
         players: landscape ? "" : players,
         creditType: landscape ? "scene" : "film",
         closeCredits: esc(str(landscape ? "chrome.closeCredits.scene" : "chrome.closeCredits.film")),
@@ -433,6 +448,8 @@ async function io(): Promise<void> {
         return `${assetRoot}${prefix}${suffix}`;
       });
 
+      const image = images.get(p.name);
+      const social = image ? preview(p, image, loc, home ? str("chrome.ogAlt") : p.title) : "";
       const feature = features.get(p.name);
       const featureStyle = feature ? `<link rel="stylesheet" href="${assetRoot}${p.name}.css?v=${feature.style}">` : "";
       const featureScript = feature ? `<script src="${assetRoot}${p.name}.js?v=${feature.script}" defer></script>` : "";
@@ -449,7 +466,7 @@ async function io(): Promise<void> {
           "site.css",
           css,
           ICON("3c5a94"),
-          alternates + featureStyle + (home ? homeStyle + (landscape ? placeStyle : "") + preview(p, image, loc, str("chrome.ogAlt")) : ""),
+          alternates + featureStyle + (home ? homeStyle + (landscape ? placeStyle : "") : "") + social,
           loc.lang ?? loc.code,
         )
       }
@@ -508,7 +525,6 @@ ${home ? homeScript + sceneScript : featureScript}
   await Deno.writeTextFile(`${dest}/robots.txt`, robots);
   await copyDir(fonts, `${dest}/fonts`);
   await copyDir(`${here}io/fonts`, `${dest}/fonts`);
-  await Deno.copyFile(`${here}io/io-share.png`, `${dest}/${image}`);
   for (const view of ["hero", "io-window"]) {
     for (const mode of ["light", "dark"]) {
       const file = `img/old-${view}-${mode}.webp`;

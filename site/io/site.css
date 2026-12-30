@@ -391,3 +391,7 @@ summary::marker{color:var(--t3)}
 .beacon { display: block; width: 180px; margin: 0 auto 24px; color: var(--acc) }
 [data-path] { border-left: 2px solid var(--ring); padding-left: 18px }
 [data-path] strong { color: var(--acc) }
+@media (forced-colors: active) {
+  .inner :is(.platforms,.browser-tabs) button, .inner .btn { border: 1px solid ButtonText }
+  .inner :is(.platforms,.browser-tabs) button[aria-selected=true] { border-bottom: 3px solid Highlight }
+}

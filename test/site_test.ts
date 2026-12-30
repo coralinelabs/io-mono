@@ -3,7 +3,8 @@
 // site's for a browser without the extension. Whose pages they are, the Worker is told (its deployment's): here, an
 // operator that does not exist.
 import site, { fileOf, NAME } from "../deploy/site-cf/worker.ts";
-import { TARGET_LOCALES } from "../site/i18n/locales.ts";
+import { cardPages, cardSvg } from "../site/cards.ts";
+import { LOCALES, TARGET_LOCALES } from "../site/i18n/locales.ts";
 import { type LocaleCatalog, processHtml } from "../site/i18n/pipeline.ts";
 import guide from "../site/io/answers.json" with { type: "json" };
 import { NAME as SPELLED } from "../src/core/setup.ts";
@@ -405,4 +406,26 @@ Deno.test("site: setup tabs use the shipped extension names and keep commands in
     for (const id of ["releases", "troubleshooting"]) assert(html.includes(`id="${id}"`));
     for (const browser of ["chrome", "firefox"]) assert(html.includes(`href="{{zipRoot}}io-${browser}.zip"`));
   }
+});
+
+Deno.test("site: each social card has a localized standalone SVG and a 1200 by 630 PNG", async () => {
+  const vectors = new Set<string>(), rasters = new Set<string>();
+  for (const { code } of LOCALES) {
+    for (const page of cardPages) {
+      const svg = cardSvg(page, code);
+      assert(svg.includes('viewBox="0 0 1200 630"') && svg.includes(`lang="${code}"`));
+      assert(!/<script|<image|\{\{|(?:href|src)="(?!#)/i.test(svg));
+      const lines = [...svg.matchAll(/<text x="108" [^>]*>([^<]+)<\/text>/g)].map((m) => m[1]);
+      assertEquals(lines.length, 2);
+      const copy = lines.join("");
+      assert(code === "ru" ? /[а-я]/i.test(copy) : code === "zh" ? /\p{Script=Han}/u.test(copy) : /[a-z]/i.test(copy));
+      vectors.add(copy);
+      const png = await Deno.readFile(new URL(`../site/io/cards/${page}-${code}.png`, import.meta.url));
+      const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
+      assertEquals([header.getUint32(0), header.getUint32(16), header.getUint32(20)], [0x89504e47, 1200, 630]);
+      assert(png.length < 512 * 1024, "Social previews should stay below 512 KiB");
+      rasters.add(String(new Uint8Array(await crypto.subtle.digest("SHA-256", png))));
+    }
+  }
+  assertEquals([vectors.size, rasters.size], [9, 9]);
 });

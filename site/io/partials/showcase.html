@@ -178,10 +178,10 @@ assertEquals(usd(34.56), "$34.56");</pre>
     </div>
     <div data-project="data" hidden>
       <h2>Tickets closed</h2>
-      <div class="bars">
-        <label>North <meter max="40" value="36"></meter><output>36</output></label>
-        <label>West <meter max="40" value="22"></meter><output>22</output></label>
-        <label>East <meter max="40" value="17"></meter><output>17</output></label>
+      <div class="bars" aria-live="polite" aria-atomic="true">
+        <label>North <meter max="40" value="36"></meter><span aria-hidden="true">36</span></label>
+        <label>West <meter max="40" value="22"></meter><span aria-hidden="true">22</span></label>
+        <label>East <meter max="40" value="17"></meter><span aria-hidden="true">17</span></label>
       </div>
       <div class="choice">
         <button data-week="1" aria-pressed="false">Last week</button>
