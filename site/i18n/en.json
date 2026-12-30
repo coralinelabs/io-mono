@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 873,
+  "count": 953,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -27,6 +27,11 @@
       "source": "strings.en.ts",
       "en": "Teams",
       "hash": "1e1a1c078af2"
+    },
+    "chrome.nav.docs": {
+      "source": "strings.en.ts",
+      "en": "Docs",
+      "hash": "7af023c43013"
     },
     "chrome.nav.cyber": {
       "source": "strings.en.ts",
@@ -3072,6 +3077,401 @@
       "source": "partials/economics.html",
       "en": "The chart counts the full purchase up front, then adds power each month. Break-even is the first whole month when cloud spending reaches that total. A dash means this never happens within 36 months.",
       "hash": "3e4f48135887"
+    },
+    "docs/index.html:meta.title": {
+      "source": "docs/index.html",
+      "en": "Documentation · {{client}}",
+      "hash": "56024ad347e2"
+    },
+    "docs/index.html:meta.description": {
+      "source": "docs/index.html",
+      "en": "Install Io, work with Cora and her helpers, manage projects on the Island and plan a private team workspace. Search seven guides in your browser.",
+      "hash": "845507251f52"
+    },
+    "docs/index.html:h1.0": {
+      "source": "docs/index.html",
+      "en": "Documentation",
+      "hash": "c205924de0fe"
+    },
+    "docs/index.html:p.0": {
+      "source": "docs/index.html",
+      "en": "Find a command, connect a browser or follow your first task from start to finish.",
+      "hash": "caf9a775a131"
+    },
+    "docs/index.html:button.0": {
+      "source": "docs/index.html",
+      "en": "Guides",
+      "hash": "572cd72feb9a"
+    },
+    "docs/index.html:label.0": {
+      "source": "docs/index.html",
+      "en": "Search guides",
+      "hash": "e8106a915792"
+    },
+    "docs/index.html:attr.input.placeholder.0": {
+      "source": "docs/index.html",
+      "en": "Search guides",
+      "hash": "e8106a915792"
+    },
+    "docs/index.html:attr.nav.aria-label.0": {
+      "source": "docs/index.html",
+      "en": "Documentation",
+      "hash": "c205924de0fe"
+    },
+    "docs/index.html:li.0": {
+      "source": "docs/index.html",
+      "en": "<1>Quickstart & installation</1>",
+      "hash": "f20dbd11bf11"
+    },
+    "docs/index.html:li.1": {
+      "source": "docs/index.html",
+      "en": "<1>Shore & Island</1>",
+      "hash": "5f71e3a630dd"
+    },
+    "docs/index.html:li.2": {
+      "source": "docs/index.html",
+      "en": "<1>Cora & helper agents</1>",
+      "hash": "08d406ae999b"
+    },
+    "docs/index.html:li.3": {
+      "source": "docs/index.html",
+      "en": "<1>Studio & workspaces</1>",
+      "hash": "409cd0051190"
+    },
+    "docs/index.html:li.4": {
+      "source": "docs/index.html",
+      "en": "<1>Keyboard shortcuts</1>",
+      "hash": "b9c8514f2641"
+    },
+    "docs/index.html:li.5": {
+      "source": "docs/index.html",
+      "en": "<1>Private team appliances</1>",
+      "hash": "d4f8148aae57"
+    },
+    "docs/index.html:li.6": {
+      "source": "docs/index.html",
+      "en": "<1>Troubleshooting & FAQ</1>",
+      "hash": "c84b60c769ac"
+    },
+    "docs/index.html:p.1": {
+      "source": "docs/index.html",
+      "en": "No matches. Try a shorter search.",
+      "hash": "052e1e344ea3"
+    },
+    "docs/index.html:h2.0": {
+      "source": "docs/index.html",
+      "en": "Quickstart & installation",
+      "hash": "dc1c5caf9384"
+    },
+    "docs/index.html:p.2": {
+      "source": "docs/index.html",
+      "en": "You talk to Cora through a desktop browser. Her workspace runs on a Linux computer you control. One computer can do both jobs.",
+      "hash": "d9a9e2ec5e2d"
+    },
+    "docs/index.html:h3.0": {
+      "source": "docs/index.html",
+      "en": "Check your Linux host",
+      "hash": "5615967727cf"
+    },
+    "docs/index.html:p.3": {
+      "source": "docs/index.html",
+      "en": "Run this in a terminal. Look for kernel 6.12 or newer, an x86_64 or ARM64 processor and a KVM device at <1>/dev/kvm</1>.",
+      "hash": "9116d1bd676b"
+    },
+    "docs/index.html:p.4": {
+      "source": "docs/index.html",
+      "en": "You’ll also need curl, bubblewrap, nftables and the ip command. If KVM is missing, use another Linux host.",
+      "hash": "84f9c1beffd0"
+    },
+    "docs/index.html:h3.1": {
+      "source": "docs/index.html",
+      "en": "Install the browser extension",
+      "hash": "5aba3835e1d3"
+    },
+    "docs/index.html:p.5": {
+      "source": "docs/index.html",
+      "en": "<1>Download the ZIP</1> and <2>check its SHA-256 checksum</2>. Stop if it differs. In Firefox, load the ZIP as a temporary add-on. In Chrome, unzip it and load the folder containing <3>manifest.json</3> in Developer mode.",
+      "hash": "4bbdb1b009f7"
+    },
+    "docs/index.html:h3.2": {
+      "source": "docs/index.html",
+      "en": "Create your workspace",
+      "hash": "632cca79ab3e"
+    },
+    "docs/index.html:p.6": {
+      "source": "docs/index.html",
+      "en": "<1>Open {{client}}</1>, choose an available name and select <2>Create workspace</2>. Save your recovery key separately. Choose <3>Terminal</3> and follow the <4>setup instructions</4> on your Linux host.",
+      "hash": "d59df9a8c01d"
+    },
+    "docs/index.html:p.7": {
+      "source": "docs/index.html",
+      "en": "Once connected, <1>choose a model</1> if prompted. Try asking Cora, “Write a packing list for a morning on the beach. Save it as <2>beach.md</2> in my projects.”",
+      "hash": "fe2c337b488d"
+    },
+    "docs/index.html:h2.1": {
+      "source": "docs/index.html",
+      "en": "The Shore interface & Island",
+      "hash": "e8ef94bcfd68"
+    },
+    "docs/index.html:p.8": {
+      "source": "docs/index.html",
+      "en": "On Shore, your conversation stays in the center. The floating Island shows Cora’s status and opens into a sidebar.",
+      "hash": "0a5c2a94c9e5"
+    },
+    "docs/index.html:h3.3": {
+      "source": "docs/index.html",
+      "en": "See who’s working",
+      "hash": "3d2ba81dc168"
+    },
+    "docs/index.html:p.9": {
+      "source": "docs/index.html",
+      "en": "Choose the dots beside Cora’s name to see which agents are busy. When a request arrives, select <1>Review</1> to jump to it in the conversation.",
+      "hash": "c289f4f5e7bc"
+    },
+    "docs/index.html:h3.4": {
+      "source": "docs/index.html",
+      "en": "Find a finished file",
+      "hash": "dbf3909a3cda"
+    },
+    "docs/index.html:p.10": {
+      "source": "docs/index.html",
+      "en": "Choose <1>Open sidebar</1> on the Island. Under <2>Projects</2>, open the folder Cora used and select <3>beach.md</3>. To keep a copy on this device, choose <4>Download</4>.",
+      "hash": "7d17d5ea2b70"
+    },
+    "docs/index.html:h3.5": {
+      "source": "docs/index.html",
+      "en": "Try the result yourself",
+      "hash": "394fc8f03c20"
+    },
+    "docs/index.html:p.11": {
+      "source": "docs/index.html",
+      "en": "Open Cora’s computer in the Island to watch her virtual desktop. Choose <1>Take control</1> to try a tool she built. Press <2>Esc</2> to give control back.",
+      "hash": "471ddb60fd32"
+    },
+    "docs/index.html:h2.2": {
+      "source": "docs/index.html",
+      "en": "Working with Cora & helper agents",
+      "hash": "d641cbd73315"
+    },
+    "docs/index.html:p.12": {
+      "source": "docs/index.html",
+      "en": "Give Cora a result to aim for and a way to check it. She can split the work between helpers and bring their results back to the same conversation.",
+      "hash": "c7ecf03903ac"
+    },
+    "docs/index.html:h3.6": {
+      "source": "docs/index.html",
+      "en": "Give a helper a specific job",
+      "hash": "bfb8a06c1766"
+    },
+    "docs/index.html:p.13": {
+      "source": "docs/index.html",
+      "en": "Try this with a photo you’re comfortable sending to your model. “Pick six colors from this photo. Give a helper just the hex codes to build a color picker. Test that every swatch copies the right code.”",
+      "hash": "84bbe6d0dbc9"
+    },
+    "docs/index.html:h3.7": {
+      "source": "docs/index.html",
+      "en": "Choose what to share",
+      "hash": "3607f96ef888"
+    },
+    "docs/index.html:p.14": {
+      "source": "docs/index.html",
+      "en": "Keep the photo in Cora’s project. All helpers can read and write in <1>Shared</1>. If you ask Cora to check with you before sharing a file, that depends on her following your instructions. <2>What other agents can see</2>",
+      "hash": "107c2db0b8fb"
+    },
+    "docs/index.html:h3.8": {
+      "source": "docs/index.html",
+      "en": "Review a script",
+      "hash": "679b226ae587"
+    },
+    "docs/index.html:p.15": {
+      "source": "docs/index.html",
+      "en": "When Cora asks to run a script outside her virtual computer, read it first. Leave timed access off and select <1>Run once</1> to approve only that request. Decline if you’re unsure.",
+      "hash": "dd6f2b33fb08"
+    },
+    "docs/index.html:h2.3": {
+      "source": "docs/index.html",
+      "en": "Studio & workspaces",
+      "hash": "f04da742211c"
+    },
+    "docs/index.html:p.16": {
+      "source": "docs/index.html",
+      "en": "Your workspace holds the conversation and files. If your host supports Model Studio, you can choose which models work with that data.",
+      "hash": "e631618d3a90"
+    },
+    "docs/index.html:h3.9": {
+      "source": "docs/index.html",
+      "en": "Connect a model",
+      "hash": "87bdaaf8ac10"
+    },
+    "docs/index.html:p.17": {
+      "source": "docs/index.html",
+      "en": "Open <1>Settings → Cora → Model Studio</1>. Under <2>Providers</2>, choose <3>Add provider</3>. Enter the server address, choose <4>Check server</4> and review the destination. Enter API keys only in Settings.",
+      "hash": "bd2cce9a15c7"
+    },
+    "docs/index.html:p.18": {
+      "source": "docs/index.html",
+      "en": "If Studio isn’t available, use the model controls in Cora’s settings. An external provider can read the messages and files you send to its model.",
+      "hash": "af71bef37c09"
+    },
+    "docs/index.html:h3.10": {
+      "source": "docs/index.html",
+      "en": "Choose a team",
+      "hash": "518a3d1bb0e7"
+    },
+    "docs/index.html:p.19": {
+      "source": "docs/index.html",
+      "en": "In <1>Graphs</1>, start a new graph. Pick a provider and model for Cora, then add the helpers you need. Check each destination before choosing <2>Save & use</2>.",
+      "hash": "c86b3515e66c"
+    },
+    "docs/index.html:h3.11": {
+      "source": "docs/index.html",
+      "en": "Continue in another browser",
+      "hash": "53adc6237e46"
+    },
+    "docs/index.html:p.20": {
+      "source": "docs/index.html",
+      "en": "Enter the same workspace address and choose <1>Connect this browser</1>. Follow the <2>pairing steps</2> on the computer running Io. Approve only if the workspace, browser and all 20 characters of the check code match.",
+      "hash": "6ade17ebb770"
+    },
+    "docs/index.html:h2.4": {
+      "source": "docs/index.html",
+      "en": "Keyboard shortcuts & command palette",
+      "hash": "093ec392dc18"
+    },
+    "docs/index.html:p.21": {
+      "source": "docs/index.html",
+      "en": "Start a message with <1>/</1> to open the command palette. Type a few more letters to narrow the list.",
+      "hash": "d122714b9ffc"
+    },
+    "docs/index.html:h3.12": {
+      "source": "docs/index.html",
+      "en": "Choose a command",
+      "hash": "fe37a6110978"
+    },
+    "docs/index.html:p.22": {
+      "source": "docs/index.html",
+      "en": "Move with <1>↑</1> and <2>↓</2>. Press <3>Tab</3> to complete a partial command, <4>Enter</4> to choose it or <5>Esc</5> to close the list. To see every command, enter this in the message box.",
+      "hash": "0eaa1ebdb29f"
+    },
+    "docs/index.html:p.23": {
+      "source": "docs/index.html",
+      "en": "Use <1>/model</1> to open the model picker or <2>/settings</2> to open Settings. To ask Cora to summarize earlier messages and make room for more, send this command.",
+      "hash": "5e5c267d6fbd"
+    },
+    "docs/index.html:h3.13": {
+      "source": "docs/index.html",
+      "en": "Write and find messages",
+      "hash": "179200a65ec2"
+    },
+    "docs/index.html:p.24": {
+      "source": "docs/index.html",
+      "en": "Press <1>Shift</1> + <2>Enter</2> for a new line and <3>Enter</3> to send. In chat, use <4>Ctrl</4> + <5>K</5> or <6>⌘</6> + <7>K</7> on Mac to search the messages loaded in this tab.",
+      "hash": "80936a12e5ea"
+    },
+    "docs/index.html:h2.5": {
+      "source": "docs/index.html",
+      "en": "Private team appliances",
+      "hash": "07dff1892ac8"
+    },
+    "docs/index.html:p.25": {
+      "source": "docs/index.html",
+      "en": "<1>Harbor Lab</1> illustrates a possible private deployment. The public pre-alpha requires a Linux host you provide.",
+      "hash": "ef07b7f4db65"
+    },
+    "docs/index.html:h3.14": {
+      "source": "docs/index.html",
+      "en": "Map a task before buying hardware",
+      "hash": "348c447d2a3f"
+    },
+    "docs/index.html:p.26": {
+      "source": "docs/index.html",
+      "en": "Trace one survey from a paired browser to the lab’s computer. List the model and helpers that receive the readings. To keep the survey on site, check where each of them runs and what data it sends out.",
+      "hash": "9a9e957a36c2"
+    },
+    "docs/index.html:h3.15": {
+      "source": "docs/index.html",
+      "en": "Estimate the workload",
+      "hash": "9d8f780fbc3b"
+    },
+    "docs/index.html:p.27": {
+      "source": "docs/index.html",
+      "en": "In the <1>hardware and economics explorer</1>, set the number of people, daily workload and average context size. Compare the monthly estimates, then check the assumptions against your own prices.",
+      "hash": "fcab724789ba"
+    },
+    "docs/index.html:p.28": {
+      "source": "docs/index.html",
+      "en": "Before choosing a machine, test your longest survey with several people working at once. Measure response time and peak memory use.",
+      "hash": "1451116001dc"
+    },
+    "docs/index.html:h2.6": {
+      "source": "docs/index.html",
+      "en": "Troubleshooting & FAQ",
+      "hash": "30b6c76cfef9"
+    },
+    "docs/index.html:p.29": {
+      "source": "docs/index.html",
+      "en": "Keep a working browser paired while you diagnose the problem. It may hold the key that unlocks your conversation.",
+      "hash": "15119bcb2bcc"
+    },
+    "docs/index.html:h3.16": {
+      "source": "docs/index.html",
+      "en": "Why did Io disappear from Firefox?",
+      "hash": "5c6c05568dce"
+    },
+    "docs/index.html:p.30": {
+      "source": "docs/index.html",
+      "en": "Firefox removes temporary add-ons when you quit. Open this address in a new tab, choose <1>Load Temporary Add-on…</1> and select the original ZIP. <2>Reconnect the browser</2> if asked.",
+      "hash": "1faa2b462f3f"
+    },
+    "docs/index.html:h3.17": {
+      "source": "docs/index.html",
+      "en": "Why is Cora offline?",
+      "hash": "fde02a0ceac6"
+    },
+    "docs/index.html:p.31": {
+      "source": "docs/index.html",
+      "en": "Check that the Linux computer running Io is awake and online. If you just updated the extension, make sure you also <1>updated Io on the host</1>.",
+      "hash": "3c82e0711aee"
+    },
+    "docs/index.html:h3.18": {
+      "source": "docs/index.html",
+      "en": "Will my recovery key restore my files?",
+      "hash": "745f161e79a4"
+    },
+    "docs/index.html:p.32": {
+      "source": "docs/index.html",
+      "en": "No. <1>Recovering your name</1> starts a fresh workspace on a new computer. Back up your files separately. To unlock an existing vault, reconnect a previously paired browser that has its vault key.",
+      "hash": "9a8ce343b2d3"
+    },
+    "docs/index.html:p.33": {
+      "source": "docs/index.html",
+      "en": "Previous",
+      "hash": "a57b08a480b8"
+    },
+    "docs/index.html:p.34": {
+      "source": "docs/index.html",
+      "en": "Next",
+      "hash": "1ff57a29d7c9"
+    },
+    "docs/index.html:p.35": {
+      "source": "docs/index.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "docs/index.html:p.36": {
+      "source": "docs/index.html",
+      "en": "Copied",
+      "hash": "8d525e5f158b"
+    },
+    "docs/index.html:p.37": {
+      "source": "docs/index.html",
+      "en": "Select and copy manually",
+      "hash": "a9e32d9be77c"
+    },
+    "docs/index.html:p.38": {
+      "source": "docs/index.html",
+      "en": "Matching sections",
+      "hash": "f2a0e34e69de"
     },
     "pages/download.html:meta.title": {
       "source": "pages/download.html",

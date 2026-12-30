@@ -448,3 +448,43 @@ Deno.test("site: private hardware sizing uses daily input volume and charges the
   const high = estimate(100, 40, 256);
   assertEquals([high.tier, high.price, high.breakEven], [2, 72000, 2]);
 });
+
+/** Apply the same segment keys as the build, including front matter and attributes. */
+async function localizedFragment(source: string, code: string) {
+  const raw = await Deno.readTextFile(new URL(`../site/io/${source}`, import.meta.url));
+  if (code === "en") return raw;
+  const catalog: LocaleCatalog = JSON.parse(await Deno.readTextFile(new URL(`../site/i18n/${code}.json`, import.meta.url)));
+  return (await processHtml(source, raw, ({ key, hash }) => {
+    const entry = catalog.entries[key];
+    assert(entry?.text && !entry.stale && entry.hash === hash, `${code} ${key}`);
+    return entry.text;
+  })).html;
+}
+
+Deno.test("site: the local handbook serves seven linked guides with translated metadata and intact commands", async () => {
+  const ids = ["quickstart", "shore", "cora", "studio", "shortcuts", "appliances", "troubleshooting"];
+  const titles = new Set(), descriptions = new Set();
+  for (const { code, prefix } of LOCALES) {
+    const html = await localizedFragment("docs/index.html", code);
+    const route = `${prefix}/docs/`;
+    const server = store({ [`/home${route}index.html`]: html });
+    const response = await get(server, `https://${HOME}${route}#shortcuts`);
+    assertEquals([response.status, await response.text()], [200, html]);
+    titles.add(html.match(/^title: (.+)$/m)![1]);
+    descriptions.add(html.match(/^description: (.+)$/m)![1]);
+    const nav = html.split("<nav ")[1].split("</nav>")[0];
+    assertEquals([...nav.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]), ids);
+    assertEquals([...html.matchAll(/<article id="([^"]+)">/g)].map((m) => m[1]), ids);
+    for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert(html.includes(`id="${target}"`), target);
+    for (const id of ids) {
+      const article = html.split(`<article id="${id}">`)[1].split("</article>")[0];
+      assert(/<h2>.+<\/h2>/.test(article) && /<section id="[^"]+">\s*<h3>/.test(article), id);
+    }
+    assertEquals([...html.matchAll(/<pre><code>(.+?)<\/code><\/pre>/g)].map((m) => m[1]), [
+      "uname -rm &amp;&amp; ls -l /dev/kvm", "/help", "/compact", "about:debugging#/runtime/this-firefox",
+    ]);
+    assert(html.includes('href="{{root}}teams/#economics"') && html.includes('for="docs-search"'));
+    assert(!/<(script|form|iframe)\b|(?:src|href)="https?:/i.test(html));
+  }
+  assertEquals([titles.size, descriptions.size], [3, 3]);
+});

@@ -1,8 +1,8 @@
 // Builds the two websites of the deployment this repository carries into site/dist: Io's homepage (served at the
 // service's domain) in dist/home with alternate views in dist/scenes (and localized editions under dist/home/<lang>
 // and dist/scenes/<lang>), and its operator's own site in dist/org. Plain pages: each one is a fragment in io/pages
-// or org/pages, wrapped here in its site's frame. Every link inside a site is relative, so the same build serves at
-// a draft path and at the root.
+// or org/pages, or its own io/<name>/index.html, wrapped here in its site's frame. Relative links let the same
+// build serve at a draft path and at the root.
 //   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
 //       [--org URL] [--deployment FILE] [--installer FILE] [--fonts FOLDER]
 import { stripTypeScriptTypes } from "node:module";
@@ -122,13 +122,14 @@ function makeTranslator(catalog?: LocaleCatalog) {
 
 /** A page file: a comment of `key: value` lines, then the page's own markup (localized when `lookup` is given). */
 async function page(dir: string, file: string, lookup?: (seg: ExtractedSegment) => string | undefined): Promise<Page> {
-  const raw = await read(`${dir}/pages/${file}`);
-  const text = lookup ? (await processHtml(`pages/${file}`, raw, lookup)).html : raw;
+  const source = file.endsWith("/index.html") ? file : `pages/${file}`;
+  const raw = await read(`${dir}/${source}`);
+  const text = lookup ? (await processHtml(source, raw, lookup)).html : raw;
   const head = text.match(/^<!--\n([\s\S]*?)\n-->\n/);
-  if (!head) throw new Error(`${dir}/pages/${file} has no heading comment`);
+  if (!head) throw new Error(`${dir}/${source} has no heading comment`);
   const meta = new Map(head[1].replaceAll("{{domain}}", DOMAIN).split("\n").map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]));
   return {
-    name: file.replace(/\.html$/, ""),
+    name: file.replace(/(?:\/index)?\.html$/, ""),
     title: (meta.get("title") ?? "").replaceAll("{{client}}", CLIENT),
     description: meta.get("description") ?? "",
     flags: new Set((meta.get("flags") ?? "").split(/\s+/).filter(Boolean)),
@@ -335,11 +336,12 @@ async function io(): Promise<void> {
     return `${assetRoot}${file}?v=${await stamp("io/" + file)}`;
   }
 
-  // Keep the setup guide and architecture explorer off the homepage.
+  // Load each inner page’s interactive tools only on that page.
   const features = new Map<string, { style: string; script: string }>();
-  for (const name of ["teams", "download"]) {
-    await Deno.copyFile(here + `io/${name}.css`, `${dest}/${name}.css`);
-    let script = await read(`io/${name}.js`);
+  for (const name of ["teams", "download", "docs"]) {
+    const source = name === "docs" ? "io/docs/docs" : `io/${name}`;
+    await Deno.copyFile(here + `${source}.css`, `${dest}/${name}.css`);
+    let script = name === "docs" ? stripTypeScriptTypes(await read(`${source}.ts`)) : await read(`${source}.js`);
     if (name === "teams") {
       const model = stripTypeScriptTypes(await read("io/economics.ts"));
       await Deno.writeTextFile(`${dest}/economics.js`, model);
@@ -347,10 +349,10 @@ async function io(): Promise<void> {
       script += "\n" + explorer.replace("./economics.ts", `./economics.js?v=${await hash(model)}`);
     }
     await Deno.writeTextFile(`${dest}/${name}.js`, script);
-    features.set(name, { style: await stamp(`io/${name}.css`), script: await hash(script) });
+    features.set(name, { style: await stamp(`${source}.css`), script: await hash(script) });
   }
 
-  const files = ["teams.html", "open-source.html", "download.html", "cyber.html", "privacy.html", "terms.html", "recover.html", "extension.html", "app.html", "404.html"];
+  const files = ["teams.html", "docs/index.html", "open-source.html", "download.html", "cyber.html", "privacy.html", "terms.html", "recover.html", "extension.html", "app.html", "404.html"];
   const pages: { file: string; place?: Place }[] = files.map((file) => ({ file }));
   for (const place of places) pages.push({ file: "index.html", place });
 
@@ -485,7 +487,8 @@ async function io(): Promise<void> {
   <a class="brand" href="${root}" aria-label="${esc(str("chrome.brandAria", { client: CLIENT }))}">${MARK}<span>${CLIENT}</span></a>
   <nav class="top-nav" aria-label="${esc(str("chrome.navAria"))}">
     <a class="nav-teams" href="${root}teams/"${p.name === "teams" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.teams"))}</a>
-    <a href="${root}open-source/"${p.name === "open-source" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.openSource"))}</a>
+    <a href="${root}docs/"${p.name === "docs" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.docs"))}</a>
+    <a class="nav-source" href="${root}open-source/"${p.name === "open-source" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.openSource"))}</a>
     <a href="${root}cyber/"${p.name === "cyber" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.cyber"))}</a>
     ${langLinks}
     ${home || p.name === "download" ? "" : `<a class="nav-download" href="${root}download/">${esc(str("chrome.footer.download", { client: CLIENT }))}</a>`}
@@ -498,6 +501,8 @@ ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
   <span>© 2026 <a href="${esc(orgHref)}">coralinelabs</a></span>
   <nav aria-label="${esc(str(home ? "chrome.footerAria.home" : "chrome.footerAria.inner"))}">
     <a href="${root}teams/">${esc(str("chrome.nav.teams"))}</a>
+    <a href="${root}docs/">${esc(str("chrome.nav.docs"))}</a>
+    <a class="nav-source" href="${root}open-source/">${esc(str("chrome.nav.openSource"))}</a>
     <a href="${root}privacy/">${esc(str("chrome.footer.privacy"))}</a>
     <a href="${root}terms/">${esc(str("chrome.footer.terms"))}</a>
     <a href="${root}recover/">${esc(str("chrome.footer.recover"))}</a>

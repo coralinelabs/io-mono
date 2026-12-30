@@ -55,8 +55,13 @@
 @media(max-width: 480px) {
   .top-nav .nav-teams { display: none }
 }
-@media(max-width: 760px) {
+.foot .nav-source { display: none }
+@media(max-width: 900px) {
   .top-nav .nav-download { display: none }
+}
+@media(max-width: 760px) {
+  .top-nav .nav-source { display: none }
+  .foot .nav-source { display: inline-flex }
   .inner .page::before { width: 96vw }
 }
 /* what a field says back: a dot for its state, then a few words */
@@ -327,7 +332,7 @@ summary::marker{color:var(--t3)}
 }
 @media(max-width:420px){
   .top:lang(ru) .top-nav{font-size:13px;gap:0}
-  .top:lang(ru) .top-nav > a:not(.btn){padding-inline:4px}
+  .top:lang(ru) .top-nav > a:not(.btn){padding-inline:7px}
   .top:lang(ru) .brand{font-size:21px;gap:5px;white-space:nowrap}
 }
 @media(max-width:389px){
