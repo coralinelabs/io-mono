@@ -1,0 +1,80 @@
+<section class="showcase glass" aria-label="Interactive demo">
+  <header class="deck-head">
+    <span class="cora">{{mark}} Cora</span>
+    <div class="switch" role="group" aria-label="Explore Io">
+      <button data-view-panel="today" aria-pressed="true">Today</button>
+      <button data-view-panel="decisions" aria-pressed="false">Decisions</button>
+      <button data-view-panel="studio" aria-pressed="false">Studio</button>
+    </div>
+  </header>
+  <div class="work-tabs" role="group" aria-label="Workbench" hidden>
+    <button data-view-panel="preview" aria-pressed="true">Preview</button>
+    <button data-view-panel="activity" aria-pressed="false">Activity</button>
+    <button data-view-panel="files" aria-pressed="false">Files</button>
+  </div>
+  <div class="report" data-panel="today">
+    <h2>While you were away.</h2>
+    <p>I finished the poster, guide and map for Sunday’s walk.</p>
+  </div>
+  <div class="prints" data-panel="today preview studio">
+    <button class="step back" aria-label="Previous file"><svg class="glyph" aria-hidden="true"><use href="#next"/></svg></button>
+    <div class="stack">
+      <img data-print="poster" data-position="front" src="{{tide}}" data-day="{{tide}}" data-night="{{moon}}" width="720" height="960" alt="Low Tide poster with a heron in flight">
+      <img data-print="guide" data-position="left" src="{{guide}}" width="720" height="960" alt="Between Tides field guide with an octopus on the cover">
+      <img data-print="map" data-position="right" src="{{map}}" width="720" height="480" alt="Walking map of Heron Island">
+      <button class="inspect-print" aria-label="Open the selected file"></button>
+    </div>
+    <button class="step forward" aria-label="Next file"><svg class="glyph" aria-hidden="true"><use href="#next"/></svg></button>
+  </div>
+  <div class="deck-foot" data-panel="today preview">
+    <div aria-live="polite" aria-atomic="true">
+      <div data-caption-for="poster"><h3>Low Tide</h3><p>Iris · Walk poster</p></div>
+      <div data-caption-for="guide" hidden><h3>Between Tides</h3><p>Kit · Field guide</p></div>
+      <div data-caption-for="map" hidden><h3>Heron Island</h3><p>Finn · Walking map</p></div>
+    </div>
+    <button class="action" data-view-panel="preview">Open <svg class="glyph" aria-hidden="true"><use href="#arrow"/></svg></button>
+    <button class="quiet" data-view-panel="today" hidden>Back to Today</button>
+  </div>
+  <div class="deck-body" data-panel="files" hidden>
+    <h2>Sunday’s walk</h2>
+    <button data-file="poster"><img src="{{tide}}" alt="">Low Tide <span>PNG</span></button>
+    <button data-file="guide"><img src="{{guide}}" alt="">Between Tides <span>PDF</span></button>
+    <button data-file="map"><img src="{{map}}" alt="">Heron Island <span>PDF</span></button>
+  </div>
+  <div class="deck-body" data-panel="activity" hidden>
+    <h2>Activity</h2>
+    <ol>
+      <li><time>09:10</time> You asked Cora to prepare a field walk.</li>
+      <li><time>09:16</time> Kit finished the guide to shore life.</li>
+      <li><time>09:22</time> Iris drew a heron for your poster.</li>
+      <li><time>09:34</time> Finn mapped the path to the bluff.</li>
+      <li data-outcome="pending"><time>09:35</time> Cora asked to share the map with Kit.</li>
+      <li data-outcome="shared" hidden><time>09:35</time> You let Cora send the map to Kit.</li>
+      <li data-outcome="private" hidden><time>09:35</time> You kept the map private.</li>
+    </ol>
+    <button class="quiet" data-view-panel="decisions">Review decision</button>
+  </div>
+  <div class="deck-body decide" data-panel="decisions" hidden>
+    <img src="{{map}}" alt="Walking map of Heron Island">
+    <h2>May I share the map?</h2>
+    <p>Kit needs the route to add directions to the guide. I’ll send Heron Island.pdf and keep your notes private.</p>
+    <p class="aside-note">This is a demo. No files leave the page.</p>
+    <div class="choice" data-outcome="pending">
+      <button class="quiet" data-choice="private">Keep private</button>
+      <button class="action" data-choice="shared">Share with Kit</button>
+    </div>
+    <div class="outcome" role="status">
+      <p data-outcome="shared" hidden>Kit received the map. Your notes stayed private.</p>
+      <p data-outcome="private" hidden>The map stayed private. Kit will leave out the directions.</p>
+    </div>
+    <button class="quiet" data-choice="pending" hidden>Try again</button>
+  </div>
+  <div class="studio" data-panel="studio" hidden>
+    <h2>Choose a print</h2>
+    <div role="group" aria-label="Poster palette">
+      <button data-tone-choice="day" aria-pressed="true">Sunset</button>
+      <button data-tone-choice="night" aria-pressed="false">Moonlight</button>
+    </div>
+    <button class="action" data-view-panel="preview">View poster</button>
+  </div>
+</section>

@@ -31,12 +31,18 @@ description: Cora coordinates AI agents on a computer you control. Give a coding
     <div class="coast-film">{{players}}
     </div>
   </div>
-  <div class="hero wrap">
-    <h1 id="intro">An agent of your own.</h1>
-    <p>Cora coordinates your AI agents. Tell her what to share. <span>Reach her from anywhere at</span></p>
-    {{> access}}
+  <div class="overture wrap">
+    <div class="hero">
+      <h1 id="intro">An agent of your own.</h1>
+      <p>Cora coordinates your AI agents on a computer you control. Pick up the work from any connected browser.</p>
+      {{> access}}
+      <a class="ask-link" href="#ask">Ask Cora about Io <svg class="glyph" aria-hidden="true"><use href="#arrow"/></svg></a>
+    </div>
+    {{> showcase}}
   </div>
-  <div class="tear" aria-hidden="true"></div>
+</section>
+<section class="ask wrap" id="ask" aria-labelledby="ask-title">
+  <h2 id="ask-title">Ask Cora about Io.</h2>
   {{> workspace}}
 </section>
 

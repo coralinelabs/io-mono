@@ -743,6 +743,7 @@ export const SITE_HTML_SOURCES: readonly string[] = [
   "pages/index.html",
   "partials/access.html",
   "partials/workspace.html",
+  "partials/showcase.html",
   "partials/guide.html",
   "partials/crossing.html",
   "partials/install.html",

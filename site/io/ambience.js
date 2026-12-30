@@ -90,7 +90,7 @@ export function placeHorizon() {
   const opening = document.querySelector(".opening");
   const film = opening.querySelector(".coast-film");
   const hero = opening.querySelector(".hero");
-  const preview = opening.querySelector(".workspace");
+  const preview = opening.querySelector(".showcase");
   function position() {
     const middle = opening.offsetTop + (hero.offsetTop + hero.offsetHeight + preview.offsetTop) / 2;
     film.style.setProperty("--reveal", `clamp(27vh, ${middle}px, 44vh)`);

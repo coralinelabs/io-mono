@@ -508,9 +508,19 @@
       "text": "Ваш личный агент."
     },
     "pages/index.html:p.0": {
-      "en": "Cora coordinates your AI agents. Tell her what to share. <1>Reach her from anywhere at</1>",
-      "hash": "33530f04dfeb",
-      "text": "Cora координирует работу ваших ИИ-агентов. Скажите ей, чем можно делиться. <1>Обращайтесь к ней из любой точки мира по адресу</1>"
+      "en": "Cora coordinates your AI agents on a computer you control. Pick up the work from any connected browser.",
+      "hash": "9ae5a7a4b6ae",
+      "text": "Cora координирует ИИ-агентов на вашем компьютере. Продолжайте работу в любом подключённом браузере."
+    },
+    "pages/index.html:a.0": {
+      "en": "Ask Cora about Io [[1]]",
+      "hash": "ee607f6cb61a",
+      "text": "Спросить Cora об Io [[1]]"
+    },
+    "pages/index.html:h2#ask-title.0": {
+      "en": "Ask Cora about Io.",
+      "hash": "703e18c5ec36",
+      "text": "Спросите Cora об Io."
     },
     "pages/index.html:h2#agents-title.0": {
       "en": "Share the task. [[1]]Keep the project.",
@@ -762,7 +772,7 @@
       "hash": "9aea8568652f",
       "text": "Проекты и переписка хранятся на компьютере с Io. Расширение использует сквозное шифрование, поэтому наш ретранслятор не может прочитать сообщения. <1>Зачем нужно расширение?</1>"
     },
-    "pages/index.html:a.0": {
+    "pages/index.html:a.1": {
       "en": "How Io protects your work [[1]]",
       "hash": "6d073b3551ba",
       "text": "Как Io защищает ваши данные [[1]]"
@@ -926,6 +936,271 @@
       "en": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>",
       "hash": "b012e8a5b909",
       "text": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>"
+    },
+    "partials/showcase.html:attr.section.aria-label.0": {
+      "en": "Interactive demo",
+      "hash": "1bcdd7aa12db",
+      "text": "Интерактивный пример"
+    },
+    "partials/showcase.html:header.0": {
+      "en": "<1>{{mark}} Cora</1>",
+      "hash": "7f1e2b66c5bb",
+      "text": "<1>{{mark}} Cora</1>"
+    },
+    "partials/showcase.html:attr.div.aria-label.0": {
+      "en": "Explore Io",
+      "hash": "33433766c227",
+      "text": "Знакомство с Io"
+    },
+    "partials/showcase.html:button.0": {
+      "en": "Today",
+      "hash": "2b065c7c9ce4",
+      "text": "Сегодня"
+    },
+    "partials/showcase.html:button.1": {
+      "en": "Decisions",
+      "hash": "cfa6a08af3ed",
+      "text": "Решения"
+    },
+    "partials/showcase.html:button.2": {
+      "en": "Studio",
+      "hash": "0aa91af2ec4c",
+      "text": "Студия"
+    },
+    "partials/showcase.html:attr.div.aria-label.1": {
+      "en": "Workbench",
+      "hash": "a4e733eebdd3",
+      "text": "Рабочая область"
+    },
+    "partials/showcase.html:button.3": {
+      "en": "Preview",
+      "hash": "324b134f57c7",
+      "text": "Просмотр"
+    },
+    "partials/showcase.html:button.4": {
+      "en": "Activity",
+      "hash": "38da1505ca83",
+      "text": "Действия"
+    },
+    "partials/showcase.html:button.5": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "Файлы"
+    },
+    "partials/showcase.html:h2.0": {
+      "en": "While you were away.",
+      "hash": "ce332b7f43a5",
+      "text": "Пока вас не было."
+    },
+    "partials/showcase.html:p.0": {
+      "en": "I finished the poster, guide and map for Sunday’s walk.",
+      "hash": "ddc5c38e0ae5",
+      "text": "Я подготовила афишу, путеводитель и карту для воскресной прогулки."
+    },
+    "partials/showcase.html:attr.button.aria-label.0": {
+      "en": "Previous file",
+      "hash": "1db0d01fa6e5",
+      "text": "Предыдущий файл"
+    },
+    "partials/showcase.html:attr.img.alt.0": {
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719",
+      "text": "Афиша Low Tide с летящей цаплей"
+    },
+    "partials/showcase.html:attr.img.alt.1": {
+      "en": "Between Tides field guide with an octopus on the cover",
+      "hash": "64756d2b604d",
+      "text": "Путеводитель Between Tides с осьминогом на обложке"
+    },
+    "partials/showcase.html:attr.img.alt.2": {
+      "en": "Walking map of Heron Island",
+      "hash": "44e6ee998081",
+      "text": "Карта пешего маршрута по Heron Island"
+    },
+    "partials/showcase.html:attr.button.aria-label.1": {
+      "en": "Open the selected file",
+      "hash": "b5a3edaee889",
+      "text": "Открыть выбранный файл"
+    },
+    "partials/showcase.html:attr.button.aria-label.2": {
+      "en": "Next file",
+      "hash": "96a7485b66f1",
+      "text": "Следующий файл"
+    },
+    "partials/showcase.html:h3.0": {
+      "en": "Low Tide",
+      "hash": "187482ad3f1c",
+      "text": "Low Tide"
+    },
+    "partials/showcase.html:p.1": {
+      "en": "Iris · Walk poster",
+      "hash": "733cd598ce5e",
+      "text": "Iris · Афиша прогулки"
+    },
+    "partials/showcase.html:h3.1": {
+      "en": "Between Tides",
+      "hash": "784bcd89543b",
+      "text": "Between Tides"
+    },
+    "partials/showcase.html:p.2": {
+      "en": "Kit · Field guide",
+      "hash": "15c13e3bf805",
+      "text": "Kit · Путеводитель"
+    },
+    "partials/showcase.html:h3.2": {
+      "en": "Heron Island",
+      "hash": "87e42cbbe2eb",
+      "text": "Heron Island"
+    },
+    "partials/showcase.html:p.3": {
+      "en": "Finn · Walking map",
+      "hash": "04b4a52ab9d4",
+      "text": "Finn · Карта маршрута"
+    },
+    "partials/showcase.html:button.6": {
+      "en": "Open [[1]]",
+      "hash": "43f541b86039",
+      "text": "Открыть [[1]]"
+    },
+    "partials/showcase.html:button.7": {
+      "en": "Back to Today",
+      "hash": "83173007758c",
+      "text": "К сводке дня"
+    },
+    "partials/showcase.html:h2.1": {
+      "en": "Sunday’s walk",
+      "hash": "0df408fe3f53",
+      "text": "Воскресная прогулка"
+    },
+    "partials/showcase.html:button.8": {
+      "en": "Low Tide <1>PNG</1>",
+      "hash": "ba495c65d109",
+      "text": "Low Tide <1>PNG</1>"
+    },
+    "partials/showcase.html:button.9": {
+      "en": "Between Tides <1>PDF</1>",
+      "hash": "e913bc0d48c7",
+      "text": "Between Tides <1>PDF</1>"
+    },
+    "partials/showcase.html:button.10": {
+      "en": "Heron Island <1>PDF</1>",
+      "hash": "857b7a8ca176",
+      "text": "Heron Island <1>PDF</1>"
+    },
+    "partials/showcase.html:h2.2": {
+      "en": "Activity",
+      "hash": "38da1505ca83",
+      "text": "Действия"
+    },
+    "partials/showcase.html:li.0": {
+      "en": "<1>09:10</1> You asked Cora to prepare a field walk.",
+      "hash": "4332bcf41dc3",
+      "text": "<1>09:10</1> Вы попросили Cora подготовить прогулку."
+    },
+    "partials/showcase.html:li.1": {
+      "en": "<1>09:16</1> Kit finished the guide to shore life.",
+      "hash": "60d1b4052a5a",
+      "text": "<1>09:16</1> Kit подготовил путеводитель по побережью."
+    },
+    "partials/showcase.html:li.2": {
+      "en": "<1>09:22</1> Iris drew a heron for your poster.",
+      "hash": "ebfb46a8eea3",
+      "text": "<1>09:22</1> Iris нарисовала цаплю для афиши."
+    },
+    "partials/showcase.html:li.3": {
+      "en": "<1>09:34</1> Finn mapped the path to the bluff.",
+      "hash": "a0108d2226b8",
+      "text": "<1>09:34</1> Finn нанёс на карту тропу к обрыву."
+    },
+    "partials/showcase.html:li.4": {
+      "en": "<1>09:35</1> Cora asked to share the map with Kit.",
+      "hash": "e776136c21d4",
+      "text": "<1>09:35</1> Cora спросила, можно ли отправить карту Kit."
+    },
+    "partials/showcase.html:li.5": {
+      "en": "<1>09:35</1> You let Cora send the map to Kit.",
+      "hash": "e7810683acca",
+      "text": "<1>09:35</1> Вы разрешили Cora отправить карту Kit."
+    },
+    "partials/showcase.html:li.6": {
+      "en": "<1>09:35</1> You kept the map private.",
+      "hash": "9ca91386524c",
+      "text": "<1>09:35</1> Вы решили не делиться картой."
+    },
+    "partials/showcase.html:button.11": {
+      "en": "Review decision",
+      "hash": "beaf31ea8ef3",
+      "text": "Посмотреть запрос"
+    },
+    "partials/showcase.html:attr.img.alt.3": {
+      "en": "Walking map of Heron Island",
+      "hash": "44e6ee998081",
+      "text": "Карта пешего маршрута по Heron Island"
+    },
+    "partials/showcase.html:h2.3": {
+      "en": "May I share the map?",
+      "hash": "1c1a85d534eb",
+      "text": "Можно отправить карту?"
+    },
+    "partials/showcase.html:p.4": {
+      "en": "Kit needs the route to add directions to the guide. I’ll send Heron Island.pdf and keep your notes private.",
+      "hash": "2c6c645c8b3f",
+      "text": "Kit нужен маршрут для путеводителя. Я отправлю только Heron Island.pdf, без ваших заметок."
+    },
+    "partials/showcase.html:p.5": {
+      "en": "This is a demo. No files leave the page.",
+      "hash": "841b7ddf6cc0",
+      "text": "Это пример. Файлы никуда не отправляются."
+    },
+    "partials/showcase.html:button.12": {
+      "en": "Keep private",
+      "hash": "3c24c8b9006c",
+      "text": "Не делиться"
+    },
+    "partials/showcase.html:button.13": {
+      "en": "Share with Kit",
+      "hash": "b3182a2272e1",
+      "text": "Отправить Kit"
+    },
+    "partials/showcase.html:p.6": {
+      "en": "Kit received the map. Your notes stayed private.",
+      "hash": "e546085ae7b2",
+      "text": "Kit получил карту. Ваши заметки остались у вас."
+    },
+    "partials/showcase.html:p.7": {
+      "en": "The map stayed private. Kit will leave out the directions.",
+      "hash": "02dd8a43d305",
+      "text": "Карта осталась у вас. Kit не добавит маршрут в путеводитель."
+    },
+    "partials/showcase.html:button.14": {
+      "en": "Try again",
+      "hash": "d8b8392e2c54",
+      "text": "Ещё раз"
+    },
+    "partials/showcase.html:h2.4": {
+      "en": "Choose a print",
+      "hash": "0e80fd388b67",
+      "text": "Выберите вариант"
+    },
+    "partials/showcase.html:attr.div.aria-label.2": {
+      "en": "Poster palette",
+      "hash": "84f9e5370b12",
+      "text": "Палитра афиши"
+    },
+    "partials/showcase.html:button.15": {
+      "en": "Sunset",
+      "hash": "275dbda9dedb",
+      "text": "Закат"
+    },
+    "partials/showcase.html:button.16": {
+      "en": "Moonlight",
+      "hash": "79191631cbf1",
+      "text": "Лунный свет"
+    },
+    "partials/showcase.html:button.17": {
+      "en": "View poster",
+      "hash": "748a935f0efa",
+      "text": "Открыть афишу"
     },
     "partials/guide.html:div.0": {
       "en": "<1>Io Palette</1>",

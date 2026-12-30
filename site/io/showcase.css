@@ -1,0 +1,148 @@
+/* One work surface, from Cora's morning report to a single print. */
+.showcase {
+  --pad: clamp(20px, 2.2vw, 32px);
+  --art-height: clamp(250px, 36svh, 410px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: calc(min(var(--art-height), 28vw) + 346px);
+  padding-inline: var(--pad);
+  border-radius: var(--r-l);
+  background: linear-gradient(135deg, var(--fill), transparent 62%), var(--glass);
+  box-shadow: var(--edge), var(--lift-far);
+}
+.showcase :is(header, .switch, .cora, .deck-foot, .choice, .work-tabs, .studio [role=group], button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.showcase button {
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 15px;
+  font: 550 14px/1.3 var(--sans);
+  border-radius: var(--r-s);
+  transition: background var(--press), scale var(--press) var(--ease), box-shadow var(--press);
+}
+.showcase button:active { scale: .97 }
+.showcase button:hover { background: var(--fill) }
+.showcase button[aria-pressed=true], .showcase .quiet, .showcase .step { background: var(--fill); box-shadow: inset 0 0 0 1px var(--line) }
+.showcase :is(button[aria-pressed=true], .step, .quiet):hover { background: var(--line) }
+.showcase .action { background: var(--solid); color: var(--inverse) }
+.showcase .action:hover { background: color-mix(in srgb, var(--solid) 88%, var(--inverse)); box-shadow: var(--lift) }
+.showcase .action .glyph { transform: rotate(-45deg); width: 17px }
+.deck-head, .deck-foot { justify-content: space-between; flex-wrap: wrap; padding-block: 16px }
+.deck-head { border-bottom: 1px solid var(--line) }
+.cora { font-weight: 600; font-size: 16px; letter-spacing: -.025em }
+.cora .org-mark { width: 21px; height: 21px }
+.showcase .switch { gap: 2px }
+.switch button, .work-tabs button { color: var(--t2); padding-inline: 13px }
+.switch button[aria-pressed=true], .work-tabs button[aria-pressed=true] { color: var(--t1) }
+.showcase h2, .showcase h3 { font: 450 clamp(29px, 2.65vw, 41px)/1.1 var(--serif); letter-spacing: -.035em }
+.showcase p { font-size: 15px; color: var(--t2); margin-top: 8px; text-wrap: pretty }
+.report { padding-top: 24px }
+.prints {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  place-items: center;
+  padding-block: 34px;
+}
+.step { width: 44px; height: 44px; z-index: 1 }
+.showcase .step { border-radius: 50% }
+.back .glyph { rotate: 180deg }
+.stack {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: min(var(--art-height), 28vw);
+  place-items: center;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.stack img, .inspect-print {
+  grid-area: 1/1;
+  position: absolute;
+  height: min(100%, 74cqw);
+  aspect-ratio: 3/4;
+  width: auto;
+  max-width: 100%;
+  border-radius: 5px;
+  box-shadow: 0 2px 4px #04101f35, 0 16px 26px -8px #0511276b;
+}
+.stack img {
+  transition: transform var(--expand) var(--ease), opacity var(--expand);
+  transform-origin: 50% 80%;
+}
+.stack [data-print="map"] { object-fit: cover; object-position: 32% }
+.stack [data-position="front"] { z-index: 1; transform: rotate(-3deg) }
+.stack [data-position="left"] { transform: translate(-26%, 1%) rotate(-14deg) scale(.88) }
+.stack [data-position="right"] { transform: translate(25%, 1%) rotate(13deg) scale(.88) }
+.stack .inspect-print { z-index: 2; border-radius: 6px; rotate: -3deg; box-shadow: none }
+.stack .inspect-print:hover { background: transparent }
+@media (hover:hover) {
+  .stack:has(.inspect-print:hover) [data-position=front] { transform: translateY(-5px) rotate(-1deg) scale(1.035) }
+  .stack:has(.inspect-print:hover) [data-position=left] { transform: translateX(-31%) rotate(-17deg) scale(.88) }
+  .stack:has(.inspect-print:hover) [data-position=right] { transform: translateX(30%) rotate(16deg) scale(.88) }
+}
+.deck-foot { border-top: 1px solid var(--line); padding-block: 19px 23px }
+.deck-foot h3 { font-size: clamp(26px, 2.2vw, 34px) }
+.deck-foot p, .showcase .aside-note { font-size: 13px; color: var(--t2); margin-top: 5px }
+.work-tabs { justify-content: center; padding-top: 14px }
+.showcase[data-view=preview] .stack, .showcase[data-view=studio] .stack { height: calc(var(--art-height) + 36px) }
+.showcase:not([data-view=today]) .stack [data-position=front] { transform: none; height: 100%; object-fit: contain; aspect-ratio: auto }
+.showcase:not([data-view=today]) .stack [data-print=map] { height: auto; max-height: 100% }
+.showcase:not([data-view=today]) .stack [aria-hidden=true] { opacity: 0 }
+.showcase[data-view=studio] .prints { display: flex }
+.studio { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-block: 16px 24px; border-top: 1px solid var(--line) }
+.studio h2 { width: 100%; font-size: 27px }
+[data-tone-choice]::before { content: ""; width: 13px; height: 13px; border-radius: 50%; background: #ed7745 }
+[data-tone-choice=night]::before { background: #82b5cb }
+.deck-body { padding-block: 30px; margin-block: auto }
+.deck-body h2 { margin-bottom: 20px }
+.deck-body :is(li, [data-file]) { border-top: 1px solid var(--line); font-size: 15px; padding-block: 14px; display: flex; gap: 16px; align-items: baseline }
+.deck-body [data-file] { width: 100%; justify-content: start; align-items: center; font-size: 18px; border-radius: 0; text-align: left }
+[data-file] img { width: 56px; height: 74px; object-fit: cover; border-radius: 3px; box-shadow: var(--lift) }
+[data-file] span { margin-left: auto; font: 13px var(--mono); color: var(--t3) }
+.deck-body ol { list-style: none; padding: 0; margin-bottom: 16px }
+.deck-body time { font: 13px var(--mono); color: var(--t3) }
+.decide img { display: block; width: min(60%, 238px); margin: 0 auto 32px; transform: rotate(4deg); box-shadow: var(--lift); border-radius: 5px }
+.decide h2 { margin-bottom: 10px }
+.decide .aside-note { margin: 16px 0 22px }
+.decide .choice { flex-wrap: wrap }
+.choice button { flex: 1 1 auto }
+.outcome p { color: var(--ok); margin-bottom: 16px }
+html:not(.js) .showcase :is(button, .switch) { display: none }
+@media (max-width: 1100px) {
+  .showcase { --pad: 20px }
+  .showcase button { font-size: 13px; padding-inline: 10px }
+  .deck-head { padding-block: 10px }
+}
+@media (max-width: 900px) {
+  .showcase { min-height: 640px }
+  .stack { height: min(72vw, 315px) }
+}
+@media (max-width: 600px) {
+  .showcase { --pad: 16px; --art-height: 58vw; min-height: calc(52vw + 286px) }
+  .showcase .deck-head, .showcase .work-tabs { gap: 2px }
+  .showcase .cora { font-size: 0; gap: 0 }
+  .showcase .switch button { padding-inline: 9px }
+  .report { padding-top: 18px }
+  .showcase p { font-size: 14px }
+  .prints { padding-block: 22px; margin-inline: -6px }
+  .stack { height: 52vw }
+  .deck-foot { padding-block: 14px 16px }
+  .deck-foot p { font-size: 13px }
+  .deck-body { padding-block: 20px }
+  .deck-body li { font-size: 14px; gap: 10px }
+  .deck-body [data-file] { font-size: 16px; gap: 10px; padding-inline: 2px }
+  .decide img { margin-bottom: 24px }
+  .studio { justify-content: center }
+  .studio h2 { text-align: center }
+  .studio .action { flex: 1 1 auto }
+}
+@media (max-width: 370px) {
+  .showcase .cora { display: none }
+  .showcase .switch { width: 100%; justify-content: space-between }
+  .showcase .switch button { padding-inline: 6px }
+}

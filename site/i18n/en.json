@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 660,
+  "count": 715,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -510,8 +510,18 @@
     },
     "pages/index.html:p.0": {
       "source": "pages/index.html",
-      "en": "Cora coordinates your AI agents. Tell her what to share. <1>Reach her from anywhere at</1>",
-      "hash": "33530f04dfeb"
+      "en": "Cora coordinates your AI agents on a computer you control. Pick up the work from any connected browser.",
+      "hash": "9ae5a7a4b6ae"
+    },
+    "pages/index.html:a.0": {
+      "source": "pages/index.html",
+      "en": "Ask Cora about Io [[1]]",
+      "hash": "ee607f6cb61a"
+    },
+    "pages/index.html:h2#ask-title.0": {
+      "source": "pages/index.html",
+      "en": "Ask Cora about Io.",
+      "hash": "703e18c5ec36"
     },
     "pages/index.html:h2#agents-title.0": {
       "source": "pages/index.html",
@@ -763,7 +773,7 @@
       "en": "Your projects and chat history live on the computer running Io. The extension you install encrypts messages end to end, so our relay can’t read them. <1>Why an extension?</1>",
       "hash": "9aea8568652f"
     },
-    "pages/index.html:a.0": {
+    "pages/index.html:a.1": {
       "source": "pages/index.html",
       "en": "How Io protects your work [[1]]",
       "hash": "6d073b3551ba"
@@ -927,6 +937,271 @@
       "source": "partials/workspace.html",
       "en": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>",
       "hash": "b012e8a5b909"
+    },
+    "partials/showcase.html:attr.section.aria-label.0": {
+      "source": "partials/showcase.html",
+      "en": "Interactive demo",
+      "hash": "1bcdd7aa12db"
+    },
+    "partials/showcase.html:header.0": {
+      "source": "partials/showcase.html",
+      "en": "<1>{{mark}} Cora</1>",
+      "hash": "7f1e2b66c5bb"
+    },
+    "partials/showcase.html:attr.div.aria-label.0": {
+      "source": "partials/showcase.html",
+      "en": "Explore Io",
+      "hash": "33433766c227"
+    },
+    "partials/showcase.html:button.0": {
+      "source": "partials/showcase.html",
+      "en": "Today",
+      "hash": "2b065c7c9ce4"
+    },
+    "partials/showcase.html:button.1": {
+      "source": "partials/showcase.html",
+      "en": "Decisions",
+      "hash": "cfa6a08af3ed"
+    },
+    "partials/showcase.html:button.2": {
+      "source": "partials/showcase.html",
+      "en": "Studio",
+      "hash": "0aa91af2ec4c"
+    },
+    "partials/showcase.html:attr.div.aria-label.1": {
+      "source": "partials/showcase.html",
+      "en": "Workbench",
+      "hash": "a4e733eebdd3"
+    },
+    "partials/showcase.html:button.3": {
+      "source": "partials/showcase.html",
+      "en": "Preview",
+      "hash": "324b134f57c7"
+    },
+    "partials/showcase.html:button.4": {
+      "source": "partials/showcase.html",
+      "en": "Activity",
+      "hash": "38da1505ca83"
+    },
+    "partials/showcase.html:button.5": {
+      "source": "partials/showcase.html",
+      "en": "Files",
+      "hash": "abc7e9892806"
+    },
+    "partials/showcase.html:h2.0": {
+      "source": "partials/showcase.html",
+      "en": "While you were away.",
+      "hash": "ce332b7f43a5"
+    },
+    "partials/showcase.html:p.0": {
+      "source": "partials/showcase.html",
+      "en": "I finished the poster, guide and map for Sunday’s walk.",
+      "hash": "ddc5c38e0ae5"
+    },
+    "partials/showcase.html:attr.button.aria-label.0": {
+      "source": "partials/showcase.html",
+      "en": "Previous file",
+      "hash": "1db0d01fa6e5"
+    },
+    "partials/showcase.html:attr.img.alt.0": {
+      "source": "partials/showcase.html",
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719"
+    },
+    "partials/showcase.html:attr.img.alt.1": {
+      "source": "partials/showcase.html",
+      "en": "Between Tides field guide with an octopus on the cover",
+      "hash": "64756d2b604d"
+    },
+    "partials/showcase.html:attr.img.alt.2": {
+      "source": "partials/showcase.html",
+      "en": "Walking map of Heron Island",
+      "hash": "44e6ee998081"
+    },
+    "partials/showcase.html:attr.button.aria-label.1": {
+      "source": "partials/showcase.html",
+      "en": "Open the selected file",
+      "hash": "b5a3edaee889"
+    },
+    "partials/showcase.html:attr.button.aria-label.2": {
+      "source": "partials/showcase.html",
+      "en": "Next file",
+      "hash": "96a7485b66f1"
+    },
+    "partials/showcase.html:h3.0": {
+      "source": "partials/showcase.html",
+      "en": "Low Tide",
+      "hash": "187482ad3f1c"
+    },
+    "partials/showcase.html:p.1": {
+      "source": "partials/showcase.html",
+      "en": "Iris · Walk poster",
+      "hash": "733cd598ce5e"
+    },
+    "partials/showcase.html:h3.1": {
+      "source": "partials/showcase.html",
+      "en": "Between Tides",
+      "hash": "784bcd89543b"
+    },
+    "partials/showcase.html:p.2": {
+      "source": "partials/showcase.html",
+      "en": "Kit · Field guide",
+      "hash": "15c13e3bf805"
+    },
+    "partials/showcase.html:h3.2": {
+      "source": "partials/showcase.html",
+      "en": "Heron Island",
+      "hash": "87e42cbbe2eb"
+    },
+    "partials/showcase.html:p.3": {
+      "source": "partials/showcase.html",
+      "en": "Finn · Walking map",
+      "hash": "04b4a52ab9d4"
+    },
+    "partials/showcase.html:button.6": {
+      "source": "partials/showcase.html",
+      "en": "Open [[1]]",
+      "hash": "43f541b86039"
+    },
+    "partials/showcase.html:button.7": {
+      "source": "partials/showcase.html",
+      "en": "Back to Today",
+      "hash": "83173007758c"
+    },
+    "partials/showcase.html:h2.1": {
+      "source": "partials/showcase.html",
+      "en": "Sunday’s walk",
+      "hash": "0df408fe3f53"
+    },
+    "partials/showcase.html:button.8": {
+      "source": "partials/showcase.html",
+      "en": "Low Tide <1>PNG</1>",
+      "hash": "ba495c65d109"
+    },
+    "partials/showcase.html:button.9": {
+      "source": "partials/showcase.html",
+      "en": "Between Tides <1>PDF</1>",
+      "hash": "e913bc0d48c7"
+    },
+    "partials/showcase.html:button.10": {
+      "source": "partials/showcase.html",
+      "en": "Heron Island <1>PDF</1>",
+      "hash": "857b7a8ca176"
+    },
+    "partials/showcase.html:h2.2": {
+      "source": "partials/showcase.html",
+      "en": "Activity",
+      "hash": "38da1505ca83"
+    },
+    "partials/showcase.html:li.0": {
+      "source": "partials/showcase.html",
+      "en": "<1>09:10</1> You asked Cora to prepare a field walk.",
+      "hash": "4332bcf41dc3"
+    },
+    "partials/showcase.html:li.1": {
+      "source": "partials/showcase.html",
+      "en": "<1>09:16</1> Kit finished the guide to shore life.",
+      "hash": "60d1b4052a5a"
+    },
+    "partials/showcase.html:li.2": {
+      "source": "partials/showcase.html",
+      "en": "<1>09:22</1> Iris drew a heron for your poster.",
+      "hash": "ebfb46a8eea3"
+    },
+    "partials/showcase.html:li.3": {
+      "source": "partials/showcase.html",
+      "en": "<1>09:34</1> Finn mapped the path to the bluff.",
+      "hash": "a0108d2226b8"
+    },
+    "partials/showcase.html:li.4": {
+      "source": "partials/showcase.html",
+      "en": "<1>09:35</1> Cora asked to share the map with Kit.",
+      "hash": "e776136c21d4"
+    },
+    "partials/showcase.html:li.5": {
+      "source": "partials/showcase.html",
+      "en": "<1>09:35</1> You let Cora send the map to Kit.",
+      "hash": "e7810683acca"
+    },
+    "partials/showcase.html:li.6": {
+      "source": "partials/showcase.html",
+      "en": "<1>09:35</1> You kept the map private.",
+      "hash": "9ca91386524c"
+    },
+    "partials/showcase.html:button.11": {
+      "source": "partials/showcase.html",
+      "en": "Review decision",
+      "hash": "beaf31ea8ef3"
+    },
+    "partials/showcase.html:attr.img.alt.3": {
+      "source": "partials/showcase.html",
+      "en": "Walking map of Heron Island",
+      "hash": "44e6ee998081"
+    },
+    "partials/showcase.html:h2.3": {
+      "source": "partials/showcase.html",
+      "en": "May I share the map?",
+      "hash": "1c1a85d534eb"
+    },
+    "partials/showcase.html:p.4": {
+      "source": "partials/showcase.html",
+      "en": "Kit needs the route to add directions to the guide. I’ll send Heron Island.pdf and keep your notes private.",
+      "hash": "2c6c645c8b3f"
+    },
+    "partials/showcase.html:p.5": {
+      "source": "partials/showcase.html",
+      "en": "This is a demo. No files leave the page.",
+      "hash": "841b7ddf6cc0"
+    },
+    "partials/showcase.html:button.12": {
+      "source": "partials/showcase.html",
+      "en": "Keep private",
+      "hash": "3c24c8b9006c"
+    },
+    "partials/showcase.html:button.13": {
+      "source": "partials/showcase.html",
+      "en": "Share with Kit",
+      "hash": "b3182a2272e1"
+    },
+    "partials/showcase.html:p.6": {
+      "source": "partials/showcase.html",
+      "en": "Kit received the map. Your notes stayed private.",
+      "hash": "e546085ae7b2"
+    },
+    "partials/showcase.html:p.7": {
+      "source": "partials/showcase.html",
+      "en": "The map stayed private. Kit will leave out the directions.",
+      "hash": "02dd8a43d305"
+    },
+    "partials/showcase.html:button.14": {
+      "source": "partials/showcase.html",
+      "en": "Try again",
+      "hash": "d8b8392e2c54"
+    },
+    "partials/showcase.html:h2.4": {
+      "source": "partials/showcase.html",
+      "en": "Choose a print",
+      "hash": "0e80fd388b67"
+    },
+    "partials/showcase.html:attr.div.aria-label.2": {
+      "source": "partials/showcase.html",
+      "en": "Poster palette",
+      "hash": "84f9e5370b12"
+    },
+    "partials/showcase.html:button.15": {
+      "source": "partials/showcase.html",
+      "en": "Sunset",
+      "hash": "275dbda9dedb"
+    },
+    "partials/showcase.html:button.16": {
+      "source": "partials/showcase.html",
+      "en": "Moonlight",
+      "hash": "79191631cbf1"
+    },
+    "partials/showcase.html:button.17": {
+      "source": "partials/showcase.html",
+      "en": "View poster",
+      "hash": "748a935f0efa"
     },
     "partials/guide.html:div.0": {
       "source": "partials/guide.html",

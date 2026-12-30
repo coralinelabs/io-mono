@@ -264,7 +264,7 @@ function localizedCredits(place: Place, assetRoot: string, str: (k: StringKey, v
 async function io(): Promise<void> {
   const dir = "io", dest = `${out}/home`, org = flag("org", next && operator.org ? `https://${operator.org}/` : "../org/");
   const css = await stylesheet("io/site.css", dest), js = await stamp("io/site.js");
-  let coastStyle = await read("io/home.css");
+  let coastStyle = await read("io/home.css") + "\n" + await read("io/showcase.css");
   let film = await read("io/film.js");
   const coastAssets: string[] = [];
   for (const hour of ["day", "night"]) {
@@ -278,7 +278,7 @@ async function io(): Promise<void> {
   }
   const homeStyleHash = await hash(coastStyle);
   // Ship the same sensitive-text guard as the app, before enabling the public composer.
-  const homeJs = (await read("../app/src/sensitive.js")) + "\n;\n" + (await read("io/home.js"));
+  const homeJs = (await read("../app/src/sensitive.js")) + "\n;\n" + (await read("io/home.js")) + "\n" + (await read("io/showcase.js"));
   const homeJsHash = await hash(homeJs);
   const filmJsHash = await hash(film);
 
@@ -288,6 +288,13 @@ async function io(): Promise<void> {
   await Deno.mkdir(dest, { recursive: true });
   await Deno.mkdir(`${out}/scenes`, { recursive: true });
   await Deno.mkdir(`${dest}/places`, { recursive: true });
+  const prints: Record<string, string> = {};
+  for (const [key, file] of Object.entries({ tide: "low-tide-day", moon: "low-tide-moon", guide: "between-tides", map: "heron-island" })) {
+    const original = `io/shore/${file}.webp`;
+    prints[key] = `img/${file}-${await stamp(original)}.webp`;
+    await Deno.mkdir(`${dest}/img`, { recursive: true });
+    await Deno.copyFile(here + original, `${dest}/${prints[key]}`);
+  }
   const sceneHashes = new Map<string, string>();
   const clock = `./ambience.js?v=${await stamp("io/ambience.js")}`;
   for (const place of places) {
@@ -386,6 +393,7 @@ async function io(): Promise<void> {
         ? (landscape ? localizedPlaceName : str("places.crossing.viewName"))
         : "";
       const view: Record<string, string> = place ? {
+        ...Object.fromEntries(Object.entries(prints).map(([key, file]) => [key, assetRoot + file])),
         view: place.slug,
         viewName: esc(viewName),
         studyTitle: esc(localizedPlaceName).replace("Mont-Saint-Michel", "Mont-<br>Saint-Michel"),
