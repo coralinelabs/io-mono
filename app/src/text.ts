@@ -575,12 +575,17 @@ export function changedLines(before: string | string[], after: string | string[]
  * What changed from `before` to `after`, line by line: the lines of `after` (1-based) that are new or changed, and
  * where lines of `before` were taken out (by the line of `after` they stood before, `after`'s length + 1 for the end;
  * how many, beyond the lines that took their place). What was taken out is counted, not given: the viewer keeps a
- * mark of each line, not its text.
+ * mark of each line, not its text. On a reload, allRemoved also receives the original
+ * counts including replacements so the still-open old lines can be displayed in place.
  */
-export function lineChanges(before: string | string[], after: string | string[]): { added: Set<number>; removed: Map<number, number> } {
+export function lineChanges(before: string | string[], after: string | string[], allRemoved?: Map<number, number>): { added: Set<number>; removed: Map<number, number> } {
   const lines = (t: string | string[]) => typeof t === "string" ? t.split("\n") : t;
   const a = lines(before), b = lines(after), added = new Set<number>(), removed = new Map<number, number>();
-  const gone = (at: number, n = 1) => removed.set(at, (removed.get(at) ?? 0) + n);
+  const gone = (at: number, n = 1) => {
+    const count = (removed.get(at) ?? 0) + n;
+    removed.set(at, count);
+    allRemoved?.set(at, count);
+  };
   let s = 0;
   while (s < a.length && s < b.length && a[s] === b[s]) s++;
   let ea = a.length, eb = b.length;

@@ -1,0 +1,20 @@
+import { assertEquals } from "../../test/assert.ts";
+import { artifactNeighbors } from "../src/files.ts";
+import type { Turn } from "../src/model.ts";
+import { recentSteps } from "../src/preview.ts";
+
+Deno.test("artifact navigation wraps in a listed folder, excluding directories and invalid names", () => {
+  const files = ["a", "b", "../outside", "dir"].map((name) => ({ name, dir: name === "dir", size: 24 }));
+  assertEquals(artifactNeighbors("/work/a", files, []), { prev: "/work/b", next: "/work/b", at: 1, total: 2 });
+  assertEquals(artifactNeighbors("/work/a", undefined, ["/work/a", "/etc/x"]), undefined);
+});
+
+Deno.test("activity orders queued work by entry sequence without mutating the fold", () => {
+  const turn = (ids: number[]): Turn => ({
+    n: 0, steps: ids.map((seq) => ({ seq, at: 0, text: "", agent: "lead" })),
+    items: [], first: { seq: 0, at: 0 }, last: { seq: 9, at: 0 },
+  });
+  const turns = [turn([0, 4, 7]), turn([2, 5])];
+  assertEquals(recentSteps(turns, 3).map((s) => s.seq), [7, 5, 4]);
+  assertEquals(turns[0].steps.map((s) => s.seq), [0, 4, 7]);
+});

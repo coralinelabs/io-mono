@@ -6,25 +6,26 @@
 // Beside the pill, whatever runs without asking right now, with the way to end it.
 // What signs here (Remove, Sign out, End now) is a control (press.ts), made for the
 // device or window it was drawn for; a press counts only while the device list is the one that was drawn.
+import { interactiveCSV } from "./tables.ts";
 import { teamRows } from "./studio_team.ts";
 import { UNSEEN } from "../../src/core/bytes.ts";
 import { normalizeModelUrl } from "../../src/core/log.ts";
 import type { KeptSecret, ModelSaid, VaultState } from "../../src/core/seal.ts";
 import { type ModelAnswer, type ScreenFrame, type ScreenInput } from "../../src/core/wire.ts";
 import { scope, vaultLocked } from "./asks.ts";
-import { hhmm } from "./chat.ts";
+import { codeButtons, hhmm } from "./chat.ts";
 import { guidePath, lang, locale, t } from "./i18n.ts";
 import { transportWarning } from "./destination.ts";
 import { composing } from "./ime.ts";
 import { scanFile, sensitive } from "./sensitive.ts";
 import { bindDesktop, changedDesktop, DesktopControl, type DesktopGrant, desktopText } from "./desktop.ts";
 import {
-  bytesToBase64, CHUNK_SIZE, containsPath, directoryPage, filePath, formatSize, locationOf, PAGE_SIZE, parentFolder,
+  artifactNeighbors, bytesToBase64, CHUNK_SIZE, containsPath, directoryPage, filePath, formatSize, locationOf, PAGE_SIZE, parentFolder,
   Transfers, UPLOAD_MAX_BYTES, uploadFile, uploadName, type FileEntry as Entry, type FileLocation, type Directory,
 } from "./files.ts";
 import { avatarInitial, colorsOf, fileIcon, folderIcon, foreground, ICON, projectColors } from "./icons.ts";
-import { type removal, type Win, team, unlockRisk, working } from "./model.ts";
-import { $, el, html, readingArea, S } from "./page.ts";
+import { opens, type Step, type removal, type Win, team, unlockRisk, working } from "./model.ts";
+import { $, el, html, readingArea, S, shown } from "./page.ts";
 import { drawNumbers } from "./numbers.ts";
 import { onPress, type Press } from "./press.ts";
 import type { ModelPress } from "./session.ts";
@@ -32,6 +33,7 @@ import { chooseMode, choosePlace, chooseTheme, syncAppearance } from "./appearan
 import * as store from "./store.ts";
 import { EXTENSION, GUIDE_DOMAIN } from "./target.ts";
 import { CLIENT_NAME } from "./client_name.ts";
+import { diffHTML, diffRows } from "./diff.ts";
 import { esc, fileHTML, hostOf, lineChanges, modelLine, modelLocation } from "./text.ts";
 import { apiOf } from "./asks.ts";
 
@@ -76,6 +78,7 @@ export interface IslandActions {
   /** Not connected for a while: the workspace may be gone for good. */
   gone(): boolean;
   recent(): string[];
+  activity(): Step[];
   watch(on: boolean): void; // the workspace's desktop, live, while the island shows it
   input(i: ScreenInput): Promise<void | DesktopGrant>;
   stopLead(): void;
@@ -246,7 +249,7 @@ export class Island {
   #opens = 0; // which opening of a file is the current one
   #used = false; // whether the last picture said "in use"
   #giveKeys = false; // the person pressed Take over: the picture drawn next takes the keyboard
-  #text?: { path: string; text: string }; // the open text file as it was read: what Download saves instantly
+  #text?: { path: string; text: string; marks?: string[] }; // the open text file as it was read: what Download saves instantly
   #fileFrom?: FileLocation; // listing to return to on Close, or the conversation when opened from there
   #previewCheck = 0;
   #blob?: { path: string; chunks: Uint8Array[]; name: string }; // the open binary image as it was previewed
@@ -282,8 +285,102 @@ export class Island {
   #lastReview?: string;
   #later = new Set<string>(); // the parts to be drawn anew once the press under way is over
 
+  #width?: number;
+  #pane = $("work-supplement");
+  #saved?: { path: string; folder: FileLocation };
+
+  #initBench() {
+    const group = $("workbench");
+    for (const [tab, name] of [["preview", t("Preview")], ["activity", t("Activity")], ["files", t("Files")]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = name;
+      b.dataset.workbench = tab;
+      b.onclick = () => {
+        if (tab === "files") {
+          if (this.state === "file") {
+            if (this.file && (this.#text || this.#blob)) this.#saved = { path: this.file, folder: this.#location };
+            this.open();
+          } else {
+            this.#tab("files");
+            this.drawOpen();
+          }
+        } else if (tab === "preview" && this.state === "open" && this.#saved) {
+          this.#fileFrom = this.#location;
+          this.#location = this.#saved.folder;
+          this.file = this.#saved.path;
+          this.setState("file");
+          this.refreshOpen();
+        } else this.#tab(tab);
+      };
+      group.append(b);
+    }
+    const grip = $("bench-grip");
+    const resize = (w: number) => {
+      this.#width = Math.max(368, Math.min(innerWidth - 420, Math.round(w)));
+      this.layout();
+    };
+    grip.onpointerdown = (e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      grip.setPointerCapture(e.pointerId);
+      $("app").classList.add("resizing");
+    };
+    grip.onpointermove = (e) => {
+      if (grip.hasPointerCapture(e.pointerId)) resize(this.box.getBoundingClientRect().right - e.clientX);
+    };
+    grip.onlostpointercapture = () => $("app").classList.remove("resizing");
+    grip.ondblclick = () => {
+      this.#width = undefined;
+      this.layout();
+    };
+    grip.onkeydown = (e) => {
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        resize(this.box.offsetWidth + (e.key === "ArrowLeft" ? 32 : -32));
+      } else if (e.key === "Home") resize(368);
+      else if (e.key === "End") resize(innerWidth);
+    };
+  }
+
+  #tab(tab: string) {
+    const supplement = tab === "activity" || tab === "preview" && this.state === "open";
+    this.#pane.hidden = !supplement;
+    this.box.dataset.bench = tab;
+    for (const b of $("workbench").querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.workbench === tab));
+    for (const [key, face] of Object.entries(this.faces)) {
+      face.classList.toggle("on", !supplement && this.state === key);
+      face.inert = supplement || this.state !== key;
+    }
+    if (tab === "activity") this.refreshActivity();
+    else if (supplement) {
+      const paths = this.#act.recent();
+      html(this.#pane, `<h2>${t("Preview")}</h2><p>${t("Choose a file from Files or the conversation.")}</p>` +
+        paths.map((p) => `<button type="button" data-file="${esc(p)}" class="work-file">${esc(p)}</button>`).join(""));
+    } else this.#pane.replaceChildren();
+  }
+
+  refreshActivity(): void {
+    if (this.box.dataset.bench !== "activity") return;
+    const steps = this.#act.activity(), on = this.#act.connected();
+    const list = steps.map((s) => {
+      const state = s.state === "done" ? t("Done") : s.state === "failed" ? t("Failed") :
+        s.state === "stopped" ? t("Stopped") : s.state === "running" && on ? t("Working") : "";
+      const file = s.path && opens(s.path) ? `<button type="button" data-file="${esc(s.path)}" class="work-file">${esc(s.path)}</button>` : "";
+      return `<li><div><b>${esc(shown(s.agent))}</b> ${esc(state)}<time>${esc(hhmm(s.at))}</time></div>
+        <p dir="auto">${esc(s.text)}${s.note ? " · " + esc(s.note) : ""}</p>${file}</li>`;
+    }).join("");
+    const active = this.#pane.querySelector<HTMLElement>(":focus")?.dataset.file;
+    const pos = this.#pane.scrollTop;
+    html(this.#pane, `<h2>${t("Activity")}</h2>${!on ? `<p>${t("Not connected")}</p>` : ""}` +
+      (list ? `<ol>${list}</ol>` : `<p>${t("No recorded steps yet.")}</p>`));
+    this.#pane.scrollTop = pos;
+    if (active) this.#pane.querySelector<HTMLElement>(`[data-file="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
+  }
+
+
   constructor(act: IslandActions) {
     this.#act = act;
+    this.#initBench();
     html($("io-mark"), ICON.team);
     this.#editName();
     $("find-toggle").addEventListener("click", () => this.#showChat());
@@ -326,6 +423,7 @@ export class Island {
       }
     });
     this.head.addEventListener("click", () => {
+      if (this.state === "file") return this.setState("rest", "file");
       if (this.state !== "rest") return this.rest();
       if (this.#resume === "screen") return this.screen();
       if (this.#resume === "file" && this.file) {
@@ -342,6 +440,11 @@ export class Island {
       // (the settings or account menu close, and the keyboard is back on the account row)
       if (!this.settings.hidden) return void (e.preventDefault(), this.#closeSettings());
       if (this.#menu) return void this.#acctMenu(false, true);
+      if (!this.#pane.hidden) {
+        this.#tab(this.state === "file" ? "preview" : "files");
+        $("workbench").querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
+        return;
+      }
       if (this.state === "file") return this.#closeFile();
       if (this.state !== "rest") this.rest();
     });
@@ -372,8 +475,15 @@ export class Island {
     const cap = W - (phone ? 24 : 40);
     this.box.style.setProperty("--icap", `${cap}px`);
     let w = this.state === "rest" ? Math.min(cap, $("irow").scrollWidth + 2)
-      : this.#big ? W : phone ? W - 16 : this.state === "open" ? 354 : this.state === "screen" ? Math.round(Math.min(760, Math.max(560, W * 0.46)))
+      : this.#big ? W : phone ? W - 16 : this.state === "open" ? 384 : this.state === "screen" ? Math.round(Math.min(760, Math.max(560, W * 0.46)))
       : Math.round(Math.min(720, Math.max(520, W * 0.5)));
+    const adjustable = (this.state === "open" || this.state === "file") && W >= 840;
+    if (adjustable) w = Math.max(368, Math.min(W - 420, this.#width ?? w));
+    const grip = $("bench-grip");
+    grip.hidden = !adjustable;
+    grip.setAttribute("aria-valuemin", "368");
+    grip.setAttribute("aria-valuemax", String(Math.max(368, W - 420)));
+    grip.setAttribute("aria-valuenow", String(w));
     // Beside the conversation only while the conversation keeps a width one can read and write in: in a narrower
     // window the island lies over it, as it does on a phone.
     const over = phone || (this.state !== "rest" && W - (w + 40) < 380);
@@ -422,10 +532,9 @@ export class Island {
     this.head.setAttribute("aria-expanded", String(next !== "rest"));
     this.#labelHead();
     if (next === "rest" && this.box.contains(document.activeElement)) this.head.focus({ preventScroll: true });
-    for (const [name, face] of Object.entries(this.faces)) {
-      face.classList.toggle("on", name === next);
-      (face as HTMLElement & { inert: boolean }).inert = name !== next;
-    }
+    $("workbench").hidden = next !== "open" && next !== "file";
+    this.#tab(next === "open" ? "files" : next === "file" ? "preview" : "");
+    if (next === "rest" && !resume) this.#saved = undefined;
     // Leaving the workspace or switching views dismisses its overlays.
     if (next !== "open") (this.settings.hidden = true, this.#menu = false);
     this.#sheet();
@@ -460,7 +569,7 @@ export class Island {
       this.#numbers = undefined;
       this.settings.replaceChildren();
     }
-    (this.faces.open as HTMLElement & { inert: boolean }).inert = on || this.state !== "open";
+    (this.faces.open as HTMLElement & { inert: boolean }).inert = on || this.state !== "open" || !this.#pane.hidden;
     this.layout();
   }
 
@@ -468,6 +577,7 @@ export class Island {
   reset(): void {
     this.rest();
     this.#lastReview = undefined;
+    this.#saved = undefined;
     this.#fileFrom = undefined;
     this.#opens++;
     this.#location = { workspaceId: "", root: "work", segments: [] };
@@ -1180,7 +1290,7 @@ export class Island {
   /** Direct drops follow the same destination as the upload button, including the workspace root. */
   currentFolder(): string | undefined {
     const path = this.#path();
-    if (this.state !== "open" || !this.settings.hidden || !this.#act.connected()) return;
+    if (this.state !== "open" || !this.#pane.hidden || !this.settings.hidden || !this.#act.connected()) return;
     if (this.#location.workspaceId !== this.#act.boxId() || this.#looking.has(path)) return;
     if (Array.isArray(this.#listing.get(path))) return path;
   }
@@ -1258,6 +1368,7 @@ export class Island {
   // The folder breadcrumb always opens the parent. Close returns to the list (including Recent)
   // or conversation that opened the file, even after the preview has been folded away for a question.
   #closeFile(): void {
+    this.#saved = undefined;
     const path = this.file, from = this.#fileFrom;
     if (from) {
       this.#location = from;
@@ -1269,12 +1380,14 @@ export class Island {
     button?.focus({ preventScroll: true });
   }
 
-  async openFile(path: string): Promise<void> {
+  async openFile(path: string, compare = false): Promise<void> {
     const location = locationOf(this.#act.boxId(), path);
     if (!location?.segments.length || path.endsWith("/")) return this.openPath(path);
     if (this.state !== "file") this.#fileFrom = this.state === "open" ? this.#location : undefined;
+    this.#saved = undefined;
     this.file = path;
     this.#location = parentFolder(location);
+    const prior = compare && this.state === "file" && this.#text?.path === path ? this.#text : undefined;
     this.#text = undefined;
     this.#blob = undefined;
     const mine = ++this.#opens;
@@ -1283,6 +1396,10 @@ export class Island {
     const listed = this.#pages.get(this.#path())?.entries.find((e) => e.name === name);
     const knownSize = listed?.size;
     const folder = [...(location.root === "shared" ? [t("Shared")] : []), ...this.#location.segments].join(" / ") || t("Your projects");
+    const neighbors = artifactNeighbors(path, this.#pages.get(this.#path())?.entries, this.#act.recent());
+    const arrows = neighbors ? `<nav class="artifact-nav"><button type="button" class="vt" aria-label="${esc(t("Previous file"))}" data-file="${esc(neighbors.prev)}">${ICON.prev}</button>
+        <span>${neighbors.at} / ${neighbors.total}</span>
+        <button type="button" class="vt" aria-label="${esc(t("Next file"))}" data-file="${esc(neighbors.next)}">${ICON.next}</button></nav>` : "";
     const baseTools = `<button type="button" class="vt discuss" data-go="discuss" title="${esc(t("Ask about this file"))}" aria-label="${esc(t("Ask about this file"))}">${ICON.ask}<span>${t("Ask")}</span></button><button class="vt" type="button" data-go="copy-path" aria-label="${esc(t("Copy the path"))}" title="${esc(t("Copy the path"))}">${ICON.copy}</button><button class="vt" type="button" data-dl="${esc(path)}" aria-label="${esc(t("Download"))}" title="${esc(t("Download"))}">${ICON.down}</button>`;
     const frame = (body: string, pill = "", foot = "", tools = "") => {
       html(this.faces.file, `<div class="vh"><div class="vtitle">
@@ -1290,7 +1407,7 @@ export class Island {
           <div class="nm" title="${esc(path)}">${esc(name)}</div>
         </div>${pill}${tools}<button class="x" type="button" data-go="close-file" aria-label="${esc(t("Close the file"))}" title="${esc(t("Close file (Esc)"))}">${ICON.x}</button></div>
         <p class="dl-msg" id="v-dl-msg" role="status" hidden></p>
-        <div class="vbody">${body}</div><div class="vfoot">${foot}</div>
+        <div class="vbody">${body}</div><div class="vfoot">${foot}${arrows}</div>
         <div class="vfoot updated" role="status" hidden><span>${t("New version available")}</span><span class="sp"></span><button class="btn" type="button" data-go="reload-file">${t("View changes")}</button></div>`);
       this.#imageFallback();
     };
@@ -1355,12 +1472,16 @@ export class Island {
     // What this browser keeps of a file it showed is a mark for each line, not the text: enough to say what changed.
     if (!current()) return;
     const key = `lines:${location.workspaceId}:${path}`, lines = text.split("\n").length;
-    const now = lines <= 20_000 ? await lineMarks(text) : undefined, seen = now && await store.get<string[]>(key).catch(() => undefined);
+    const now = lines <= 20_000 ? await lineMarks(text) : undefined;
+    // Compare exactly what was on screen, even if another tab has newer marks.
+    const previous = now && prior?.marks ? prior : undefined;
+    const seen = previous?.marks ?? (now && await store.get<string[]>(key).catch(() => undefined));
     // (drawn once no press is under way: its way back and its Close are where the press may be)
     await this.#pressOver();
     if (!current()) return;
-    const { added: marks, removed } = seen && now ? lineChanges(seen, now) : { added: new Set<number>(), removed: new Map<number, number>() };
-    const out = [...removed.values()].reduce((t, n) => t + n, 0);
+    const deleted = previous ? new Map<number, number>() : undefined;
+    const { added: marks, removed } = seen && now ? lineChanges(seen, now, deleted) : { added: new Set<number>(), removed: new Map<number, number>() };
+    const out = [...(deleted ?? removed).values()].reduce((t, n) => t + n, 0);
     const said = [marks.size && t("Lines changed: {count}", { count: marks.size }), out && t("Removed: {count}", { count: out })].filter(Boolean).join(" · ");
     const foot = !now ? `<span>${t("Change tracking is available for files up to 20,000 lines.")}</span>`
       : !seen ? `<span>${t("First time you’ve opened it here")}</span>`
@@ -1370,9 +1491,9 @@ export class Island {
     const tools = `${said ? `<span class="vnav"><button class="vt" type="button" data-go="prev-change" aria-label="${esc(t("Previous change"))}" title="${esc(t("Previous change"))}">${ICON.prev}</button><button class="vt" type="button" data-go="next-change" aria-label="${esc(t("Next change"))}" title="${esc(t("Next change"))}">${ICON.next}</button></span>` : ""}${baseTools}`;
     const body = ext === "svg" && text.length < 2_000_000 ? `<div class="vimg"><img alt="${esc(name)}" src="data:image/svg+xml;base64,${b64(text)}"></div>`
       : fileHTML(path, text, marks, removed);
-    this.#text = { path, text };
+    this.#text = { path, text, marks: now };
     frame(body, marks.size || out ? `<span class="pill">${[marks.size && `+${marks.size}`, out && `−${out}`].filter(Boolean).join(" ")}</span>` : "", foot, tools);
-    this.#previewModes(body, text, marks, removed);
+    this.#previewModes(body, text, marks, deleted ?? removed, previous?.text);
     requestAnimationFrame(() => {
       if (!current()) return;
       const first = this.faces.file.querySelector<HTMLElement>(".cl.add, .cl.del, .chg"), body = this.faces.file.querySelector<HTMLElement>(".vbody");
@@ -1395,15 +1516,20 @@ export class Island {
 
   /** Source is inert text, including for SVG. The change list is paged independently
    * of the formatted preview, so a deletion or change after line 5,000 is reachable. */
-  #previewModes(preview: string, text: string, marks: Set<number>, removed: Map<number, number>): void {
+  #previewModes(preview: string, text: string, marks: Set<number>, removed: Map<number, number>, before?: string): void {
     const face = this.faces.file, body = face.querySelector<HTMLElement>(".vbody")!;
-    const lines = text.split("\n"), changed = [...new Set([...marks, ...removed.keys()])].sort((a, b) => a - b);
-    const overflow = lines.length > 5000 && changed.some((n) => n > 5000) && !!body.querySelector(".code");
+    const lines = text.split("\n"), changed = diffRows(lines, marks, removed, before?.split("\n"));
+    const overflow = lines.length > 5000 && changed.some((row) => row.at > 5000) && !!body.querySelector(".code");
     const tabs = el(`<div class="preview-modes" role="group" aria-label="${t("File view")}">
-      <button type="button" data-mode="preview" aria-pressed="true">${t("Preview")}</button>
+      <button type="button" data-mode="preview" aria-pressed="true">${t("Formatted")}</button>
       <button type="button" data-mode="source" aria-pressed="false">${t("Source")}</button>
       <button type="button" data-mode="changes" aria-pressed="false"${changed.length ? "" : " disabled"}>${t("Changes")}</button></div>`);
     body.before(tabs);
+    const enhance = () => {
+      interactiveCSV(body);
+      codeButtons(body.querySelectorAll<HTMLPreElement>(".doc pre"));
+    };
+    enhance();
     const notice = el(`<div class="preview-limit">${t("Showing the first 5,000 lines. Changes also exist outside this preview.")}
       <button class="s-link" type="button">${t("Show changed section")}</button></div>`);
     if (overflow) body.before(notice);
@@ -1415,6 +1541,7 @@ export class Island {
       if (nav) nav.hidden = mode === "source";
       if (mode === "preview") {
         html(body, preview);
+        enhance();
         this.#imageFallback();
       } else if (mode === "source") {
         const source = document.createElement("pre");
@@ -1427,24 +1554,23 @@ export class Island {
           <button type="button" data-page="prev"${offset ? "" : " disabled"}>${t("Previous")}</button>
           <span>${offset + 1}–${offset + page.length} / ${changed.length}</span>
           <button type="button" data-page="next"${offset + 200 < changed.length ? "" : " disabled"}>${t("Next")}</button></div>`;
-        html(body, controls + `<div class="code">${page.map((n) => {
-          const count = removed.get(n);
-          const gone = count ? `<div class="cl del"><i>${n}</i><span>${t("Lines removed here: {count}", { count })}</span></div>` : "";
-          return gone + (marks.has(n) ? `<div class="cl add"><i>${n}</i><span>${esc(lines[n - 1])}</span></div>` : "");
-        }).join("")}</div>`);
+        html(body, controls + diffHTML(lines, changed, offset, 200));
         for (const btn of body.querySelectorAll<HTMLButtonElement>("[data-page]")) btn.onclick = () => {
           offset = Math.max(0, offset + (btn.dataset.page === "next" ? 200 : -200));
           select("changes");
+          const same = body.querySelector<HTMLButtonElement>(`[data-page="${btn.dataset.page}"]:enabled`);
+          (same ?? body.querySelector<HTMLButtonElement>("[data-page]:enabled"))?.focus({ preventScroll: true });
         };
       }
       body.scrollTo(0, 0);
     };
     notice.querySelector("button")!.onclick = () => {
-      offset = changed.findIndex((n) => n > 5000);
+      offset = Math.floor(changed.findIndex((row) => row.at > 5000) / 200) * 200;
       select("changes");
       tabs.querySelector<HTMLButtonElement>('[data-mode="changes"]')?.focus();
     };
     for (const btn of tabs.querySelectorAll("button")) btn.onclick = () => select(btn.dataset.mode!);
+    if (before !== undefined && changed.length) select("changes");
   }
 
   /** Streams a file (or prepared /zip/<id>) from the workspace in 1 MiB chunks over the encrypted channel. */
@@ -2490,7 +2616,7 @@ export class Island {
       case "close-file":
         return this.#closeFile();
       case "reload-file":
-        if (this.file) void this.openFile(this.file);
+        if (this.file) void this.openFile(this.file, true);
         return;
       case "account":
         return this.#acctMenu(!this.#menu);

@@ -159,3 +159,13 @@ export class Transfers {
     this.#active.clear();
   }
 }
+
+// Navigate the folder already read, or the verified recent files for links from chat.
+export function artifactNeighbors(path: string, entries: FileEntry[] | undefined, recent: string[]) {
+  const base = path.slice(0, path.lastIndexOf("/") + 1);
+  const files = entries?.filter((e) => !e.dir && visibleName(e.name)).map((e) => base + e.name);
+  const list = files?.includes(path) ? files : recent.filter((p) => locationOf("", p)?.segments.length && !p.endsWith("/"));
+  const index = list.indexOf(path), total = list.length;
+  if (index < 0 || total < 2) return;
+  return { prev: list[(index + total - 1) % total], next: list[(index + 1) % total], at: index + 1, total };
+}

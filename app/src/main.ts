@@ -26,7 +26,7 @@ import { $, el, html, S } from "./page.ts";
 import { explain, Local, Session, type SessionEvents, type SessionLike, type Shown } from "./session.ts";
 import * as store from "./store.ts";
 import { addressOf, EXTENSION, nameIn } from "./target.ts";
-import { Preview } from "./preview.ts";
+import { Preview, recentSteps } from "./preview.ts";
 import { reviewDestination, type Destination } from "./destination.ts";
 import { spend, type Press } from "./press.ts";
 import type { ModelPress } from "./session.ts";
@@ -100,6 +100,7 @@ const views: SessionEvents = {
     syncSend();
     chat.tick();
     island.connection();
+    island.refreshActivity();
     views.lend?.();
     island.drawDevices();
   },
@@ -164,6 +165,7 @@ const views: SessionEvents = {
     for (const a of c.chat.asks.values()) if (a.end?.seq === e.seq) changed.add(conv.cards.get(a.hash));
     for (const x of changed) if (x && x !== t) chat.update(x, false);
     chat.update(t);
+    island.refreshActivity();
     status();
   },
   delta: (agent, text, generation, reset) => {
@@ -433,6 +435,7 @@ const island = new Island({
   connected: online,
   gone: () => !online() && !!away && Date.now() - away > 30_000,
   recent: () => conv.recent(),
+  activity: () => recentSteps(conv.turns),
   discuss: (path) => {
     // Treat paths as data, even if the name contains a newline or command.
     input.value += `${input.value ? " " : translate("About") + " "}${JSON.stringify(path)}${input.value ? " " : ", "}`;

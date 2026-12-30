@@ -87,7 +87,6 @@ export class ChatView {
   readonly column = $("column");
   readonly outbox = el(`<div class="outbox"></div>`); // what this browser is saying and the records do not have yet
   readonly below = el(`<button class="below" id="below" type="button" hidden aria-label="${esc(t("Jump to latest"))}" title="${esc(t("Jump to latest"))}">${ICON.up}</button>`);
-  #feedback = new WeakMap<HTMLElement, number>();
   #stuck = true; // the person is at the end of the conversation, and it follows what comes there (see #scrolled)
   #glide = 0; // since when a scroll of the page's own is under way (0: none): what it moves is not the person's doing
   #holding = false; // the person holds the conversation's scrollbar
@@ -129,9 +128,9 @@ export class ChatView {
       }
       const stop = (e.target as HTMLElement).closest<HTMLElement>("[data-stop-agent]");
       if (stop) return void (e.isTrusted && stop.dataset.stopAgent && act.stopHelper?.(stop.dataset.stopAgent));
-      const t = (e.target as HTMLElement).closest<HTMLElement>(".work-more,[data-file],.copy,.b-copy");
+      const t = (e.target as HTMLElement).closest<HTMLElement>(".work-more,[data-file],.b-copy");
       if (!t) return;
-      if (t.matches(".copy,.b-copy")) return void this.#copy(t);
+      if (t.matches(".b-copy")) return void copyText(t);
       if (t.matches(".work-more")) {
         // (the work opened under the last answer is brought above the composer, its line kept in view)
         const open = t.getAttribute("aria-expanded") !== "true";
@@ -595,36 +594,9 @@ export class ChatView {
   }
 
   /** Clipboard access can be refused. Select the same text then, so the person can still copy it. */
-  async #copy(b: HTMLElement): Promise<void> {
-    const code = b.classList.contains("copy"), label = code ? t("Copy the code") : t("Copy reply");
-    const source = code ? b.parentElement?.querySelector("pre") : b.closest(".b")?.querySelector<HTMLElement>(".say");
-    if (!source) return;
-    let result = t("Copied");
-    try {
-      await navigator.clipboard.writeText(code ? source.textContent : source.innerText.trim());
-    } catch {
-      if (!source.isConnected) return;
-      getSelection()?.selectAllChildren(source);
-      result = t("Copy manually");
-    }
-    clearTimeout(this.#feedback.get(b));
-    // On a short reply there may be no room for the confirmation to the left.
-    if (!code) b.classList.toggle("after", b.getBoundingClientRect().left < 128);
-    b.classList.add("done");
-    b.setAttribute("aria-label", result);
-    this.#feedback.set(b, setTimeout(() => {
-      b.classList.remove("done");
-      b.setAttribute("aria-label", label);
-    }, 2000));
-  }
-
   /** Each block of code gets a copy button, workspace paths become clickable, and each reply gets a subtle copy button. */
   #copies(node: HTMLElement): void {
-    for (const pre of node.querySelectorAll(".say pre")) {
-      const box = el(`<div class="code-b"><button class="copy" type="button" aria-label="${esc(t("Copy the code"))}" title="${esc(t("Copy code"))}">${ICON.copy}</button></div>`);
-      pre.replaceWith(box);
-      box.prepend(pre);
-    }
+    codeButtons(node.querySelectorAll<HTMLPreElement>(".say pre"));
     for (const code of node.querySelectorAll<HTMLElement>(".say code")) {
       if (code.closest("pre") || code.closest("a")) continue;
       const raw = (code.textContent ?? "").trim();
@@ -1073,3 +1045,36 @@ const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximu
 const seconds = (ms: number) => ms < 1000 ? t("{n} ms", { n: ms }) : ms < 60_000 ? t("{n} s", { n: decimal.format(ms / 1000) }) :
   t("{n} min", { n: Math.round(ms / 60_000) });
 const size = (n: number) => n < 1 << 20 ? t("{n} KB", { n: Math.max(1, Math.round(n / 1024)) }) : t("{n} MB", { n: decimal.format(n / (1 << 20)) });
+
+const copyFeedback = new WeakMap<HTMLElement, number>();
+async function copyText(b: HTMLElement): Promise<void> {
+  const code = b.classList.contains("copy"), label = code ? t("Copy the code") : t("Copy reply");
+  const source = code ? b.parentElement?.querySelector("pre") : b.closest(".b")?.querySelector<HTMLElement>(".say");
+  if (!source) return;
+  let result = t("Copied");
+  try {
+    await navigator.clipboard.writeText(code ? source.textContent : source.innerText.trim());
+  } catch {
+    if (!source.isConnected) return;
+    getSelection()?.selectAllChildren(source);
+    result = t("Copy manually");
+  }
+  clearTimeout(copyFeedback.get(b));
+  // On a short reply there may be no room for the confirmation to the left.
+  if (!code) b.classList.toggle("after", b.getBoundingClientRect().left < 128);
+  b.classList.add("done");
+  b.setAttribute("aria-label", result);
+  copyFeedback.set(b, setTimeout(() => {
+    b.classList.remove("done");
+    b.setAttribute("aria-label", label);
+  }, 2000));
+}
+
+export function codeButtons(blocks: NodeListOf<HTMLPreElement>): void {
+  for (const pre of blocks) {
+    const box = el(`<div class="code-b"><button class="copy" type="button" aria-label="${esc(t("Copy the code"))}" title="${esc(t("Copy code"))}">${ICON.copy}</button></div>`);
+    pre.replaceWith(box);
+    box.prepend(pre);
+    box.querySelector("button")!.onclick = (e) => void copyText(e.currentTarget as HTMLElement);
+  }
+}

@@ -2519,3 +2519,114 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 }
 @keyframes shore-arrive{from{opacity:0;transform:translateY(6px)}}
 @keyframes shore-breathe{50%{opacity:.62;transform:scale(.92)}}
+
+/* The tab bar stays outside faces so listing refreshes preserve focus. */
+#island:is([data-state=open],[data-state=file]) .ibody{top:105px}
+#workbench:not([hidden]){
+  position:absolute;top:53px;inset-inline:14px;border-radius:16px;
+  padding:3px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--well)
+}
+#workbench button{
+  background:none;font:var(--caption);color:var(--t2);border:0;
+  min-height:36px;border-radius:14px;transition:background-color var(--quick),box-shadow var(--quick)
+}
+#workbench button:hover{background:var(--fill)}
+#workbench button[aria-pressed=true]{background:var(--shine),var(--glass-sheet);box-shadow:var(--edge),var(--shadow);color:var(--t1)}
+#work-supplement{position:absolute;inset:0;padding:16px 24px 28px;overflow:auto;scrollbar-width:thin;overflow-wrap:anywhere}
+#work-supplement h2{font:var(--heading);letter-spacing:-.03em;margin:0 0 16px}
+#work-supplement p{font:430 15px/1.5 var(--sans);margin:6px 0;color:var(--t1)}
+#work-supplement ol{margin:0;padding:0;list-style:none}
+#work-supplement li{border-top:1px solid var(--ring);padding:15px 0}
+#work-supplement li div{display:flex;gap:8px;align-items:baseline;font:var(--caption);color:var(--t2)}
+#work-supplement time{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#work-supplement b{color:var(--acc);font-weight:560}
+#work-supplement .work-file{
+  display:block;max-width:100%;padding:9px 12px;margin-top:8px;border:0;border-radius:12px;
+  background:var(--fill);color:var(--acc);font:var(--caption);text-align:start;overflow-wrap:anywhere
+}
+#work-supplement .work-file:hover{box-shadow:var(--edge)}
+#bench-grip{position:absolute;top:25%;bottom:25%;left:0;width:12px;cursor:ew-resize;z-index:4;touch-action:none}
+#bench-grip::after{content:"";position:absolute;top:40%;height:20%;left:3px;width:3px;border-radius:5px;background:var(--ring)}
+#bench-grip:is(:hover,:focus-visible)::after{background:var(--acc)}
+.app.resizing :is(.chat,.island){transition:none;user-select:none}
+#face-file .vfoot{flex-wrap:wrap;row-gap:4px;line-height:1.45;padding:9px 16px}
+#face-file .vfoot>span:first-child{flex:1 1 95px}
+#face-file .vfoot .btn{height:auto;min-height:34px;white-space:normal}
+#face-file .artifact-nav{margin-inline-start:auto;display:flex;align-items:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#face-file .artifact-nav button{display:grid;place-items:center;border:0;background:var(--fill);color:var(--t1);border-radius:50%;width:32px;height:32px}
+#face-file .artifact-nav button:hover{box-shadow:var(--edge)}
+.artifact-nav svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.6;fill:none}
+#face-file .vimg{height:100%;grid-template-rows:minmax(0,1fr);padding:18px}
+#face-file .vimg img{min-height:0}
+#face-file .doc:not(.csv){margin:auto;padding:clamp(16px,2vw,32px);font:var(--reading)}
+#face-file .doc h1{font:460 clamp(30px,3vw,42px)/1.1 var(--serif);letter-spacing:-.035em}
+#face-file .doc h2{font:var(--heading);letter-spacing:-.025em;margin:1.2em 0 .45em}
+#face-file .doc blockquote{border-left:2px solid var(--acc);padding-left:16px;color:var(--t2)}
+#face-file .doc pre{border-radius:14px;background:var(--well);padding:16px;line-height:1.65}
+#face-file .code{line-height:1.8;color:var(--t1)}
+#face-file .cl:not(.add,.del):hover{background:var(--fill)}
+#face-file{container-type:inline-size}
+@container (max-width:550px){
+  #face-file .vh{flex-wrap:wrap;gap:6px;padding:3px 12px 10px 16px}
+  #face-file .vh .vtitle{flex-basis:calc(100% - 55px)}
+  #face-file .vh .x{order:-1}
+  #face-file .vh .vtitle{order:-2}
+  #face-file .vh .discuss span{display:none}
+  #face-file .doc:not(.csv){font-size:15px;padding:17px}
+}
+@media (pointer:coarse){
+  #workbench button,#work-supplement button{min-height:44px}
+  #island:is([data-state=open],[data-state=file]) .ibody{top:111px}
+}
+
+
+/* Filtering and sorting only change the local preview. Keep the filter reachable on long tables. */
+#face-file .csv-filter{display:flex;align-items:center;gap:12px;padding:12px 16px;position:sticky;top:0;z-index:1;
+  background:var(--menu);font:var(--caption);color:var(--t2);font-variant-numeric:tabular-nums}
+#face-file .csv-filter label{display:flex;align-items:center;min-width:0;flex:1;gap:8px;padding:0 10px;
+  border-radius:var(--r-sm);background:var(--well);border:1px solid var(--ring)}
+#face-file .csv-filter label:focus-within{border-color:var(--acc)}
+#face-file .csv-filter svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5}
+#face-file .csv-filter input{min-width:0;flex:1;min-height:34px;background:none;color:var(--t1);
+  border:0;outline:0;font:430 14px/1.4 var(--sans);padding:0}
+#face-file .csv-filter input::placeholder{color:var(--t2)}
+#face-file .csv-filter span{flex:none}
+#face-file .doc.csv{padding:0 14px 20px;scrollbar-width:thin;scroll-margin-top:72px}
+#face-file .csv caption{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#face-file .csv table{width:100%;font-variant-numeric:tabular-nums}
+#face-file .csv th{padding:0;background:var(--fill);vertical-align:middle}
+#face-file .csv th:first-child{border-start-start-radius:var(--r-sm)}
+#face-file .csv th:last-child{border-start-end-radius:var(--r-sm)}
+#face-file .csv th button{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  background:none;border:0;color:inherit;min-height:40px;width:100%;padding:8px 12px;white-space:pre-wrap;
+  text-align:start;overflow-wrap:anywhere;font:var(--caption);outline-offset:-2px;scroll-margin-top:72px}
+#face-file .csv th button span{font-size:15px}
+#face-file .csv th[aria-sort] button{color:var(--acc);background:rgba(var(--accent),.08)}
+#face-file .csv th button:hover,#face-file .csv tbody tr:not(.chg):hover{background:var(--fill);color:var(--t1)}
+#face-file .csv td{padding:10px 12px;overflow-wrap:anywhere}
+#face-file .csv .deleted td{padding:0}
+@media(max-width:720px),(pointer:coarse){
+  #face-file .csv-filter{padding:9px 12px;gap:9px}
+  #face-file .csv-filter input{font-size:16px;min-height:42px}
+  #face-file .csv th button{min-height:44px}
+}
+
+/* Unified changes. The line, sign and code occupy separate columns even for bidi text. */
+#face-file .inline-diff { padding-block: 16px 24px; font: 400 13px/1.75 var(--mono); color: var(--t2); }
+#face-file .inline-diff .cl { padding: 2px 14px 2px 4px; align-items: baseline; }
+#face-file .inline-diff .cl:is(.add, .del) { color: var(--t1); font: inherit; }
+#face-file .inline-diff .cl i { color: var(--t3); width: 6ch; font: 12px/1.75 var(--mono); padding: 0; }
+#face-file .inline-diff .cl i::before { content: none; }
+#face-file .inline-diff b { flex: 0 0 3ch; text-align: center; user-select: none; }
+#face-file .inline-diff .add b { color: var(--ok); }
+#face-file .inline-diff .del b { color: var(--danger); }
+#face-file .inline-diff bdi { white-space: pre-wrap; tab-size: 2; min-width: 0; overflow-wrap: anywhere; }
+#face-file .diff-gap { margin-block: 6px; text-align: center; color: var(--t3); background: var(--fill); }
+
+#face-file .code-b{position:relative}
+#face-file .code-b pre{padding-right:48px}
+#face-file .code-b .copy{position:absolute;top:4px;right:4px;border:0;border-radius:12px;background:var(--menu);
+  display:grid;place-items:center;width:38px;height:38px;color:var(--t1)}
+#face-file .copy svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.4;fill:none}
+#face-file .copy.done::after{content:attr(aria-label);position:absolute;right:100%;white-space:nowrap;background:var(--menu);padding:8px;border-radius:8px}
+#face-file .artifact-nav svg{transform:rotate(-90deg)}
