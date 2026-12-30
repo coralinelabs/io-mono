@@ -1,5 +1,30 @@
 # Io · Shore, Navy and Glass
 
+## Wave 5 · coralinelabs.org
+
+The alignment lab opens in Deep Navy, even on a device set to light mode. Select Daylight in the glass navigation bar to change the palette. The lab shares Io’s type, colors and glass surfaces. The orbital drawing, Shore illustration, fonts, script and examples all load locally. The messages from Cora illustrate the principles without contacting an agent.
+
+| Milestone | Local commit | What to try |
+| --- | --- | --- |
+| W5-1 | `3e8f980` | Hover over a star to preview a principle. Click, tap or focus a star to keep its example in the status panel. Use the arrow keys, Home and End to move among the five stars. |
+| W5-2 | `81e771c` | Follow a photo through Io’s Shore preview, check the status of each project and expand the four examples under How we work. The research section links to implementation details and tests. |
+| W5-3 | `7837f47` | Inspect the [1200 × 630 preview](org/lab.png) used for Open Graph, Twitter and the lab’s ResearchOrganization data. The build tests check the canonical URL, image, controls, local assets, content security policy and separation of the Io and lab hosts. |
+| W5-4 | This commit | Try the mobile menu and the longest Cora example at 320 pixels. Print the page to see all four examples, including closed disclosures. |
+
+### Visual review
+
+The [first pass](.review/W5-4/pass-1/audit.json) exposed a collision between the Honesty label and a wrapped status on narrow screens. The panel now starts below the outer ticks and grows downwards. The mobile introduction also wraps more evenly. The [second pass](.review/W5-4/pass-2/audit.json) revealed low contrast where a bright arc crossed Goal Fidelity. A soft layer behind each label keeps the text legible. The open mobile menu has a solid backing so the introductory text stays hidden under it.
+
+The [final Playwright review](.review/W5-4/final/audit.json) covered 1440 × 900, 1280 × 800, 1024 × 768 and 390 × 844 in both themes. All 34 Chromium screenshots were reviewed, including full pages, hover previews, persistent selections and the open mobile menu. Keyboard navigation, touch, reduced motion and control names passed. A [separate sweep](.review/W5-4/breakpoints/result.json) covered 42 widths in both themes and with scripting disabled, with no overflow or label collisions.
+
+The lowest [sampled contrast](.review/W5-4/final/contrast.json) was 5.21 to 1 across 1,692 text runs with the examples closed and expanded. All [320 star-label samples](.review/W5-4/stars/contrast.json) passed at 16 widths. [A4](.review/W5-4/final/desktop-navy-A4.pdf) and [Letter](.review/W5-4/final/desktop-navy-Letter.pdf) each fit on two pages. Poppler verified the printed examples and footer.
+
+### Repeating the checks
+
+Each milestone passed `deno task check`, `deno task i18n:check`, `deno test --cached-only --allow-all test/site_test.ts`, a local build and browser review. The final run passed 22 site tests and six additional translation tests. The local crawl checked 2,892 references across 50 HTML files. Outbound websites were not fetched.
+
+After building `site/dist` with the local fonts, set `CHROMIUM` to the browser executable and put `playwright-core` on `NODE_PATH`. Run `PRINT=1 node site/review-org.cjs site/.review/lab` from the repository root to capture the lab screenshots and PDFs. To refresh the social image, run `node site/render-cards.cjs --lab` and rebuild so the image URL reflects the new file. The review artifacts under `site/.review/` stay local.
+
 ## Wave 4
 
 Deep Navy remains the default, with Daylight following the system preference. The live examples use local artwork, sample data and translucent glass panels. They make no requests to an agent, model provider or CDN.
@@ -9,7 +34,7 @@ Deep Navy remains the default, with Daylight following the system preference. Th
 | W4-1 | `b0b6378` | Open `/showcase/` and follow the Heron Island field guide. Ask Cora about the route or cover, expand the floating Island, inspect a Studio helper and switch files in Workbench. Change the preview palette and device without losing those choices. The arrow keys, Home and End move between surfaces. |
 | W4-2 | `3ad0f0c` | On `/compare/`, close a tab, switch devices or plan an on-site model. The diagrams and tables trace a tide survey through a browser, relay, Linux host and workspace. The Blackwell appliance is a proposed deployment. All three scenarios are readable with scripts disabled. |
 | W4-3 | `0cbe084` | Share a page or print a guide from `/docs/`. Every HTML output has a title, description, canonical URL and Open Graph and Twitter metadata. Pages without custom artwork use the localized homepage image. Printing hides navigation and copy controls. |
-| W4-4 | This commit | On narrow screens the header moves secondary links to the footer and the gallery stacks its controls. The introduction wraps more evenly in all three languages. Switching Floating Island to Phone now narrows the preview even on a 320-pixel screen. |
+| W4-4 | `ac4845d` | On narrow screens the header moves secondary links to the footer and the gallery stacks its controls. The introduction wraps more evenly in all three languages. Switching Floating Island to Phone now narrows the preview even on a 320-pixel screen. |
 
 ### Search and verification
 

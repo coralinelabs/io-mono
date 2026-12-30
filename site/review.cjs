@@ -333,6 +333,10 @@ async function review(browser, device, colorScheme, queue) {
     // Previous interactions should not leave a hover highlight in the next capture.
     await page.mouse.move(0, 0);
     await page.goto(route.url);
+    // Unlike Io, the lab starts in Navy regardless of the OS preference.
+    if (route.name === "org" && colorScheme === "light") {
+      await page.locator("#theme").evaluate((button) => button.click());
+    }
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all([...document.images].filter((img) => img.loading !== "lazy").map((img) => img.decode()));

@@ -31,7 +31,9 @@ async function renderLab(page) {
   ` });
   await page.evaluate(async () => {
     await document.fonts.ready;
-    if (document.querySelector("h1").getClientRects().length !== 1 ||
+    const title = document.querySelector("h1");
+    const lines = title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight);
+    if (Math.round(lines) !== 3 ||
       document.querySelector(".signal").getBoundingClientRect().bottom > 615) throw Error("Check lab card layout");
   });
   const file = "site/org/lab.png";

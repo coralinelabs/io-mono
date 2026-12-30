@@ -33,7 +33,7 @@ p { color: var(--t2); line-height: 1.63; text-wrap: pretty }
   stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
 }
 .visit svg { width: 13px; height: 13px }
-#theme { background: var(--fill); box-shadow: var(--edge); gap: 9px; min-width: 112px; color: var(--t1) }
+#theme { background: var(--fill); box-shadow: var(--edge); gap: 9px; min-width: 112px; color: var(--t1); transition: none }
 #menu { display: none }
 #sections a:hover, .top-nav button:hover, #theme:hover { color: var(--t1); background: var(--line) }
 #theme[aria-pressed=true] { color: var(--inverse); background: var(--acc) }
@@ -61,7 +61,7 @@ p { color: var(--t2); line-height: 1.63; text-wrap: pretty }
   font: 530 12px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .14em;
 }
 .eyebrow::before { content: ""; width: 34px; height: 1px; background: currentColor }
-h1 { margin-block: 22px 24px; font-size: clamp(48px, 5.5vw, 76px); line-height: 1.025; letter-spacing: -.049em }
+h1 { margin-block: 22px 24px; font-size: clamp(48px, 5.5vw, 76px); line-height: 1.025; letter-spacing: -.04em }
 h1 em { color: var(--ice); font-style: normal }
 .lede { max-width: 45ch; font-size: clamp(16px, 1.3vw, 18px) }
 .explore {
@@ -78,7 +78,7 @@ h1 em { color: var(--ice); font-style: normal }
 .arcs, .beacon { filter: drop-shadow(0 0 7px var(--halo)) }
 .star {
   position: absolute; transform: translate(-50%, -50%); width: 44px; height: 44px;
-  padding: 0; border: 0; border-radius: 50%; background: none;
+  padding: 0; border: 0; border-radius: 50%; background: none; -webkit-tap-highlight-color: transparent;
   color: var(--t1); font: 520 clamp(12px, 1.12vw, 15px)/1.2 var(--sans);
 }
 #attention { left: 37.92%; top: 8.997% }
@@ -97,15 +97,21 @@ h1 em { color: var(--ice); font-style: normal }
 .star::after { width: 9px; height: 9px; background: var(--spark); box-shadow: 0 0 8px var(--ice) }
 .star span {
   position: absolute; right: 100%; top: 50%; transform: translateY(-50%); white-space: nowrap;
-  padding-block: 14px; text-shadow: 0 0 1px var(--air), 0 0 2px var(--air), 0 0 2px var(--air), 0 0 4px var(--air), 0 0 8px var(--air);
+  padding-block: 14px; text-shadow: 0 0 1px var(--air), 0 0 2px var(--air);
+}
+/* Soften the bright orbit lines directly behind each label in both palettes. */
+.star span::before {
+  content: ""; position: absolute; inset: 0 -6px; z-index: -1; margin-block: auto;
+  height: 1.4em; background: var(--air); opacity: .86; border-radius: 1em; filter: blur(4px);
 }
 #consent span, #need span { left: 100%; right: auto }
 .star.lit, .star:disabled[aria-pressed=true] { color: var(--tide) }
 .star.lit::before { transform: scale(1.46); border-color: var(--tide); box-shadow: 0 0 18px var(--halo), inset 0 0 10px var(--halo) }
 .star.lit::after { background: var(--tide); transform: scale(1.35) }
 .star:disabled { cursor: default }
+/* The outer ticks stop at 473/520. Let long examples wrap away from the orbit. */
 .signal {
-  position: absolute; bottom: -12px; inset-inline: 0; margin-inline: auto;
+  position: absolute; top: calc(91% + 14px); inset-inline: 0; margin-inline: auto;
   display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 21px;
   width: max-content; max-width: 100%; min-height: 56px; border-radius: 32px;
   background: var(--bar); color: var(--t2); font-size: 14px;
@@ -132,10 +138,10 @@ h1 em { color: var(--ice); font-style: normal }
   .intro { padding: 0; text-align: center }
   .eyebrow { justify-content: center }
   .eyebrow::after { content: ""; width: 34px; height: 1px; background: currentColor }
-  h1 { font-size: clamp(37px, 10vw, 64px); margin-block: 16px }
-  .lede { margin-inline: auto }
+  h1 { font-size: clamp(37px, 10.6vw, 64px); margin-block: 16px }
+  .lede { margin-inline: auto; text-wrap: balance }
   .explore { margin-top: 22px }
-  .observatory { width: min(100%, 540px); justify-self: center }
+  .observatory { width: min(100%, 540px); justify-self: center; margin-bottom: 22px }
   .lead { padding-block: 126px 54px }
   .horizon { height: 29% }
   #sections a { padding-inline: 8px }
@@ -149,25 +155,27 @@ h1 em { color: var(--ice); font-style: normal }
   .brand .org-mark { width: 24px; height: 24px }
   .top-nav { gap: 1px }
   .top-nav .visit { padding-inline: 7px; gap: 4px }
-  #menu { display: flex; padding: 0; width: 44px }
+  #menu { display: flex; padding: 0; width: 44px; -webkit-tap-highlight-color: transparent }
+  #menu[aria-expanded=true] { color: var(--t1); background: var(--line) }
+  .top-nav :focus-visible { outline-offset: 0 }
   #menu svg { width: 21px; height: 21px }
   #sections {
     display: none; position: absolute; inset: calc(100% + 6px) 0 auto;
     justify-content: center; border-radius: 24px; padding: 6px; gap: 0;
-    background: var(--sheet); box-shadow: var(--edge), var(--lift-far);
+    background: linear-gradient(var(--sheet), var(--sheet)), var(--sky);
+    box-shadow: var(--edge), var(--lift-far);
   }
   .top-nav:has(#menu[aria-expanded=true], #menu[hidden]) #sections { display: flex }
   .lead { padding-block: 112px 46px }
   .lead:has(.star:disabled) { padding-top: 158px }
-  .observatory { margin-bottom: 34px }
-  .signal { bottom: -30px; min-height: 50px }
+  .observatory { margin-bottom: 44px }
+  .signal { min-height: 50px }
   .star { font-size: 12px }
 }
 @media (max-width: 490px) {
   .lede { font-size: 15px; max-width: 38ch }
-  .hero { gap: 38px }
-  #fidelity span, #need span { right: auto; left: 50%; top: 33px; transform: translateX(-50%); padding-block: 6px }
-  #attention span, #honesty span { right: 94% }
+  .hero { gap: 32px }
+  #fidelity span, #need span { right: auto; left: 50%; top: 36px; transform: translateX(-50%); padding-block: 6px }
   .signal { font-size: 12px; line-height: 1.35; gap: 7px; padding-inline: 14px }
   #signal { padding-left: 10px }
 }
@@ -175,6 +183,7 @@ h1 em { color: var(--ice); font-style: normal }
   .brand { font-size: 16px; gap: 5px }
   .top { padding-inline: 10px 4px }
   .top-nav .visit { padding-inline: 4px }
+  .observatory { margin-bottom: 54px }
   #honesty span { right: auto; left: 50%; top: 33px; transform: translateX(-50%); padding-block: 6px }
 }
 
