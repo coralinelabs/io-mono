@@ -13,9 +13,14 @@
 // word is looked up as a name (a hosts file, a search domain), or read as a number of this computer's own
 // (`2130706433` is 127.0.0.1). The pin was a name again, which is what it is there to end.
 //
+// BLUE-15 (the red team's "CRYPTO-02"): only so many questions are passed on to the model within an hour. A question
+// was measured against the hour before it waited for the model's key (the vault is locked, or the trial's key has
+// not come), and not again after: all that waited together passed together when the key came, however many the hour
+// had room for. Now each is measured again as it sets out.
+//
 // Everything here is on this computer's loopback: `dial` turns each address the gateway would call into a local server.
-import { Gateway, type GatewayOptions, type Only } from "../src/net/gateway.ts";
-import { assertEquals, assertRejects } from "./assert.ts";
+import { Gateway, type GatewayOptions, LIMITS, type Only } from "../src/net/gateway.ts";
+import { assert, assertEquals, assertRejects } from "./assert.ts";
 
 const text = new TextDecoder(), bytes = new TextEncoder();
 const opts = { sanitizeResources: false, sanitizeOps: false };
@@ -179,6 +184,49 @@ Deno.test({
       await gateway.point({ url, as: "192.168.1.50" });
     } finally {
       await gateway.close();
+      await Deno.remove(dir, { recursive: true }).catch(() => {});
+    }
+  },
+});
+
+Deno.test({
+  name: "gateway: questions that waited for the model's key together are measured against the hour one by one",
+  ...opts,
+  async fn() {
+    const dir = await Deno.makeTempDir({ prefix: "io-blue-gw-" }), word = "BwcHBwcHBwcHBwcHBwcHBw", was = { ...LIMITS };
+    const heard: string[] = [];
+    const model = Deno.serve({ hostname: "127.0.0.1", port: 0, onListen() {} }, (req) => {
+      heard.push(req.headers.get("x-question") ?? "");
+      return new Response("{}", { headers: { "content-type": "application/json" } });
+    });
+    const base = `http://127.0.0.1:${(model.addr as Deno.NetAddr).port}/v1`;
+    // (its key is the door's to give, and has not been given: the vault is locked)
+    const gw = new Gateway({ private: dir, model: { base, later: true }, words: [word] });
+    await gw.start();
+    const ask = async (n: number) => {
+      const conn = await Deno.connect({ transport: "unix", path: `${dir}/model.sock` });
+      await conn.write(bytes.encode(`GET /v1/models HTTP/1.1\r\nHost: model\r\nAuthorization: Bearer ${word}\r\nX-Question: ${n}\r\nConnection: close\r\n\r\n`));
+      return conn;
+    };
+    const status = (answer: string) => Number(answer.slice(9, 12));
+    try {
+      Object.assign(LIMITS, { hourly: 3, model: 64, locked: 10_000 });
+      const waiting: Deno.Conn[] = [];
+      for (let n = 0; n < 9; n++) waiting.push(await ask(n));
+      await new Promise((r) => setTimeout(r, 300)); // (all nine wait for the key now)
+      assertEquals(heard, [], "the model was asked without its key");
+      await gw.point({ url: base, keyed: "door", key: "the-key-from-the-vault" });
+      const answers = await Promise.all(waiting.map(all));
+      assertEquals(answers.map(status).sort(), [200, 200, 200, 429, 429, 429, 429, 429, 429], answers.map((a) => a.split("\r\n")[0]).join(" | "));
+      assertEquals(heard.length, 3, "the model heard more questions than the hour has room for");
+      assert(answers.filter((a) => status(a) === 429).every((a) => /\r\nretry-after: \d+\r\n/i.test(a)), "a question that was refused was not told when to ask again");
+      // The hour is full for whoever asks next, with the key there.
+      assertEquals(status(await all(await ask(9))), 429);
+      assertEquals(heard.length, 3);
+    } finally {
+      Object.assign(LIMITS, was);
+      await gw.close();
+      await model.shutdown();
       await Deno.remove(dir, { recursive: true }).catch(() => {});
     }
   },

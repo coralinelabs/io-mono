@@ -1503,12 +1503,16 @@ export class Gateway {
         }
       }
     }
-    const now = this.#now(), wait = this.#profileFull(p, now);
-    if (wait) {
-      return new Response(`provider ${p.id} reached its hourly limit (${p.hourly}): ask again in ${minutes(wait)}`, { status: 429, headers: { "retry-after": `${Math.ceil(wait / 1000)}` } });
-    }
-    // (and the box's own measure, which every provider outside this network shares with the box's model)
-    const over = p.local ? undefined : this.#over(now);
+    // The provider's own measure for an hour, and the box's, which every provider outside this network shares with
+    // the box's model.
+    const measured = (at: number): Response | undefined => {
+      const wait = this.#profileFull(p, at);
+      if (wait) {
+        return new Response(`provider ${p.id} reached its hourly limit (${p.hourly}): ask again in ${minutes(wait)}`, { status: 429, headers: { "retry-after": `${Math.ceil(wait / 1000)}` } });
+      }
+      return p.local ? undefined : this.#over(at);
+    };
+    const over = measured(this.#now());
     if (over) return over;
     if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
     if (p.missing) return new Response(`the key for provider ${p.id} is no longer kept on this computer: update it in Model settings`, { status: 503 });
@@ -1525,6 +1529,10 @@ export class Gateway {
       key = p.key;
     }
     if (!this.#isLiveTarget(p)) return new Response("the provider configuration changed just now: ask again", { status: 503, headers: { "retry-after": "1" } });
+    // (measured again as it sets out: questions that waited for the trial's key together do not pass an hour's
+    // measure together when it comes)
+    const now = this.#now(), late = measured(now);
+    if (late) return late;
     if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
     const ways = ["authorization", "x-api-key", "api-key"].filter((h) => req.headers.has(h));
     const gone = new AbortController();
@@ -1597,7 +1605,10 @@ export class Gateway {
       if (t.trial) return (this.trialAgain(), new Response("the trial model's key has not come yet (the service that lends it is not answering): ask again in a minute", { status: 503, headers: { "retry-after": "60" } }));
       return new Response("locked: the model's key is in this computer's vault, which is locked (the computer started again, and none of the person's devices has been back since)", { status: 503 });
     }
-    // Re-check concurrency after awaiting key arrival so queued requests cannot burst past LIMITS.model on unlock.
+    // Re-check the hour's measure and concurrency after awaiting key arrival, so queued requests cannot burst past
+    // LIMITS.hourly or LIMITS.model on unlock: each that waited is measured as it sets out, against those before it.
+    const set = this.#now(), late = this.#over(set);
+    if (late) return late;
     if (this.#asking >= LIMITS.model) return new Response("the model is asked a lot at once: ask again", { status: 503 });
     // The key goes the way the harness sent the word it was given in the key's place (models take their key in one
     // of three headers); if it sent none, the usual way.
@@ -1608,7 +1619,7 @@ export class Gateway {
     void answered.catch(() => gone.abort()).finally(() => this.#asking--);
     // (a question counts from the moment the gateway sets out with it, before it is sent and whatever becomes of
     // it: a model that is not reached, or an asker who has gone, was a question all the same)
-    count(this.#asked, now);
+    count(this.#asked, set);
     this.#use().asked++;
     if (!t.trial) return await this.#askOwn(t, req, path + from.search, key, ways, gone.signal);
     return await this.#askTrial(t, req, path + from.search, key, ways, gone.signal, true);
