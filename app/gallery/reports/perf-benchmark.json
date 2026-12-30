@@ -1,0 +1,468 @@
+{
+  "before": {
+    "captured": "2026-12-30T04:53:54.245Z",
+    "node": "v22.24.0",
+    "deno": "deno 2.9.8 (stable, release, x86_64-unknown-linux-gnu)",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "assets": [
+      {
+        "file": "app.js",
+        "raw": 1006878,
+        "gzip": 281994,
+        "rawLimit": 1075200,
+        "gzipLimit": 312320,
+        "pass": true
+      },
+      {
+        "file": "app.css",
+        "raw": 197104,
+        "gzip": 45262,
+        "rawLimit": 209920,
+        "gzipLimit": 51200,
+        "pass": true
+      }
+    ],
+    "tests": {
+      "chat": {
+        "mount": {
+          "syncMs": 858.2,
+          "mountMs": 1546.5,
+          "longTasks": 2,
+          "blockingMs": 1349,
+          "domNodes": 49054,
+          "elements": 36017,
+          "heapBytes": 4465484,
+          "items": 5000
+        },
+        "actions": {
+          "distance": 444803
+        },
+        "work": {
+          "durationMs": 2649.9,
+          "frames": 21,
+          "fps": 7.9248,
+          "p95FrameMs": 133.4,
+          "worstFrameMs": 150.1,
+          "missedFrames": 138,
+          "longTasks": 14,
+          "blockingMs": 236,
+          "cls": 0,
+          "layouts": 2,
+          "layoutMs": 0.308,
+          "styleRecalculations": 28
+        }
+      },
+      "csv": {
+        "mount": {
+          "syncMs": 102.8,
+          "mountMs": 697.7,
+          "longTasks": 1,
+          "blockingMs": 461,
+          "domNodes": 50055,
+          "elements": 30022,
+          "heapBytes": 4495072,
+          "items": 10000
+        },
+        "actions": {
+          "sortMs": 638.8,
+          "keys": [
+            {
+              "char": "p",
+              "ms": 282.7,
+              "matches": 5000
+            },
+            {
+              "char": "i",
+              "ms": 183.6,
+              "matches": 2500
+            },
+            {
+              "char": "e",
+              "ms": 169.3,
+              "matches": 2500
+            },
+            {
+              "char": "r",
+              "ms": 176.8,
+              "matches": 2500
+            },
+            {
+              "char": " ",
+              "ms": 219.6,
+              "matches": 2500
+            },
+            {
+              "char": "0",
+              "ms": 199.2,
+              "matches": 250
+            }
+          ],
+          "meanKeyMs": 205.2,
+          "worstKeyMs": 282.7
+        },
+        "work": {
+          "durationMs": 2516.6,
+          "frames": 18,
+          "fps": 7.1525,
+          "p95FrameMs": 533.3,
+          "worstFrameMs": 533.3,
+          "missedFrames": 133,
+          "longTasks": 6,
+          "blockingMs": 989,
+          "cls": 0,
+          "layouts": 14,
+          "layoutMs": 895.879,
+          "styleRecalculations": 41
+        }
+      },
+      "diff": {
+        "mount": {
+          "syncMs": 41.6,
+          "mountMs": 644,
+          "longTasks": 2,
+          "blockingMs": 426,
+          "domNodes": 22645,
+          "elements": 12584,
+          "heapBytes": 2528424,
+          "items": 2500
+        },
+        "actions": {
+          "distance": 67047
+        },
+        "work": {
+          "durationMs": 2766.5,
+          "frames": 20,
+          "fps": 7.2294,
+          "p95FrameMs": 150.1,
+          "worstFrameMs": 166.7,
+          "missedFrames": 146,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "cls": 0,
+          "layouts": 0,
+          "layoutMs": 0,
+          "styleRecalculations": 24
+        }
+      },
+      "stream": {
+        "mount": {
+          "syncMs": 6.7,
+          "mountMs": 238.8,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "domNodes": 65,
+          "elements": 27,
+          "heapBytes": 2383896
+        },
+        "actions": {
+          "tokens": 1200,
+          "thinkingUpdates": 40
+        },
+        "work": {
+          "durationMs": 10016.3,
+          "frames": 85,
+          "fps": 8.4862,
+          "p95FrameMs": 133.4,
+          "worstFrameMs": 283.3,
+          "missedFrames": 516,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "cls": 0,
+          "layouts": 1172,
+          "layoutMs": 518.513,
+          "styleRecalculations": 1395
+        }
+      },
+      "studio": {
+        "mount": {
+          "syncMs": 23.7,
+          "mountMs": 204.3,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "domNodes": 761,
+          "elements": 382,
+          "heapBytes": 2644384,
+          "items": 51
+        },
+        "actions": {
+          "pan": {
+            "x": 300,
+            "y": 160,
+            "dragMs": 6508.6198
+          },
+          "zoomMs": [
+            187.8,
+            182.6,
+            183.1,
+            179.9,
+            173.6,
+            159.5
+          ],
+          "worstZoomMs": 187.8
+        },
+        "work": {
+          "durationMs": 8883.1,
+          "frames": 75,
+          "fps": 8.443,
+          "p95FrameMs": 150.1,
+          "worstFrameMs": 266.7,
+          "missedFrames": 458,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "cls": 0,
+          "layouts": 48,
+          "layoutMs": 16.989,
+          "styleRecalculations": 153
+        }
+      }
+    },
+    "chromium": "133.0.6943.0",
+    "idle": {
+      "durationMs": 1266.7,
+      "frames": 12,
+      "fps": 9.4734,
+      "p95FrameMs": 116.7,
+      "worstFrameMs": 116.7,
+      "missedFrames": 64,
+      "longTasks": 0,
+      "blockingMs": 0,
+      "cls": 0
+    }
+  },
+  "current": {
+    "captured": "2026-12-30T04:56:19.880Z",
+    "node": "v22.24.0",
+    "deno": "deno 2.9.8 (stable, release, x86_64-unknown-linux-gnu)",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "assets": [
+      {
+        "file": "app.js",
+        "raw": 1007093,
+        "gzip": 282064,
+        "rawLimit": 1075200,
+        "gzipLimit": 312320,
+        "pass": true
+      },
+      {
+        "file": "app.css",
+        "raw": 197614,
+        "gzip": 45536,
+        "rawLimit": 209920,
+        "gzipLimit": 51200,
+        "pass": true
+      }
+    ],
+    "tests": {
+      "chat": {
+        "mount": {
+          "syncMs": 193.9,
+          "mountMs": 258,
+          "longTasks": 1,
+          "blockingMs": 170,
+          "domNodes": 49054,
+          "elements": 36017,
+          "heapBytes": 4427160,
+          "items": 5000
+        },
+        "actions": {
+          "distance": 444601
+        },
+        "work": {
+          "durationMs": 2466.6,
+          "frames": 109,
+          "fps": 44.1904,
+          "p95FrameMs": 33.4,
+          "worstFrameMs": 33.4,
+          "missedFrames": 39,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "cls": 0,
+          "layouts": 104,
+          "layoutMs": 374.605,
+          "styleRecalculations": 105
+        }
+      },
+      "csv": {
+        "mount": {
+          "syncMs": 69.9,
+          "mountMs": 397.2,
+          "longTasks": 1,
+          "blockingMs": 303,
+          "domNodes": 50055,
+          "elements": 30022,
+          "heapBytes": 4495412,
+          "items": 10000
+        },
+        "actions": {
+          "sortMs": 360.7,
+          "keys": [
+            {
+              "char": "p",
+              "ms": 110.3,
+              "matches": 5000
+            },
+            {
+              "char": "i",
+              "ms": 65.1,
+              "matches": 2500
+            },
+            {
+              "char": "e",
+              "ms": 47.4,
+              "matches": 2500
+            },
+            {
+              "char": "r",
+              "ms": 40.8,
+              "matches": 2500
+            },
+            {
+              "char": " ",
+              "ms": 36.2,
+              "matches": 2500
+            },
+            {
+              "char": "0",
+              "ms": 17,
+              "matches": 250
+            }
+          ],
+          "meanKeyMs": 52.8,
+          "worstKeyMs": 110.3
+        },
+        "work": {
+          "durationMs": 916.6,
+          "frames": 23,
+          "fps": 25.0927,
+          "p95FrameMs": 99.9,
+          "worstFrameMs": 333.4,
+          "missedFrames": 32,
+          "longTasks": 3,
+          "blockingMs": 344,
+          "cls": 0,
+          "layouts": 11,
+          "layoutMs": 395.493,
+          "styleRecalculations": 17
+        }
+      },
+      "diff": {
+        "mount": {
+          "syncMs": 14.8,
+          "mountMs": 183.8,
+          "longTasks": 2,
+          "blockingMs": 160,
+          "domNodes": 22645,
+          "elements": 12584,
+          "heapBytes": 2516232,
+          "items": 2500
+        },
+        "actions": {
+          "distance": 67047
+        },
+        "work": {
+          "durationMs": 2449.8,
+          "frames": 100,
+          "fps": 40.8197,
+          "p95FrameMs": 33.4,
+          "worstFrameMs": 33.5,
+          "missedFrames": 47,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "cls": 0,
+          "layouts": 0,
+          "layoutMs": 0,
+          "styleRecalculations": 0
+        }
+      },
+      "stream": {
+        "mount": {
+          "syncMs": 3.8,
+          "mountMs": 33.2,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "domNodes": 65,
+          "elements": 27,
+          "heapBytes": 2001884
+        },
+        "actions": {
+          "tokens": 1200,
+          "thinkingUpdates": 40
+        },
+        "work": {
+          "durationMs": 9999.5,
+          "frames": 592,
+          "fps": 59.203,
+          "p95FrameMs": 16.8,
+          "worstFrameMs": 33.4,
+          "missedFrames": 8,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "cls": 0,
+          "layouts": 1179,
+          "layoutMs": 210.919,
+          "styleRecalculations": 1842
+        }
+      },
+      "studio": {
+        "mount": {
+          "syncMs": 15.1,
+          "mountMs": 56.2,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "domNodes": 761,
+          "elements": 382,
+          "heapBytes": 2493412,
+          "items": 51
+        },
+        "actions": {
+          "pan": {
+            "x": 300,
+            "y": 160,
+            "dragMs": 1271.0235
+          },
+          "zoomMs": [
+            29.5,
+            41.6,
+            45.4,
+            49.5,
+            48.7,
+            48.2
+          ],
+          "worstZoomMs": 49.5
+        },
+        "work": {
+          "durationMs": 1849.9,
+          "frames": 79,
+          "fps": 42.705,
+          "p95FrameMs": 33.4,
+          "worstFrameMs": 33.4,
+          "missedFrames": 32,
+          "longTasks": 0,
+          "blockingMs": 0,
+          "cls": 0,
+          "layouts": 48,
+          "layoutMs": 15.332,
+          "styleRecalculations": 75
+        }
+      }
+    },
+    "chromium": "133.0.6943.0",
+    "idle": {
+      "durationMs": 1216.7,
+      "frames": 73,
+      "fps": 59.9984,
+      "p95FrameMs": 16.8,
+      "worstFrameMs": 16.8,
+      "missedFrames": 0,
+      "longTasks": 0,
+      "blockingMs": 0,
+      "cls": 0
+    }
+  }
+}

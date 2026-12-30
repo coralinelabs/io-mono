@@ -25,3 +25,9 @@ The CSV resize handles, split diff, simulated decisions and Studio board control
 Use `npm test` to exercise the toolbar, locales and representative interactions. Browser commands accept `CHROMIUM_PATH` for an existing executable. Use `node unit.mjs` to run the full Deno app suite.
 
 The extension and Places tests expect the repository's optional release media. In a checkout missing those assets, set `IO_MEDIA_ROOT` to a local checkout with the restored files. The runner checks the icons and wallpapers against this repository's `media.json`, copies the two unchanged media-dependent tests and their assets into a temporary folder under `.cache/`, and runs all tests against the current sources. It removes that folder on exit.
+
+## Performance
+
+Run `npm run bench` to regenerate the [benchmark report](reports/perf-benchmark.md) and [raw measurements](reports/perf-benchmark.json). The checked-in reference is retained unless you explicitly capture a new reference with `npm run bench -- --baseline`. Run on a quiet machine with the same Chromium version for comparisons. Browser actions, workload counts, final streamed markup, CSV row preservation and compressed and raw size limits are checked automatically. Timing is diagnostic and varies by machine.
+
+The benchmark uses the app's minified browser bundle without deployment-injected variables. The synthetic streaming case calls ChatView for each token to stress the renderer directly. Normal app delivery batches deltas on animation frames. Large CSV data combines four valid previews into one interactive table and the 51-node case uses three maps on one board, preserving production limits.

@@ -57,6 +57,8 @@ export async function serve(port = 0) {
   for (const path of ["/", "/stage"]) {
     files.set(path, ["text/html", read("index.html")]);
   }
+  files.set("/bench", ["text/html", read("index.html").replace("/gallery.js", "/bench.js")]);
+  files.set("/bench.js", ["text/javascript", bundle("bench/fixtures.ts")]);
   const server = createServer((req, res) => {
     const file = files.get(req.url.split("?")[0]);
     res.setHeader(
@@ -76,7 +78,7 @@ export async function serve(port = 0) {
   };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { url } = await serve(Number(process.env.PORT ?? 4173));
   console.log("Io Shore gallery at " + url);
 }

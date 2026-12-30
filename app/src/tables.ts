@@ -27,13 +27,28 @@ export function interactiveCSV(view: HTMLElement): void {
   input.setAttribute("aria-label", input.placeholder);
   view.prepend(bar);
 
-  let ordered = rows;
+  let ordered = rows, visible = rows, displayedOrder = rows, lastQuery = "";
   function filter(): void {
     const query = input.value.toLocaleLowerCase(locale);
-    const visible = query ? ordered.filter((r) => r.search.includes(query)) : ordered;
-    // Detach unmatched rows so next/previous change navigates only the visible marks.
-    body!.replaceChildren(...visible.flatMap((r) => r.nodes), ...(query ? [] : pending));
-    count.textContent = visible.length ? t("Rows: {shown} / {total}", { shown: visible.length, total: rows.length }) : t("No results");
+    // The initial file order is already in the DOM. A narrower query can only remove rows.
+    // Keep each record's deletion marks with it so change navigation sees only the visible marks.
+    if (ordered === displayedOrder && query.includes(lastQuery)) {
+      if (query && !lastQuery) for (const node of pending) node.remove();
+      if (query !== lastQuery) {
+        visible = visible.filter((row) => {
+          if (row.search.includes(query)) return true;
+          for (const node of row.nodes) node.remove();
+          return false;
+        });
+      }
+    } else {
+      visible = query ? ordered.filter((row) => row.search.includes(query)) : ordered;
+      body!.replaceChildren(...visible.flatMap((row) => row.nodes), ...(query ? [] : pending));
+      displayedOrder = ordered;
+    }
+    lastQuery = query;
+    const label = visible.length ? t("Rows: {shown} / {total}", { shown: visible.length, total: rows.length }) : t("No results");
+    if (count.textContent !== label) count.textContent = label;
     view.scrollTop = 0;
   }
   input.oninput = filter;
