@@ -2810,3 +2810,83 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
   #palette-close{width:44px;height:44px}
   .palette-item{min-height:47px}
 }
+
+/* The filter stays at hand while the column details scroll with the data. */
+#face-file .csv-actions{display:flex;align-items:center;gap:4px;padding:6px 14px 8px}
+#face-file .csv-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;min-width:36px;border:0;padding:6px 10px;border-radius:11px;background:none;color:var(--t2);font:var(--caption)}
+#face-file .csv-actions [data-csv=stats]{margin-inline-end:auto;background:var(--fill)}
+#face-file .csv-actions button:is(:hover,:focus-visible,[aria-expanded=true]):enabled{background:var(--fill-2);color:var(--t1)}
+#face-file .csv-actions button:disabled{opacity:.55}
+#face-file .csv-actions svg{width:16px;height:16px;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;fill:none;flex:none}
+#face-file .csv-note:not(:empty){padding:0 16px 10px;font:var(--caption);color:var(--t2);overflow-wrap:anywhere}
+#face-file #csv-summary{margin:0 14px 12px;padding:12px;border-radius:14px;background:var(--well);box-shadow:var(--edge);font:var(--caption)}
+#face-file #csv-summary select{font:inherit;color:var(--t1);background:var(--fill);border:1px solid var(--ring);border-radius:10px;padding:6px 10px;min-height:36px;width:100%;text-overflow:ellipsis}
+#face-file #csv-summary option{background:var(--base)}
+#face-file #csv-summary dl{display:flex;gap:10px 20px;flex-wrap:wrap;margin:10px 0 0;font-variant-numeric:tabular-nums}
+#face-file #csv-summary dt{color:var(--t2)}
+#face-file #csv-summary dd{margin:2px 0 0;font-size:16px;overflow-wrap:anywhere}
+@container (max-width:480px){#face-file .csv-actions button:not([data-csv=stats]) span{display:none}}
+@media(max-width:720px),(pointer:coarse){
+  #face-file .csv-actions button,#face-file #csv-summary select{min-height:44px;min-width:44px}
+  #face-file #csv-summary select{font-size:16px}
+}
+
+/* Compare the same page of edits in either layout. Empty cells stay distinct
+   from blank lines, and long source text wraps inside its own column. */
+#face-file .diff-tools{padding-block:5px;border-bottom:0}
+#face-file .diff-pages{display:flex;align-items:center;gap:4px;margin-inline-start:auto;flex-wrap:wrap;color:var(--t2);font-variant-numeric:tabular-nums}
+#face-file .diff-pages button:disabled{opacity:.55}
+#face-file .diff-note{margin:4px 16px 8px;font:var(--caption);color:var(--t2)}
+#face-file .diff-tools ~ .inline-diff{padding-top:4px}
+#face-file .diff-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#face-file .diff-pair>:last-child{border-inline-start:1px solid var(--ring)}
+#face-file .diff-blank{background:var(--well)}
+#face-file .diff-head{font:var(--caption);color:var(--t2);border-block:1px solid var(--ring)}
+#face-file .diff-head>div{padding:7px 14px;background:var(--fill)}
+#face-file .diff-split .cl{padding:3px 8px 3px 2px}
+#face-file .diff-split .cl b{flex-basis:2.5ch}
+@container (max-width:550px){
+  #face-file .diff-split{font-size:12px}
+  #face-file .diff-split .cl{padding:3px 5px}
+  #face-file .diff-split .cl i{font-size:11px;width:auto;min-width:2ch}
+  #face-file .diff-split .cl b{flex-basis:2ch}
+  #face-file .diff-tools .diff-pages{margin-inline-start:0}
+}
+
+/* Keep line numbers outside the source text so selecting or copying a fence preserves it. */
+:is(.say,.doc) pre > code{counter-reset:code-line}
+:is(.say,.doc) .code-gutter{display:inline-block;counter-increment:code-line;vertical-align:baseline;text-align:end;
+  font-variant-numeric:tabular-nums;min-width:3.4ch;margin-inline-end:1.6ch;padding-inline-end:1ch;
+  user-select:none;color:var(--t3);border-inline-end:1px solid var(--ring)}
+.code-gutter::before{content:counter(code-line)}
+#face-file .code:not(.inline-diff) .cl:not(.del)>i{width:6ch;padding-right:1.25ch;border-right:1px solid var(--ring);
+  margin-right:1.6ch;font-variant-numeric:tabular-nums;color:var(--t3)}
+#face-file .preview-modes .copy-source{position:relative;flex:none;min-width:42px;margin-inline-start:auto}
+#face-file .copy-source svg{display:block;width:16px;height:16px;margin:auto;fill:none;stroke:currentColor;
+  stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#face-file .copy-source.done::after{content:attr(aria-label);position:absolute;right:0;top:100%;z-index:2;
+  white-space:nowrap;padding:7px 12px;border-radius:10px;color:var(--t1);box-shadow:var(--edge),var(--shadow);background:var(--menu)}
+
+#face-file .artifact-state{margin:auto;max-width:90%;text-align:center;color:var(--t2);padding:48px 12px;font:var(--heading)}
+#face-file .artifact-state[role=status]::before{content:"";display:block;width:14px;height:14px;margin:0 auto 12px;border:2px solid var(--ring);border-right-color:var(--t2);border-radius:50%}
+@media(prefers-reduced-motion:no-preference){
+  #face-file .artifact-state[role=status]::before{animation:file-turn 1s linear infinite}
+  @keyframes file-turn{to{transform:rotate(360deg)}}
+}
+#face-file .artifact-nav label{display:grid;place-items:center;position:relative;min-height:36px;min-width:56px;padding:0 7px;border-radius:12px}
+#face-file .artifact-nav label:is(:hover,:focus-within){background:var(--fill-2);box-shadow:var(--edge)}
+#face-file .artifact-nav label:focus-within{outline:2px solid var(--acc)}
+#face-file .artifact-nav select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#face-file .artifact-nav button{min-width:36px}
+#face-file:focus-visible{outline-offset:-3px}
+@media(pointer:coarse),(max-width:720px){
+  #face-file .artifact-nav button,#face-file .artifact-nav label{min-width:44px;min-height:44px}
+}
+
+@container (max-width:550px){
+  #face-file .code{min-width:0}
+  #face-file .code .cl>span{white-space:pre-wrap;min-width:0;overflow-wrap:anywhere}
+  #face-file #csv-summary dl{gap:10px 14px}
+}
+#face-file .artifact-nav select option{color:var(--t1);background:var(--base)}
+#face-file .artifact-nav button svg{transform:rotate(-90deg)}

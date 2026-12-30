@@ -839,7 +839,7 @@ function said(text: string): string {
   let h = drawn.get(text);
   if (h === undefined) {
     if (drawn.size > 2000) drawn.clear();
-    drawn.set(text, h = md(text));
+    drawn.set(text, h = md(text, undefined, undefined, true));
   }
   return h;
 }

@@ -20,7 +20,7 @@ import { composing } from "./ime.ts";
 import { scanFile, sensitive } from "./sensitive.ts";
 import { bindDesktop, changedDesktop, DesktopControl, type DesktopGrant, desktopText } from "./desktop.ts";
 import {
-  artifactNeighbors, bytesToBase64, CHUNK_SIZE, containsPath, directoryPage, filePath, formatSize, locationOf, PAGE_SIZE, parentFolder,
+  artifactPaths, bytesToBase64, CHUNK_SIZE, containsPath, directoryPage, filePath, formatSize, locationOf, PAGE_SIZE, parentFolder,
   Transfers, UPLOAD_MAX_BYTES, uploadFile, uploadName, type FileEntry as Entry, type FileLocation, type Directory,
 } from "./files.ts";
 import { avatarInitial, colorsOf, fileIcon, folderIcon, foreground, ICON, projectColors } from "./icons.ts";
@@ -33,7 +33,10 @@ import { chooseMode, choosePlace, chooseTheme, syncAppearance } from "./appearan
 import * as store from "./store.ts";
 import { EXTENSION, GUIDE_DOMAIN } from "./target.ts";
 import { CLIENT_NAME } from "./client_name.ts";
-import { diffHTML, diffRows } from "./diff.ts";
+import { diffRows } from "./diff.ts";
+import { diffView } from "./diff_view.ts";
+import { installCodeCopy } from "./code.ts";
+import { artifactCarousel } from "./preview.ts";
 import { esc, fileHTML, hostOf, lineChanges, modelLine, modelLocation } from "./text.ts";
 import { apiOf } from "./asks.ts";
 
@@ -310,6 +313,20 @@ export class Island {
       e.preventDefault();
       buttons[next].focus({ preventScroll: true });
       buttons[next].click();
+    });
+    this.faces.file.addEventListener("keydown", (e) => {
+      const target = e.target as HTMLElement;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || composing(e) ||
+        target.closest("input,textarea,select,[contenteditable]") || !getSelection()?.isCollapsed) return;
+      const slide = e.key === "ArrowLeft" ? "prev" : e.key === "ArrowRight" ? "next" : "";
+      if (!slide) return;
+      const button = this.faces.file.querySelector<HTMLButtonElement>(`[data-slide="${slide}"]`);
+      if (!button || this.faces.file.inert) return;
+      e.preventDefault();
+      if (!e.repeat) {
+        button.focus({ preventScroll: true });
+        button.click();
+      }
     });
     const grip = $("bench-grip");
     const resize = (w: number) => {
@@ -1437,19 +1454,19 @@ export class Island {
     const listed = this.#pages.get(this.#path())?.entries.find((e) => e.name === name);
     const knownSize = listed?.size;
     const folder = [...(location.root === "shared" ? [t("Shared")] : []), ...this.#location.segments].join(" / ") || t("Your projects");
-    const neighbors = artifactNeighbors(path, this.#pages.get(this.#path())?.entries, this.#act.recent());
-    const arrows = neighbors ? `<nav class="artifact-nav"><button type="button" class="vt" aria-label="${esc(t("Previous file"))}" data-file="${esc(neighbors.prev)}">${ICON.prev}</button>
-        <span>${neighbors.at} / ${neighbors.total}</span>
-        <button type="button" class="vt" aria-label="${esc(t("Next file"))}" data-file="${esc(neighbors.next)}">${ICON.next}</button></nav>` : "";
+    const paths = artifactPaths(path, this.#pages.get(this.#path())?.entries, this.#act.recent());
     const baseTools = `<button type="button" class="vt discuss" data-go="discuss" title="${esc(t("Ask about this file"))}" aria-label="${esc(t("Ask about this file"))}">${ICON.ask}<span>${t("Ask")}</span></button><button class="vt" type="button" data-go="copy-path" aria-label="${esc(t("Copy the path"))}" title="${esc(t("Copy the path"))}">${ICON.copy}</button><button class="vt" type="button" data-dl="${esc(path)}" aria-label="${esc(t("Download"))}" title="${esc(t("Download"))}">${ICON.down}</button>`;
     const frame = (body: string, pill = "", foot = "", tools = "") => {
+      const focus = this.faces.file.querySelector<HTMLElement>("[data-slide]:focus")?.dataset.slide;
       html(this.faces.file, `<div class="vh"><div class="vtitle">
           <button class="back" type="button" data-go="open" title="${esc(folder)}">${ICON.back}<span>${esc(folder)}</span></button>
-          <div class="nm" title="${esc(path)}">${esc(name)}</div>
+          <div class="nm" role="status" title="${esc(path)}">${esc(name)}</div>
         </div>${pill}${tools}<button class="x" type="button" data-go="close-file" aria-label="${esc(t("Close the file"))}" title="${esc(t("Close file (Esc)"))}">${ICON.x}</button></div>
         <p class="dl-msg" id="v-dl-msg" role="status" hidden></p>
-        <div class="vbody">${body}</div><div class="vfoot">${foot}${arrows}</div>
+        <div class="vbody">${body}</div><div class="vfoot">${foot}</div>
         <div class="vfoot updated" role="status" hidden><span>${t("New version available")}</span><span class="sp"></span><button class="btn" type="button" data-go="reload-file">${t("View changes")}</button></div>`);
+      artifactCarousel(this.faces.file, paths, path, (next) => void this.openPath(next));
+      if (focus) this.faces.file.querySelector<HTMLElement>(`[data-slide="${focus}"]`)?.focus({ preventScroll: true });
       this.#imageFallback();
     };
     const binaryCard = (why: string, size?: number) => {
@@ -1461,8 +1478,12 @@ export class Island {
         baseTools,
       );
     };
-    frame(`<p class="quiet pad loading">${t("Opening…")}</p>`);
+    frame(`<p class="artifact-state" role="status">${t("Opening…")}</p>`);
     this.setState("file");
+    if (!compare && !this.faces.file.contains(document.activeElement)) {
+      this.faces.file.tabIndex = -1;
+      this.faces.file.focus({ preventScroll: true });
+    }
     // A path from chat can name a folder without a trailing slash. Ask for a typed
     // listing instead of matching a translated error. Nothing can be dropped while resolving.
     if (!listed) {
@@ -1520,9 +1541,9 @@ export class Island {
     // (drawn once no press is under way: its way back and its Close are where the press may be)
     await this.#pressOver();
     if (!current()) return;
-    const deleted = previous ? new Map<number, number>() : undefined;
+    const deleted = new Map<number, number>();
     const { added: marks, removed } = seen && now ? lineChanges(seen, now, deleted) : { added: new Set<number>(), removed: new Map<number, number>() };
-    const out = [...(deleted ?? removed).values()].reduce((t, n) => t + n, 0);
+    const out = [...(previous ? deleted : removed).values()].reduce((t, n) => t + n, 0);
     const said = [marks.size && t("Lines changed: {count}", { count: marks.size }), out && t("Removed: {count}", { count: out })].filter(Boolean).join(" · ");
     const foot = !now ? `<span>${t("Change tracking is available for files up to 20,000 lines.")}</span>`
       : !seen ? `<span>${t("First time you’ve opened it here")}</span>`
@@ -1531,10 +1552,10 @@ export class Island {
     // (its tools: the next and the previous change, where there are changes; its path, copied; the file, downloaded)
     const tools = `${said ? `<span class="vnav"><button class="vt" type="button" data-go="prev-change" aria-label="${esc(t("Previous change"))}" title="${esc(t("Previous change"))}">${ICON.prev}</button><button class="vt" type="button" data-go="next-change" aria-label="${esc(t("Next change"))}" title="${esc(t("Next change"))}">${ICON.next}</button></span>` : ""}${baseTools}`;
     const body = ext === "svg" && text.length < 2_000_000 ? `<div class="vimg"><img alt="${esc(name)}" src="data:image/svg+xml;base64,${b64(text)}"></div>`
-      : fileHTML(path, text, marks, removed);
+      : !text ? `<p class="artifact-state">${t("This file is empty.")}</p>` : fileHTML(path, text, marks, removed, true);
     this.#text = { path, text, marks: now };
     frame(body, marks.size || out ? `<span class="pill">${[marks.size && `+${marks.size}`, out && `−${out}`].filter(Boolean).join(" ")}</span>` : "", foot, tools);
-    this.#previewModes(body, text, marks, deleted ?? removed, previous?.text);
+    this.#previewModes(body, text, marks, deleted, previous?.text);
     requestAnimationFrame(() => {
       if (!current()) return;
       const first = this.faces.file.querySelector<HTMLElement>(".cl.add, .cl.del, .chg"), body = this.faces.file.querySelector<HTMLElement>(".vbody");
@@ -1566,17 +1587,19 @@ export class Island {
       <button type="button" data-mode="source" aria-pressed="false">${t("Source")}</button>
       <button type="button" data-mode="changes" aria-pressed="false"${changed.length ? "" : " disabled"}>${t("Changes")}</button></div>`);
     body.before(tabs);
+    const copy = body.querySelector(".code") ? installCodeCopy(tabs, text) : undefined;
     const enhance = () => {
-      interactiveCSV(body);
+      interactiveCSV(body, text);
       codeButtons(body.querySelectorAll<HTMLPreElement>(".doc pre"));
     };
     enhance();
     const notice = el(`<div class="preview-limit">${t("Showing the first 5,000 lines. Changes also exist outside this preview.")}
       <button class="s-link" type="button">${t("Show changed section")}</button></div>`);
     if (overflow) body.before(notice);
-    let offset = 0;
+    const changes = diffView(body, lines, changed);
     const select = (mode: string) => {
-      for (const btn of tabs.querySelectorAll("button")) btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
+      if (copy) copy.hidden = mode === "changes";
+      for (const btn of tabs.querySelectorAll<HTMLButtonElement>("button[data-mode]")) btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
       notice.hidden = mode !== "preview";
       const nav = face.querySelector<HTMLElement>(".vnav");
       if (nav) nav.hidden = mode === "source";
@@ -1589,28 +1612,15 @@ export class Island {
         source.className = "file-source";
         source.textContent = text;
         body.replaceChildren(source);
-      } else {
-        const page = changed.slice(offset, offset + 200);
-        const controls = changed.length <= 200 ? "" : `<div class="preview-modes">
-          <button type="button" data-page="prev"${offset ? "" : " disabled"}>${t("Previous")}</button>
-          <span>${offset + 1}–${offset + page.length} / ${changed.length}</span>
-          <button type="button" data-page="next"${offset + 200 < changed.length ? "" : " disabled"}>${t("Next")}</button></div>`;
-        html(body, controls + diffHTML(lines, changed, offset, 200));
-        for (const btn of body.querySelectorAll<HTMLButtonElement>("[data-page]")) btn.onclick = () => {
-          offset = Math.max(0, offset + (btn.dataset.page === "next" ? 200 : -200));
-          select("changes");
-          const same = body.querySelector<HTMLButtonElement>(`[data-page="${btn.dataset.page}"]:enabled`);
-          (same ?? body.querySelector<HTMLButtonElement>("[data-page]:enabled"))?.focus({ preventScroll: true });
-        };
-      }
+      } else changes.show();
       body.scrollTo(0, 0);
     };
     notice.querySelector("button")!.onclick = () => {
-      offset = Math.floor(changed.findIndex((row) => row.at > 5000) / 200) * 200;
+      changes.seek(changed.findIndex((row) => row.at > 5000));
       select("changes");
       tabs.querySelector<HTMLButtonElement>('[data-mode="changes"]')?.focus();
     };
-    for (const btn of tabs.querySelectorAll("button")) btn.onclick = () => select(btn.dataset.mode!);
+    for (const btn of tabs.querySelectorAll<HTMLButtonElement>("button[data-mode]")) btn.onclick = () => select(btn.dataset.mode!);
     if (before !== undefined && changed.length) select("changes");
   }
 
@@ -2522,6 +2532,7 @@ export class Island {
     if (!body) return;
     // (a block: a changed or removed line whose line above is not one)
     const marks = [...body.querySelectorAll<HTMLElement>(".cl.add, .cl.del, .chg")].filter((e) => {
+      if (e.closest(".diff-pair") && !e.classList.contains("diff-pair")) return false;
       const p = e.previousElementSibling;
       return !p || !p.matches(".cl.add, .cl.del, .chg");
     });

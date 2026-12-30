@@ -1,5 +1,5 @@
 import { assertEquals } from "../../test/assert.ts";
-import { artifactNeighbors } from "../src/files.ts";
+import { artifactNeighbors, artifactPaths } from "../src/files.ts";
 import type { Turn } from "../src/model.ts";
 import { recentSteps } from "../src/preview.ts";
 
@@ -26,4 +26,11 @@ Deno.test("a preview launched from chat keeps recent file order until its folder
   });
   assertEquals(artifactNeighbors("/shared/review/a.md", [], recent)?.prev, "/work/c.md");
   assertEquals(artifactNeighbors("/work/missing.md", undefined, recent), undefined);
+});
+
+Deno.test("carousel jumps skip repeated recent paths, directories and invisible names", () => {
+  const path = "/work/demo/a.csv";
+  assertEquals(artifactPaths(path, [], [path, path, "/work/other/", "/work/b.ts"]), [path, "/work/b.ts"]);
+  const entries = ["a.csv", "b.ts", "../outside"].map((name) => ({ name, dir: false, size: 0 }));
+  assertEquals(artifactPaths(path, entries, []), [path, "/work/demo/b.ts"]);
 });

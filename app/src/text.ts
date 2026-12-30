@@ -12,6 +12,9 @@
 //                href, title (the same address), target="_blank", rel="noopener noreferrer" (a);
 //                and <span class="chg"> around what stands on a line the caller marked.
 //
+// In formatted previews and completed messages only, fenced code also gets empty, aria-hidden counters
+// and syntax spans from a fixed vocabulary. Their contents are still plain escaped text.
+//
 // A tag in the text is text: `<` is always &lt;, and no entity is decoded. An address becomes a link only when it
 // begins http://, https:// or mailto: exactly as written (so no spelling of another scheme arrives at one), names a
 // host and nobody before it, and holds nothing a browser drops or a person cannot see; any other address is shown as
@@ -334,7 +337,7 @@ function tableAt(L: string[], i: number): string[] | undefined {
  * these lines are inside. With `bare`, a paragraph that comes first is given without its <p>: it is the text of the
  * list item or quote itself, which so takes its direction from it (and its bullet or bar the side that goes with it).
  */
-function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?: Set<number>, removed?: Map<number, number>): string {
+function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?: Set<number>, removed?: Map<number, number>, numbered = false): string {
   const mark = (html: string, from: number, to: number): string => {
     for (let n = from; marked && n < to; n++) if (marked.has(N[n])) return `<span class="chg">${html}</span>`;
     return html;
@@ -355,7 +358,11 @@ function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?:
       const off = cols(line, k), text: string[] = [];
       for (i++; i < L.length && !shuts(L[i], f); i++) text.push(dedent(L[i], off));
       i = Math.min(i + 1, L.length);
-      out += `<pre dir="ltr"><code>${mark(esc(text.join("\n")), start, i)}</code></pre>`;
+      const lang = numbered ? LANG.get(b.slice(f.length).trim().split(/\s+/, 1)[0].toLowerCase()) : undefined;
+      const source = numbered
+        ? text.map((row) => '<span class="code-gutter" aria-hidden="true"></span>' + hl(row, lang)).join("\n")
+        : esc(text.join("\n"));
+      out += `<pre dir="ltr"><code>${mark(source, start, i)}</code></pre>`;
       continue;
     }
     const h = c === "#" ? HEADING.exec(b) : null;
@@ -380,7 +387,7 @@ function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?:
         if (x[xk] !== ">") break;
         q.push(x.slice(xk + (x[xk + 1] === " " || x[xk + 1] === "\t" ? 2 : 1))), qn.push(N[i]);
       }
-      out += `<blockquote dir="auto">${blocks(q, qn, depth + 1, true, marked)}</blockquote>`;
+      out += `<blockquote dir="auto">${blocks(q, qn, depth + 1, true, marked, undefined, numbered)}</blockquote>`;
       continue;
     }
     let item = depth < DEEP ? marker(b) : undefined;
@@ -407,7 +414,7 @@ function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?:
           sub.push(text ? dedent(x, w) : ""), sn.push(N[j]);
         }
         sub.length = sn.length = end - i;
-        items += `<li dir="auto">${blocks(sub, sn, depth + 1, true, marked)}</li>`;
+        items += `<li dir="auto">${blocks(sub, sn, depth + 1, true, marked, undefined, numbered)}</li>`;
         let next = end;
         while (next < L.length && !L[next].trim()) next++;
         const m = next < L.length ? marker(L[next].slice(lead(L[next]))) : undefined;
@@ -445,24 +452,32 @@ function blocks(L: string[], N: number[], depth: number, bare: boolean, marked?:
  * Markdown as agents write it and documents hold it, as markup (the top of this file says which, and what bounds
  * it). `marked` holds 1-based line numbers: what stands on one of them gets a mark.
  */
-export function md(text: string, marked?: Set<number>, removed?: Map<number, number>): string {
+export function md(text: string, marked?: Set<number>, removed?: Map<number, number>, numbered = false): string {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
-  return blocks(lines, lines.map((_, i) => i + 1), 0, false, marked?.size ? marked : undefined, removed);
+  return blocks(lines, lines.map((_, i) => i + 1), 0, false, marked?.size ? marked : undefined, removed, numbered && text.length < 200_000 && lines.length <= MAX_LINES);
 }
 
-// code, coloured a little, line by line
+// Match only a fixed vocabulary. No part of a filename or a fence's information string is markup.
 const RULES: Record<string, [RegExp, string[]]> = {
-  html: [/(<!--.*?-->)|(<\/?[\w-]+|\/?>)|(\s[\w:-]+)(?==)|("[^"]*")/g, ["cm", "tg", "at", "sv"]],
-  css: [/(\/\*.*?\*\/)|("[^"]*"|'[^']*')|(@[\w-]+)|([\w-]+)(?=\s*:\s)|(#[0-9a-fA-F]{3,8}\b)/g, ["cm", "sv", "kw", "at", "sv"]],
+  html: [/(<!--.*?-->)|(<\/?[\w-]+|\/?>)|(\s[\w:-]+)(?==)|("[^"]*"|'[^']*')/g, ["cm", "tg", "at", "sv"]],
+  css: [/(\/\*.*?\*\/)|("[^"]*"|'[^']*')|(@[\w-]+)|(\b[\w-]+)(?=\s*:)|(#[0-9a-fA-F]{3,8}\b)/g, ["cm", "sv", "kw", "at", "sv"]],
   ts: [
-    /(\/\/.*$)|("[^"]*"|'[^']*'|`[^`]*`)|\b(import|from|export|async|function|await|const|let|var|return|if|else|for|while|type|interface|new|class|catch|throw|try)\b/g,
-    ["cm", "sv", "kw"],
+    /(\/\/.*|\/\*.*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60)|\b(import|from|export|async|function|await|const|let|var|return|if|else|for|while|type|interface|new|class|catch|throw|try|switch|case|default|true|false|null|undefined|typeof|in|of|as|extends|implements|break|continue|this|readonly|public|private|static|void)\b|\b(\d[\d_.]*)\b|\b([a-zA-Z_$][\w$]*)(?=\()/g,
+    ["cm", "sv", "kw", "at", "tg"],
   ],
-  py: [/(#.*$)|("""|"[^"]*"|'[^']*')|\b(import|from|def|class|for|in|if|elif|else|return|print|as|and|or|not|with|try|except)\b/g, ["cm", "sv", "kw"]],
-  sh: [/(#.*$)|("[^"]*"|'[^']*')|\b(if|then|else|fi|for|do|done|case|esac|export|set|exec|cd|echo)\b/g, ["cm", "sv", "kw"]],
-  json: [/("[^"]*")(?=\s*:)|("[^"]*")|\b(true|false|null)\b/g, ["at", "sv", "kw"]],
+  py: [
+    /(#.*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|from|def|class|for|in|if|elif|else|return|print|as|and|or|not|with|try|except|async|await|True|False|None|raise|yield|while)\b|\b(\d[\d_.]*)\b|\b([a-zA-Z_]\w*)(?=\()/g,
+    ["cm", "sv", "kw", "at", "tg"],
+  ],
+  sh: [/(#.*)|("(?:\\.|[^"\\])*"|'[^']*')|\b(if|then|else|fi|for|do|done|case|esac|export|set|exec|cd|echo)\b|(\$[\w@#?]+)/g, ["cm", "sv", "kw", "at"]],
+  json: [/("(?:\\.|[^"\\])*")(?=\s*:)|("(?:\\.|[^"\\])*")|\b(true|false|null)\b|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)/g, ["at", "sv", "kw", "tg"]],
+  sql: [/(--.*)|('(?:''|[^'])*')|\b(select|from|where|join|inner|left|right|group|by|order|desc|asc|having|as|on|and|or|null|not|is|in|like|limit|offset|union|create|table|into|insert|values|update|set|delete)\b|\b(\d+(?:\.\d+)?)\b/gi, ["cm", "sv", "kw", "at"]],
 };
-const LANG = new Map(Object.entries({ html: "html", htm: "html", xml: "html", svg: "html", css: "css", ts: "ts", tsx: "ts", js: "ts", jsx: "ts", mjs: "ts", py: "py", sh: "sh", bash: "sh", json: "json" }));
+const LANG = new Map(Object.entries({
+  html: "html", htm: "html", xml: "html", svg: "html", css: "css", scss: "css",
+  ts: "ts", tsx: "ts", js: "ts", jsx: "ts", mjs: "ts", cjs: "ts", javascript: "ts", typescript: "ts",
+  py: "py", python: "py", sh: "sh", shell: "sh", bash: "sh", zsh: "sh", json: "json", sql: "sql",
+}));
 export const extOf = (path: string) => (path.split("/").pop()!.match(/\.([^.]+)$/)?.[1] ?? "").toLowerCase();
 
 // What the viewer draws of a file, at most: the sandbox chooses its files, and one of them must not be able to keep
@@ -470,12 +485,13 @@ export const extOf = (path: string) => (path.split("/").pop()!.match(/\.([^.]+)$
 const MAX_LINES = 5000, MAX_LINE = 2000;
 
 export function hl(line: string, lang?: string): string {
-  const rule = lang && line.length <= MAX_LINE ? RULES[lang] : undefined;
+  const rule = lang && line.length <= MAX_LINE && Object.hasOwn(RULES, lang) ? RULES[lang] : undefined;
   if (!rule) return esc(line);
   const [re, classes] = rule;
   re.lastIndex = 0;
-  let out = "", at = 0, m: RegExpExecArray | null;
-  while ((m = re.exec(line))) {
+  let out = "", at = 0, tokens = 0, m: RegExpExecArray | null;
+  // A dense, machine-generated line should not create thousands of DOM nodes.
+  while (tokens++ < 128 && (m = re.exec(line))) {
     if (!m[0]) {
       re.lastIndex++;
       continue;
@@ -534,9 +550,9 @@ export function csvRows(text: string): CSVRow[] | undefined {
 }
 
 /** A file for the viewer: documents as documents, tables as tables, everything else as numbered, coloured lines. */
-export function fileHTML(path: string, text: string, marked: Set<number>, removed = new Map<number, number>()): string {
+export function fileHTML(path: string, text: string, marked: Set<number>, removed = new Map<number, number>(), numbered = false): string {
   const ext = extOf(path);
-  if ((ext === "md" || ext === "markdown") && text.length < 200_000) return `<div class="doc">${md(text, marked, removed)}</div>`;
+  if ((ext === "md" || ext === "markdown") && text.length < 200_000) return `<div class="doc">${md(text, marked, removed, numbered)}</div>`;
   const rows = ext === "csv" && csvRows(text);
   if (rows) {
     const span = Math.max(...rows.map((row) => row.cells.length));
