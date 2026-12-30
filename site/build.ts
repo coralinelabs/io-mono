@@ -4,7 +4,7 @@
 // or org/pages, wrapped here in its site's frame. Every link inside a site is relative, so the same build serves at
 // a draft path and at the root.
 //   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
-//       [--org URL] [--deployment FILE] [--installer FILE]
+//       [--org URL] [--deployment FILE] [--installer FILE] [--fonts FOLDER]
 import { homepageFile, type Place, places } from "./places.ts";
 import { languagePicker } from "./i18n/picker.ts";
 import { appPath, DEFAULT_LOCALE, LOCALES, localePath, type LocaleSpec } from "./i18n/locales.ts";
@@ -23,6 +23,7 @@ const flag = (name: string, otherwise: string) => {
 // An explicit installer selects a local preview, including for Next. Keep it out of the deployment directory.
 const installerPath = flag("installer", "");
 if (Deno.args.includes("--installer") && (!installerPath || installerPath.startsWith("--"))) throw new Error("--installer takes a file");
+const fonts = flag("fonts", `${here}../app/fonts`);
 const out = next && !installerPath ? new URL("../deploy/next-cf/dist", import.meta.url).pathname : `${here}dist`;
 const draft = next || !!installerPath || Deno.args.includes("--draft"), legalDrafts = draft || Deno.args.includes("--legal-drafts");
 // Deployment scripts pass the bare opener path explicitly. It still needs the page's language.
@@ -59,8 +60,17 @@ const LINES = {
 
 /** A short mark of a file's content, so a changed stylesheet or script is fetched again. */
 async function stamp(path: string): Promise<string> {
-  const hash = await crypto.subtle.digest("SHA-256", await Deno.readFile(`${here}${path}`));
-  return [...new Uint8Array(hash).slice(0, 5)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return (await sha256(await Deno.readFile(`${here}${path}`))).slice(0, 10);
+}
+
+const hash = async (text: string) => (await sha256(new TextEncoder().encode(text))).slice(0, 10);
+
+// Stamp the combined sheet so changes to shared tokens invalidate both sites.
+async function stylesheet(path: string, dest: string): Promise<string> {
+  const sheet = await read("shore.css") + "\n" + await read(path);
+  await Deno.mkdir(dest, { recursive: true });
+  await Deno.writeTextFile(`${dest}/${path.split("/").pop()}`, sheet);
+  return await hash(sheet);
 }
 
 interface Page {
@@ -195,7 +205,6 @@ function head(
   assetRoot: string,
   css: string,
   cssStamp: string,
-  theme: string,
   icon: string,
   extra = "",
   lang = DEFAULT_LOCALE,
@@ -209,7 +218,8 @@ function head(
 <title>${esc(p.title)}</title>
 <meta name="description" content="${esc(p.description)}">
 ${draft || p.flags.has("noindex") ? '<meta name="robots" content="noindex">\n' : ""}<meta name="referrer" content="no-referrer">
-${css === "site.css" && theme === "#27406a" ? '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf6f1">\n' : ""}<meta name="theme-color" content="${theme}">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f5">
+<meta name="theme-color" content="#0b1425">
 <link rel="icon" href="${icon}">
 <link rel="preload" href="${assetRoot}fonts/inter${subset}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${assetRoot}fonts/serif${subset}.woff2" as="font" type="font/woff2" crossorigin>
@@ -253,7 +263,7 @@ function localizedCredits(place: Place, assetRoot: string, str: (k: StringKey, v
 // ---- Io's homepage, and what stands behind it ----
 async function io(): Promise<void> {
   const dir = "io", dest = `${out}/home`, org = flag("org", next && operator.org ? `https://${operator.org}/` : "../org/");
-  const css = await stamp("io/site.css"), js = await stamp("io/site.js");
+  const css = await stylesheet("io/site.css", dest), js = await stamp("io/site.js");
   let coastStyle = await read("io/home.css");
   let film = await read("io/film.js");
   const coastAssets: string[] = [];
@@ -266,7 +276,6 @@ async function io(): Promise<void> {
       else film = film.replaceAll(file, url);
     }
   }
-  const hash = async (text: string) => (await sha256(new TextEncoder().encode(text))).slice(0, 10);
   const homeStyleHash = await hash(coastStyle);
   // Ship the same sensitive-text guard as the app, before enabling the public composer.
   const homeJs = (await read("../app/src/sensitive.js")) + "\n;\n" + (await read("io/home.js"));
@@ -413,14 +422,12 @@ async function io(): Promise<void> {
           assetRoot,
           "site.css",
           css,
-          home ? "#0d1931" : "#27406a",
           ICON("3c5a94"),
           alternates + (home ? homeStyle + (landscape ? placeStyle : "") + preview(p, image, loc, str("chrome.ogAlt")) : ""),
           loc.lang ?? loc.code,
         )
       }
 <body class="${home ? "home" : "inner"}">
-${home ? "" : '<div class="backdrop" aria-hidden="true"><div class="sky"></div><div class="clouds"></div><div class="night"></div><div class="dawn"></div><div class="grain"></div></div>'}
 <div class="page">
 <a class="skip" href="#main">${esc(str("chrome.skip"))}</a>
 <header class="top wrap">
@@ -462,7 +469,7 @@ ${home ? homeScript : ""}${sceneScript}
   await Deno.writeTextFile(`${dest}/home.css`, coastStyle);
   await Deno.writeTextFile(`${dest}/film.js`, film);
   await Deno.writeTextFile(`${dest}/home.js`, homeJs);
-  for (const f of ["site.css", "site.js", "ambience.js"]) await Deno.copyFile(`${here}io/${f}`, `${dest}/${f}`);
+  for (const f of ["site.js", "ambience.js"]) await Deno.copyFile(`${here}io/${f}`, `${dest}/${f}`);
   await Deno.mkdir(`${dest}/old`, { recursive: true });
   for (const file of ["index.html", "old.css"]) await Deno.copyFile(`${here}io/old/${file}`, `${dest}/old/${file}`);
   for (const pkg of Object.values(PACKAGES)) await Deno.copyFile(`${EXTENSION}/${pkg}`, `${dest}/extension/${pkg}`);
@@ -470,7 +477,7 @@ ${home ? homeScript : ""}${sceneScript}
   const robots = (await read("io/agents.txt")).replaceAll("{{domain}}", DOMAIN);
   await Deno.writeTextFile(`${dest}/agents.txt`, robots);
   await Deno.writeTextFile(`${dest}/robots.txt`, robots);
-  await copyDir(`${here}../app/fonts`, `${dest}/fonts`);
+  await copyDir(fonts, `${dest}/fonts`);
   await copyDir(`${here}io/fonts`, `${dest}/fonts`);
   await Deno.mkdir(`${dest}/img`, { recursive: true });
   await Deno.copyFile(`${here}io/io-share.png`, `${dest}/${image}`);
@@ -486,11 +493,10 @@ ${home ? homeScript : ""}${sceneScript}
 // ---- the operator's own site: the lab ----
 async function org(): Promise<void> {
   const dir = "org", dest = `${out}/org`, ioHref = esc(flag("io", "../home/"));
-  const css = await stamp("org/org.css");
+  const css = await stylesheet("org/org.css", dest);
   const p = await page(dir, "index.html");
-  const html = `${head(p, "./", "org.css", css, "#1b1918", ICON("2b2826"))}
+  const html = `${head(p, "./", "org.css", css, ICON("182c47"))}
 <body>
-<div class="backdrop" aria-hidden="true"><div class="canvas"></div><div class="grain"></div></div>
 <div class="page">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top wrap">
@@ -514,8 +520,7 @@ ${await fill(dir, p.body, { io: ioHref, app: esc(APP), mark: MARK, domain: DOMAI
 `;
   await Deno.mkdir(dest, { recursive: true });
   await Deno.writeTextFile(`${dest}/index.html`, html);
-  await Deno.copyFile(`${here}org/org.css`, `${dest}/org.css`);
-  await copyDir(`${here}../app/fonts`, `${dest}/fonts`);
+  await copyDir(fonts, `${dest}/fonts`);
 }
 
 await Deno.remove(out, { recursive: true }).catch(() => {});

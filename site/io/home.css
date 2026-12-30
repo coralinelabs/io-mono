@@ -3,39 +3,20 @@
    and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
    Lighting from Poly Haven's Qwantani skies by Greg Zaal and Jarod Guest.
    Road Damaged Clean from Poly Haven by Dimitrios Savva (CC0). */
-.home{
-  color-scheme:light dark;
-  --page:light-dark(#faf6f1,#10182a);
-  --t1:light-dark(#132943,#f6f8ff);--t2:light-dark(#30455e,#d4dff5);--t3:light-dark(#4c5e70,#bbc9e4);
-  --glass:light-dark(#f7fbffb3,#12223ea3);--bubble:light-dark(#ffffffbf,#102343c4);
-  --sheet:light-dark(#f8fafed9,#0d1c39ce);--ring:light-dark(#395a9026,#e1f1ff30);
-  --shine:light-dark(#ffffffbd,#eefaff29);--edge:inset 0 0 0 1px var(--ring),inset 0 1px 0 var(--shine);
-  --lift:0 15px 44px -18px light-dark(#27396866,#000921a8),0 2px 7px #24336512;
-  --frost:blur(21px) saturate(140%);--acc:var(--t1);--fill:light-dark(#21385810,#ffffff12);
-  --emphasis:light-dark(#102b50,#f8faff);--inverse:light-dark(#fff,#122747);
-  --ok:light-dark(#12654f,#95ebca);--warn:light-dark(#843208,#ffe593);
-  --air:light-dark(#92b9e1,#05122a);
-  --space:clamp(84px,14svh,180px);
-  --nav:clamp(62px,8svh,80px);
-  --paper:light-dark(#f5f9ffd1,#081936ce);
-  --line:light-dark(#24385329,#d3e1ff30);
-  background:var(--page);color:var(--t1)
+.home {
+  --bubble: light-dark(#ffffffdb,#102343d6);
+  --paper: light-dark(#f9fcf6e3,#0f1d35d9);
+  --emphasis: var(--solid);
+  --air: light-dark(#abcddd,#071328);
 }
 .home button{border:0;background:none;padding:0}
 .home :focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .home a{text-underline-offset:3px}
 .home :is(h1,h2,h3,p){margin:0}
-.home h1,.home h2{font:400 clamp(42px,4.7vw,70px)/1.06 var(--serif);letter-spacing:-.028em;text-wrap:balance}
+.home h1,.home h2{font:450 clamp(42px,4.7vw,70px)/1.06 var(--serif);letter-spacing:-.028em;text-wrap:balance}
 :lang(zh) .home h1,:lang(zh) .home h2{letter-spacing:0;line-height:1.2}
 .home svg{flex:none}
 .glyph{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.home .wrap{width:min(1180px,90%)}
-.home .top{position:relative;z-index:2;height:var(--nav)}
-.home .brand{color:var(--t1);font-size:30px;gap:9px}
-.home .brand svg{width:29px;height:29px}
-.home .top-nav{gap:12px}
-.home .top-nav > a:not(.btn){color:var(--t1)}
-.home .top-nav a:hover{background:var(--fill)}
 .symbols{position:absolute;width:0;height:0;overflow:hidden}
 /* Only the background is fixed. The preview lives in the opening layout. */
 .opening{
@@ -83,7 +64,7 @@
 .hero{position:relative;text-align:center}
 /* Keep contrast behind the headline independent of the scene. */
 .hero::before{
-  content:"";position:absolute;inset:-60% -3% -30%;z-index:-1;pointer-events:none;
+  content:"";position:absolute;inset:-60% 0 -30%;z-index:-1;pointer-events:none;
   background:radial-gradient(ellipse closest-side,light-dark(#d7ebff6b,#05132a70),transparent)
 }
 .home h1{font-size:clamp(53px,min(6vw,9svh),92px);line-height:1.04;letter-spacing:-.029em}
@@ -139,7 +120,6 @@ html:not(.js) .claim-or{display:none}
   display:grid;grid-template-columns:minmax(0,1fr) clamp(264px,21vw,308px);
   width:min(90%,940px);gap:clamp(24px,4vw,72px);align-items:center;position:relative
 }
-.glass{background:var(--glass);box-shadow:var(--edge),var(--lift);backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost)}
 .conversation{display:flex;flex-direction:column;min-width:0;min-height:var(--chat);--chat:clamp(416px,52svh,490px);position:relative}
 .thread{flex:1;min-height:0;overflow:auto;scrollbar-width:none;padding:4px 2px 16px;overscroll-behavior-x:contain}
 .thread::-webkit-scrollbar{display:none}
@@ -353,7 +333,6 @@ html:not(.js) .claim-or{display:none}
 }
 @media(max-width:570px){
   .home .download svg{width:16px;height:16px}
-  .home .top-nav>a:not(.btn){padding-inline:5px}
   .hero > p{max-width:27em}
   .ask-heading label{font-size:14px}
   .ask-heading button{font-size:12px}
