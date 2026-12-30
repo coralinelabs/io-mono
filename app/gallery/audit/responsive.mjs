@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 
-const profiles = [[1440, 900], [1280, 800], [834, 1112], [390, 844], [1024, 768]];
+import { stateIds } from "../matrix.mjs";
+
+const profiles = [[1440, 900], [1280, 800], [834, 1112], [390, 844], [320, 640], [1024, 768]];
 export const themes = ["navy", "daylight"];
 
 // Check scroll ranges inside each document, not just document.scrollWidth. An
 // outer overflow:hidden can mask clipped controls. A scrollable data view
 // (e.g. a wide CSV or canvas) owns its overflow but still has to fit its card.
-function inspect() {
+export function inspect() {
   const issues = [];
   const name = (el) => el.id || el.dataset.stateId || el.className || el.localName;
   const label = (el) => (el.closest("[data-state-id]")?.dataset.stateId ?? "toolbar") + " / " + name(el);
@@ -70,7 +72,7 @@ export async function responsiveAudit(browser, url) {
       await page.goto(url + "/?lang=" + lang + "&theme=" + theme);
       const stage = page.frames().find((f) => f.url().includes("/stage?"));
       await stage.locator(".gallery-prefs").waitFor();
-      assert.equal(await stage.locator("[data-state-id]").count(), 24);
+      assert.equal(await stage.locator("[data-state-id]").count(), stateIds.length);
       assert.ok((await stage.getAttribute("html", "lang")).startsWith(lang));
       assert.equal(await stage.getAttribute("html", "data-bg"), theme === "navy" ? "dark" : "light");
       for (const [width, height] of profiles) {
@@ -79,12 +81,12 @@ export async function responsiveAudit(browser, url) {
         await ready(stage);
         assert.equal(await stage.evaluate(() => innerWidth), width);
         const errors = [...await page.evaluate(inspect), ...await stage.evaluate(inspect)];
-        const before = await stage.locator(".wb-diff .cl").count();
-        await stage.locator(".preview-modes button").last().click();
+        const before = await stage.locator("[data-state-id=diff] .wb-diff .cl").count();
+        await stage.locator("[data-state-id=diff] .preview-modes button").last().click();
         await ready(stage);
-        assert.ok(await stage.locator(".wb-split .cl").count() >= before);
+        assert.ok(await stage.locator("[data-state-id=diff] .wb-split .cl").count() >= before);
         errors.push(...await stage.evaluate(inspect));
-        await stage.locator(".preview-modes button").first().click();
+        await stage.locator("[data-state-id=diff] .preview-modes button").first().click();
         const screen = width === 1024 ? "Full Bleed (1024)" : width;
         const unique = [...new Set(errors)];
         for (const error of unique) failures.push([theme, lang, screen, error].join(" / "));
@@ -97,10 +99,10 @@ export async function responsiveAudit(browser, url) {
   const markdown = [
     "## Responsive review",
     "",
-    `All 24 states were inspected at ${checks} combinations of theme, language and width, in both unified and split diff modes. Playwright measured document, toolbar and card overflow, button labels, control bounds and zero-area controls. Scrollable regions such as tables and the graph can scroll within the available space.`,
+    `All ${stateIds.length} states were inspected at ${checks} combinations of theme, language and width, in both unified and split diff modes. Playwright measured document, toolbar and card overflow, button labels, control bounds and zero-area controls. Scrollable regions such as tables and the graph can scroll within the available space.`,
     "",
-    "| Theme | Locale | 1440 | 1280 | 834 | 390 | Full Bleed (1024) |",
-    "|---|---|---:|---:|---:|---:|---:|",
+    "| Theme | Locale | 1440 | 1280 | 834 | 390 | 320 | Full Bleed (1024) |",
+    "|---|---|---:|---:|---:|---:|---:|---:|",
     ...rows.filter(([, , w]) => w === 1440).map(([theme, lang]) => {
       const counts = rows.filter(([t, l]) => theme === t && lang === l).map((row) => row[3]);
       return "| " + [theme, lang, ...counts].join(" | ") + " |";

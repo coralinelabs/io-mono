@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { withGallery } from "./browser.mjs";
+import { stateIds } from "./matrix.mjs";
 import { here } from "./server.mjs";
 
 await withGallery(async (browser, url) => {
@@ -16,7 +17,12 @@ await withGallery(async (browser, url) => {
   const article = (id) => frame.locator(`[data-state-id="${id}"]`);
   const count = () => frame.locator(".specimen").count();
   await article("preferences").waitFor();
-  assert.equal(await count(), 24);
+  assert.equal(await count(), stateIds.length);
+  assert.ok(stateIds.length >= 40 && new Set(stateIds).size === stateIds.length);
+  assert.deepEqual(
+    await frame.locator(".specimen").evaluateAll((list) => list.map((el) => el.dataset.stateId)),
+    stateIds,
+  );
   assert.equal(await frame.locator("html").getAttribute("data-bg"), "dark");
   assert.equal(await page.locator("#theme").inputValue(), "navy");
   assert.match(await article("deep-navy").evaluate((el) => getComputedStyle(el).backdropFilter), /blur/);
@@ -33,14 +39,14 @@ await withGallery(async (browser, url) => {
   assert.match(await page.innerText("#tokens"), /--glass-sheet/);
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("dialog").isVisible(), false);
-  for (const width of [1440, 1280, 834, 390, 0]) {
+  for (const width of [1440, 1280, 834, 390, 320, 0]) {
     await page.selectOption("#viewport", String(width || ""));
     assert.equal(await frame.locator("html").evaluate(() => innerWidth), width || 1440);
   }
   await page.fill("#search", "markdown");
   assert.equal(await count(), 1);
   assert.ok(await article("markdown").locator("table").isVisible());
-  await page.fill("#search", "no matches");
+  await page.fill("#search", "missing-xyz");
   assert.equal(await count(), 0);
   await page.fill("#search", "");
   await page.click('[data-filter="decisions"]');
@@ -73,9 +79,25 @@ await withGallery(async (browser, url) => {
   for (const lang of ["ru", "zh", "en"]) {
     await Promise.all([page.waitForURL("**/*lang=" + lang + "*"), page.selectOption("#language", lang)]);
     await article("preferences").waitFor();
-    assert.equal(await count(), 24);
+    assert.equal(await count(), stateIds.length);
     assert.ok((await frame.locator("html").getAttribute("lang")).startsWith(lang));
   }
+  await page.click('[data-filter="layers"]');
+  await article("keyboard").locator(".isolate").click();
+  await article("keyboard").locator(".isolate").focus();
+  for (let i = 1; i <= 5; i++) {
+    await page.keyboard.press("Tab");
+    const step = article("keyboard").locator("li:nth-child(" + i + ")");
+    assert.equal(await step.getAttribute("aria-current"), "step");
+    const ring = await frame.locator(".walk :focus-visible").evaluate((el) => getComputedStyle(el).outlineWidth);
+    assert.equal(ring, "2px");
+  }
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  assert.match(await article("keyboard").locator("output").innerText(), /Saved/);
   await page.close();
-  console.log("Passed 24 specimens, 5 frame widths, 3 locales, themes, search, isolation and local interactions.");
+  console.log(
+    "Passed " + stateIds.length +
+      " specimens, 6 frame widths, 3 locales, themes, search, isolation and local interactions.",
+  );
 });

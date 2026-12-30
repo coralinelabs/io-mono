@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { edgeCases } from "./edges.mjs";
 import { bundle } from "../server.mjs";
 
 const viewport = { width: 1440, height: 900 };
@@ -35,7 +36,7 @@ async function toolbar(page, url) {
   await frame.locator(".gallery-prefs").waitFor();
   const all = frame.locator("[data-state-id]");
   const total = await all.count();
-  assert.ok(total >= 24);
+  assert.ok(total >= 40);
   for (const button of await page.locator("[data-filter]").all()) {
     const section = await button.getAttribute("data-filter");
     if (!section) continue;
@@ -65,7 +66,7 @@ async function toolbar(page, url) {
     await page.selectOption("#theme", choice);
     assert.equal(await frame.locator("html").getAttribute("data-bg"), bg);
   }
-  for (const width of ["390", "834", "1280", "1440", ""]) {
+  for (const width of ["320", "390", "834", "1280", "1440", ""]) {
     await page.selectOption("#viewport", width);
     assert.equal(await frame.locator("html").evaluate(() => innerWidth), Number(width) || viewport.width);
   }
@@ -408,6 +409,7 @@ export async function interactiveAudit(browser, url) {
     await workbench(page);
     await decisions(page);
     await studio(page);
+    await edgeCases(page);
     assert.deepEqual(await page.evaluate(() => globalThis.unvisited()), [], "Controls lacking interaction coverage");
   } finally {
     await page.close();
@@ -435,6 +437,9 @@ export async function interactiveAudit(browser, url) {
       "| Workbench | CSV filters, all sort directions, keyboard and pointer resizing, diff layout, six decoded carousel images, folder and file previews |",
       "| Decisions | Approval scope, accept, decline, replay, choices, custom and skipped answers, helper outcomes and Island expansion |",
       "| Studio and setup | Nine node selections, pan, zoom and reset, address validation, demo recovery and both install methods, approval and expiry, preview modes and device details |",
+      "| Text stress | Open Russian and Chinese disclosures, copy both 180-character values intact, verify mixed scripts and nested table structure |",
+      "| Recovery and mobile | Retry, advance backoff, create the local project, reset, clear file search, save a draft and remove and restore all 16 attachments |",
+      "| Layers and focus | Switch diff modes, dismiss a toast, settle approvals, undo both removals, edit and reset the keyboard form |",
       "| Production entry | Real app HTML and bundled main.ts with intercepted availability replies. Invalid address, retry, free name, invalid recovery link and return |",
       "",
       "The gallery uses local fixtures. No workspace was created, no script was authorized and no external service was contacted.",

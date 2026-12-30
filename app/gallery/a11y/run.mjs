@@ -1,6 +1,7 @@
 // CHROMIUM_PATH=/path/to/chromium node a11y/run.mjs
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { matrix } from "../matrix.mjs";
 import { withGallery } from "../browser.mjs";
 import { journey, motion, semantics, walk } from "./keyboard.mjs";
 import { ratio, samplePage } from "./pixels.mjs";
@@ -11,7 +12,7 @@ assert(ratio([255, 255, 255], [119, 119, 119]) < 4.5);
 assert(ratio([255, 255, 255], [118, 118, 118]) > 4.5);
 
 const findings = [];
-const sections = ["toolbar", "surfaces", "conversation", "workbench", "decisions", "studio"];
+const sections = ["toolbar", ...Object.keys(matrix)];
 const baseline = new URL("baseline.json", import.meta.url);
 const reports = new URL("../reports/", import.meta.url);
 const results = [];

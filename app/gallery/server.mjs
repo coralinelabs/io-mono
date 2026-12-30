@@ -50,7 +50,8 @@ export async function serve(port = 0) {
     "text/css",
     [
       palette,
-      ...["gallery", "conversation", "workbench", "studio"].map((s) => read(s + ".css")),
+      ...["gallery", "conversation", "workbench", "studio", "typography", "resilience", "layers"]
+        .map((s) => read(s + ".css")),
     ].join("\n"),
   ]);
   files.set("/gallery.js", ["text/javascript", bundle("gallery.ts")]);

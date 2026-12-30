@@ -3,8 +3,12 @@ import { lang } from "../src/i18n.ts";
 import { $, el, html } from "../src/page.ts";
 import { shore } from "../src/shore.ts";
 import { conversation } from "./conversation.ts";
+import { walkthrough } from "./keyboard.ts";
+import { layers } from "./layers.ts";
+import { resilience } from "./resilience.ts";
 import { decisions, surfaces } from "./specimens.ts";
 import { studio } from "./studio.ts";
+import { typography } from "./typography.ts";
 import { workbench } from "./workbench.ts";
 import { type Specimen, tr } from "./shared.ts";
 
@@ -26,6 +30,9 @@ const sections: [string, string, Specimen[]][] = [
     tr("Studio & setup", "Студия и настройка", "工作室与设置"),
     studio,
   ],
+  ["typography", tr("Text stress", "Длинный текст", "文本压力测试"), typography],
+  ["resilience", tr("Recovery & mobile", "Ошибки и телефоны", "恢复与移动端"), resilience],
+  ["layers", tr("Layers & focus", "Слои и фокус", "图层与焦点"), [...layers, walkthrough]],
 ];
 const params = new URLSearchParams(location.search);
 const sky = document.querySelector("canvas")!;
@@ -62,7 +69,9 @@ function stage() {
       if (!matches.length) continue;
       const group = el(
         `<section data-section="${id}" aria-labelledby="heading-${id}">
-        <h1 id="heading-${id}">${title}<small>0${i + 1} / 05</small></h1>
+        <h1 id="heading-${id}">${title}<small>${String(i + 1).padStart(2, "0")} / ${
+          String(sections.length).padStart(2, "0")
+        }</small></h1>
         <div class="specimens" ${id === "workbench" ? 'id="face-file"' : ""}></div></section>`,
       );
       main.append(group);
@@ -118,6 +127,7 @@ const widths = [
   ["1280", tr("Laptop", "Ноутбук", "笔记本")],
   ["834", tr("Tablet", "Планшет", "平板")],
   ["390", tr("Phone", "Телефон", "手机")],
+  ["320", tr("Small phone", "Малый экран", "小屏手机")],
 ];
 
 function shell() {

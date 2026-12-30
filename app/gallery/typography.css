@@ -1,0 +1,47 @@
+.long-label {
+  max-width: 58ch;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+
+.long-label h3 {
+  font: var(--heading);
+  line-height: 1.24;
+  margin: 0 0 16px;
+  text-wrap: balance;
+}
+
+.long-label details {
+  border-radius: var(--r-md);
+  background: var(--glass-card);
+  box-shadow: var(--edge);
+}
+
+.long-label summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: inherit;
+  cursor: pointer;
+  font: var(--caption);
+  line-height: 1.6;
+}
+
+.long-label summary:hover { background: var(--fill); }
+.long-label summary svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.long-label details[open] svg { transform: rotate(180deg); }
+.long-label details p { margin: 0; padding: 0 16px 16px; font: var(--reading); color: var(--t2); }
+
+/* Only these single-line values wrap. Preserve source formatting everywhere else. */
+.stress-thread .b .say pre { white-space: pre-wrap; word-break: break-all; }
+.stress-thread .b .say code:not(pre code) { font-family: var(--mono); font-size: .87em; }
+.stress-thread .b .say .tbl:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 480px) {
+  .stress-thread .b .say li { margin-inline-start: 1.15em; }
+  .stress-thread .b .say :is(ol, ul) { padding-left: 0; }
+  .stress-thread .b .say blockquote { padding-inline-start: 6px; }
+  .stress-thread .b .say .tbl table { font-size: 12.5px; }
+  .stress-thread .b .say .tbl :is(th, td) { padding: 7px clamp(3px, 7vw - 20px, 10px); }
+}

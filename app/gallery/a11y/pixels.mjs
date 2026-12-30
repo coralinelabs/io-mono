@@ -32,7 +32,23 @@ function foregrounds() {
     for (const fraction of [.15, .5, .85]) {
       const x = Math.floor(rect.left + rect.width * fraction);
       const top = document.elementFromPoint(x, y);
-      if (top && (el === top || el.contains(top) || top.contains(el))) points.push([x, y]);
+      if (!top || !(el.contains(top) || top.contains(el))) continue;
+      // A clipped line may hit an ancestor outside the scrollport. Preserve
+      // pointer-events:none labels, but only within each clipping ancestor.
+      let visible = true;
+      if (top !== el && top.contains(el)) {
+        for (let node = el; node !== top; node = node.parentElement) {
+          const css = getComputedStyle(node), box = node.getBoundingClientRect();
+          if (
+            (css.overflowX !== "visible" && (x < box.left || x >= box.right)) ||
+            (css.overflowY !== "visible" && (y < box.top || y >= box.bottom))
+          ) {
+            visible = false;
+            break;
+          }
+        }
+      }
+      if (visible) points.push([x, y]);
     }
     if (!points.length) return;
     paint.clearRect(0, 0, 1, 1);
@@ -69,6 +85,8 @@ function foregrounds() {
     for (const rect of range.getClientRects()) add(el, rect, text.data, style, kind);
   }
   for (const field of root.querySelectorAll("input, textarea, select")) {
+    // These inputs paint a native control. Their form value is not displayed as text.
+    if (field.matches("input:is([type=checkbox],[type=radio],[type=range])")) continue;
     const label = field.selectedOptions?.[0]?.text ?? field.value;
     if (!label && !field.placeholder) continue;
     const style = getComputedStyle(field, label ? null : "::placeholder");

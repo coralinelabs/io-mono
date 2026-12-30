@@ -132,14 +132,14 @@ export async function journey(page, section, samples, failures) {
     assert(await focusPixels(page) >= 12, "No visible close-button focus");
     await press("Escape");
     assert(!await visible("#tokens") && await focused("#inspect"), "Escape failed to restore focus");
-    await tabTo(page, "[data-filter=studio]");
+    await tabTo(page, "[data-filter=layers]");
     await press("Tab");
     assert(
       await page.evaluate(() => document.querySelector("iframe").contentDocument.activeElement.matches(".isolate")),
       "Tab failed to enter the preview frame",
     );
     await press("Shift+Tab");
-    assert(await focused("[data-filter=studio]"), "Shift+Tab failed to leave the preview frame");
+    assert(await focused("[data-filter=layers]"), "Shift+Tab failed to leave the preview frame");
     return;
   }
 
@@ -227,6 +227,24 @@ export async function journey(page, section, samples, failures) {
       await semantics(page, failures);
       break;
     }
+    case "typography":
+      await enter(".long-label summary");
+      assert(await visible(".long-label details[open] p"), "Long label failed to expand");
+      break;
+    case "resilience":
+      await enter("[data-state-id=helper-retry] .cbtn");
+      assert.match(await page.locator("[data-state-id=helper-retry] [role=status]").innerText(), /31 readings/);
+      break;
+    case "layers":
+      await tabTo(page, "#review-commands button");
+      await press("Escape");
+      assert(await focused(".layer-scene .irow") && !await visible("#review-commands"), "Commands failed to close");
+      await tabTo(page, ".walk input[type=checkbox]");
+      await press("Space");
+      await press("Tab");
+      await press("Enter");
+      assert.match(await page.locator(".walk output").innerText(), /No chart/);
+      break;
     default:
       throw new Error("Missing keyboard journey for " + section);
   }

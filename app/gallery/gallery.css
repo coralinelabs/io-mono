@@ -100,7 +100,7 @@
 .specimen .atwork .wk {align-items:center;background:var(--fill);margin-bottom:5px}
 .specimen .atwork .wk-t {flex:1}
 .specimen .atwork .wk.nested {margin-left:26px;border-left:2px solid var(--ring-acc)}
-[data-state-id=island] .specimen-body {display:grid;gap:16px;padding-top:18px}
+[data-state-id=island] .specimen-body {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding-top:18px}
 .specimen .island {position:relative;inset:auto;margin:auto;max-width:100%;width:280px;height:auto}
 .specimen .island .irow {position:relative;inset:auto;gap:10px;background:none;max-width:100%;width:100%;border:none;padding:0 14px}
 .specimen .island .irow:focus-visible {outline-offset:-3px;border-radius:24px}
@@ -139,3 +139,29 @@
   #tokens dl {gap:12px;font-size:12px}
 }
 @media(max-height:500px) {.controls {max-height:42vh;overflow:auto}}
+
+/* Keep the route through the form visible without overriding native Tab order. */
+.walk {display:grid;grid-template-columns:1fr 1.2fr;gap:20px;max-width:820px;margin:auto;align-items:center}
+.walk p {margin:0 0 14px;color:var(--t2)}
+.walk ol {margin:0;padding:0;list-style-position:inside;font:var(--caption)}
+.walk li {padding:7px 12px;color:var(--t2);border-radius:var(--r-sm)}
+.walk li::marker {font-family:var(--mono)}
+.walk li[aria-current] {background:var(--fill-2);color:var(--t1);box-shadow:var(--edge)}
+.walk form {display:grid;min-width:0;gap:16px;background:var(--glass-card);padding:20px;border-radius:var(--r-lg);box-shadow:var(--edge)}
+.walk label {font:var(--caption)}
+.walk .s-in {display:block;margin-top:8px;font:inherit;color-scheme:dark}
+[data-bg=light] .walk .s-in {color-scheme:light}
+.walk [type=checkbox] {margin:0 6px 0 0;vertical-align:middle;accent-color:var(--acc);width:18px;height:18px}
+.walk form>div {display:flex;flex-wrap:wrap;gap:12px}
+.walk form :focus-visible {outline:2px solid var(--acc);outline-offset:3px}
+.walk output {font:var(--caption);color:var(--ok);overflow-wrap:anywhere}
+.walk output:empty {display:none}
+@media(max-width:700px) {
+  .walk {grid-template-columns:minmax(0,1fr);gap:14px}
+  .walk ol {display:flex;flex-wrap:wrap}
+  .walk li {padding:5px 8px}
+}
+@media(max-width:360px) {
+  .stage section>h1 {font-size:29px;overflow-wrap:anywhere}
+  .sample-sheet {width:88%}
+}
