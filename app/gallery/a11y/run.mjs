@@ -12,7 +12,7 @@ assert(ratio([255, 255, 255], [119, 119, 119]) < 4.5);
 assert(ratio([255, 255, 255], [118, 118, 118]) > 4.5);
 
 const findings = [];
-const sections = ["toolbar", ...Object.keys(matrix), "vrt"];
+const sections = ["toolbar", ...Object.keys(matrix), "vrt", "lab"];
 const baseline = new URL("baseline.json", import.meta.url);
 const reports = new URL("../reports/", import.meta.url);
 const results = [];
@@ -31,16 +31,13 @@ await withGallery(async (browser, url) => {
   assert(faint.minimum < 3 && opaque.minimum > 4.5);
   for (const theme of ["navy", "daylight"]) {
     for (const section of sections) {
-      const toolbar = section === "toolbar";
-      const path = toolbar
-        ? "/?section=surfaces"
-        : section === "vrt"
-        ? "/stage?tab=vrt&demo=1"
-        : "/stage?section=" + section;
+      const [path, target] = {
+        toolbar: ["/?section=surfaces", ".controls"],
+        vrt: ["/stage?tab=vrt&demo=1", ".vrt-view"],
+        lab: ["/stage?tab=lab", ".lab-card"],
+      }[section] ?? ["/stage?section=" + section, `[data-section="${section}"]`];
       await page.goto(url + path + "&theme=" + theme);
-      await page.waitForSelector(
-        toolbar ? ".controls" : section === "vrt" ? ".vrt-view" : `[data-section="${section}"]`,
-      );
+      await page.waitForSelector(target);
       await page.evaluate(async () => {
         await document.fonts.ready;
         await Promise.all([...document.images].map((image) => image.decode()));

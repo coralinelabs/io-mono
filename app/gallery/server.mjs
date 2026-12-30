@@ -51,7 +51,17 @@ export async function serve(port = 0) {
     "text/css",
     [
       palette,
-      ...["gallery", "conversation", "workbench", "studio", "typography", "resilience", "layers", "vrt/inspector"]
+      ...[
+        "gallery",
+        "conversation",
+        "workbench",
+        "studio",
+        "typography",
+        "resilience",
+        "layers",
+        "vrt/inspector",
+        "lab/lab",
+      ]
         .map((s) => read(s + ".css")),
     ].join("\n"),
   ]);

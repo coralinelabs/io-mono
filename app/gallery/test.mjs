@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { withGallery } from "./browser.mjs";
+import { verifyMeter } from "./lab/pixels_test.mjs";
 import { stateIds } from "./matrix.mjs";
 import { here } from "./server.mjs";
 
@@ -95,9 +96,10 @@ await withGallery(async (browser, url) => {
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Enter");
   assert.match(await article("keyboard").locator("output").innerText(), /Saved/);
+  await verifyMeter(page, url);
   await page.close();
   console.log(
     "Passed " + stateIds.length +
-      " specimens, 6 frame widths, 3 locales, themes, search, isolation and local interactions.",
+      " specimens, 6 frame widths, 3 locales, themes, search, isolation, interactions and lab contrast against screenshots.",
   );
 });

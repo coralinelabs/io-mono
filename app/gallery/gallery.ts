@@ -4,6 +4,7 @@ import { $, el, html } from "../src/page.ts";
 import { shore } from "../src/shore.ts";
 import { conversation } from "./conversation.ts";
 import { walkthrough } from "./keyboard.ts";
+import { lab } from "./lab/lab.ts";
 import { layers } from "./layers.ts";
 import { resilience } from "./resilience.ts";
 import { decisions, surfaces } from "./specimens.ts";
@@ -63,6 +64,10 @@ function stage() {
     main.replaceChildren();
     globalThis.scrollTo(0, 0);
     if (filter.get("tab") === "vrt") return inspector(main);
+    if (filter.get("tab") === "lab") {
+      cleanup.push(lab(main));
+      return;
+    }
     for (const [i, [id, title, specimens]] of sections.entries()) {
       if (section && section !== id) continue;
       const matches = specimens.filter((item) =>
@@ -142,9 +147,10 @@ function shell() {
   const header = el(`<header class="controls">
     <div class="tools">
       <strong><span class="mark">${ICON.mark}</span>${gallery}</strong>
-      <div class="gallery-tabs" role="group" aria-label="${tr("View", "Вид", "视图")}">
+      <div class="gallery-tabs" role="tablist" aria-label="${tr("View", "Вид", "视图")}">
         <button data-tab="gallery">${tr("States", "Состояния", "状态")}</button>
         <button data-tab="vrt">${tr("VRT Inspector", "Снимки VRT", "VRT 检查器")}</button>
+        <button data-tab="lab">${tr("Token Lab", "Стили", "令牌实验室")}</button>
       </div>
       <label class="search">${ICON.search}<input type="search" id="search" placeholder="${search}" aria-label="${search}" autocomplete="off"></label>
       <label class="field">${ICON.host}<select id="viewport" aria-label="${tr("Viewport", "Размер экрана", "视口")}">
@@ -169,7 +175,7 @@ function shell() {
   }">${ICON.x}</button></header><dl></dl></dialog>`) as HTMLDialogElement;
   const frame = document.createElement("iframe");
   frame.title = gallery;
-  const stage = el('<div class="stage-wrap"></div>');
+  const stage = el('<div id="gallery-panel" role="tabpanel" class="stage-wrap"></div>');
   stage.append(frame);
   document.body.append(header, stage, panel);
   const searchInput = $<HTMLInputElement>("search");
@@ -190,15 +196,20 @@ function shell() {
   fitLabels();
   narrow.addEventListener("change", fitLabels);
   const buttons = header.querySelectorAll<HTMLButtonElement>("[data-filter]");
-  const tabs = header.querySelectorAll<HTMLButtonElement>("[data-tab]");
+  const tabs = [...header.querySelectorAll<HTMLButtonElement>("[data-tab]")];
   const set = (name: string, value: string) => {
     if (value) params.set(name, value);
     else params.delete(name);
     history.replaceState(null, "", location.pathname + "?" + params);
   };
   const filter = () => {
-    const tab = [...tabs].find((btn) => btn.dataset.tab === params.get("tab")) ?? tabs[0];
-    for (const btn of tabs) btn.setAttribute("aria-pressed", String(btn === tab));
+    const tab = tabs.find((btn) => btn.dataset.tab === params.get("tab")) ?? tabs[0];
+    for (const btn of tabs) {
+      btn.setAttribute("aria-selected", String(btn === tab));
+      btn.tabIndex = btn === tab ? 0 : -1;
+    }
+    stage.setAttribute("aria-labelledby", tab.id);
+    frame.title = gallery + " · " + tab.textContent;
     header.classList.toggle("view-tool", tab !== tabs[0]);
     for (const btn of buttons) {
       btn.setAttribute(
@@ -218,6 +229,24 @@ function shell() {
   language.value = lang;
   theme.value = params.get("theme") === "daylight" ? "daylight" : "navy";
   width.value = widths.find(([w]) => w === params.get("width"))?.[0] ?? "";
+  tabs.forEach((tab, i) => {
+    tab.id = "tab-" + tab.dataset.tab;
+    tab.setAttribute("role", "tab");
+    tab.setAttribute("aria-controls", stage.id);
+    tab.onclick = () => {
+      if (tab.getAttribute("aria-selected") === "true") return;
+      set("tab", tab.dataset.tab === "gallery" ? "" : tab.dataset.tab!);
+      filter();
+    };
+    tab.onkeydown = (event) => {
+      const index = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (index === undefined) return;
+      event.preventDefault();
+      const next = tabs[(index + tabs.length) % tabs.length];
+      next.focus();
+      next.click();
+    };
+  });
   resize();
   filter();
   frame.src = "/stage?" + params;
@@ -235,13 +264,6 @@ function shell() {
     set("q", searchInput.value);
     filter();
   };
-  tabs.forEach((tab) => {
-    tab.onclick = () => {
-      if (tab.getAttribute("aria-pressed") === "true") return;
-      set("tab", tab.dataset.tab === "gallery" ? "" : tab.dataset.tab!);
-      filter();
-    };
-  });
   buttons.forEach((button) => {
     button.onclick = () => {
       set("state", "");

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test audit/static_test.mjs vrt/diff_test.mjs && node test.mjs",
+    "test": "node --test audit/static_test.mjs vrt/diff_test.mjs && deno test --config ../deno.json --node-modules-dir=none lab/tokens_test.ts && node test.mjs",
     "vrt:baseline": "node vrt/run.mjs baseline",
     "vrt:compare": "node vrt/run.mjs compare",
     "vrt:self-test": "node --test vrt/diff_test.mjs && node vrt/self_test.mjs",

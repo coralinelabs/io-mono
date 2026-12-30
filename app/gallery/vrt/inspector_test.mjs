@@ -125,7 +125,7 @@ export async function inspectVrt(page, url) {
   const frame = page.frameLocator("iframe");
   await page.goto(url + "/?lang=en");
   await frame.locator(".gallery-prefs").waitFor();
-  assert.equal(await page.getAttribute("[data-tab=gallery]", "aria-pressed"), "true");
+  assert.equal(await page.getAttribute("[data-tab=gallery]", "aria-selected"), "true");
   await page.click("[data-tab=vrt]");
   const labels = new Set();
   for (const lang of ["en", "ru", "zh"]) {
@@ -135,7 +135,7 @@ export async function inspectVrt(page, url) {
     await frame.locator(".vrt img[data-image=baseline]").waitFor();
     const stage = page.frames().find((f) => f.url().includes("/stage?"));
     assert.equal(new URL(page.url()).searchParams.get("tab"), "vrt");
-    assert.equal(await page.getAttribute("[data-tab=vrt]", "aria-pressed"), "true");
+    assert.equal(await page.getAttribute("[data-tab=vrt]", "aria-selected"), "true");
     assert.ok(await page.isHidden("#search"));
     labels.add(await page.innerText("[data-tab=vrt]"));
     assert.ok((await stage.getAttribute("html", "lang")).startsWith(lang));

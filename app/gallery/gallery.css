@@ -11,9 +11,8 @@
 .tools,.controls nav,.specimen>header,#tokens header,.field,.tools strong,.tools button,.search {
   display:flex;align-items:center;gap:9px
 }
-.tools,.controls nav {max-width:1392px;margin:auto;padding:16px clamp(14px,3.6vw,64px)}
-.tools {flex-wrap:wrap}
-.tools strong {font:600 18px/1.1 var(--sans);letter-spacing:-.045em;margin-right:auto;padding-right:16px}
+.tools,.controls nav {max-width:1392px;margin:auto;padding:16px clamp(14px,3.6vw,50px)}
+.tools strong {font:600 18px/1.1 var(--sans);letter-spacing:-.045em;margin-right:auto;white-space:nowrap}
 .tools .mark {width:33px;height:33px}
 .tools label,.tools button,.controls nav button,#tokens button,.isolate {
   font:var(--caption);border-radius:12px;color:var(--t1);background:var(--fill);
@@ -26,21 +25,20 @@
 }
 .tools :is(.field,.search):focus-within {outline:2px solid var(--acc);outline-offset:2px}
 .tools option {background:var(--base);color:var(--t1)}
-.tools .field {position:relative;padding:0;gap:0}
+.tools .field {position:relative;padding:0;gap:0;flex:none}
 .tools .field svg {position:absolute;left:11px;pointer-events:none}
 .field::after {
   content:"";border:solid currentColor;border-width:0 1.5px 1.5px 0;width:5px;height:5px;transform:rotate(45deg);
   position:absolute;right:13px;pointer-events:none;margin-top:-3px
 }
-.tools select {cursor:pointer;padding:0 30px 0 35px}
-.search input {flex:1;max-width:100%;width:145px}
+.tools select {cursor:pointer;padding:0 30px 0 35px;text-overflow:ellipsis}
+.search input {flex:1;max-width:100%;width:145px;text-overflow:ellipsis}
 .search input::placeholder {color:var(--t2)}
-.tools .search {margin-right:8px}
-.tools #inspect {background:var(--acc);color:var(--on-accent)}
+.tools #inspect {background:var(--acc);color:var(--on-accent);flex:none}
 .tools #inspect:hover {background:var(--acc-hover)}
 .tools svg,.isolate svg,#tokens button svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.controls nav {padding-block:0 10px;gap:4px;flex-wrap:wrap}
-.controls nav button {background:none;min-height:34px;color:var(--t2);border-radius:20px}
+.controls nav {padding-block:0 10px;gap:4px}
+.controls nav button {background:none;min-height:34px;color:var(--t2);border-radius:20px;text-wrap:balance}
 .controls nav button[aria-pressed=true] {background:var(--fill-2);box-shadow:var(--edge);color:var(--t1)}
 .controls nav button:hover,.tools .field:hover,#tokens button:hover,.isolate:hover {background:var(--fill-2)}
 .stage-wrap {overflow:auto;flex:1;min-height:0}
@@ -107,28 +105,26 @@
 .specimen .island .dot {margin-left:auto;flex:none}
 .specimen .island small {padding:10px 20px 22px}
 .specimen .island small:not([hidden]) {display:block}
-@media (max-width:1150px) {
+@media (max-width:1399px) {
   .tools {gap:7px;padding-block:12px}
   .tools label,.tools button {font-size:12px}
-  .tools strong {padding-right:2px;font-size:16px}
+  .tools strong {font-size:16px}
   .tools #inspect span {display:none}
-  .tools .search {flex:1;min-width:130px;margin:0}
+  .controls nav {gap:2px}
+  .controls nav button {font-size:12px;padding:3px 8px}
 }
 @media (max-width:900px) {
   .specimens {grid-template-columns:minmax(0,1fr);gap:16px}
-  .tools strong {width:45%}
-  .controls nav {gap:2px}
-  .controls nav button {font-size:12px;padding-inline:10px}
 }
 @media (max-width:640px) {
   .tools {display:grid;grid-template-columns:1fr 1fr 1fr auto;padding:10px 12px}
   .tools strong {grid-column:span 2;width:auto;gap:6px;font-size:15px}
   .tools .search {grid-column:span 2;min-width:0}
   .tools .field svg {display:none}
-  .tools select {padding:0 18px 0 7px;width:100%;text-overflow:ellipsis}
+  .tools select {padding:0 18px 0 7px;width:100%}
   .field::after {right:8px}
-  .controls nav {padding:0 8px 7px;justify-content:center}
-  .controls nav button {font-size:11.5px;padding-inline:8px;min-height:30px}
+  .controls nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 8px 7px}
+  .controls nav button {font-size:11.5px;padding:2px 4px;min-height:32px}
   .specimen {padding:14px;border-radius:20px}
   .stage section>h1 {gap:10px;margin-bottom:16px}
   .stage section>h1 small {font-size:10px}
@@ -166,22 +162,43 @@
   .sample-sheet {width:88%}
 }
 
-.gallery-tabs {display:flex;padding:4px;gap:2px;border-radius:15px;background:var(--well);box-shadow:var(--edge)}
+.gallery-tabs {display:flex;flex:none;padding:4px;gap:2px;border-radius:15px;background:var(--well);box-shadow:var(--edge)}
 .gallery-tabs button {min-height:32px;background:none;color:var(--t2);white-space:nowrap}
 .gallery-tabs button:hover {color:var(--t1)}
-.gallery-tabs button[aria-pressed=true] {background:var(--fill-2);color:var(--t1);box-shadow:var(--edge)}
+.gallery-tabs button[aria-selected=true] {background:var(--fill-2);color:var(--t1);box-shadow:var(--edge)}
 .view-tool .search,.view-tool nav {display:none}
-@media(max-width:1250px) {
-  .tools strong {padding-right:0;width:auto}
-  .tools .search {flex:1}
-  .search input {width:108px}
+/* Reserve two complete tool rows on tablets. Keep the tab strip together
+   even when translated options need extra room. */
+@media(min-width:641px) and (max-width:1239px) {
+  .tools {display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}
+  .tools strong {grid-column:span 3}
+  .gallery-tabs {grid-column:span 5}
+  .tools .search,.tools .field {grid-column:span 4}
+  .tools .field:has(#language) {grid-column:span 3}
+  .tools select {width:100%}
+  .view-tool .tools strong {grid-column:span 4}
+  .view-tool .gallery-tabs {grid-column:span 8}
 }
-@media(max-width:1000px) {
-  .gallery-tabs {order:1;flex:1 0 100%}
-  .gallery-tabs button {flex:1}
+@media(min-width:641px) and (max-width:980px) {
+  .controls nav {flex-wrap:wrap}
+  .controls nav button {flex:1 0 19%;min-width:0}
+}
+@media(min-width:641px) and (max-width:700px) {
+  .tools strong {font-size:15px}
+  .tools .field svg {display:none}
+  .tools select {padding-left:10px}
+}
+@media(max-width:1239px) {
+  .gallery-tabs button {flex:1;padding-inline:7px}
 }
 @media(max-width:640px) {
-  .gallery-tabs {grid-column:1/-1}
+  .gallery-tabs {grid-column:1/-1;order:1}
   .view-tool .tools strong {grid-column:1/-1}
-  .gallery-tabs button {padding:0 7px}
+}
+@media(max-width:450px) {
+  .tools .search {padding-inline:8px}
+  .tools .search svg {display:none}
+}
+@media(max-width:360px) {
+  .tools select {font-size:11.5px;padding-inline:6px 15px}
 }

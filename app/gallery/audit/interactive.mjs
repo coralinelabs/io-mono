@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { edgeCases } from "./edges.mjs";
+import { inspectLab } from "../lab/lab_test.mjs";
 import { inspectVrt } from "../vrt/inspector_test.mjs";
 import { bundle } from "../server.mjs";
 
@@ -413,6 +414,7 @@ export async function interactiveAudit(browser, url) {
     await edgeCases(page);
     assert.deepEqual(await page.evaluate(() => globalThis.unvisited()), [], "Controls lacking interaction coverage");
     await inspectVrt(page, url);
+    await inspectLab(page, url);
   } finally {
     await page.close();
   }
@@ -443,6 +445,7 @@ export async function interactiveAudit(browser, url) {
       "| Recovery and mobile | Retry, advance backoff, create the local project, reset, clear file search, save a draft and remove and restore all 16 attachments |",
       "| Layers and focus | Switch diff modes, dismiss a toast, settle approvals, undo both removals, edit and reset the keyboard form |",
       "| VRT inspector | Check the report against the metrics and images, refresh, compare modes, drag the curtain and adjust it with the keyboard in desktop and phone layouts |",
+      "| Token lab | Switch presets, adjust six sliders, check pass and fail thresholds, toggle the preview button, apply the copied CSS patch and restore the preset |",
       "| Production entry | Real app HTML and bundled main.ts with intercepted availability replies. Invalid address, retry, free name, invalid recovery link and return |",
       "",
       "The gallery uses local fixtures. No workspace was created, no script was authorized and no external service was contacted.",

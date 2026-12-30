@@ -7,7 +7,18 @@ export async function semantics(page, failures) {
   const client = await page.context().newCDPSession(page);
   const { nodes } = await client.send("Accessibility.getFullAXTree");
   await client.detach();
-  const roles = ["button", "textbox", "searchbox", "combobox", "tab", "switch", "checkbox", "radio", "dialog"];
+  const roles = [
+    "button",
+    "textbox",
+    "searchbox",
+    "combobox",
+    "tab",
+    "switch",
+    "slider",
+    "checkbox",
+    "radio",
+    "dialog",
+  ];
   const controls = nodes.filter((node) => {
     if (node.ignored) return false;
     if (node.role?.value === "separator") {
@@ -124,6 +135,11 @@ export async function journey(page, section, samples, failures) {
   const focused = (selector) => page.evaluate((s) => document.activeElement.matches(s), selector);
   const visible = (selector) => page.locator(selector).isVisible();
   if (section === "toolbar") {
+    await tabTo(page, "[data-tab=gallery]");
+    for (const [key, tab] of [["ArrowRight", "vrt"], ["End", "lab"], ["Home", "gallery"]]) {
+      await press(key);
+      assert(await focused(`[data-tab="${tab}"][aria-selected=true]`), "Failed to navigate gallery tabs");
+    }
     await enter("#inspect");
     assert(await visible("#tokens:modal") && await focused("#tokens button"), "Dialog did not take focus");
     await semantics(page, failures);
@@ -143,6 +159,20 @@ export async function journey(page, section, samples, failures) {
     return;
   }
 
+  if (section === "lab") {
+    const alpha = await page.inputValue("#lab-alpha");
+    await tabTo(page, "#lab-alpha");
+    await press("ArrowLeft");
+    assert.equal(Number(await page.inputValue("#lab-alpha")), Number(alpha) - 1);
+    await press("ArrowRight");
+    await enter(".lab-css summary");
+    await press("Tab");
+    assert(await focused(".lab-css textarea"), "Tab failed to enter the CSS patch");
+    assert(await focusPixels(page) >= 12, "No visible focus on the CSS patch");
+    await enter("#lab-action");
+    assert.equal(await page.getAttribute("#lab-action", "aria-pressed"), "true");
+    return;
+  }
   if (section === "vrt") {
     await enter("[data-vrt-mode=swipe]");
     await tabTo(page, "#vrt-curtain");
