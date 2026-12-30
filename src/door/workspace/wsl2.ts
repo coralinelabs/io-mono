@@ -48,6 +48,15 @@ async function verifyRootfs(path: string, pin?: string): Promise<void> {
   ) throw new Error("WSL2 rootfs does not match the pinned SHA-256 digest");
 }
 
+/**
+ * How wsl.exe is told what to run: `--exec`, which starts the words after it as they are (the first is the program,
+ * the rest are its arguments). After a bare `--`, or after nothing, wsl.exe hands everything that follows to the
+ * user's shell as one line (`$SHELL -c "<the rest>"`), and that shell reads it again: a `$(…)`, a backquote or a `;`
+ * in a path, a task or a kept value would be a command of that user's (root's, where the door has root run it), and
+ * the `"$1"` of the scripts below would be that outer shell's, which has none.
+ */
+const RUN = "--exec";
+
 /** Keep host credentials and WSLENV out of the distribution. */
 function wsl(options: Deno.CommandOptions): Deno.Command {
   const root = Deno.build.os === "windows" ? Deno.env.get("SystemRoot") ?? "C:\\Windows" : undefined;
@@ -108,7 +117,7 @@ export class Wsl2Workspace implements Workspace {
   }
 
   async #wslExec(user: string, shCmd: string, ...args: string[]): Promise<Deno.CommandOutput> {
-    return await this.#wsl(["-d", this.distroName, "-u", user, "--", "/bin/sh", "-c", shCmd, "sh", ...args]);
+    return await this.#wsl(["-d", this.distroName, "-u", user, RUN, "/bin/sh", "-c", shCmd, "sh", ...args]);
   }
 
   /** Convert a Windows path (`C:\Users\...`) to WSL2 path (`/mnt/c/Users/...`). */
@@ -164,7 +173,7 @@ export class Wsl2Workspace implements Workspace {
     // Keep the isolated WSL2 distro warm and start static `io-guest --unix /run/io-guest.sock` inside it
     this.#guestDaemon = wsl({
       args: [
-        "-d", this.distroName, "-u", "root", "--",
+        "-d", this.distroName, "-u", "root", RUN,
         "/bin/sh", "-c",
         'rm -f /run/io-guest.sock; if [ -x /opt/io/io-guest ]; then exec /opt/io/io-guest --unix /run/io-guest.sock; else exec sleep infinity; fi',
       ],
@@ -210,7 +219,7 @@ export class Wsl2Workspace implements Workspace {
       "-d", this.distroName,
       "-u", user,
       ...(opts.cwd ? ["--cd", opts.cwd] : []),
-      "--",
+      RUN,
       ...(envPairs.length ? ["/usr/bin/env", ...envPairs] : []),
       ...argv,
     ];
