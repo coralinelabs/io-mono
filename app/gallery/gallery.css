@@ -165,3 +165,23 @@
   .stage section>h1 {font-size:29px;overflow-wrap:anywhere}
   .sample-sheet {width:88%}
 }
+
+.gallery-tabs {display:flex;padding:4px;gap:2px;border-radius:15px;background:var(--well);box-shadow:var(--edge)}
+.gallery-tabs button {min-height:32px;background:none;color:var(--t2);white-space:nowrap}
+.gallery-tabs button:hover {color:var(--t1)}
+.gallery-tabs button[aria-pressed=true] {background:var(--fill-2);color:var(--t1);box-shadow:var(--edge)}
+.view-tool .search,.view-tool nav {display:none}
+@media(max-width:1250px) {
+  .tools strong {padding-right:0;width:auto}
+  .tools .search {flex:1}
+  .search input {width:108px}
+}
+@media(max-width:1000px) {
+  .gallery-tabs {order:1;flex:1 0 100%}
+  .gallery-tabs button {flex:1}
+}
+@media(max-width:640px) {
+  .gallery-tabs {grid-column:1/-1}
+  .view-tool .tools strong {grid-column:1/-1}
+  .gallery-tabs button {padding:0 7px}
+}

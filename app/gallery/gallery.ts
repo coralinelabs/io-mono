@@ -9,6 +9,7 @@ import { resilience } from "./resilience.ts";
 import { decisions, surfaces } from "./specimens.ts";
 import { studio } from "./studio.ts";
 import { typography } from "./typography.ts";
+import { inspector } from "./vrt/inspector.ts";
 import { workbench } from "./workbench.ts";
 import { type Specimen, tr } from "./shared.ts";
 
@@ -60,6 +61,8 @@ function stage() {
     const query = filter.get("q")?.trim().toLocaleLowerCase() ?? "";
     cleanup.splice(0).forEach((stop) => stop());
     main.replaceChildren();
+    globalThis.scrollTo(0, 0);
+    if (filter.get("tab") === "vrt") return inspector(main);
     for (const [i, [id, title, specimens]] of sections.entries()) {
       if (section && section !== id) continue;
       const matches = specimens.filter((item) =>
@@ -108,7 +111,6 @@ function stage() {
     if (!main.childElementCount) {
       main.append(el(`<p role="status" class="empty">${emptyLabel}</p>`));
     }
-    globalThis.scrollTo(0, 0);
   }
   addEventListener(
     "filter",
@@ -140,6 +142,10 @@ function shell() {
   const header = el(`<header class="controls">
     <div class="tools">
       <strong><span class="mark">${ICON.mark}</span>${gallery}</strong>
+      <div class="gallery-tabs" role="group" aria-label="${tr("View", "Вид", "视图")}">
+        <button data-tab="gallery">${tr("States", "Состояния", "状态")}</button>
+        <button data-tab="vrt">${tr("VRT Inspector", "Снимки VRT", "VRT 检查器")}</button>
+      </div>
       <label class="search">${ICON.search}<input type="search" id="search" placeholder="${search}" aria-label="${search}" autocomplete="off"></label>
       <label class="field">${ICON.host}<select id="viewport" aria-label="${tr("Viewport", "Размер экрана", "视口")}">
         ${
@@ -184,12 +190,16 @@ function shell() {
   fitLabels();
   narrow.addEventListener("change", fitLabels);
   const buttons = header.querySelectorAll<HTMLButtonElement>("[data-filter]");
+  const tabs = header.querySelectorAll<HTMLButtonElement>("[data-tab]");
   const set = (name: string, value: string) => {
     if (value) params.set(name, value);
     else params.delete(name);
     history.replaceState(null, "", location.pathname + "?" + params);
   };
   const filter = () => {
+    const tab = [...tabs].find((btn) => btn.dataset.tab === params.get("tab")) ?? tabs[0];
+    for (const btn of tabs) btn.setAttribute("aria-pressed", String(btn === tab));
+    header.classList.toggle("view-tool", tab !== tabs[0]);
     for (const btn of buttons) {
       btn.setAttribute(
         "aria-pressed",
@@ -225,6 +235,13 @@ function shell() {
     set("q", searchInput.value);
     filter();
   };
+  tabs.forEach((tab) => {
+    tab.onclick = () => {
+      if (tab.getAttribute("aria-pressed") === "true") return;
+      set("tab", tab.dataset.tab === "gallery" ? "" : tab.dataset.tab!);
+      filter();
+    };
+  });
   buttons.forEach((button) => {
     button.onclick = () => {
       set("state", "");

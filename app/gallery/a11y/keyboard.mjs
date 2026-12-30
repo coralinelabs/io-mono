@@ -143,6 +143,17 @@ export async function journey(page, section, samples, failures) {
     return;
   }
 
+  if (section === "vrt") {
+    await enter("[data-vrt-mode=swipe]");
+    await tabTo(page, "#vrt-curtain");
+    assert(await focusPixels(page) >= 12, "No visible focus on the swipe curtain");
+    await press("ArrowRight");
+    assert.equal(await page.inputValue("#vrt-curtain"), "51");
+    await press("Shift+Tab");
+    await press("Enter");
+    assert(await visible(".vrt-diff img"), "Heatmap did not open");
+    return;
+  }
   const initial = await page.locator("article").count();
   await press("Enter");
   assert.equal(await page.locator("article").count(), 1, "Enter did not isolate a state");

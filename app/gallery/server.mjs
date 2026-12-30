@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { vrtAsset } from "./vrt/assets.mjs";
 
 export const here = fileURLToPath(new URL(".", import.meta.url));
 export function bundle(entry) {
@@ -50,7 +51,7 @@ export async function serve(port = 0) {
     "text/css",
     [
       palette,
-      ...["gallery", "conversation", "workbench", "studio", "typography", "resilience", "layers"]
+      ...["gallery", "conversation", "workbench", "studio", "typography", "resilience", "layers", "vrt/inspector"]
         .map((s) => read(s + ".css")),
     ].join("\n"),
   ]);
@@ -61,10 +62,11 @@ export async function serve(port = 0) {
   files.set("/bench", ["text/html", read("index.html").replace("/gallery.js", "/bench.js")]);
   files.set("/bench.js", ["text/javascript", bundle("bench/fixtures.ts")]);
   const server = createServer((req, res) => {
-    const file = files.get(req.url.split("?")[0]);
+    const path = req.url.split("?")[0];
+    const file = files.get(path) ?? vrtAsset(path);
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+      "default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
     );
     res.setHeader("Cache-Control", "no-store");
     if (!file) return res.writeHead(404).end();

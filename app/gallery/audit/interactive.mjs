@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { edgeCases } from "./edges.mjs";
+import { inspectVrt } from "../vrt/inspector_test.mjs";
 import { bundle } from "../server.mjs";
 
 const viewport = { width: 1440, height: 900 };
@@ -411,6 +412,7 @@ export async function interactiveAudit(browser, url) {
     await studio(page);
     await edgeCases(page);
     assert.deepEqual(await page.evaluate(() => globalThis.unvisited()), [], "Controls lacking interaction coverage");
+    await inspectVrt(page, url);
   } finally {
     await page.close();
   }
@@ -440,6 +442,7 @@ export async function interactiveAudit(browser, url) {
       "| Text stress | Open Russian and Chinese disclosures, copy both 180-character values intact, verify mixed scripts and nested table structure |",
       "| Recovery and mobile | Retry, advance backoff, create the local project, reset, clear file search, save a draft and remove and restore all 16 attachments |",
       "| Layers and focus | Switch diff modes, dismiss a toast, settle approvals, undo both removals, edit and reset the keyboard form |",
+      "| VRT inspector | Check the report against the metrics and images, refresh, compare modes, drag the curtain and adjust it with the keyboard in desktop and phone layouts |",
       "| Production entry | Real app HTML and bundled main.ts with intercepted availability replies. Invalid address, retry, free name, invalid recovery link and return |",
       "",
       "The gallery uses local fixtures. No workspace was created, no script was authorized and no external service was contacted.",

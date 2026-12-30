@@ -12,7 +12,7 @@ assert(ratio([255, 255, 255], [119, 119, 119]) < 4.5);
 assert(ratio([255, 255, 255], [118, 118, 118]) > 4.5);
 
 const findings = [];
-const sections = ["toolbar", ...Object.keys(matrix)];
+const sections = ["toolbar", ...Object.keys(matrix), "vrt"];
 const baseline = new URL("baseline.json", import.meta.url);
 const reports = new URL("../reports/", import.meta.url);
 const results = [];
@@ -32,11 +32,18 @@ await withGallery(async (browser, url) => {
   for (const theme of ["navy", "daylight"]) {
     for (const section of sections) {
       const toolbar = section === "toolbar";
-      const path = toolbar ? "/?section=surfaces" : "/stage?section=" + section;
+      const path = toolbar
+        ? "/?section=surfaces"
+        : section === "vrt"
+        ? "/stage?tab=vrt&demo=1"
+        : "/stage?section=" + section;
       await page.goto(url + path + "&theme=" + theme);
-      await page.waitForSelector(toolbar ? ".controls" : `[data-section="${section}"]`);
+      await page.waitForSelector(
+        toolbar ? ".controls" : section === "vrt" ? ".vrt-view" : `[data-section="${section}"]`,
+      );
       await page.evaluate(async () => {
         await document.fonts.ready;
+        await Promise.all([...document.images].map((image) => image.decode()));
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
       assert.equal(await page.getAttribute("html", "data-bg"), theme === "navy" ? "dark" : "light");
