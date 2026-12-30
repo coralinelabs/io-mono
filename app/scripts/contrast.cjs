@@ -3,6 +3,9 @@
 async function checkContrast(page, scene) {
   const samples = await page.evaluate(() => {
     const labels = [
+      ".chip-n",
+      ".chip-sz",
+      "#attachment-preview :is(h2,small,pre,p,button span)",
       "#library :is(h2,button,bdi,mark,small,.library-body span,#library-count,input)",
       ".g-card :is(h1,p,button)",
       "#g-name",

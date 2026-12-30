@@ -11,6 +11,7 @@ async function checkFrame(page, scene) {
     // Include structural siblings. Hit tests on controls alone miss a translucent
     // drawer covering the edge of the canvas or text running into a toolbar.
     const regions = [
+      "#attachment-preview header,.attachment-body,.attachment-status,.chip,#chips:not(:empty),#bench-grip",
       "#library header,.library-field,#library-filters,#library-list,#library-count",
       "h1,h2,h3,[role=heading],.g-card,.g-head,.g-actions,.s-head,.irow,.istatus,#agent-panel",
       "#finder,#arrival,#composer,.compose-field,.crow,.ask,.ask-h,.ask-b,.bar>*",

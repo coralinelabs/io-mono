@@ -84,6 +84,130 @@ async function navigation(page) {
   }
 }
 
+async function resize(page) {
+  const grip = page.locator("#bench-grip");
+  const toggle = page.locator("#ihead");
+  const width = page.viewportSize().width;
+  const measured = () => page.locator("#island").evaluate((island) => island.offsetWidth);
+  const expectWidth = async (expected) => {
+    await page.waitForFunction((size) => document.querySelector("#island").offsetWidth === size, expected);
+    assert.equal(await grip.getAttribute("aria-valuenow"), String(expected));
+  };
+  const reload = async () => {
+    await page.reload();
+    await page.waitForFunction(() => globalThis.__fixtureReady);
+    await toggle.click();
+    await grip.waitFor();
+  };
+
+  await toggle.click();
+  await page.locator("#face-open.on").waitFor();
+  if (width < 840) {
+    assert(await grip.isHidden());
+    assert(await page.locator("#scrim").isVisible());
+    return;
+  }
+  await grip.waitFor();
+  assert.equal(await grip.getAttribute("role"), "separator");
+  assert.equal(await grip.getAttribute("aria-orientation"), "vertical");
+  assert.equal(await grip.getAttribute("aria-valuemin"), "368");
+  assert.equal(await grip.getAttribute("aria-valuemax"), String(width - 420));
+  const initial = await measured();
+  await grip.press("Home");
+  await expectWidth(368);
+  await grip.press("ArrowRight");
+  await expectWidth(368);
+  await grip.press("ArrowLeft");
+  await expectWidth(400);
+  await grip.press("ArrowRight");
+  await expectWidth(368);
+  await grip.press("End");
+  await expectWidth(width - 420);
+  await grip.press("ArrowLeft");
+  await expectWidth(width - 420);
+
+  const box = await grip.boundingBox();
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 100, y, { steps: 5 });
+  await page.mouse.up();
+  await page.locator("#app.resizing").waitFor({ state: "hidden" });
+  const dragged = width - 420 - 100;
+  assert.equal(await page.evaluate(() => localStorage.getItem("io-app.benchWidth")), String(dragged));
+  await expectWidth(dragged);
+  await toggle.click();
+  await grip.waitFor({ state: "hidden" });
+  await toggle.click();
+  await expectWidth(dragged);
+  await reload();
+  await expectWidth(dragged);
+  await grip.dblclick();
+  await expectWidth(initial);
+  assert.equal(await page.evaluate(() => localStorage.getItem("io-app.benchWidth")), null);
+  await reload();
+  await expectWidth(initial);
+}
+
+async function attach(page) {
+  const input = page.locator("#file");
+  const chips = page.locator("#chips .chip");
+  const draft = page.locator("#input");
+  const preview = page.locator("#attachment-preview");
+  const text = "Берег · 海岸 · <b>sea glass</b> & tide";
+  const sample = (name, body) => ({ name, mimeType: "text/plain", buffer: Buffer.from(body) });
+  assert(await input.evaluate((field) => field.multiple));
+  await draft.fill("Keep this draft.");
+  await input.setInputFiles([sample("shore.txt", text), sample("notes.csv", "Name,Value\nSea,2")]);
+  await chips.nth(1).waitFor();
+  assert.equal(await chips.count(), 2);
+  assert.match(await chips.first().innerText(), /shore\.txt/);
+  assert.match(await chips.last().innerText(), /notes\.csv/);
+  assert.equal(await chips.first().locator(".chip-icon").getAttribute("data-kind"), "file");
+  assert.equal(await chips.last().locator(".chip-icon").getAttribute("data-kind"), "table");
+  assert.equal(await chips.first().locator(".chip-sz").textContent(), Buffer.byteLength(text) + " B");
+  await chips.first().locator(".chip-open").press("Enter");
+  await preview.waitFor();
+  assert.equal(await preview.locator("pre").textContent(), text);
+  assert.equal(await preview.locator("pre *").count(), 0);
+  await page.keyboard.press("Escape");
+  await preview.waitFor({ state: "hidden" });
+  await chips.first().locator(".chip-open:focus").waitFor();
+  await chips.first().locator(".chip-x").click();
+  assert.equal(await chips.count(), 1);
+  assert.match(await chips.first().innerText(), /notes\.csv/);
+
+  const transfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["Drop content"], "dropped.txt", { type: "text/plain" }));
+    return data;
+  });
+  try {
+    const drag = (type) => page.locator("#composer").dispatchEvent(type, { dataTransfer: transfer });
+    const zone = page.locator("#composer.dropping");
+    await drag("dragenter");
+    await drag("dragover");
+    await zone.waitFor();
+    await drag("dragleave");
+    await zone.waitFor({ state: "hidden" });
+    assert.equal(await chips.count(), 1);
+    await drag("dragenter");
+    await drag("dragover");
+    await zone.waitFor();
+    await drag("drop");
+    await zone.waitFor({ state: "hidden" });
+    await chips.nth(1).waitFor();
+    assert.match(await chips.last().innerText(), /dropped\.txt/);
+  } finally {
+    await transfer.dispose();
+  }
+  await chips.last().locator(".chip-x").click();
+  await chips.first().locator(".chip-x").click();
+  assert.equal(await chips.count(), 0);
+  assert.equal(await draft.inputValue(), "Keep this draft.");
+  assert.equal(await page.locator("#file").inputValue(), "");
+}
+
 async function library(page) {
   const input = page.locator("#library-input");
   const rows = page.locator("#library-list .library-row");
@@ -288,6 +412,10 @@ async function decide(page) {
 
 function interact(page, scene) {
   switch (scene) {
+    case "resize":
+      return resize(page);
+    case "attach":
+      return attach(page);
     case "search":
       return library(page);
     case "navigation":

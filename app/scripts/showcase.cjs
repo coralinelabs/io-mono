@@ -39,6 +39,12 @@ const gallery = [
   "lookup",
   "library",
   "matches",
+  "tray",
+  "reading",
+  "drop",
+  "voice",
+  "streaming",
+  "resized",
   "approval",
   "question",
   "studio",
@@ -57,7 +63,7 @@ const gallery = [
   "reconnecting",
   "empty",
 ];
-const flows = ["navigation", "artifacts", "graph", "decide", "search"];
+const flows = ["navigation", "artifacts", "graph", "decide", "search", "resize", "attach"];
 const files = {
   brief: "Brief.md",
   image: "Star.svg",
@@ -71,6 +77,49 @@ async function show(page, scene) {
   const click = (selector) => page.locator(selector).first().click();
   if (scene === "away") await page.evaluate(() => globalThis.__away());
   if (scene === "team") await click("#idots");
+  if (["tray", "reading", "voice"].includes(scene)) {
+    // Valid silent 8-bit PCM for local playback. No microphone or external files.
+    const wav = Buffer.alloc(44 + 8000 * 30, 128);
+    wav.write("RIFF");
+    wav.writeUInt32LE(wav.length - 8, 4);
+    wav.write("WAVEfmt ", 8);
+    wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20);
+    wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(8000, 24);
+    wav.writeUInt32LE(8000, 28);
+    wav.writeUInt16LE(1, 32);
+    wav.writeUInt16LE(8, 34);
+    wav.write("data", 36);
+    wav.writeUInt32LE(wav.length - 44, 40);
+    await page.locator("#file").setInputFiles([
+      {
+        name: "Shore notes.txt",
+        mimeType: "text/plain",
+        buffer: Buffer.from(
+          "Low tide · 07:45\n\nBarnacles cover the upper rocks.\nIn the pools below, look for sea anemones and hermit crabs.\n\nLeave the shells where you find them.",
+        ),
+      },
+      { name: "Survey.csv", mimeType: "text/csv", buffer: Buffer.from("Zone,Count\nUpper,14\nLower,7") },
+      { name: "Field note.wav", mimeType: "audio/wav", buffer: wav },
+    ]);
+    await page.locator(".chip-open").nth(2).waitFor();
+    if (scene === "reading") await click(".chip-open");
+    if (scene === "voice") {
+      await page.locator(".chip-open").nth(2).click();
+      await click(".attachment-play");
+      await page.waitForSelector(".attachment-play[data-state=playing]");
+    }
+  }
+  if (scene === "drop") {
+    await page.evaluate(() => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(["Notes"], "notes.txt"));
+      document.querySelector("#composer").dispatchEvent(new DragEvent("dragenter", { bubbles: true, dataTransfer }));
+    });
+    await page.waitForSelector("#composer.dropping");
+  }
+  if (scene === "streaming") await page.waitForSelector(".b.live .say p");
   if (scene === "library" || scene === "matches") {
     await click("#ihead");
     await click('[data-enter="Field guide"]');
@@ -101,7 +150,7 @@ async function show(page, scene) {
       await page.waitForSelector("#gs-role");
     }
   }
-  if (Object.hasOwn(files, scene) || ["activity", "files", "island", "empty"].includes(scene)) {
+  if (Object.hasOwn(files, scene) || ["activity", "files", "island", "empty", "resized"].includes(scene)) {
     await click("#ihead");
     if (scene === "activity") {
       await click("[data-workbench=activity]");
@@ -112,6 +161,15 @@ async function show(page, scene) {
     } else if (scene !== "island") {
       await click('[data-enter="Field guide"]');
       await page.waitForSelector('#face-open [data-file$="Brief.md"]');
+    }
+  }
+  if (scene === "resized") {
+    await click('#face-open [data-file$="Brief.md"]');
+    await page.waitForSelector(".doc h1");
+    const grip = page.locator("#bench-grip");
+    if (await grip.isVisible()) {
+      await grip.press("ArrowRight");
+      await grip.press("ArrowRight");
     }
   }
   if (Object.hasOwn(files, scene)) {
@@ -212,6 +270,9 @@ async function capture(browser, width, mode, scene) {
           0,
           "Diff controls clipped",
         );
+      }
+      if (scene === "tray") {
+        assert(await page.locator("#chips").evaluate((el) => el.scrollHeight <= el.clientHeight + 1), "Tray clipped");
       }
       if (scene === "inspect" && width === 390) assert(await page.locator(".gs-canvas").isHidden());
       if (scene === "palette") {

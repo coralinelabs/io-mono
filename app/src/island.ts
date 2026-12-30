@@ -6,6 +6,7 @@
 // Beside the pill, whatever runs without asking right now, with the way to end it.
 // What signs here (Remove, Sign out, End now) is a control (press.ts), made for the
 // device or window it was drawn for; a press counts only while the device list is the one that was drawn.
+import { bindBenchWidth } from "./bench_width.ts";
 import { interactiveCSV } from "./tables.ts";
 import { teamRows } from "./studio_team.ts";
 import { UNSEEN } from "../../src/core/bytes.ts";
@@ -292,7 +293,7 @@ export class Island {
   #lastReview?: string;
   #later = new Set<string>(); // the parts to be drawn anew once the press under way is over
 
-  #width?: number;
+  #benchWidth = bindBenchWidth($("bench-grip"), $("app"), () => this.layout());
   #pane = $("work-supplement");
   #saved?: { path: string; folder: FileLocation };
 
@@ -332,33 +333,6 @@ export class Island {
         button.click();
       }
     });
-    const grip = $("bench-grip");
-    const resize = (w: number) => {
-      this.#width = Math.max(368, Math.min(innerWidth - 420, Math.round(w)));
-      this.layout();
-    };
-    grip.onpointerdown = (e) => {
-      if (e.button !== 0 || !e.isPrimary) return;
-      grip.setPointerCapture(e.pointerId);
-      $("app").classList.add("resizing");
-    };
-    grip.onpointermove = (e) => {
-      if (grip.hasPointerCapture(e.pointerId)) resize(this.box.getBoundingClientRect().right - e.clientX);
-    };
-    grip.onlostpointercapture = () => $("app").classList.remove("resizing");
-    grip.ondblclick = () => {
-      this.#width = undefined;
-      this.layout();
-    };
-    grip.onkeydown = (e) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || composing(e)) return;
-      if (e.key === "Home" || e.key === "End") e.preventDefault();
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        resize(this.box.offsetWidth + (e.key === "ArrowLeft" ? 32 : -32));
-      } else if (e.key === "Home") resize(368);
-      else if (e.key === "End") resize(innerWidth);
-    };
   }
 
   get previews(): ReadonlyMap<string, string> {
@@ -527,13 +501,9 @@ export class Island {
     let w = this.state === "rest" ? Math.min(cap, $("irow").scrollWidth + 2)
       : this.#big ? W : phone ? W - 16 : this.state === "open" ? 384 : this.state === "screen" ? Math.round(Math.min(760, Math.max(560, W * 0.46)))
       : Math.round(Math.min(720, Math.max(520, W * 0.5)));
-    const adjustable = (this.state === "open" || this.state === "file") && W >= 840;
-    if (adjustable) w = Math.max(368, Math.min(W - 420, this.#width ?? w));
-    const grip = $("bench-grip");
-    grip.hidden = !adjustable;
-    grip.setAttribute("aria-valuemin", "368");
-    grip.setAttribute("aria-valuemax", String(Math.max(368, W - 420)));
-    grip.setAttribute("aria-valuenow", String(w));
+    const grip = $("bench-grip"), resizing = document.activeElement === grip;
+    w = this.#benchWidth(W, w, this.state === "open" || this.state === "file");
+    if (grip.hidden && resizing) this.head.focus({ preventScroll: true });
     // Beside the conversation only while the conversation keeps a width one can read and write in: in a narrower
     // window the island lies over it, as it does on a phone.
     const over = phone || (this.state !== "rest" && W - (w + 40) < 380);

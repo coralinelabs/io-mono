@@ -7,6 +7,7 @@ import type { ModelStudioState } from "./studio_types.ts";
 import { modelLabel, workerCount } from "./studio_graph.ts";
 import { CLIENT_NAME } from "./client_name.ts";
 import { arrived, bookmark } from "./arrival.ts";
+import { createAttachmentPreview, isAudioAttachment } from "./attachment_preview.ts";
 import { createLibrary } from "./library.ts";
 import { libraryIndex } from "./library_search.ts";
 import { libraryPins } from "./library_pins.ts";
@@ -100,7 +101,7 @@ const views: SessionEvents = {
     if ((s.at !== "member" || s.link !== "open") && (S.agents.length || S.live.size)) (S.agents = [], S.live.clear(), chat.live());
     // (a gate is the whole screen: the island folds and the settings close under it, with whatever they said)
     if (s.at !== "member" && s.at !== "loading") island.rest();
-    if (s.at !== "member") { palette.close(); library.close(); }
+    if (s.at !== "member") { palette.close(); library.close(); attachmentPreview.close(); clearDrop(); }
     gate(s, session, wanted);
     palette.refresh();
     // (a question about a link that came with the name stands over the first screen for a moment: the name waits for it)
@@ -652,7 +653,8 @@ function openModel(): void {
 
 // ---- the composer: say, and attach; while Cora works, its button stops her ----
 const input = $<HTMLTextAreaElement>("input"), sendBtn = $<HTMLButtonElement>("send"), chips = $("chips"), fileIn = $<HTMLInputElement>("file");
-type File_ = { id: string; name: string; size: number; bytes: Uint8Array; thumb?: string };
+type File_ = { id: string; name: string; size: number; bytes: Uint8Array; thumb?: string; mime: string };
+const attachmentPreview = createAttachmentPreview();
 let reading = 0;
 let attached: File_[] = []; // files picked, dropped or pasted, not yet anywhere but here
 
@@ -712,6 +714,8 @@ let draining = false, visit = 0;
 // Reconnecting to the same workspace keeps the draft. Leaving it discards all
 // pending local work, including any file reads that finish after the switch.
 function leaveWorkspace(): void {
+  attachmentPreview.close();
+  clearDrop();
   library.close();
   pins = undefined;
   palette.close();
@@ -1188,26 +1192,40 @@ async function readFiles(files: Iterable<File>, here: number): Promise<void> {
     const thumb = CHIP_IMAGE_TYPES.has(mime) && buf.length <= 4 << 20
       ? `data:${mime};base64,${bytesToBase64(buf)}`
       : undefined;
-    attached.push({ id: mark(), name, size: buf.length, bytes: buf, thumb });
+    attached.push({ id: mark(), name, size: buf.length, bytes: buf, thumb, mime });
   }
 }
+function attachmentIcon(f: File_): string {
+  if (f.thumb) return `<img class="chip-img" alt="" src="${esc(f.thumb)}">`;
+  const audio = isAudioAttachment(f);
+  const table = /\.(csv|tsv|xlsx?|ods)$/i.test(f.name);
+  const code = /\.(js|ts|json|css|html|py|rs|go|sh)$/i.test(f.name);
+  const kind = audio ? "audio" : table ? "table" : code ? "code" : "file";
+  const icon = audio ? ICON.watch : code ? ICON.code : table
+    ? '<svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8h16M2 12.5h16M8 8v9"/></svg>'
+    : ICON.file;
+  return `<span aria-hidden="true" class="chip-icon" data-kind="${kind}">${icon}</span>`;
+}
 function drawChips(): void {
-  html(
-    chips,
-    attached.map((f, i) =>
-      `<span class="chip${f.thumb ? " has-img" : ""}">${
-        f.thumb ? `<img class="chip-img" alt="" src="${esc(f.thumb)}">` : ICON.clip
-      }<span class="chip-n">${esc(f.name)}</span>${f.size > 0 ? `<span class="chip-sz">${esc(formatSize(f.size))}</span>` : ""}<button type="button" class="chip-x" data-i="${i}" aria-label="${esc(translate("Remove {file}",{file:f.name}))}">${ICON.x}</button></span>`
-    ).join(""),
-  );
+  html(chips, attached.map((f, i) =>
+    `<span class="chip"><button class="chip-open" type="button" data-i="${i}" aria-haspopup="dialog"
+      aria-label="${esc(translate("Preview {file}", { file: f.name }))}" title="${esc(f.name)}">
+      ${attachmentIcon(f)}<span class="chip-info"><bdi class="chip-n">${esc(f.name)}</bdi>
+      <span class="chip-sz">${esc(formatSize(f.size))}</span></span>
+    </button><button type="button" class="chip-x" data-i="${i}" aria-label="${esc(translate("Remove {file}", { file: f.name }))}">${ICON.x}</button></span>`
+  ).join(""));
 }
 chips.addEventListener("click", (e) => {
-  const x = (e.target as HTMLElement).closest<HTMLElement>(".chip-x");
-  if (!x) return;
-  attached.splice(Number(x.dataset.i), 1);
+  const button = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-i]");
+  if (!button) return;
+  const index = Number(button.dataset.i), file = attached[index];
+  if (!file) return;
+  if (button.classList.contains("chip-open")) return attachmentPreview.open(file);
+  attached.splice(index, 1);
   drawChips();
   syncSend();
-  input.focus();
+  const next = chips.querySelectorAll<HTMLButtonElement>(".chip-x");
+  (next[Math.min(index, next.length - 1)] ?? input).focus();
 });
 $("attach").addEventListener("click", () => fileIn.click());
 fileIn.multiple = true;
@@ -1218,14 +1236,22 @@ fileIn.addEventListener("change", () => {
 });
 // A file dragged onto the page is attached (or uploaded straight into an open project folder if dropped on the Island).
 const dragged = (e: DragEvent) => [...e.dataTransfer?.types ?? []].includes("Files");
+$("composer").dataset.drop = translate("Drop files to attach");
 let dragDepth = 0;
 const setDrop = (on: boolean, onIsland = false) => {
   if (on && onIsland) island.box.dataset.drop = translate("Upload to {folder}",{folder:String(island.currentFolder())});
   $("composer").classList.toggle("dropping", on && !onIsland);
   island.box.classList.toggle("dropping", on && onIsland);
 };
+function clearDrop() {
+  dragDepth = 0;
+  setDrop(false);
+}
+const canDrop = () => online() && $("gate").hidden && !document.querySelector("dialog[open]");
+addEventListener("blur", clearDrop);
+addEventListener("dragend", clearDrop);
 addEventListener("dragenter", (e) => {
-  if (!dragged(e) || !online() || !$("gate").hidden || !island.settings.hidden) return;
+  if (!dragged(e) || !canDrop()) return;
   dragDepth++;
   const onIsland = island.box.contains(e.target as Node) && !!island.currentFolder();
   setDrop(true, onIsland);
@@ -1233,12 +1259,12 @@ addEventListener("dragenter", (e) => {
 addEventListener("dragleave", (e) => {
   if (!dragged(e)) return;
   dragDepth = Math.max(0, dragDepth - 1);
-  if (dragDepth === 0) setDrop(false);
+  if (dragDepth === 0 || !e.relatedTarget) clearDrop();
 });
 addEventListener("dragover", (e) => {
   if (!dragged(e)) return;
   e.preventDefault();
-  const ok = online() && $("gate").hidden && island.settings.hidden;
+  const ok = canDrop();
   e.dataTransfer!.dropEffect = ok ? "copy" : "none";
   if (ok) {
     const onIsland = island.box.contains(e.target as Node) && !!island.currentFolder();
@@ -1248,9 +1274,8 @@ addEventListener("dragover", (e) => {
 addEventListener("drop", (e) => {
   if (!dragged(e)) return;
   e.preventDefault();
-  dragDepth = 0;
-  setDrop(false);
-  if (!online() || !$("gate").hidden || !island.settings.hidden) return;
+  clearDrop();
+  if (!canDrop()) return;
   const files = [...e.dataTransfer!.files];
   if (!files.length) return;
   const folder = island.box.contains(e.target as Node) ? island.currentFolder() : undefined;

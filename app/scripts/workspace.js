@@ -155,6 +155,14 @@ Session.prototype.load = async function () {
   this.stage = { at: "member", link: "open" };
   this.ev.stage(this.stage);
   await this.ev.open(client);
+  if (mode === "streaming") {
+    this.ev.delta(
+      "lead",
+      "The opening spread follows the tide down the rocks. I’m starting with **barnacles** in the upper zone and",
+      1,
+      true,
+    );
+  }
   if (mode === "offline" || mode === "reconnecting") {
     Object.defineProperty(this, "client", { value: undefined, configurable: true });
     this.stage = { at: "member", link: mode === "offline" ? "away" : "connecting" };

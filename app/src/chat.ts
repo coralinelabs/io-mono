@@ -742,7 +742,7 @@ export class ChatView {
     const waitedSec = busy && !talking ? Math.floor(((at?.now ?? Date.now()) - (turn.steps.at(-1)?.at ?? turn.first.at)) / 1000) : 0;
     const waitNote = waitedSec >= 30 ? `<span class="wait-slow">${esc(waitedSec < 60 ? t("Waiting on model for {n}s", { n: waitedSec }) : t("Waiting on model for {n}m", { n: Math.floor(waitedSec / 60) }))}</span>` : "";
     const tail = (busy && working(S.agents, "lead")) || talking
-      ? { k: "tail", html: `<div class="b cora live" aria-live="off">${work}<div class="say">${talking ? "" : `<span class="typing"><i></i><i></i><i></i></span>${waitNote}`}</div></div>` }
+      ? { k: "tail", html: `<div class="b cora live" aria-live="off">${work}<div class="say">${talking ? "" : `<span class="typing" role="img" aria-label="${esc(t("Thinking it through"))}"><i></i><i></i><i></i></span>${waitNote}`}</div></div>` }
       : undefined;
     if (tail) pieces.push(tail);
     else if (work) pieces.push({ k: "lead", html: `<div class="b cora work-only">${work}</div>` });

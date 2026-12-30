@@ -50,7 +50,7 @@
         <button type="button" dir="auto" id="arrival-file" hidden></button>
         <button type="button" id="arrival-jump"></button>
       </section>
-      <form class="composer" id="composer" data-drop="Attach to your message" autocomplete="off">
+      <form class="composer" id="composer" autocomplete="off">
         <div class="c-note" id="c-note" role="status" hidden></div>
         <div class="chips" id="chips"></div>
         <div class="compose-field"><textarea id="input" rows="1" placeholder="Connecting…"></textarea><span class="cmd-filter" aria-hidden="true">Type to filter</span></div>
@@ -67,6 +67,7 @@
     <div id="starters" hidden></div>
   </main>
 
+  <div id="bench-grip" hidden tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-controls="ibody"></div>
   <div class="scrim" id="scrim" hidden></div>
   <aside class="island" id="island" data-state="rest" aria-label="Cora">
     <div class="irow" id="irow">
@@ -95,7 +96,6 @@
         <svg class="ifold" viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M12.5 3v14"/></svg>
       </button>
     </div>
-    <div id="bench-grip" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-controls="ibody"></div>
     <div id="workbench" role="group" aria-label="Workspace"></div>
     <div class="ibody" id="ibody">
       <section id="work-supplement" hidden></section>
