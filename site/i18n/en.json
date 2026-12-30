@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 760,
+  "count": 790,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -22,6 +22,11 @@
       "source": "strings.en.ts",
       "en": "Open Source",
       "hash": "fdb627efb86b"
+    },
+    "chrome.nav.teams": {
+      "source": "strings.en.ts",
+      "en": "Teams",
+      "hash": "1e1a1c078af2"
     },
     "chrome.nav.cyber": {
       "source": "strings.en.ts",
@@ -2777,6 +2782,151 @@
       "source": "pages/cyber.html",
       "en": "<1>How it's checked</1>",
       "hash": "11e16538cf66"
+    },
+    "pages/teams.html:meta.title": {
+      "source": "pages/teams.html",
+      "en": "Io for teams · Private deployments",
+      "hash": "9de6129c26a2"
+    },
+    "pages/teams.html:meta.description": {
+      "source": "pages/teams.html",
+      "en": "Explore an example enterprise deployment of Io with an on-premises Blackwell appliance, a dedicated domain and paired devices.",
+      "hash": "497e0d3c1f05"
+    },
+    "pages/teams.html:p.0": {
+      "source": "pages/teams.html",
+      "en": "Io for teams · Deployment concept",
+      "hash": "d35bc34f199d"
+    },
+    "pages/teams.html:h1.0": {
+      "source": "pages/teams.html",
+      "en": "On your own hardware.",
+      "hash": "6aa272b06b47"
+    },
+    "pages/teams.html:p.1": {
+      "source": "pages/teams.html",
+      "en": "Imagine a marine lab running its own model on an NVIDIA Blackwell appliance. Follow a tide survey from a laptop in the field to a workspace at the lab.",
+      "hash": "2cbe1fcde2c7"
+    },
+    "pages/teams.html:h2#lab-title.0": {
+      "source": "pages/teams.html",
+      "en": "Harbor Lab",
+      "hash": "e53b26c50277"
+    },
+    "pages/teams.html:header.0": {
+      "source": "pages/teams.html",
+      "en": "<1>io.harbor.example</1>",
+      "hash": "60689dbc1dd3"
+    },
+    "pages/teams.html:attr.div.aria-label.0": {
+      "source": "pages/teams.html",
+      "en": "Explore the architecture",
+      "hash": "ad03a9a23e37"
+    },
+    "pages/teams.html:button.0": {
+      "source": "pages/teams.html",
+      "en": "[[1]]\n        <2>Devices</2>",
+      "hash": "d80040f2ea45"
+    },
+    "pages/teams.html:button.1": {
+      "source": "pages/teams.html",
+      "en": "[[1]]\n        <2>Runtime</2>",
+      "hash": "5fbf562f1edc"
+    },
+    "pages/teams.html:button.2": {
+      "source": "pages/teams.html",
+      "en": "[[1]]\n        <2>Workspace</2>",
+      "hash": "aca44511e265"
+    },
+    "pages/teams.html:h3.0": {
+      "source": "pages/teams.html",
+      "en": "A paired laptop",
+      "hash": "7f0f03f6aae8"
+    },
+    "pages/teams.html:p.2": {
+      "source": "pages/teams.html",
+      "en": "After the lab approves her browser, a researcher sends Cora a day’s tide readings. The relay carries encrypted messages between the extension and the lab’s computer.",
+      "hash": "d81afba818ed"
+    },
+    "pages/teams.html:a.0": {
+      "source": "pages/teams.html",
+      "en": "How to connect a browser",
+      "hash": "95076c5ecd81"
+    },
+    "pages/teams.html:h3.1": {
+      "source": "pages/teams.html",
+      "en": "The local runtime",
+      "hash": "cec1af8c9c26"
+    },
+    "pages/teams.html:p.3": {
+      "source": "pages/teams.html",
+      "en": "The lab’s appliance would host both Io and the model. On Linux, Io starts a KVM virtual machine for Cora and keeps the conversation log on the host.",
+      "hash": "fc80ef9d2c7a"
+    },
+    "pages/teams.html:a.1": {
+      "source": "pages/teams.html",
+      "en": "Where Io stores data",
+      "hash": "131fa8950300"
+    },
+    "pages/teams.html:h3.2": {
+      "source": "pages/teams.html",
+      "en": "Inside the workspace",
+      "hash": "685f84e28c67"
+    },
+    "pages/teams.html:p.4": {
+      "source": "pages/teams.html",
+      "en": "Cora asks a helper to plot the readings. She puts a copy in the Shared folder, where every helper can read it, and keeps the field notes in her own project.",
+      "hash": "d029973e6121"
+    },
+    "pages/teams.html:a.2": {
+      "source": "pages/teams.html",
+      "en": "How Io separates agents",
+      "hash": "fc2b5c53708a"
+    },
+    "pages/teams.html:h2#provision.0": {
+      "source": "pages/teams.html",
+      "en": "Setting up the lab",
+      "hash": "e4f3c42fcbcc"
+    },
+    "pages/teams.html:h3.3": {
+      "source": "pages/teams.html",
+      "en": "Dedicated domain",
+      "hash": "f020f1d2040e"
+    },
+    "pages/teams.html:p.5": {
+      "source": "pages/teams.html",
+      "en": "The lab would run its own names service and relay. Each researcher could choose an address like <1>aya.io.harbor.example</1>.",
+      "hash": "b9fc63280882"
+    },
+    "pages/teams.html:h3.4": {
+      "source": "pages/teams.html",
+      "en": "Team provisioning",
+      "hash": "4adfede824ec"
+    },
+    "pages/teams.html:p.6": {
+      "source": "pages/teams.html",
+      "en": "IT would set up a workspace with each new researcher, verify the first device together and remove access when the researcher leaves.",
+      "hash": "4ee78d09bf21"
+    },
+    "pages/teams.html:h3.5": {
+      "source": "pages/teams.html",
+      "en": "Cowork workspaces",
+      "hash": "352f68c65c93"
+    },
+    "pages/teams.html:p.7": {
+      "source": "pages/teams.html",
+      "en": "To compare surveys, a researcher could invite a colleague’s agent into the conversation. The visiting agent could read the chart in Shared.",
+      "hash": "e4ee7301c142"
+    },
+    "pages/teams.html:p.8": {
+      "source": "pages/teams.html",
+      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends.",
+      "hash": "82f842d01f93"
+    },
+    "pages/teams.html:footer.0": {
+      "source": "pages/teams.html",
+      "en": "<1>Try Io</1>",
+      "hash": "75267a613ff0"
     },
     "pages/download.html:meta.title": {
       "source": "pages/download.html",

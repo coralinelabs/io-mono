@@ -357,3 +357,28 @@ Deno.test("site: all translations keep the interactive workbench and its local a
     assert(!/<(script|form|iframe)\b|\s(?:onclick|style)=/i.test(html), "The showcase is a local example");
   }
 });
+
+Deno.test("site: the teams explorer connects each device, runtime and workspace control to a local description", async () => {
+  const source = "pages/teams.html";
+  const raw = await Deno.readTextFile(new URL(`../site/io/${source}`, import.meta.url));
+  const pages = [raw];
+  for (const { code } of TARGET_LOCALES) {
+    const catalog: LocaleCatalog = JSON.parse(await Deno.readTextFile(new URL(`../site/i18n/${code}.json`, import.meta.url)));
+    const { html } = await processHtml(source, raw, ({ key, hash }) => {
+      const entry = catalog.entries[key];
+      assert(entry?.text && !entry.stale && entry.hash === hash, `${code} ${key}`);
+      return entry.text;
+    });
+    pages.push(html);
+  }
+  for (const html of pages) {
+    const controls = [...html.matchAll(/<button [^>]*aria-controls="([^"]+)"/g)].map((m) => m[1]);
+    assertEquals(controls, ["devices", "runtime", "workspace"]);
+    for (const id of controls) {
+      const detail = html.split(`<div id="${id}">`)[1].split("</div>")[0];
+      assert(detail.includes("<h3>") && detail.includes('href="{{root}}') && !detail.includes(" hidden"));
+    }
+    assert(html.includes("Blackwell") && html.includes("aya.io.harbor.example"));
+    assert(html.includes('aria-live="polite"') && !/<(script|form|iframe)\b/i.test(html));
+  }
+});

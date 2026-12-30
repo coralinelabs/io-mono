@@ -7,6 +7,7 @@ export const EN_STRINGS = {
   "chrome.brandAria": "{{client}}, home",
   "chrome.navAria": "Main",
   "chrome.nav.openSource": "Open Source",
+  "chrome.nav.teams": "Teams",
   "chrome.nav.cyber": "Security",
   "chrome.nav.language": "Language",
   "chrome.footerAria.home": "Footer",

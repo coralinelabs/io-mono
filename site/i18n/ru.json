@@ -22,6 +22,11 @@
       "hash": "fdb627efb86b",
       "text": "Открытый код"
     },
+    "chrome.nav.teams": {
+      "en": "Teams",
+      "hash": "1e1a1c078af2",
+      "text": "Командам"
+    },
     "chrome.nav.cyber": {
       "en": "Security",
       "hash": "8f6fb4eb7f42",
@@ -2776,6 +2781,151 @@
       "en": "<1>How it's checked</1>",
       "hash": "11e16538cf66",
       "text": "<1>Как мы это проверяем</1>"
+    },
+    "pages/teams.html:meta.title": {
+      "en": "Io for teams · Private deployments",
+      "hash": "9de6129c26a2",
+      "text": "Io для команд · Частное развёртывание"
+    },
+    "pages/teams.html:meta.description": {
+      "en": "Explore an example enterprise deployment of Io with an on-premises Blackwell appliance, a dedicated domain and paired devices.",
+      "hash": "497e0d3c1f05",
+      "text": "Пример развёртывания Io в организации со своим доменом, локальным сервером на базе Blackwell и подключёнными устройствами."
+    },
+    "pages/teams.html:p.0": {
+      "en": "Io for teams · Deployment concept",
+      "hash": "d35bc34f199d",
+      "text": "Io для команд · Пример развёртывания"
+    },
+    "pages/teams.html:h1.0": {
+      "en": "On your own hardware.",
+      "hash": "6aa272b06b47",
+      "text": "На своём оборудовании."
+    },
+    "pages/teams.html:p.1": {
+      "en": "Imagine a marine lab running its own model on an NVIDIA Blackwell appliance. Follow a tide survey from a laptop in the field to a workspace at the lab.",
+      "hash": "2cbe1fcde2c7",
+      "text": "Представьте морскую лабораторию, где собственная модель работает на сервере с NVIDIA Blackwell. Проследите путь данных о приливах от ноутбука в экспедиции до рабочего пространства в лаборатории."
+    },
+    "pages/teams.html:h2#lab-title.0": {
+      "en": "Harbor Lab",
+      "hash": "e53b26c50277",
+      "text": "Harbor Lab"
+    },
+    "pages/teams.html:header.0": {
+      "en": "<1>io.harbor.example</1>",
+      "hash": "60689dbc1dd3",
+      "text": "<1>io.harbor.example</1>"
+    },
+    "pages/teams.html:attr.div.aria-label.0": {
+      "en": "Explore the architecture",
+      "hash": "ad03a9a23e37",
+      "text": "Изучить архитектуру"
+    },
+    "pages/teams.html:button.0": {
+      "en": "[[1]]\n        <2>Devices</2>",
+      "hash": "d80040f2ea45",
+      "text": "[[1]]<2>Устройства</2>"
+    },
+    "pages/teams.html:button.1": {
+      "en": "[[1]]\n        <2>Runtime</2>",
+      "hash": "5fbf562f1edc",
+      "text": "[[1]]<2>Сервер</2>"
+    },
+    "pages/teams.html:button.2": {
+      "en": "[[1]]\n        <2>Workspace</2>",
+      "hash": "aca44511e265",
+      "text": "[[1]]<2>Проект</2>"
+    },
+    "pages/teams.html:h3.0": {
+      "en": "A paired laptop",
+      "hash": "7f0f03f6aae8",
+      "text": "Подключённый ноутбук"
+    },
+    "pages/teams.html:p.2": {
+      "en": "After the lab approves her browser, a researcher sends Cora a day’s tide readings. The relay carries encrypted messages between the extension and the lab’s computer.",
+      "hash": "d81afba818ed",
+      "text": "Когда в лаборатории одобрят подключение браузера, исследовательница отправит Cora данные о приливах за день. Ретранслятор передаст зашифрованные сообщения между расширением и сервером лаборатории."
+    },
+    "pages/teams.html:a.0": {
+      "en": "How to connect a browser",
+      "hash": "95076c5ecd81",
+      "text": "Как подключить браузер"
+    },
+    "pages/teams.html:h3.1": {
+      "en": "The local runtime",
+      "hash": "cec1af8c9c26",
+      "text": "Локальная среда"
+    },
+    "pages/teams.html:p.3": {
+      "en": "The lab’s appliance would host both Io and the model. On Linux, Io starts a KVM virtual machine for Cora and keeps the conversation log on the host.",
+      "hash": "fc80ef9d2c7a",
+      "text": "На сервере лаборатории работали бы Io и сама модель. В Linux Io запускает для Cora виртуальную машину KVM, а журнал беседы хранит на основном компьютере."
+    },
+    "pages/teams.html:a.1": {
+      "en": "Where Io stores data",
+      "hash": "131fa8950300",
+      "text": "Где Io хранит данные"
+    },
+    "pages/teams.html:h3.2": {
+      "en": "Inside the workspace",
+      "hash": "685f84e28c67",
+      "text": "Рабочее пространство"
+    },
+    "pages/teams.html:p.4": {
+      "en": "Cora asks a helper to plot the readings. She puts a copy in the Shared folder, where every helper can read it, and keeps the field notes in her own project.",
+      "hash": "d029973e6121",
+      "text": "Cora просит помощника построить график. Копию данных она кладёт в папку Shared, доступную всем помощникам, а полевые заметки оставляет в своём проекте."
+    },
+    "pages/teams.html:a.2": {
+      "en": "How Io separates agents",
+      "hash": "fc2b5c53708a",
+      "text": "Как Io изолирует агентов"
+    },
+    "pages/teams.html:h2#provision.0": {
+      "en": "Setting up the lab",
+      "hash": "e4f3c42fcbcc",
+      "text": "Как организовать работу"
+    },
+    "pages/teams.html:h3.3": {
+      "en": "Dedicated domain",
+      "hash": "f020f1d2040e",
+      "text": "Свой домен"
+    },
+    "pages/teams.html:p.5": {
+      "en": "The lab would run its own names service and relay. Each researcher could choose an address like <1>aya.io.harbor.example</1>.",
+      "hash": "b9fc63280882",
+      "text": "Лаборатория могла бы запустить свою службу имён и ретранслятор. Каждый сотрудник выбрал бы себе адрес, например <1>aya.io.harbor.example</1>."
+    },
+    "pages/teams.html:h3.4": {
+      "en": "Team provisioning",
+      "hash": "4adfede824ec",
+      "text": "Доступ для команды"
+    },
+    "pages/teams.html:p.6": {
+      "en": "IT would set up a workspace with each new researcher, verify the first device together and remove access when the researcher leaves.",
+      "hash": "4ee78d09bf21",
+      "text": "ИТ-отдел помогал бы каждому новому сотруднику настроить рабочее пространство и проверить первое устройство, а при увольнении закрывал бы доступ."
+    },
+    "pages/teams.html:h3.5": {
+      "en": "Cowork workspaces",
+      "hash": "352f68c65c93",
+      "text": "Совместная работа"
+    },
+    "pages/teams.html:p.7": {
+      "en": "To compare surveys, a researcher could invite a colleague’s agent into the conversation. The visiting agent could read the chart in Shared.",
+      "hash": "e4ee7301c142",
+      "text": "Чтобы сравнить наблюдения, исследовательница могла бы пригласить в беседу агента коллеги. Он увидел бы график в папке Shared."
+    },
+    "pages/teams.html:p.8": {
+      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends.",
+      "hash": "82f842d01f93",
+      "text": "Это пример развёртывания. Публичная пре-альфа работает на вашем компьютере с Linux. Если вы выберете внешнюю модель, её провайдер увидит всё, что ей отправит Cora."
+    },
+    "pages/teams.html:footer.0": {
+      "en": "<1>Try Io</1>",
+      "hash": "75267a613ff0",
+      "text": "<1>Попробовать Io</1>"
     },
     "pages/download.html:meta.title": {
       "en": "Download {{client}}",

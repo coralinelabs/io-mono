@@ -1,0 +1,143 @@
+.teams { overflow-wrap: anywhere }
+.teams :is(h1,h2,h3,p) { margin: 0; text-wrap: pretty }
+.teams :where(h1,h2,.inspection h3) { font: 450 clamp(32px,3.2vw,42px)/1.1 var(--serif); letter-spacing: -.032em; text-wrap: balance }
+.teams p { color: var(--t2); line-height: 1.6 }
+.teams code { font: 450 .88em/1.5 var(--mono); color: var(--acc) }
+.team-intro { display: grid; grid-template-columns: 1.1fr 1fr; align-items: end; gap: 40px }
+.team-intro div p { margin-bottom: 16px; font-weight: 550; font-size: 14px; color: var(--ok) }
+.teams .team-intro h1 { max-width: 14ch; font-size: clamp(48px,5.3vw,72px); letter-spacing: -.045em; line-height: 1.02 }
+.team-intro > p { font-size: clamp(17px,1.55vw,20px); padding-bottom: 4px }
+.teams:lang(zh) :is(h1,h2,h3) { letter-spacing: 0; line-height: 1.25 }
+
+.architecture {
+  --inset: clamp(22px,3vw,36px);
+  display: grid;
+  grid-template-columns: minmax(0,1.75fr) minmax(330px,1fr);
+  border-radius: var(--r-l);
+  margin-block: clamp(30px,4vw,52px) clamp(54px,6vw,88px);
+  box-shadow: var(--edge),var(--lift-far);
+}
+.architecture header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  grid-column: 1/-1;
+  padding: 19px var(--inset);
+  border-bottom: 1px solid var(--line);
+}
+.architecture h2 { font: 550 17px/1.4 var(--sans); letter-spacing: -.01em }
+.architecture code { font-size: 13px; color: var(--t3) }
+.topology {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-content: center;
+  padding: 32px 4%;
+  border-radius: 0 0 0 var(--r-l);
+  background: radial-gradient(ellipse at center,color-mix(in srgb,var(--acc) 10%,transparent),transparent 75%),
+    radial-gradient(circle at center,var(--line) .85px,transparent 1px) center/17px 17px;
+}
+.topology button {
+  grid-template-columns: minmax(0,1fr);
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  position: relative;
+  gap: 18px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  border-radius: var(--r-s);
+  font: 550 15px/1.35 var(--sans);
+}
+.topology button:disabled { cursor: default }
+.topology button + button::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 30px);
+  left: -14%;
+  width: 28%;
+  border-top: 2px dotted var(--acc);
+  opacity: .75;
+}
+.topology span {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 16px;
+  background: var(--sheet);
+  box-shadow: var(--edge);
+  border-radius: var(--r-s);
+  transition: background var(--press),color var(--press);
+}
+.topology button[aria-pressed=false]:hover span { background: var(--surface) }
+.topology button[aria-pressed=true] span { background: var(--solid); color: var(--inverse); box-shadow: var(--lift) }
+.topology svg {
+  width: min(90%,190px);
+  fill: none;
+  stroke: light-dark(#416977,#b1ceff);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--expand) var(--ease);
+  filter: drop-shadow(0 12px 10px #020d291c);
+}
+.topology button:is(:enabled:hover,[aria-pressed=true]) svg { transform: translateY(-5px) }
+.topology .lid { fill: light-dark(#f5fcfa,#46658a) }
+.topology .side { fill: light-dark(#bbd3d8,#254262) }
+.topology .face { fill: light-dark(#deeeed,#1a3553) }
+.topology .screen { fill: light-dark(#faffff,#0b1b34) }
+.topology .detail { opacity: .68 }
+.topology .emblem { stroke: var(--t1); stroke-width: 2.2 }
+.topology .iris { fill: var(--t1); stroke: none }
+.topology .signal { stroke: var(--ok); stroke-width: 3 }
+.inspection { display: grid; align-content: center; gap: 30px; padding: var(--inset); border-left: 1px solid var(--line) }
+.inspection h3 { font-size: 32px }
+.inspection p { margin-block: 13px 6px }
+.inspection a { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; color: var(--acc) }
+
+.team-plan { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 30px 4% }
+.team-plan h2 { grid-column: 1/-1 }
+.team-plan div { padding-top: 20px; border-top: 1px solid var(--line) }
+.team-plan h3 { font: 580 18px/1.4 var(--sans); letter-spacing: -.02em; margin-bottom: 10px }
+.teams footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 48px;
+  margin-top: 36px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.teams footer p { font-size: 15px; max-width: 75ch; color: var(--t3) }
+.teams footer .btn { flex: none }
+
+@media (max-width: 980px) {
+  .architecture { grid-template-columns: minmax(0,1fr) }
+  .topology { border-radius: 0 }
+  .inspection { border-left: 0; border-top: 1px solid var(--line) }
+  .inspection h3 { font-size: 28px }
+}
+@media (max-width: 760px) {
+  .team-intro,.team-plan { grid-template-columns: minmax(0,1fr); gap: 22px }
+  .teams .team-intro h1 { font-size: clamp(38px,10vw,52px) }
+  .teams footer { flex-direction: column; align-items: start; margin-top: 24px; padding-top: 20px }
+}
+@media (max-width: 560px) {
+  .architecture { --inset: 18px }
+  .architecture header { padding-block: 14px }
+  .architecture code { font-size: 12px }
+  .topology { padding: 26px 7px 16px }
+  .topology button { gap: 8px; font-size: 13px }
+  .topology span { max-width: calc(100% - 4px); padding-inline: 6px; border-radius: 10px }
+  .topology:lang(ru) button { font-size: 12px }
+  .topology:lang(ru) span { padding-inline: 7px }
+  .inspection { padding-block: 22px 12px }
+  .inspection p { font-size: 15px }
+  .team-plan h3 { margin-bottom: 6px }
+}
+@media (forced-colors: active) {
+  .topology button[aria-pressed=true] span { outline: 2px solid Highlight }
+}

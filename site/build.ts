@@ -334,7 +334,14 @@ async function io(): Promise<void> {
     return `${assetRoot}${file}?v=${await stamp("io/" + file)}`;
   }
 
-  const files = ["open-source.html", "download.html", "cyber.html", "privacy.html", "terms.html", "recover.html", "extension.html", "app.html", "404.html"];
+  // Only load the explorer on the page that uses it.
+  const features = new Map<string, { style: string; script: string }>();
+  for (const name of ["teams"]) {
+    for (const ext of ["css", "js"]) await Deno.copyFile(here + `io/${name}.${ext}`, `${dest}/${name}.${ext}`);
+    features.set(name, { style: await stamp(`io/${name}.css`), script: await stamp(`io/${name}.js`) });
+  }
+
+  const files = ["teams.html", "open-source.html", "download.html", "cyber.html", "privacy.html", "terms.html", "recover.html", "extension.html", "app.html", "404.html"];
   const pages: { file: string; place?: Place }[] = files.map((file) => ({ file }));
   for (const place of places) pages.push({ file: "index.html", place });
 
@@ -426,6 +433,9 @@ async function io(): Promise<void> {
         return `${assetRoot}${prefix}${suffix}`;
       });
 
+      const feature = features.get(p.name);
+      const featureStyle = feature ? `<link rel="stylesheet" href="${assetRoot}${p.name}.css?v=${feature.style}">` : "";
+      const featureScript = feature ? `<script src="${assetRoot}${p.name}.js?v=${feature.script}" defer></script>` : "";
       const homeStyle = `<link rel="stylesheet" href="${assetRoot}home.css?v=${homeStyleHash}">`;
       const placeStyle = `<link rel="stylesheet" href="${assetRoot}places.css?v=${placeStyleHash}">`;
       const homeScript = `<script src="${assetRoot}home.js?v=${homeJsHash}" defer></script>`;
@@ -439,7 +449,7 @@ async function io(): Promise<void> {
           "site.css",
           css,
           ICON("3c5a94"),
-          alternates + (home ? homeStyle + (landscape ? placeStyle : "") + preview(p, image, loc, str("chrome.ogAlt")) : ""),
+          alternates + featureStyle + (home ? homeStyle + (landscape ? placeStyle : "") + preview(p, image, loc, str("chrome.ogAlt")) : ""),
           loc.lang ?? loc.code,
         )
       }
@@ -449,6 +459,7 @@ async function io(): Promise<void> {
 <header class="top wrap">
   <a class="brand" href="${root}" aria-label="${esc(str("chrome.brandAria", { client: CLIENT }))}">${MARK}<span>${CLIENT}</span></a>
   <nav class="top-nav" aria-label="${esc(str("chrome.navAria"))}">
+    <a class="nav-teams" href="${root}teams/"${p.name === "teams" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.teams"))}</a>
     <a href="${root}open-source/"${p.name === "open-source" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.openSource"))}</a>
     <a href="${root}cyber/"${p.name === "cyber" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.cyber"))}</a>
     ${langLinks}
@@ -461,6 +472,7 @@ ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
 <footer class="foot wrap">
   <span>© 2026 <a href="${esc(orgHref)}">coralinelabs</a></span>
   <nav aria-label="${esc(str(home ? "chrome.footerAria.home" : "chrome.footerAria.inner"))}">
+    <a href="${root}teams/">${esc(str("chrome.nav.teams"))}</a>
     <a href="${root}privacy/">${esc(str("chrome.footer.privacy"))}</a>
     <a href="${root}terms/">${esc(str("chrome.footer.terms"))}</a>
     <a href="${root}recover/">${esc(str("chrome.footer.recover"))}</a>
@@ -471,7 +483,7 @@ ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
 </footer>
 </div>
 ${i18nScript}<script src="${assetRoot}site.js?v=${js}" defer></script>
-${home ? homeScript + sceneScript : ""}
+${home ? homeScript + sceneScript : featureScript}
 </body>
 </html>
 `;
