@@ -9,6 +9,7 @@ export const EN_STRINGS = {
   "chrome.nav.openSource": "Open Source",
   "chrome.nav.teams": "Teams",
   "chrome.nav.docs": "Docs",
+  "chrome.nav.showcase": "Showcase",
   "chrome.nav.cyber": "Security",
   "chrome.nav.language": "Language",
   "chrome.footerAria.home": "Footer",

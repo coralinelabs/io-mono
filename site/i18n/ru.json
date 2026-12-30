@@ -32,6 +32,11 @@
       "hash": "7af023c43013",
       "text": "Справка"
     },
+    "chrome.nav.showcase": {
+      "en": "Showcase",
+      "hash": "9a15dc9c62db",
+      "text": "Галерея"
+    },
     "chrome.nav.cyber": {
       "en": "Security",
       "hash": "8f6fb4eb7f42",
@@ -3596,6 +3601,231 @@
       "en": "Matching sections",
       "hash": "f2a0e34e69de",
       "text": "Найдено разделов"
+    },
+    "showcase/index.html:meta.title": {
+      "en": "Surface showcase · {{client}}",
+      "hash": "8e4a44d44aec",
+      "text": "Галерея интерфейсов · {{client}}"
+    },
+    "showcase/index.html:meta.description": {
+      "en": "Try Shore, the floating Island, Studio Canvas and Workbench artifacts in a local preview. Switch between desktop and phone layouts in Navy or Daylight.",
+      "hash": "8bf2c86a3ccb",
+      "text": "Попробуйте Shore, панель Island, холст Студии и файлы рабочей области прямо в браузере. Сравните вид на компьютере и телефоне в тёмно-синей и светлой темах."
+    },
+    "showcase/index.html:h1.0": {
+      "en": "Surface showcase",
+      "hash": "6d017612b68c",
+      "text": "Галерея интерфейсов"
+    },
+    "showcase/index.html:p.0": {
+      "en": "Explore a field guide in progress. These previews run in your browser with sample data.",
+      "hash": "48c98e5124ce",
+      "text": "Посмотрите, как создаётся путеводитель. Все примеры работают в вашем браузере на демонстрационных данных."
+    },
+    "showcase/index.html:attr.div.aria-label.0": {
+      "en": "Preview theme",
+      "hash": "8bc94986dcd4",
+      "text": "Тема предпросмотра"
+    },
+    "showcase/index.html:button.0": {
+      "en": "[[1]]Navy",
+      "hash": "2007de72aba6",
+      "text": "[[1]]Тёмно-синяя"
+    },
+    "showcase/index.html:button.1": {
+      "en": "[[1]]Daylight",
+      "hash": "67606421655a",
+      "text": "[[1]]Дневной свет"
+    },
+    "showcase/index.html:attr.div.aria-label.1": {
+      "en": "Preview size",
+      "hash": "2261434c7aeb",
+      "text": "Размер предпросмотра"
+    },
+    "showcase/index.html:button.2": {
+      "en": "[[1]]Desktop",
+      "hash": "06057d6fe5ec",
+      "text": "[[1]]Компьютер"
+    },
+    "showcase/index.html:button.3": {
+      "en": "[[1]]Phone",
+      "hash": "e50307315dbe",
+      "text": "[[1]]Телефон"
+    },
+    "showcase/index.html:attr.div.aria-label.2": {
+      "en": "Io surfaces",
+      "hash": "fc1f78469000",
+      "text": "Интерфейсы Io"
+    },
+    "showcase/index.html:button#view-shore.0": {
+      "en": "[[1]]Shore",
+      "hash": "b2912ecd88a8",
+      "text": "[[1]]Shore"
+    },
+    "showcase/index.html:button#view-island.0": {
+      "en": "[[1]]Floating Island",
+      "hash": "c41814a5fe90",
+      "text": "[[1]]Панель Island"
+    },
+    "showcase/index.html:button#view-studio.0": {
+      "en": "[[1]]Studio Canvas",
+      "hash": "b40b7e7c81e3",
+      "text": "[[1]]Холст Студии"
+    },
+    "showcase/index.html:button#view-workbench.0": {
+      "en": "[[1]]Workbench artifacts",
+      "hash": "95f67856443d",
+      "text": "[[1]]Файлы рабочей области"
+    },
+    "showcase/index.html:div.0": {
+      "en": "[[1]]Heron Island <2>09:41</2>",
+      "hash": "64de32717aba",
+      "text": "[[1]]Остров Херон <2>09:41</2>"
+    },
+    "showcase/index.html:h2.0": {
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea",
+      "text": "{{mark}} Cora"
+    },
+    "showcase/index.html:p.1": {
+      "en": "Turn our walk into a pocket guide.",
+      "hash": "e69fdc25b6d4",
+      "text": "Сделай карманный путеводитель по нашему маршруту."
+    },
+    "showcase/index.html:p.2": {
+      "en": "I’ve drafted the cover and route map. What would you like to check?",
+      "hash": "01c4394509e4",
+      "text": "Я подготовила эскиз обложки и карту маршрута. Что хотите проверить?"
+    },
+    "showcase/index.html:attr.div.aria-label.3": {
+      "en": "Ask Cora",
+      "hash": "baa35776dcb6",
+      "text": "Спросить Cora"
+    },
+    "showcase/index.html:button.4": {
+      "en": "Show the route",
+      "hash": "95e226eebd95",
+      "text": "Покажи маршрут"
+    },
+    "showcase/index.html:button.5": {
+      "en": "Describe the cover",
+      "hash": "c71934c9e6e4",
+      "text": "Опиши обложку"
+    },
+    "showcase/index.html:p#route-answer.0": {
+      "en": "Start at the jetty, follow the salt marsh and finish at the lighthouse.",
+      "hash": "52637232ed4a",
+      "text": "От причала пройдите вдоль солончака до маяка."
+    },
+    "showcase/index.html:p#cover-answer.0": {
+      "en": "The cover shows the island at low tide. I’ve left room for the title above the water.",
+      "hash": "b2a9b37db81c",
+      "text": "На обложке остров во время отлива. Над водой я оставила место для названия."
+    },
+    "showcase/index.html:summary.0": {
+      "en": "{{mark}} Cora <1>2 helpers</1>",
+      "hash": "04f9098f5daf",
+      "text": "{{mark}} Cora <1>2 помощника</1>"
+    },
+    "showcase/index.html:p.3": {
+      "en": "Open or close the Island to check the work without leaving your tab.",
+      "hash": "805e45379ae5",
+      "text": "Разверните панель Island, чтобы проверить ход работы прямо в этой вкладке. Затем её можно свернуть."
+    },
+    "showcase/index.html:div.1": {
+      "en": "<1>Kit</1><2>Checking place names</2>",
+      "hash": "afcf39460187",
+      "text": "<1>Kit</1><2>Проверяет названия мест</2>"
+    },
+    "showcase/index.html:div.2": {
+      "en": "<1>Iris</1><2>Drawing the route</2>",
+      "hash": "7f9651e37a04",
+      "text": "<1>Iris</1><2>Рисует маршрут</2>"
+    },
+    "showcase/index.html:h2.1": {
+      "en": "Studio Canvas",
+      "hash": "addbd8bd118e",
+      "text": "Холст Студии"
+    },
+    "showcase/index.html:p.4": {
+      "en": "Select a helper to inspect its role in this example graph.",
+      "hash": "38290f7b8cad",
+      "text": "Выберите помощника, чтобы узнать его роль в этом примере графа."
+    },
+    "showcase/index.html:div.3": {
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea",
+      "text": "{{mark}} Cora"
+    },
+    "showcase/index.html:attr.div.aria-label.4": {
+      "en": "Helper agent",
+      "hash": "af34499b470a",
+      "text": "Помощник"
+    },
+    "showcase/index.html:button.6": {
+      "en": "Kit",
+      "hash": "875d60ed20f4",
+      "text": "Kit"
+    },
+    "showcase/index.html:button.7": {
+      "en": "Iris",
+      "hash": "65003c7a1864",
+      "text": "Iris"
+    },
+    "showcase/index.html:p#kit-role.0": {
+      "en": "<1>Kit · Text</1> Checks the names in Cora’s draft against a shared list of landmarks.",
+      "hash": "edda54020bad",
+      "text": "<1>Kit · Текст</1> Сверяет названия в черновике Cora с общим списком ориентиров."
+    },
+    "showcase/index.html:p#iris-role.0": {
+      "en": "<1>Iris · Illustration</1> Uses the shared waypoints to draw the map for Cora.",
+      "hash": "47cfab6ad55b",
+      "text": "<1>Iris · Иллюстрация</1> Рисует карту для Cora по точкам из общего маршрута."
+    },
+    "showcase/index.html:h2.2": {
+      "en": "Workbench",
+      "hash": "a4e733eebdd3",
+      "text": "Рабочая область"
+    },
+    "showcase/index.html:attr.div.aria-label.5": {
+      "en": "Open a file",
+      "hash": "3b31f677a9bf",
+      "text": "Открыть файл"
+    },
+    "showcase/index.html:button.8": {
+      "en": "Cover",
+      "hash": "fa8d84566676",
+      "text": "Обложка"
+    },
+    "showcase/index.html:button.9": {
+      "en": "Route map",
+      "hash": "74281aadee60",
+      "text": "Карта маршрута"
+    },
+    "showcase/index.html:attr.img.alt.0": {
+      "en": "Illustrated cover of Between Tides",
+      "hash": "613fefcd35cb",
+      "text": "Иллюстрированная обложка путеводителя Between Tides"
+    },
+    "showcase/index.html:figcaption.0": {
+      "en": "between-tides.webp",
+      "hash": "b0995829de2b",
+      "text": "between-tides.webp"
+    },
+    "showcase/index.html:attr.img.alt.1": {
+      "en": "Illustrated map of Heron Island",
+      "hash": "a825e147f01a",
+      "text": "Рисованная карта острова Херон"
+    },
+    "showcase/index.html:figcaption.1": {
+      "en": "heron-island.webp",
+      "hash": "1778a82cdce8",
+      "text": "heron-island.webp"
+    },
+    "showcase/index.html:a.0": {
+      "en": "Read the Shore guide",
+      "hash": "caf158deddc6",
+      "text": "Читать руководство по Shore"
     },
     "pages/download.html:meta.title": {
       "en": "Download {{client}}",

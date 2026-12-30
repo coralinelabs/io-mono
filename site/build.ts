@@ -343,10 +343,11 @@ async function io(): Promise<void> {
 
   // Load each inner page’s interactive tools only on that page.
   const features = new Map<string, { style: string; script: string }>();
-  for (const name of ["teams", "download", "docs"]) {
-    const source = name === "docs" ? "io/docs/docs" : `io/${name}`;
+  const sections = ["docs", "showcase"];
+  for (const name of ["teams", "download", ...sections]) {
+    const source = sections.includes(name) ? `io/${name}/${name}` : `io/${name}`;
     await Deno.copyFile(here + `${source}.css`, `${dest}/${name}.css`);
-    let script = name === "docs" ? stripTypeScriptTypes(await read(`${source}.ts`)) : await read(`${source}.js`);
+    let script = sections.includes(name) ? stripTypeScriptTypes(await read(`${source}.ts`)) : await read(`${source}.js`);
     if (name === "teams") {
       const model = stripTypeScriptTypes(await read("io/economics.ts"));
       await Deno.writeTextFile(`${dest}/economics.js`, model);
@@ -357,7 +358,7 @@ async function io(): Promise<void> {
     features.set(name, { style: await stamp(`${source}.css`), script: await hash(script) });
   }
 
-  const files = ["teams.html", "docs/index.html", "open-source.html", "download.html", "cyber.html", "privacy.html", "terms.html", "recover.html", "extension.html", "app.html", "404.html"];
+  const files = ["teams.html", ...sections.map((name) => `${name}/index.html`), "open-source.html", "download.html", "cyber.html", "privacy.html", "terms.html", "recover.html", "extension.html", "app.html", "404.html"];
   const pages: { file: string; place?: Place }[] = files.map((file) => ({ file }));
   for (const place of places) pages.push({ file: "index.html", place });
 
@@ -426,6 +427,7 @@ async function io(): Promise<void> {
         installer: INSTALLER,
         ...LINES,
         ...SUMS,
+        ...Object.fromEntries(Object.entries(prints).map(([key, file]) => [key, assetRoot + file])),
         draft: legalDrafts ? `<p class="draft">${esc(str("chrome.draft"))}</p>` : "",
       };
       const landscape = place && place.slug !== "crossing" ? place : undefined;
@@ -434,7 +436,6 @@ async function io(): Promise<void> {
         ? (landscape ? localizedPlaceName : str("places.crossing.viewName"))
         : "";
       const view: Record<string, string> = place ? {
-        ...Object.fromEntries(Object.entries(prints).map(([key, file]) => [key, assetRoot + file])),
         view: place.slug,
         sceneName: esc(localizedPlaceName),
         motionLabel: esc(str("home.scene.motion")),
@@ -493,8 +494,9 @@ async function io(): Promise<void> {
   <nav class="top-nav" aria-label="${esc(str("chrome.navAria"))}">
     <a class="nav-teams" href="${root}teams/"${p.name === "teams" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.teams"))}</a>
     <a href="${root}docs/"${p.name === "docs" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.docs"))}</a>
+    <a href="${root}showcase/"${p.name === "showcase" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.showcase"))}</a>
     <a class="nav-source" href="${root}open-source/"${p.name === "open-source" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.openSource"))}</a>
-    <a href="${root}cyber/"${p.name === "cyber" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.cyber"))}</a>
+    <a class="nav-cyber" href="${root}cyber/"${p.name === "cyber" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.cyber"))}</a>
     ${langLinks}
     ${home || p.name === "download" ? "" : `<a class="nav-download" href="${root}download/">${esc(str("chrome.footer.download", { client: CLIENT }))}</a>`}
   </nav>
@@ -507,6 +509,8 @@ ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
   <nav aria-label="${esc(str(home ? "chrome.footerAria.home" : "chrome.footerAria.inner"))}">
     <a href="${root}teams/">${esc(str("chrome.nav.teams"))}</a>
     <a href="${root}docs/">${esc(str("chrome.nav.docs"))}</a>
+    <a href="${root}showcase/">${esc(str("chrome.nav.showcase"))}</a>
+    <a class="nav-cyber" href="${root}cyber/">${esc(str("chrome.nav.cyber"))}</a>
     <a class="nav-source" href="${root}open-source/">${esc(str("chrome.nav.openSource"))}</a>
     <a href="${root}privacy/">${esc(str("chrome.footer.privacy"))}</a>
     <a href="${root}terms/">${esc(str("chrome.footer.terms"))}</a>

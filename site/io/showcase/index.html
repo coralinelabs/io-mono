@@ -1,0 +1,118 @@
+<!--
+title: Surface showcase · {{client}}
+description: Try Shore, the floating Island, Studio Canvas and Workbench artifacts in a local preview. Switch between desktop and phone layouts in Navy or Daylight.
+-->
+<div class="surfaces wrap">
+  <header class="surface-intro">
+    <h1>Surface showcase</h1>
+    <p>Explore a field guide in progress. These previews run in your browser with sample data.</p>
+  </header>
+  <div class="surface-tools" hidden>
+    <div role="group" aria-label="Preview theme" class="surface-switch glass">
+      <button type="button" data-theme="navy" aria-pressed="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 15A9 9 0 0 1 9 3.5 9 9 0 1 0 20.5 15Z"/></svg>Navy
+      </button>
+      <button type="button" data-theme="daylight" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Daylight
+      </button>
+    </div>
+    <div role="group" aria-label="Preview size" class="surface-switch glass">
+      <button type="button" data-device="desktop" aria-pressed="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v3m-4 0h8"/></svg>Desktop
+      </button>
+      <button type="button" data-device="phone" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 19h2"/></svg>Phone
+      </button>
+    </div>
+  </div>
+  <div class="surface-layout">
+    <div role="tablist" class="surface-list glass" aria-label="Io surfaces" hidden>
+      <button type="button" role="tab" id="view-shore" aria-controls="shore" aria-selected="true">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 16a7 7 0 0 1-1-4V9a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v3a6 6 0 0 1-6 6H9l-5 3Z"/><path d="M8 9h8m-8 4h4"/></svg>Shore
+      </button>
+      <button type="button" role="tab" id="view-island" aria-controls="island" aria-selected="false" tabindex="-1">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="8" cy="12" r="2"/><path d="M14 12h2"/></svg>Floating Island
+      </button>
+      <button type="button" role="tab" id="view-studio" aria-controls="studio" aria-selected="false" tabindex="-1">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8 12c5 0 3-7 7-7M8 12c5 0 3 7 7 7"/></svg>Studio Canvas
+      </button>
+      <button type="button" role="tab" id="view-workbench" aria-controls="workbench" aria-selected="false" tabindex="-1">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 8V6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20"/></svg>Workbench artifacts
+      </button>
+    </div>
+    <div class="surface-stage" data-scheme="navy" data-viewport="desktop">
+      <svg class="surface-coast" viewBox="0 0 1120 530" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" x2="0" y1="0" y2="1">
+            <stop stop-color="var(--zenith)"/><stop offset=".62" stop-color="var(--horizon)"/>
+          </linearGradient>
+          <linearGradient id="bay" x1="0" x2="0" y1="0" y2="1">
+            <stop stop-color="var(--water)"/><stop offset="1" stop-color="var(--deep)"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#sky)" d="M0 0H1120V530H0Z"/>
+        <path fill="var(--ridge)" opacity=".5" d="M0 211 110 239 149 231 280 270 350 244 742 288 827 269 905 275 964 246 993 255 1120 198V345H0Z"/>
+        <path fill="var(--ridge)" d="M0 186 57 224 162 249 249 292 354 281 613 314 768 289 887 303 981 268 1020 272 1120 238V345H0Z"/>
+        <path fill="url(#bay)" d="M0 321H1120V530H0Z"/>
+        <g stroke="var(--glint)" fill="none" opacity=".6" stroke-linecap="round">
+          <path d="M10 350h310m-247 8h80m-90 5h41m-90 13h173m-36 8h61m-198 9h75m775-56h193m-212 9h74m103 7h74m-275 6h180m-120 14h125m-98 22h169m-239 22h44"/>
+          <path stroke-width="3" d="M848 331h165m-110 10h90m-41 8h45m-66 17h50m-101 19h94m-42 22h66m-99 19h67m-91 22h78"/>
+        </g>
+        <g fill="var(--rock)">
+          <path d="M0 250 53 276 75 271 124 296 165 285 185 283 220 311 234 312 251 333H0Z"/>
+          <path d="m146 295 11-92h24l11 92z"/>
+          <path d="M151 202h36v6h-36zM151 184l18-12 18 12zM156 183h26v17h-26z"/>
+          <path d="M0 380 55 405 66 401 110 432 216 467 270 510 405 530H0ZM1120 351l-87 56-28 2-41 39-71 8-80 74h307Z"/>
+        </g>
+        <path fill="#fff4b4" d="M160 187h18v11h-18Z"/>
+        <path fill="var(--horizon)" d="M159 214h8l-1 71h-15Z"/>
+        <path d="m855 106q12-3 19 6 5-13 18-15m-63 31q7-1 13 4 4-9 12-10m154 110q9-3 14 4 5-10 15-10" stroke="var(--rock)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      </svg>
+      <div class="surface-frame glass">
+        <div class="surface-bar"><i aria-hidden="true"></i>Heron Island <time>09:41</time></div>
+        <section id="shore" role="tabpanel" aria-labelledby="view-shore">
+          <h2>{{mark}} Cora</h2>
+          <p class="surface-message">Turn our walk into a pocket guide.</p>
+          <p>I’ve drafted the cover and route map. What would you like to check?</p>
+          <div class="surface-choices" role="group" aria-label="Ask Cora" hidden>
+            <button type="button" aria-controls="route-answer" aria-pressed="true">Show the route</button>
+            <button type="button" aria-controls="cover-answer" aria-pressed="false">Describe the cover</button>
+          </div>
+          <p id="route-answer">Start at the jetty, follow the salt marsh and finish at the lighthouse.</p>
+          <p id="cover-answer">The cover shows the island at low tide. I’ve left room for the title above the water.</p>
+        </section>
+        <section id="island" role="tabpanel" aria-labelledby="view-island">
+          <details class="surface-island glass" open>
+            <summary>{{mark}} Cora <span>2 helpers</span></summary>
+            <p>Open or close the Island to check the work without leaving your tab.</p>
+            <div class="surface-job"><b>Kit</b><span>Checking place names</span></div>
+            <div class="surface-job"><b>Iris</b><span>Drawing the route</span></div>
+          </details>
+        </section>
+        <section id="studio" role="tabpanel" aria-labelledby="view-studio">
+          <h2>Studio Canvas</h2>
+          <p>Select a helper to inspect its role in this example graph.</p>
+          <div class="surface-graph">
+            <div class="surface-lead">{{mark}} Cora</div>
+            <div class="surface-choices" role="group" aria-label="Helper agent">
+              <button type="button" aria-controls="kit-role" aria-pressed="true" disabled>Kit</button>
+              <button type="button" aria-controls="iris-role" aria-pressed="false" disabled>Iris</button>
+            </div>
+          </div>
+          <p id="kit-role"><strong>Kit · Text</strong> Checks the names in Cora’s draft against a shared list of landmarks.</p>
+          <p id="iris-role"><strong>Iris · Illustration</strong> Uses the shared waypoints to draw the map for Cora.</p>
+        </section>
+        <section id="workbench" role="tabpanel" aria-labelledby="view-workbench">
+          <h2>Workbench</h2>
+          <div class="surface-choices" role="group" aria-label="Open a file" hidden>
+            <button type="button" aria-controls="cover-print" aria-pressed="true">Cover</button>
+            <button type="button" aria-controls="route-print" aria-pressed="false">Route map</button>
+          </div>
+          <figure id="cover-print"><img src="{{guide}}" alt="Illustrated cover of Between Tides"><figcaption>between-tides.webp</figcaption></figure>
+          <figure id="route-print"><img src="{{map}}" alt="Illustrated map of Heron Island"><figcaption>heron-island.webp</figcaption></figure>
+        </section>
+      </div>
+    </div>
+  </div>
+  <a class="surface-more" href="{{root}}docs/#shore">Read the Shore guide</a>
+</div>

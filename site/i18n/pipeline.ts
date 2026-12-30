@@ -755,6 +755,7 @@ export const SITE_HTML_SOURCES: readonly string[] = [
   "pages/teams.html",
   "partials/economics.html",
   "docs/index.html",
+  "showcase/index.html",
   "pages/download.html",
   "pages/extension.html",
   "pages/recover.html",

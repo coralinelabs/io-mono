@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 978,
+  "count": 1024,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -32,6 +32,11 @@
       "source": "strings.en.ts",
       "en": "Docs",
       "hash": "7af023c43013"
+    },
+    "chrome.nav.showcase": {
+      "source": "strings.en.ts",
+      "en": "Showcase",
+      "hash": "9a15dc9c62db"
     },
     "chrome.nav.cyber": {
       "source": "strings.en.ts",
@@ -3597,6 +3602,231 @@
       "source": "docs/index.html",
       "en": "Matching sections",
       "hash": "f2a0e34e69de"
+    },
+    "showcase/index.html:meta.title": {
+      "source": "showcase/index.html",
+      "en": "Surface showcase · {{client}}",
+      "hash": "8e4a44d44aec"
+    },
+    "showcase/index.html:meta.description": {
+      "source": "showcase/index.html",
+      "en": "Try Shore, the floating Island, Studio Canvas and Workbench artifacts in a local preview. Switch between desktop and phone layouts in Navy or Daylight.",
+      "hash": "8bf2c86a3ccb"
+    },
+    "showcase/index.html:h1.0": {
+      "source": "showcase/index.html",
+      "en": "Surface showcase",
+      "hash": "6d017612b68c"
+    },
+    "showcase/index.html:p.0": {
+      "source": "showcase/index.html",
+      "en": "Explore a field guide in progress. These previews run in your browser with sample data.",
+      "hash": "48c98e5124ce"
+    },
+    "showcase/index.html:attr.div.aria-label.0": {
+      "source": "showcase/index.html",
+      "en": "Preview theme",
+      "hash": "8bc94986dcd4"
+    },
+    "showcase/index.html:button.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Navy",
+      "hash": "2007de72aba6"
+    },
+    "showcase/index.html:button.1": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Daylight",
+      "hash": "67606421655a"
+    },
+    "showcase/index.html:attr.div.aria-label.1": {
+      "source": "showcase/index.html",
+      "en": "Preview size",
+      "hash": "2261434c7aeb"
+    },
+    "showcase/index.html:button.2": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Desktop",
+      "hash": "06057d6fe5ec"
+    },
+    "showcase/index.html:button.3": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Phone",
+      "hash": "e50307315dbe"
+    },
+    "showcase/index.html:attr.div.aria-label.2": {
+      "source": "showcase/index.html",
+      "en": "Io surfaces",
+      "hash": "fc1f78469000"
+    },
+    "showcase/index.html:button#view-shore.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Shore",
+      "hash": "b2912ecd88a8"
+    },
+    "showcase/index.html:button#view-island.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Floating Island",
+      "hash": "c41814a5fe90"
+    },
+    "showcase/index.html:button#view-studio.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Studio Canvas",
+      "hash": "b40b7e7c81e3"
+    },
+    "showcase/index.html:button#view-workbench.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Workbench artifacts",
+      "hash": "95f67856443d"
+    },
+    "showcase/index.html:div.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Heron Island <2>09:41</2>",
+      "hash": "64de32717aba"
+    },
+    "showcase/index.html:h2.0": {
+      "source": "showcase/index.html",
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea"
+    },
+    "showcase/index.html:p.1": {
+      "source": "showcase/index.html",
+      "en": "Turn our walk into a pocket guide.",
+      "hash": "e69fdc25b6d4"
+    },
+    "showcase/index.html:p.2": {
+      "source": "showcase/index.html",
+      "en": "I’ve drafted the cover and route map. What would you like to check?",
+      "hash": "01c4394509e4"
+    },
+    "showcase/index.html:attr.div.aria-label.3": {
+      "source": "showcase/index.html",
+      "en": "Ask Cora",
+      "hash": "baa35776dcb6"
+    },
+    "showcase/index.html:button.4": {
+      "source": "showcase/index.html",
+      "en": "Show the route",
+      "hash": "95e226eebd95"
+    },
+    "showcase/index.html:button.5": {
+      "source": "showcase/index.html",
+      "en": "Describe the cover",
+      "hash": "c71934c9e6e4"
+    },
+    "showcase/index.html:p#route-answer.0": {
+      "source": "showcase/index.html",
+      "en": "Start at the jetty, follow the salt marsh and finish at the lighthouse.",
+      "hash": "52637232ed4a"
+    },
+    "showcase/index.html:p#cover-answer.0": {
+      "source": "showcase/index.html",
+      "en": "The cover shows the island at low tide. I’ve left room for the title above the water.",
+      "hash": "b2a9b37db81c"
+    },
+    "showcase/index.html:summary.0": {
+      "source": "showcase/index.html",
+      "en": "{{mark}} Cora <1>2 helpers</1>",
+      "hash": "04f9098f5daf"
+    },
+    "showcase/index.html:p.3": {
+      "source": "showcase/index.html",
+      "en": "Open or close the Island to check the work without leaving your tab.",
+      "hash": "805e45379ae5"
+    },
+    "showcase/index.html:div.1": {
+      "source": "showcase/index.html",
+      "en": "<1>Kit</1><2>Checking place names</2>",
+      "hash": "afcf39460187"
+    },
+    "showcase/index.html:div.2": {
+      "source": "showcase/index.html",
+      "en": "<1>Iris</1><2>Drawing the route</2>",
+      "hash": "7f9651e37a04"
+    },
+    "showcase/index.html:h2.1": {
+      "source": "showcase/index.html",
+      "en": "Studio Canvas",
+      "hash": "addbd8bd118e"
+    },
+    "showcase/index.html:p.4": {
+      "source": "showcase/index.html",
+      "en": "Select a helper to inspect its role in this example graph.",
+      "hash": "38290f7b8cad"
+    },
+    "showcase/index.html:div.3": {
+      "source": "showcase/index.html",
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea"
+    },
+    "showcase/index.html:attr.div.aria-label.4": {
+      "source": "showcase/index.html",
+      "en": "Helper agent",
+      "hash": "af34499b470a"
+    },
+    "showcase/index.html:button.6": {
+      "source": "showcase/index.html",
+      "en": "Kit",
+      "hash": "875d60ed20f4"
+    },
+    "showcase/index.html:button.7": {
+      "source": "showcase/index.html",
+      "en": "Iris",
+      "hash": "65003c7a1864"
+    },
+    "showcase/index.html:p#kit-role.0": {
+      "source": "showcase/index.html",
+      "en": "<1>Kit · Text</1> Checks the names in Cora’s draft against a shared list of landmarks.",
+      "hash": "edda54020bad"
+    },
+    "showcase/index.html:p#iris-role.0": {
+      "source": "showcase/index.html",
+      "en": "<1>Iris · Illustration</1> Uses the shared waypoints to draw the map for Cora.",
+      "hash": "47cfab6ad55b"
+    },
+    "showcase/index.html:h2.2": {
+      "source": "showcase/index.html",
+      "en": "Workbench",
+      "hash": "a4e733eebdd3"
+    },
+    "showcase/index.html:attr.div.aria-label.5": {
+      "source": "showcase/index.html",
+      "en": "Open a file",
+      "hash": "3b31f677a9bf"
+    },
+    "showcase/index.html:button.8": {
+      "source": "showcase/index.html",
+      "en": "Cover",
+      "hash": "fa8d84566676"
+    },
+    "showcase/index.html:button.9": {
+      "source": "showcase/index.html",
+      "en": "Route map",
+      "hash": "74281aadee60"
+    },
+    "showcase/index.html:attr.img.alt.0": {
+      "source": "showcase/index.html",
+      "en": "Illustrated cover of Between Tides",
+      "hash": "613fefcd35cb"
+    },
+    "showcase/index.html:figcaption.0": {
+      "source": "showcase/index.html",
+      "en": "between-tides.webp",
+      "hash": "b0995829de2b"
+    },
+    "showcase/index.html:attr.img.alt.1": {
+      "source": "showcase/index.html",
+      "en": "Illustrated map of Heron Island",
+      "hash": "a825e147f01a"
+    },
+    "showcase/index.html:figcaption.1": {
+      "source": "showcase/index.html",
+      "en": "heron-island.webp",
+      "hash": "1778a82cdce8"
+    },
+    "showcase/index.html:a.0": {
+      "source": "showcase/index.html",
+      "en": "Read the Shore guide",
+      "hash": "caf158deddc6"
     },
     "pages/download.html:meta.title": {
       "source": "pages/download.html",

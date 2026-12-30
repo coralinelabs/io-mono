@@ -52,6 +52,11 @@
 .recover-field:focus-within { outline: 2px solid var(--acc); outline-offset: 3px }
 .top-nav .nav-download { background: var(--fill); box-shadow: var(--edge); margin-left: 12px }
 .top-nav .nav-download:hover { background: var(--line) }
+.foot .nav-cyber { display: none }
+@media(max-width: 620px) {
+  .top-nav .nav-cyber { display: none }
+  .foot .nav-cyber { display: inline-flex }
+}
 @media(max-width: 480px) {
   .top-nav .nav-teams { display: none }
 }

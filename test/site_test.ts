@@ -528,3 +528,19 @@ Deno.test("site: the four storyboard moments preserve focus targets and the appr
     assert(!/<(script|form|iframe)\b|(?:src|href)="https?:/i.test(html));
   }
 });
+
+Deno.test("site: the surface gallery pairs four local previews with accessible controls in each locale", async () => {
+  const views = ["shore", "island", "studio", "workbench"];
+  for (const { code } of LOCALES) {
+    const html = await localizedFragment("showcase/index.html", code);
+    const tabs = [...html.matchAll(/role="tab" id="view-(\w+)" aria-controls="(\w+)"/g)];
+    assertEquals(tabs.map((m) => m.slice(1)), views.map((id) => [id, id]));
+    assertEquals([...html.matchAll(/id="(\w+)" role="tabpanel" aria-labelledby="view-(\w+)"/g)].map((m) => m.slice(1)), views.map((id) => [id, id]));
+    for (const [, id] of html.matchAll(/aria-controls="([^"]+)"/g)) assert(html.includes(`id="${id}"`), id);
+    for (const [key, choices] of [["theme", ["navy", "daylight"]], ["device", ["desktop", "phone"]]] as const) {
+      for (const [i, choice] of choices.entries()) assert(html.includes(`data-${key}="${choice}" aria-pressed="${i === 0}"`));
+    }
+    assert(html.includes('data-scheme="navy"') && html.includes('data-viewport="desktop"'));
+    assert(!/<(script|form|iframe)\b|(?:src|href)="https?:/i.test(html));
+  }
+});
