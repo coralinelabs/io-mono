@@ -315,6 +315,18 @@ export class Island {
       };
       group.append(b);
     }
+    group.addEventListener("keydown", (e) => {
+      if (composing(e) || e.altKey || e.ctrlKey || e.metaKey) return;
+      const buttons = [...group.querySelectorAll("button")], i = buttons.findIndex((b) => b === e.target);
+      if (i < 0) return;
+      const next = e.key === "Home" ? 0 : e.key === "End" ? buttons.length - 1 :
+        e.key === "ArrowLeft" ? (i + buttons.length - 1) % buttons.length :
+        e.key === "ArrowRight" ? (i + 1) % buttons.length : -1;
+      if (next < 0) return;
+      e.preventDefault();
+      buttons[next].focus({ preventScroll: true });
+      buttons[next].click();
+    });
     const grip = $("bench-grip");
     const resize = (w: number) => {
       this.#width = Math.max(368, Math.min(innerWidth - 420, Math.round(w)));
@@ -334,6 +346,8 @@ export class Island {
       this.layout();
     };
     grip.onkeydown = (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || composing(e)) return;
+      if (e.key === "Home" || e.key === "End") e.preventDefault();
       if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
         resize(this.box.offsetWidth + (e.key === "ArrowLeft" ? 32 : -32));
@@ -356,6 +370,15 @@ export class Island {
       const paths = this.#act.recent();
       html(this.#pane, `<h2>${t("Preview")}</h2><p>${t("Choose a file from Files or the conversation.")}</p>` +
         paths.map((p) => `<button type="button" data-file="${esc(p)}" class="work-file">${esc(p)}</button>`).join(""));
+      if (!paths.length) {
+        const browse = el(`<button type="button" class="work-file">${ICON.project}${t("Browse files")}</button>`);
+        browse.onclick = () => {
+          const files = $("workbench").querySelector<HTMLButtonElement>('[data-workbench="files"]')!;
+          files.click();
+          files.focus({ preventScroll: true });
+        };
+        this.#pane.append(browse);
+      }
     } else this.#pane.replaceChildren();
   }
 
@@ -444,7 +467,7 @@ export class Island {
     $("scrim").addEventListener("click", () => this.rest());
     document.addEventListener("keydown", (e) => {
       // The frontmost Studio dialog owns Escape, including a pending discard prompt.
-      if (e.key !== "Escape" || composing(e) || e.defaultPrevented || document.querySelector("dialog[open]:not(#settings)") || $("agent-panel").matches(":popover-open")) return;
+      if (e.key !== "Escape" || composing(e) || e.defaultPrevented || document.querySelector("dialog[open]:not(#settings)") || document.querySelector("#agent-panel:popover-open, #scene-menu:popover-open")) return;
       // (the settings or account menu close, and the keyboard is back on the account row)
       if (!this.settings.hidden) return void (e.preventDefault(), this.#closeSettings());
       if (this.#menu) return void this.#acctMenu(false, true);

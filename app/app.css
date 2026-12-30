@@ -2711,3 +2711,61 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #agent-panel #team-activity:hover{background:var(--fill)}
 #agent-panel .wk-t>span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 #studio .gs-empty-pool:not([aria-pressed=true]){background:none;box-shadow:none}
+
+/* Arrival, recovery and reconnect share a legible, compact foreground. */
+.g-head .g-brand{display:flex;align-items:center;gap:9px;font:500 29px/1 var(--serif);letter-spacing:-.05em}
+.g-head .g-steps{flex-wrap:wrap;justify-content:flex-end}
+.g-head .g-steps::before{font:var(--caption)}
+.gate .g-card:is(.g-entry,.g-approved){border-radius:28px;box-shadow:var(--edge),var(--lift)}
+.gate .g-card:is(.g-entry,.g-approved) h1{font:460 clamp(32px,3.6vw,44px)/1.07 var(--serif)}
+.gate .g-card.g-entry .g-main{display:grid;gap:12px}
+.gate .g-entry h1+p{margin-top:0}
+.gate .g-card.g-entry .g-name{border-radius:16px}
+.gate .g-frame .g-name:focus-within{box-shadow:inset 0 0 0 1px var(--acc),0 0 0 3px var(--ring)}
+.gate .g-approved .g-meta{background:none;color:var(--ok);padding:0;font:var(--caption)}
+.gate .g-approved .g-meta::before{content:"";display:inline-block;vertical-align:2px;width:9px;height:5px;border:solid currentColor;border-width:0 0 2px 2px;transform:rotate(-45deg);margin-inline-end:9px}
+.gate .g-approved .g-address{color:var(--acc);font-weight:550}
+.gate .g-card .g-panel:focus-visible{outline-offset:4px}
+#app[data-link=away] .bar-l.down{background:var(--shine),var(--glass-sheet);color:var(--t1);border-radius:18px;box-shadow:var(--edge),var(--shadow)}
+#app[data-link=away] .bar-l.down button{min-height:42px;white-space:normal;line-height:1.25}
+#app:is([data-link=away],[data-link=connecting],[data-link=garbled]) #istatus{color:var(--t1)}
+#app:is([data-link=away],[data-link=connecting]) .hello-card[data-state=connecting]{max-width:100%;border-radius:20px;background:var(--glass-sheet);padding:16px 24px}
+#chat .hello-card[data-state=connecting] p{color:var(--t1)}
+#chat .dock{max-width:calc(100% - 24px)}
+#app .island #bench-grip:focus-visible{outline-offset:-3px;border-radius:6px}
+#workbench button{padding-inline:4px}
+:lang(ru) #workbench{grid-template-columns:1.32fr 1fr .84fr}
+@media (max-width:720px){
+  .gate .g-card.g-entry{gap:17px;padding:22px 20px 18px}
+  #chat .dock{bottom:max(12px,env(safe-area-inset-bottom))}
+  #chat.welcome .dock{bottom:auto}
+  #chat .crow:has(.stop:not([hidden])) #choose-model{min-width:0}
+  #chat .crow #model-name{overflow:hidden;text-overflow:ellipsis}
+  #chat .bar-l.down{max-width:100%;gap:10px;font-size:13px}
+  #chat .bar-l.down button{flex-shrink:0;max-width:40%}
+  #agent-panel #team-state{font-size:22px}
+  #face-file .artifact-nav button{min-height:44px}
+}
+@media (max-width:365px){
+  #workbench button{font-size:12px}
+  #chat .bar-l.down{padding:9px 10px;gap:6px}
+  #face-file .vh{gap:3px;padding-inline:8px}
+  #face-file .vh :is(.vt.discuss,.vt){min-width:40px;padding-inline:4px}
+  #face-file .vfoot{font-size:12px;gap:3px}
+  #face-file .vfoot .btn{min-height:40px;padding-inline:8px}
+  .gate .g-card.g-entry{gap:13px;padding:18px 16px}
+  .gate .g-brand{font-size:25px;gap:6px}
+  .g-head .g-steps::before{font-size:12px}
+}
+@media (max-height:500px){
+  .gate .g-card{gap:12px;padding-block:16px}
+  .gate .g-card h1{font-size:27px}
+  #chat:not(.welcome) .dock{bottom:5px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
+
+#work-supplement .work-file svg{width:18px;height:18px;vertical-align:middle;margin-right:7px;fill:none;stroke:currentColor;stroke-width:1.45}
+.gate .g-card .cbtn.solid:disabled,#studio .gs-foot .gs-btn:disabled{background:var(--fill);color:var(--t2);box-shadow:inset 0 0 0 1px var(--ring);opacity:1}
+#work-supplement h2{margin-bottom:12px}
+#work-supplement h2+p{max-width:34ch;color:var(--t2)}
+@media (max-width:360px){#face-file .vh .vnav button{min-width:38px}}
