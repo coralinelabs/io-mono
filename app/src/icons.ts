@@ -16,6 +16,7 @@ export const ICON = {
   device: '<svg viewBox="0 0 20 20"><rect x="5.5" y="2.8" width="9" height="14.4" rx="2"/><path d="M8.6 14.4h2.8"/></svg>',
   ask: '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.2"/><path d="M7.7 7.9a2.4 2.4 0 1 1 3.5 2.1c-.8.5-1.2 1-1.2 1.8M10 14.2v.2"/></svg>',
   key: '<svg viewBox="0 0 20 20"><circle cx="6.8" cy="13.2" r="3.2"/><path d="M9.2 10.8 16 4M13.4 6.6l2 2M11.2 8.8l1.6 1.6"/></svg>',
+  path: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 12 4-4m-6 2L4.5 11.5a3.5 3.5 0 1 0 5 5L12 14m2-4 1.5-1.5a3.5 3.5 0 1 0-5-5L8 6"/></svg>',
   copy: '<svg viewBox="0 0 16 16"><rect x="5.2" y="5.2" width="8" height="8" rx="1.6"/><path d="M10.8 5.2V4a1.2 1.2 0 0 0-1.2-1.2H4A1.2 1.2 0 0 0 2.8 4v5.6A1.2 1.2 0 0 0 4 10.8h1.2"/></svg>',
   down: '<svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7.2 8 10.7l3.5-3.5M3 13.5h10"/></svg>',
   prev: '<svg viewBox="0 0 16 16"><path d="M4 10l4-4 4 4"/></svg>',

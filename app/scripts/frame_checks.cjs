@@ -16,6 +16,7 @@ async function checkFrame(page, scene) {
       "h1,h2,h3,[role=heading],.g-card,.g-head,.g-actions,.s-head,.irow,.istatus,#agent-panel",
       "#finder,#arrival,#composer,.compose-field,.crow,.ask,.ask-h,.ask-b,.bar>*",
       "#workbench,.ibody,.vh,.vtitle,.preview-modes,.vbody,.vfoot,.artifact-nav label",
+      ".markdown-outline,.json-row,.json-count",
       ".csv-actions,.csv-filter,#csv-summary,.diff-modes,.timeline summary",
       "#shortcuts header,#shortcuts-list,.shortcut-group,.shortcut-row,.shortcut-row dt,.shortcut-row dd",
       ".g-ways,.g-panel,.g-identity,.g-code,.g-foot,.g-out",

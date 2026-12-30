@@ -423,6 +423,136 @@ async function artifacts(page, labels, number) {
   assert.equal(await page.locator(".diff-split").count(), 0);
   assert.deepEqual(await changes(), additions);
 }
+// The app runs its real print handler. The fixture substitutes for the system
+// dialog and checks the content while print styles and lifecycle events apply.
+async function checkPrint(page, fragment) {
+  const button = page.locator("#face-file .print-file");
+  assert(await button.isVisible());
+  await page.emulateMedia({ media: "print" });
+  try {
+    await button.evaluate((button) => {
+      globalThis.__printed = null;
+      globalThis.print = () => {
+        dispatchEvent(new Event("beforeprint"));
+        const rendered = [...document.body.children].filter((el) =>
+          el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.getClientRects().length
+        );
+        globalThis.__printed = {
+          visible: rendered.map((el) => el.id || el.localName),
+          text: document.getElementById("artifact-print")?.textContent,
+        };
+        dispatchEvent(new Event("afterprint"));
+      };
+      // The toolbar itself must be hidden by print CSS.
+      button.click();
+    });
+    await page.waitForFunction(() => globalThis.__printed !== null);
+    const { visible, text } = await page.evaluate(() => globalThis.__printed);
+    assert.deepEqual(visible, ["artifact-print"]);
+    assert(text.includes(fragment), "Missing artifact text in print output: " + fragment);
+    assert.doesNotMatch(text, /Can you try that on the first spread/);
+  } finally {
+    await page.emulateMedia({ media: "screen" });
+  }
+  assert(await page.locator("#artifact-print").isHidden());
+  assert(await button.isVisible());
+}
+
+async function inspector(page) {
+  const face = page.locator("#face-file");
+  const copied = () => page.evaluate(() => globalThis.__copied);
+  const slide = async (name) => {
+    const select = face.locator("[data-slide=select]");
+    const index = await select.locator("option").evaluateAll(
+      (options, file) => options.findIndex((item) => item.title.endsWith("/" + file)),
+      name,
+    );
+    assert(index >= 0, "Missing carousel option " + name);
+    await select.selectOption({ index });
+    await face.locator(".nm", { hasText: name }).waitFor();
+    await face.locator(".preview-modes").waitFor();
+  };
+  const exports = async (name, fragment, diff = false) => {
+    await face.locator(".copy-source").click();
+    const text = await copied();
+    assert(text.includes(fragment), "Copy did not include " + fragment);
+    if (diff) {
+      assert.match(text, /^\+.*const padded/m);
+      assert.match(text, /^-.*pages - /m);
+    }
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      face.locator("[data-dl]").click(),
+    ]);
+    assert.equal(download.suggestedFilename(), name);
+    const chunks = [];
+    for await (const piece of await download.createReadStream()) chunks.push(piece);
+    const source = Buffer.concat(chunks).toString("utf8");
+    if (diff) assert.match(source, /^\/\/ Sheet layout[\s\S]*const padded/);
+    else assert.equal(source, text);
+    await checkPrint(page, fragment);
+    await face.locator('[data-mode="source"]').click();
+    assert.equal(await face.locator(".file-source").textContent(), source);
+    await face.locator(".copy-source").click();
+    assert.equal(await copied(), source);
+    await face.locator('[data-mode="preview"]').click();
+  };
+
+  await page.locator("#ihead").click();
+  await page.locator('[data-enter="Field guide"]').click();
+  await page.locator('#face-open [data-file$="/Zones.json"]').click();
+  const rows = face.locator(".json-row:visible");
+  const root = rows.first().locator(".json-label");
+  await root.waitFor();
+  assert.match(await face.locator(".json-count").innerText(), /15/);
+  await face.locator('[data-json="collapse"]').click();
+  assert.equal(await rows.count(), 1);
+  await root.press("ArrowRight");
+  assert.equal(await rows.count(), 5);
+  await root.press("ArrowLeft");
+  assert.equal(await rows.count(), 1);
+  await face.locator('[data-json="expand"]').click();
+  assert.equal(await rows.count(), 15);
+  await root.press("End");
+  assert(await rows.last().locator(".json-label:focus").count());
+  await page.keyboard.press("Home");
+  assert(await rows.first().locator(".json-label:focus").count());
+  const species = rows.filter({ has: page.locator(".json-label", { hasText: "species" }) }).first();
+  await species.locator('[data-json="path"]').click();
+  assert.equal(await copied(), "$.zones[0].species");
+  await species.locator('[data-json="value"]').click();
+  assert.equal(await copied(), JSON.stringify(["Barnacles", "Limpets"], null, 2));
+  await exports("Zones.json", "Barnacles");
+  await face.locator(".json-tree").waitFor();
+
+  await slide("Survey.md");
+  const outline = face.locator(".markdown-outline select");
+  const headings = face.locator(".doc :is(h1,h2,h3,h4,h5,h6)");
+  assert.equal(await outline.locator("option:not([disabled])").count(), 8);
+  for (const index of [7, 0, 3]) {
+    await outline.selectOption(String(index));
+    const target = headings.nth(index);
+    assert(await target.evaluate((el) => document.activeElement === el));
+    assert(
+      await target.evaluate((el) => {
+        const body = el.closest(".vbody"), heading = el.getBoundingClientRect();
+        const top = body.querySelector(".markdown-outline").getBoundingClientRect().bottom;
+        return heading.top >= top - 1 && heading.bottom <= body.getBoundingClientRect().bottom + 1;
+      }),
+      "Heading did not scroll into view",
+    );
+  }
+  await exports("Survey.md", "The returning tide");
+  await outline.waitFor();
+  await slide("palettes.csv");
+  await exports("palettes.csv", "Sea glass");
+  await slide("print.ts");
+  await exports("print.ts", "function impose");
+  await page.evaluate(() => globalThis.__diff());
+  await face.locator(".inline-diff .cl.del").first().waitFor();
+  await exports("print.ts", "const padded", true);
+}
+
 async function graph(page, labels) {
   const press = (key) => page.keyboard.press(key);
   await choose(page, labels["Model Studio"], "Meta+k");
@@ -505,6 +635,8 @@ function interact(page, scene, lang = "en") {
       return library(page, labels);
     case "navigation":
       return navigation(page, labels, number);
+    case "inspector":
+      return inspector(page);
     case "artifacts":
       return artifacts(page, labels, number);
     case "graph":

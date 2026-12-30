@@ -2909,7 +2909,7 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #face-file .code:not(.inline-diff) .cl:not(.del)>i{width:6ch;padding-right:1.25ch;border-right:1px solid var(--ring);
   margin-right:1.6ch;font-variant-numeric:tabular-nums;color:var(--t3)}
 #face-file .preview-modes .copy-source{position:relative;flex:none;min-width:42px;margin-inline-start:auto}
-#face-file .copy-source svg{display:block;width:16px;height:16px;margin:auto;fill:none;stroke:currentColor;
+#face-file :is(.copy-source,.print-file) svg{display:block;width:16px;height:16px;margin:auto;fill:none;stroke:currentColor;
   stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #face-file .copy-source.done::after{content:attr(aria-label);position:absolute;right:0;top:100%;z-index:2;
   white-space:nowrap;padding:7px 12px;border-radius:10px;color:var(--t1);box-shadow:var(--edge),var(--shadow);background:var(--menu)}
@@ -3183,4 +3183,74 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
   #shortcuts-title{font-size:27px}
   #shortcuts-list{grid-template-columns:minmax(0,1fr);padding:18px;gap:20px}
   .shortcut-group h3{font-size:21px}
+}
+
+/* Keep section navigation inside the scrolling preview so changing modes removes it. */
+#face-file .vbody:has(>.markdown-outline){scroll-padding-top:54px}
+.markdown-outline{display:block;position:sticky;top:0;z-index:2;padding-inline:14px;
+  background:var(--shine),var(--glass-sheet);box-shadow:inset 0 -1px var(--ring),inset 0 1px var(--glass-hi);
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+.markdown-outline select{display:block;appearance:none;width:100%;height:44px;padding:0 34px;border:none;
+  color:var(--t1);background:transparent;font:var(--caption);cursor:pointer;text-overflow:ellipsis}
+.markdown-outline select:focus-visible{outline-offset:-3px}
+.markdown-outline option{color:var(--t1);background:var(--base)}
+.markdown-outline svg,.markdown-outline::after{position:absolute;top:50%;pointer-events:none;color:var(--t2)}
+.markdown-outline svg{left:22px;transform:translateY(-50%);width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.markdown-outline::after{content:"";right:24px;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+  transform:translateY(-75%) rotate(45deg)}
+@media print{.markdown-outline{display:none}}
+
+/* JSON inspector. Cap visual indentation so deep keys still wrap on a phone. */
+.json-tree{padding:8px 12px 24px;color:var(--t1);font:440 13px/1.5 var(--mono)}
+.json-tree ul{list-style:none;margin:0;padding:0}
+.json-tree ul ul{border-inline-start:1px solid var(--ring);margin-inline-start:12px}
+.json-tree ul ul ul ul ul ul ul{border:0;margin:0}
+.json-tree button{color:var(--t2);border:0;background:none;padding:0;border-radius:11px;min-height:44px;min-width:44px}
+.json-tree button:hover,.json-row:focus-within{background:var(--fill)}
+.json-tree :focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.json-tree svg{height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+.json-actions{display:flex;gap:4px;align-items:center;flex-wrap:wrap;padding:0 0 10px 6px;font:var(--caption)}
+.json-actions button{padding:6px 10px;background:var(--fill);box-shadow:var(--edge);color:var(--t1)}
+.json-actions button:hover{background:var(--fill-2)}
+.json-count{margin-inline-end:auto;color:var(--t2);font-variant-numeric:tabular-nums}
+.json-note{position:sticky;top:0;height:0;z-index:2;pointer-events:none}
+.json-note span:not(:empty){display:block;margin-inline-start:auto;max-width:85%;width:fit-content;padding:8px 12px;
+  overflow-wrap:anywhere;font:var(--caption);color:var(--t1);border-radius:10px;background:var(--menu);box-shadow:var(--edge)}
+.json-row{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:start;border-top:1px solid var(--ring)}
+.json-row>button:not(.json-label){display:grid;place-items:center}
+.json-tree .json-label{position:relative;display:block;min-height:44px;margin:0;padding:12px 4px 11px 24px;
+  text-align:start;border-radius:11px;font:inherit;color:var(--t1);overflow-wrap:anywhere}
+.json-label svg{position:absolute;top:14px;left:3px;transform:rotate(180deg)}
+.json-label[aria-expanded=true] svg{transform:rotate(-90deg)}
+.json-label bdi{white-space:pre-wrap}
+.json-group{font-size:12px;color:var(--t2)}
+.json-string{color:var(--ok)}
+.json-literal{color:var(--warn)}
+@media(max-width:600px){
+  .json-tree{padding-inline:8px}
+  .json-tree ul ul{margin-inline-start:8px}
+  .json-actions button{padding-inline:8px}
+  .json-count{min-height:28px;display:flex;align-items:center}
+}
+
+#face-file .preview-modes :is(.copy-source,.print-file){min-width:44px;flex:none}
+@container (max-width:420px){
+  #face-file .preview-modes:not(.diff-tools){padding-inline:6px;gap:1px}
+  #face-file .preview-modes:not(.diff-tools) button{padding-inline:7px}
+}
+
+/* The temporary print sheet is built from the chosen file alone. */
+#artifact-print{display:none}
+@media print{
+  html:has(#artifact-print), body:has(>#artifact-print){
+    color-scheme:light;overflow:visible;height:auto;background:white;color:black;margin:0}
+  body:has(>#artifact-print)>:not(#artifact-print){display:none !important}
+  #artifact-print{display:block;font:11pt/1.5 var(--sans);overflow-wrap:anywhere}
+  #artifact-print header{padding-bottom:8pt;border-bottom:1pt solid #bbb;margin-bottom:18pt;font:10pt var(--mono)}
+  #artifact-print :is(h1,h2,h3,h4){break-after:avoid;font-family:var(--serif);line-height:1.2}
+  #artifact-print :is(pre,code){white-space:pre-wrap;font:9pt/1.5 var(--mono)}
+  #artifact-print table{width:100%;table-layout:fixed;border-collapse:collapse}
+  #artifact-print :is(th,td){text-align:start;padding:4pt;border-bottom:1px solid #bbb}
+  #artifact-print :is(tr,blockquote){break-inside:avoid}
+  #artifact-print a{color:inherit;text-decoration:underline}
 }

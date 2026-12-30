@@ -66,6 +66,38 @@ samples["/work/Field guide/Star.svg"] =
  <g text-anchor="middle" fill="#f5e8c8"><text x="315" y="88" letter-spacing="5" font-family="sans-serif" font-size="14">TIDAL POOLS    /    03</text>
  <text x="315" y="650" font-family="serif" font-size="42">The common starfish</text><text x="315" y="695" font-family="serif" font-style="italic" font-size="23">Asterias rubens</text></g></svg>`;
 
+// Keep the original carousel order stable in existing scenarios.
+if (["json", "report", "inspector"].includes(mode)) {
+  samples["/work/Field guide/Zones.json"] = JSON.stringify({
+    title: "Field guide",
+    zones: [
+      { name: "Upper shore", species: ["Barnacles", "Limpets"] },
+      { name: "Lower shore", species: ["Anemones", "Sea stars"] },
+    ],
+    edition: 2,
+    proof: true,
+  });
+  samples["/work/Field guide/Survey.md"] = [
+    "# A morning at low tide",
+    "Field notes · North cove · 06:45",
+    "## The waterline",
+    "The tide left a narrow ribbon of kelp along the beach. Three shallow pools still reflected the pale sky.",
+    "We sketched each pool twice, once from the path and once from the edge of the rocks.",
+    "## Three pools",
+    "| Site | Depth | Most common sight |\n| --- | --- | --- |\n| East | 8 cm | Limpets |\n| West | 14 cm | Hermit crabs |\n| Point | 22 cm | Sea stars |",
+    "### East ledge",
+    "Rows of pale shells followed a crack in the granite. The smallest limpets clustered along the shaded edge.",
+    "### West shelf",
+    "Under a curtain of bladderwrack, a hermit crab dragged a periwinkle shell across the sand.",
+    "### Outer point",
+    "A single orange sea star rested against a ledge. Its arms stretched across two empty mussel shells.",
+    "## The returning tide",
+    "At 08:10 the pools joined again. We marked the new waterline on the original sketch and walked back along the upper path.",
+    "## Notes for the next visit",
+    "- Repeat the sketches in the afternoon.\n- Compare the shadow line at each ledge.\n- Record changes in kelp cover.",
+  ].join("\n\n");
+}
+
 const list = {
   "/work": ["Field guide", "Photo archive", "Research", "Studio"].map((name) => ({ name, dir: true })),
   "/work/Field guide": [

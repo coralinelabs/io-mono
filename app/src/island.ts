@@ -37,8 +37,7 @@ import { EXTENSION, GUIDE_DOMAIN } from "./target.ts";
 import { CLIENT_NAME } from "./client_name.ts";
 import { diffRows } from "./diff.ts";
 import { diffView } from "./diff_view.ts";
-import { installCodeCopy } from "./code.ts";
-import { artifactCarousel } from "./preview.ts";
+import { artifactCarousel, enhanceDocument, previewActions } from "./preview.ts";
 import { PreviewHistory } from "./preview_history.ts";
 import { esc, fileHTML, hostOf, lineChanges, modelLine, modelLocation } from "./text.ts";
 import { apiOf } from "./asks.ts";
@@ -1435,7 +1434,7 @@ export class Island {
     const knownSize = listed?.size;
     const folder = [...(location.root === "shared" ? [t("Shared")] : []), ...this.#location.segments].join(" / ") || t("Your projects");
     const paths = artifactPaths(path, this.#pages.get(this.#path())?.entries, this.#act.recent());
-    const baseTools = `<button type="button" class="vt discuss" data-go="discuss" title="${esc(t("Ask about this file"))}" aria-label="${esc(t("Ask about this file"))}">${ICON.ask}<span>${t("Ask")}</span></button><button class="vt" type="button" data-go="copy-path" aria-label="${esc(t("Copy the path"))}" title="${esc(t("Copy the path"))}">${ICON.copy}</button><button class="vt" type="button" data-dl="${esc(path)}" aria-label="${esc(t("Download"))}" title="${esc(t("Download"))}">${ICON.down}</button>`;
+    const baseTools = `<button type="button" class="vt discuss" data-go="discuss" title="${esc(t("Ask about this file"))}" aria-label="${esc(t("Ask about this file"))}">${ICON.ask}<span>${t("Ask")}</span></button><button class="vt" type="button" data-go="copy-path" aria-label="${esc(t("Copy the path"))}" title="${esc(t("Copy the path"))}">${ICON.path}</button><button class="vt" type="button" data-dl="${esc(path)}" aria-label="${esc(t("Download"))}" title="${esc(t("Download"))}">${ICON.down}</button>`;
     const frame = (body: string, pill = "", foot = "", tools = "") => {
       const focus = this.faces.file.querySelector<HTMLElement>("[data-slide]:focus")?.dataset.slide;
       html(this.faces.file, `<div class="vh"><div class="vtitle">
@@ -1535,7 +1534,7 @@ export class Island {
       : !text ? `<p class="artifact-state">${t("This file is empty.")}</p>` : fileHTML(path, text, marks, removed, true);
     this.#text = { path, text, marks: now };
     frame(body, marks.size || out ? `<span class="pill">${[marks.size && `+${marks.size}`, out && `−${out}`].filter(Boolean).join(" ")}</span>` : "", foot, tools);
-    this.#previewModes(body, text, marks, deleted, previous?.text);
+    this.#previewModes(name, body, text, marks, deleted, previous?.text);
     if (version === this.#previewCheck && this.#act.connected()) this.#previews.remember(path, text);
     requestAnimationFrame(() => {
       if (!current()) return;
@@ -1563,7 +1562,7 @@ export class Island {
 
   /** Source is inert text, including for SVG. The change list is paged independently
    * of the formatted preview, so a deletion or change after line 5,000 is reachable. */
-  #previewModes(preview: string, text: string, marks: Set<number>, removed: Map<number, number>, before?: string): void {
+  #previewModes(name: string, preview: string, text: string, marks: Set<number>, removed: Map<number, number>, before?: string): void {
     const face = this.faces.file, body = face.querySelector<HTMLElement>(".vbody")!;
     const lines = text.split("\n"), changed = diffRows(lines, marks, removed, before?.split("\n"));
     const overflow = lines.length > 5000 && changed.some((row) => row.at > 5000) && !!body.querySelector(".code");
@@ -1572,8 +1571,9 @@ export class Island {
       <button type="button" data-mode="source" aria-pressed="false">${t("Source")}</button>
       <button type="button" data-mode="changes" aria-pressed="false"${changed.length ? "" : " disabled"}>${t("Changes")}</button></div>`);
     body.before(tabs);
-    const copy = body.querySelector(".code") ? installCodeCopy(tabs, text) : undefined;
+    const actions = previewActions(tabs, body, name, text, changed);
     const enhance = () => {
+      enhanceDocument(body, name, text);
       interactiveCSV(body, text);
       codeButtons(body.querySelectorAll<HTMLPreElement>(".doc pre"));
     };
@@ -1583,7 +1583,7 @@ export class Island {
     if (overflow) body.before(notice);
     const changes = diffView(body, lines, changed);
     const select = (mode: string) => {
-      if (copy) copy.hidden = mode === "changes";
+      actions(mode);
       for (const btn of tabs.querySelectorAll<HTMLButtonElement>("button[data-mode]")) btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
       notice.hidden = mode !== "preview";
       const nav = face.querySelector<HTMLElement>(".vnav");

@@ -38,6 +38,8 @@ export function shortcutGroups(mac: boolean): Section[] {
       [t("Move between helpers"), "↑ / ↓ / Home / End"],
       [t("Collapse or expand activity"), "← / →"],
       [t("Clear the table filter"), "Esc"],
+      [t("Move between JSON nodes"), "↑ / ↓"],
+      [t("Fold or unfold a branch"), "← / →"],
     ]],
     [t("Model Studio"), [
       [t("Pan the canvas"), "← ↑ ↓ →"],

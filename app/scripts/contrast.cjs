@@ -34,6 +34,7 @@ async function checkContrast(page, scene) {
       "#face-open :is(.rn,.meta)",
       "#face-file :is(.nm,.artifact-state,.preview-modes button,h1,h2,p,td,.diff-head div,.cl bdi)",
       "#face-file .code .cl > span",
+      "#face-file :is(.json-label bdi,.json-count,[data-json],.doc h3)",
       ".gs-head h2",
       ".gs-tabs button",
       ".gs-node :is(strong,.gs-model)",

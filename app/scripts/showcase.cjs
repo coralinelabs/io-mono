@@ -57,6 +57,8 @@ const gallery = [
   "island",
   "files",
   "brief",
+  "report",
+  "json",
   "image",
   "csv",
   "code",
@@ -68,9 +70,22 @@ const gallery = [
   "reconnecting",
   "empty",
 ];
-const flows = ["navigation", "artifacts", "graph", "decide", "search", "resize", "attach", "keys", "handoff"];
+const flows = [
+  "navigation",
+  "artifacts",
+  "graph",
+  "decide",
+  "search",
+  "resize",
+  "attach",
+  "keys",
+  "handoff",
+  "inspector",
+];
 const files = {
   brief: "Brief.md",
+  report: "Survey.md",
+  json: "Zones.json",
   image: "Star.svg",
   csv: "palettes.csv",
   code: "print.ts",
@@ -182,6 +197,10 @@ async function show(page, scene) {
     await click('#face-open [data-file$="' + files[scene] + '"]');
     await page.waitForSelector(".preview-modes");
     if (scene === "image") await page.locator(".vimg img").evaluate((image) => image.decode());
+    if (scene === "json") {
+      await click('[data-json="expand"]');
+      await page.waitForSelector(".json-row:visible .json-label");
+    }
     if (scene === "csv") {
       await click("[data-csv=stats]");
       await click(".csv thead th:nth-child(2) button");
@@ -205,6 +224,8 @@ async function show(page, scene) {
     lookup: "#palette-results .palette-detail",
     island: "#workbench",
     brief: ".doc h1",
+    report: ".markdown-outline select",
+    json: ".json-tree",
     csv: "#csv-summary dd",
     code: ".code .kw",
     split: ".diff-split",
