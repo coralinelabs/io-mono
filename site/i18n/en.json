@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 790,
+  "count": 844,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -2935,13 +2935,18 @@
     },
     "pages/download.html:meta.description": {
       "source": "pages/download.html",
-      "en": "Get Io for desktop Firefox or Chrome and see what’s planned for desktop and iOS.",
-      "hash": "a8bb37020102"
+      "en": "Set up Io on macOS, Linux or Windows. Check your browser extension, create a workspace and explore release highlights.",
+      "hash": "92f81e4f144c"
     },
     "pages/download.html:h1.0": {
       "source": "pages/download.html",
       "en": "Download {{client}}",
       "hash": "49733464902e"
+    },
+    "pages/download.html:a.0": {
+      "source": "pages/download.html",
+      "en": "{{buildVersion}} · Release highlights [[1]]",
+      "hash": "af614cd03c71"
     },
     "pages/download.html:p.0": {
       "source": "pages/download.html",
@@ -2950,25 +2955,200 @@
     },
     "pages/download.html:h2.0": {
       "source": "pages/download.html",
-      "en": "Browser extension",
-      "hash": "7c9350969f2e"
+      "en": "Get the browser extension",
+      "hash": "05246678a86e"
     },
     "pages/download.html:p.1": {
       "source": "pages/download.html",
-      "en": "{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}} <1>Setup instructions</1>",
-      "hash": "ce7c2ae0b689"
+      "en": "{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}}",
+      "hash": "746dee2a7438"
     },
-    "pages/download.html:a.0": {
+    "pages/download.html:a.1": {
       "source": "pages/download.html",
       "en": "Firefox <1>ZIP</1>",
       "hash": "793cf4a7dcbe"
     },
-    "pages/download.html:a.1": {
+    "pages/download.html:a.2": {
       "source": "pages/download.html",
       "en": "Chrome <1>ZIP</1>",
       "hash": "f36f8044f04f"
     },
     "pages/download.html:h2.1": {
+      "source": "pages/download.html",
+      "en": "Check and install",
+      "hash": "d41d5f41661e"
+    },
+    "pages/download.html:attr.div.aria-label.0": {
+      "source": "pages/download.html",
+      "en": "Setup instructions",
+      "hash": "a28acb2d087c"
+    },
+    "pages/download.html:button#tab-macos.0": {
+      "source": "pages/download.html",
+      "en": "macOS",
+      "hash": "aed6b7aa2a05"
+    },
+    "pages/download.html:button#tab-linux.0": {
+      "source": "pages/download.html",
+      "en": "Linux",
+      "hash": "4828e60247c1"
+    },
+    "pages/download.html:button#tab-windows.0": {
+      "source": "pages/download.html",
+      "en": "Windows",
+      "hash": "d598026a9cbc"
+    },
+    "pages/download.html:button#tab-browser.0": {
+      "source": "pages/download.html",
+      "en": "Browser extension",
+      "hash": "7c9350969f2e"
+    },
+    "pages/download.html:h3.0": {
+      "source": "pages/download.html",
+      "en": "macOS",
+      "hash": "aed6b7aa2a05"
+    },
+    "pages/download.html:p.2": {
+      "source": "pages/download.html",
+      "en": "Run the command for your ZIP in Terminal from the download folder. Use a separate Linux computer to run Cora’s workspace.",
+      "hash": "0abe5e241c1b"
+    },
+    "pages/download.html:attr.button.aria-label.0": {
+      "source": "pages/download.html",
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d"
+    },
+    "pages/download.html:button.0": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:attr.button.aria-label.1": {
+      "source": "pages/download.html",
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87"
+    },
+    "pages/download.html:button.1": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:h3.1": {
+      "source": "pages/download.html",
+      "en": "Linux",
+      "hash": "4828e60247c1"
+    },
+    "pages/download.html:p.3": {
+      "source": "pages/download.html",
+      "en": "Open a terminal in the download folder and run the command for your ZIP. One Linux computer can run both the browser and Cora’s workspace.",
+      "hash": "0b2bf5004a18"
+    },
+    "pages/download.html:attr.button.aria-label.2": {
+      "source": "pages/download.html",
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d"
+    },
+    "pages/download.html:button.2": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:attr.button.aria-label.3": {
+      "source": "pages/download.html",
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87"
+    },
+    "pages/download.html:button.3": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:h3.2": {
+      "source": "pages/download.html",
+      "en": "Windows",
+      "hash": "d598026a9cbc"
+    },
+    "pages/download.html:p.4": {
+      "source": "pages/download.html",
+      "en": "Run the command for your ZIP in PowerShell from the download folder. WSL2 can host the workspace if it meets the Linux requirements and supports KVM through nested virtualization.",
+      "hash": "008fa086bb13"
+    },
+    "pages/download.html:attr.button.aria-label.4": {
+      "source": "pages/download.html",
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d"
+    },
+    "pages/download.html:button.4": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:attr.button.aria-label.5": {
+      "source": "pages/download.html",
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87"
+    },
+    "pages/download.html:button.5": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:p.5": {
+      "source": "pages/download.html",
+      "en": "{{#stable}}Compare the result with your file’s entry in <1>SHA256SUMS on GitHub</1>.{{/stable}}{{#next}}Compare the result with the <2>Io Next checksum</2>.{{/next}} If they match, <3>install the extension</3>.",
+      "hash": "6f9af8435941"
+    },
+    "pages/download.html:h3.3": {
+      "source": "pages/download.html",
+      "en": "Browser extension",
+      "hash": "7c9350969f2e"
+    },
+    "pages/download.html:p.6": {
+      "source": "pages/download.html",
+      "en": "<1>Check the ZIP</1> before installation. Open the address for your browser in a new tab.",
+      "hash": "63fe0bfb980f"
+    },
+    "pages/download.html:attr.button.aria-label.6": {
+      "source": "pages/download.html",
+      "en": "Copy Chrome address",
+      "hash": "3455236d6656"
+    },
+    "pages/download.html:button.6": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:p.7": {
+      "source": "pages/download.html",
+      "en": "<1>Chrome</1> · Unzip the file, turn on <2>Developer mode</2> and choose <3>Load unpacked</3>. Select the folder containing <4>manifest.json</4>.",
+      "hash": "2ddf67e51879"
+    },
+    "pages/download.html:attr.button.aria-label.7": {
+      "source": "pages/download.html",
+      "en": "Copy Firefox address",
+      "hash": "fb2b7b23bae3"
+    },
+    "pages/download.html:button.7": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:p.8": {
+      "source": "pages/download.html",
+      "en": "<1>Firefox</1> · Choose <2>Load Temporary Add-on…</2> and select the unopened ZIP.",
+      "hash": "30903ba3cad3"
+    },
+    "pages/download.html:h2.2": {
+      "source": "pages/download.html",
+      "en": "Create a workspace",
+      "hash": "954bd1fe66b4"
+    },
+    "pages/download.html:p.9": {
+      "source": "pages/download.html",
+      "en": "<1>Open {{client}}</1>, enter an available name and select <2>Create workspace</2>. Save your recovery key separately. Choose <3>Terminal</3> in the extension and follow the <4>setup instructions</4> on your Linux computer.",
+      "hash": "5bb564b91850"
+    },
+    "pages/download.html:h2.3": {
       "source": "pages/download.html",
       "en": "Desktop app",
       "hash": "7102842054a4"
@@ -2978,7 +3158,7 @@
       "en": "<1>Planned</1>",
       "hash": "bb055edebf2d"
     },
-    "pages/download.html:h2.2": {
+    "pages/download.html:h2.4": {
       "source": "pages/download.html",
       "en": "iOS app",
       "hash": "6e0f6eca4ff1"
@@ -2988,15 +3168,105 @@
       "en": "<1>Planned</1>",
       "hash": "bb055edebf2d"
     },
-    "pages/download.html:p.2": {
+    "pages/download.html:h2#troubleshooting.0": {
       "source": "pages/download.html",
-      "en": "Already installed? <1>Open {{client}}</1>{{#next}} · <2>Update Io Next</2>{{/next}}",
-      "hash": "f4a3e185c94a"
+      "en": "Troubleshooting",
+      "hash": "c3af076f92c5"
     },
-    "pages/download.html:p.3": {
+    "pages/download.html:summary.0": {
       "source": "pages/download.html",
-      "en": "<1>Why an extension?</1> · {{#stable}}<2>Io {{version}} on GitHub</2> · <3>Build from source</3>{{/stable}}{{#next}}<4>Check your download</4> · <5>Stable Io</5>{{/next}}",
-      "hash": "eacd1828a4d0"
+      "en": "Can this computer run Cora?",
+      "hash": "2e5da8c1c8f1"
+    },
+    "pages/download.html:p.10": {
+      "source": "pages/download.html",
+      "en": "Use Linux on x86_64 or ARM64 with kernel 6.12 or newer, KVM, curl, bubblewrap, nftables and the ip command. If KVM is unavailable, run Cora on another Linux machine and keep your browser here.",
+      "hash": "b443a496fbd9"
+    },
+    "pages/download.html:p.11": {
+      "source": "pages/download.html",
+      "en": "Check your Linux kernel, processor architecture and KVM device in a terminal.",
+      "hash": "fd2ed57046c8"
+    },
+    "pages/download.html:attr.button.aria-label.8": {
+      "source": "pages/download.html",
+      "en": "Copy Linux check",
+      "hash": "09ef41a1244c"
+    },
+    "pages/download.html:button.8": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:summary.1": {
+      "source": "pages/download.html",
+      "en": "What if the checksum differs?",
+      "hash": "10591785f8e5"
+    },
+    "pages/download.html:p.12": {
+      "source": "pages/download.html",
+      "en": "Stop before installing. Check the version and filename, download a fresh ZIP and <1>compare again</1>.",
+      "hash": "f6590c1005cf"
+    },
+    "pages/download.html:summary.2": {
+      "source": "pages/download.html",
+      "en": "Why did Io disappear from Firefox?",
+      "hash": "5c6c05568dce"
+    },
+    "pages/download.html:p.13": {
+      "source": "pages/download.html",
+      "en": "Firefox removes temporary add-ons when you quit. <1>Load the ZIP again</1> and <2>reconnect your browser</2> if prompted.",
+      "hash": "9b7132bd8a96"
+    },
+    "pages/download.html:summary.3": {
+      "source": "pages/download.html",
+      "en": "Chrome can’t find the extension",
+      "hash": "c650eef5078c"
+    },
+    "pages/download.html:p.14": {
+      "source": "pages/download.html",
+      "en": "Check that Developer mode is on. When you choose Load unpacked, open the folder containing <1>manifest.json</1>, even if it’s inside another folder.",
+      "hash": "d9d4e634a038"
+    },
+    "pages/download.html:h2#releases.0": {
+      "source": "pages/download.html",
+      "en": "Release highlights",
+      "hash": "f4aca1bc97f3"
+    },
+    "pages/download.html:h3.4": {
+      "source": "pages/download.html",
+      "en": "<1>Io Next {{buildVersion}}</1>",
+      "hash": "73af3c67aaba"
+    },
+    "pages/download.html:p.15": {
+      "source": "pages/download.html",
+      "en": "Set up providers in Model Studio and approve another browser from the computer running Io.",
+      "hash": "134ff45f060b"
+    },
+    "pages/download.html:h3.5": {
+      "source": "pages/download.html",
+      "en": "<1>Io 0.3.7</1>",
+      "hash": "84f573478fb1"
+    },
+    "pages/download.html:p.16": {
+      "source": "pages/download.html",
+      "en": "Io downloads a smaller dsh package and verifies the runtime each time it starts.",
+      "hash": "b80c90d21f02"
+    },
+    "pages/download.html:h3.6": {
+      "source": "pages/download.html",
+      "en": "<1>Io 0.3.6</1>",
+      "hash": "87a0de849b9f"
+    },
+    "pages/download.html:p.17": {
+      "source": "pages/download.html",
+      "en": "Firefox and Chrome extensions ship as separate ZIPs that you can inspect before installation.",
+      "hash": "053e0b1e350f"
+    },
+    "pages/download.html:p.18": {
+      "source": "pages/download.html",
+      "en": "<1>Update {{client}}</1> · {{#stable}}<2>Build from source</2>{{/stable}}{{#next}}<3>Stable Io</3>{{/next}}",
+      "hash": "839ff69266fc"
     },
     "pages/extension.html:meta.title": {
       "source": "pages/extension.html",

@@ -289,6 +289,7 @@
 
   const downloads = document.querySelector(".downloads");
   if (downloads) {
+    downloads.dataset.os = ios ? "ios" : os;
     const note = document.querySelector("[data-recommend]");
     const browser = /Firefox\//.test(ua) ? "firefox" : /Chrome\//.test(ua) && !/Edg\/|OPR\//.test(ua) ? "chrome" : null;
     if (ios) {

@@ -334,9 +334,9 @@ async function io(): Promise<void> {
     return `${assetRoot}${file}?v=${await stamp("io/" + file)}`;
   }
 
-  // Only load the explorer on the page that uses it.
+  // Keep the setup guide and architecture explorer off the homepage.
   const features = new Map<string, { style: string; script: string }>();
-  for (const name of ["teams"]) {
+  for (const name of ["teams", "download"]) {
     for (const ext of ["css", "js"]) await Deno.copyFile(here + `io/${name}.${ext}`, `${dest}/${name}.${ext}`);
     features.set(name, { style: await stamp(`io/${name}.css`), script: await stamp(`io/${name}.js`) });
   }

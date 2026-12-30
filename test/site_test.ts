@@ -382,3 +382,27 @@ Deno.test("site: the teams explorer connects each device, runtime and workspace 
     assert(html.includes('aria-live="polite"') && !/<(script|form|iframe)\b/i.test(html));
   }
 });
+
+Deno.test("site: setup tabs use the shipped extension names and keep commands intact across translations", async () => {
+  const source = "pages/download.html";
+  const raw = await Deno.readTextFile(new URL(`../site/io/${source}`, import.meta.url));
+  const commands = (html: string) =>
+    [...html.matchAll(/<pre>(.*?)<\/pre>\s*<button [^>]*data-command/g)].map((m) => m[1].replaceAll(/<\/?span>/g, ""));
+  const expected = ["shasum -a 256", "sha256sum", "Get-FileHash"].flatMap((cmd) =>
+    ["chrome", "firefox"].map((browser) =>
+      `${cmd} {{zipPrefix}}-${browser}.zip` + (cmd === "Get-FileHash" ? " -Algorithm SHA256" : "")
+    )
+  );
+  expected.push("chrome://extensions", "about:debugging#/runtime/this-firefox", "uname -rm &amp;&amp; ls -l /dev/kvm");
+  assertEquals(commands(raw), expected);
+  for (const { code } of TARGET_LOCALES) {
+    const catalog: LocaleCatalog = JSON.parse(await Deno.readTextFile(new URL(`../site/i18n/${code}.json`, import.meta.url)));
+    const { html } = await processHtml(source, raw, ({ key }) => catalog.entries[key].text);
+    assertEquals(commands(html), expected);
+    for (const os of ["linux", "macos", "windows", "browser"]) {
+      assert(html.includes(`aria-controls="${os}"`) && html.includes(`id="${os}" class="platform-guide"`));
+    }
+    for (const id of ["releases", "troubleshooting"]) assert(html.includes(`id="${id}"`));
+    for (const browser of ["chrome", "firefox"]) assert(html.includes(`href="{{zipRoot}}io-${browser}.zip"`));
+  }
+});
