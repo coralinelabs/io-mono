@@ -28,6 +28,8 @@ import { $, el, html, S } from "./page.ts";
 import { explain, Local, Session, type SessionEvents, type SessionLike, type Shown } from "./session.ts";
 import * as store from "./store.ts";
 import { addressOf, EXTENSION, nameIn } from "./target.ts";
+import { contextWindow } from "./studio_team.ts";
+import { timedSteps } from "./timelines.ts";
 import { Preview, recentSteps } from "./preview.ts";
 import { reviewDestination, type Destination } from "./destination.ts";
 import { spend, type Press } from "./press.ts";
@@ -185,6 +187,7 @@ const views: SessionEvents = {
     // what an agent was saying is over when it stops working (not whenever a list comes that calls it idle)
     for (const a of list) if (a.state !== "working" && working(S.agents, a.name)) S.live.delete(a.name);
     S.agents = list;
+    island.refreshActivity();
     chat.live();
     status();
     syncSend();
@@ -220,6 +223,7 @@ function graphSummary() {
 function studioChanged(next: ModelStudioState): void {
   if (studioState && next.n < studioState.n) return;
   studioState = next;
+  island.refreshActivity();
   const graph = graphSummary();
   if (!graph) return;
   $("model-name").textContent = graph.name;
@@ -440,7 +444,8 @@ const island = new Island({
   connected: online,
   gone: () => !online() && !!away && Date.now() - away > 30_000,
   recent: () => conv.recent(),
-  activity: () => recentSteps(conv.turns),
+  activity: () => timedSteps(recentSteps(conv.turns), shown?.entries.chat ?? []),
+  context: (name) => contextWindow(studioState, S.agents.find((agent) => agent.name === name)),
   discuss: (path) => {
     // Treat paths as data, even if the name contains a newline or command.
     input.value += `${input.value ? " " : translate("About") + " "}${JSON.stringify(path)}${input.value ? " " : ", "}`;

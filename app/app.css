@@ -1875,7 +1875,6 @@ select.gs-field{cursor:pointer}
 @media(min-width:861px) and (max-width:1080px){
   .gs-stage:not(.gs-tree) .gs-agent{padding-inline:10px}
   .gs-stage:not(.gs-tree) .gs-agent .gs-model{font-size:12px;letter-spacing:-.015em}
-  .gs-inspector:has(#gs-agent):has(#gs-model) .gs-props{grid-template-columns:1fr 1fr 1fr 1.35fr}
 }
 .gs-ident{display:flex;align-items:center;max-width:100%;gap:8px}
 .gs-ident i{background:var(--tone);width:8px;height:8px}
@@ -2890,3 +2889,110 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 }
 #face-file .artifact-nav select option{color:var(--t1);background:var(--base)}
 #face-file .artifact-nav button svg{transform:rotate(-90deg)}
+
+/* Keep inspection alongside the graph, with a full-width drawer below it
+   on narrow screens. The fields belong to the same editable draft. */
+#studio .gs-work{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(245px,1fr);gap:10px 18px}
+#studio .gs-summary{grid-column:1/-1}
+#studio .gs-inspector{
+  position:relative;align-self:stretch;min-height:0;min-width:0;max-height:none;padding:16px 18px;overflow:auto;
+  overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ring) transparent;
+  background:var(--shine),var(--glass-card);box-shadow:var(--edge),var(--shadow);border-radius:21px;
+  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)
+}
+#studio .gs-inspector-head{align-items:flex-start;margin-bottom:16px}
+#studio .gs-inspector-head>div{min-width:0;overflow-wrap:anywhere}
+#studio .gs-inspector-head .gs-icon{background:var(--fill)}
+#studio .gs-inspector-head .gs-icon:hover{background:var(--fill-2)}
+#studio .gs-seat-role{font:var(--caption);color:var(--t2)}
+#studio #gs-seat-name{font:var(--heading);letter-spacing:-.03em;margin:3px 0 0}
+#studio .gs-inspector .gs-props{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);gap:12px}
+#studio .gs-inspector .gs-prop{font:var(--caption)}
+#studio .gs-seat-info{font:var(--caption);overflow-wrap:anywhere;color:var(--t2)}
+#studio .gs-seat-info>bdi{display:block;margin-top:9px}
+#studio .gs-capacity:not([hidden]){display:flex;align-items:baseline;justify-content:space-between;gap:3px 10px;flex-wrap:wrap;
+  padding:10px 12px;background:var(--fill);border-radius:14px;margin-top:12px}
+#studio .gs-capacity b{font-weight:540;color:var(--t1);font-variant-numeric:tabular-nums}
+#studio .gs-inspector .gs-remove{margin-top:12px;white-space:normal;overflow-wrap:anywhere}
+#studio .gs-inspector [data-remove-seat]{color:var(--danger)}
+@media(min-width:861px){
+  #studio .gs-work:has(.gs-inspector:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(266px,26vw,304px)}
+}
+@media(max-width:860px){
+  #studio .gs-work{grid-auto-rows:max-content}
+  #studio .gs-inspector{padding:12px 16px;overflow:visible}
+  #studio .gs-inspector-head{margin-bottom:10px}
+  #studio .gs-inspector :is(.gs-icon,.gs-remove){min-height:44px;min-width:44px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #studio .gs-inspector:not([hidden]){animation:seat-inspect .2s var(--ease)}
+  @keyframes seat-inspect{from{transform:translateX(10px);opacity:.6}}
+}
+
+/* Each agent's recorded work reads top to bottom, most recent first. */
+#work-supplement .timeline{border-top:1px solid var(--ring);padding-block:5px}
+.timeline summary{display:flex;align-items:center;gap:10px;min-height:48px;list-style:none;
+  cursor:pointer;padding:6px 4px;border-radius:13px;font:var(--caption);color:var(--t2)}
+.timeline summary::-webkit-details-marker{display:none}
+.timeline summary:hover{background:var(--fill)}
+.timeline summary svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;
+  stroke-linecap:round;stroke-linejoin:round;flex:none}
+.timeline summary>svg{transform:rotate(-90deg)}
+.timeline[open] summary>svg{transform:none}
+@media (prefers-reduced-motion:no-preference){.timeline summary>svg{transition:transform var(--quick) var(--ease)}}
+.timeline-mark{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:50%;
+  color:var(--t1);background:var(--shine),var(--glass);box-shadow:var(--edge)}
+.timeline-info{flex:1;min-width:0;display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap}
+.timeline-info bdi{color:var(--t1);font:570 16px/1.4 var(--sans);letter-spacing:-.02em}
+.timeline-context,.step-duration{padding:2px 8px;font-variant-numeric:tabular-nums;
+  font-size:12px;line-height:1.5;border-radius:9px;background:var(--fill);color:var(--t2)}
+#work-supplement .timeline li{position:relative;border:0;padding:6px 4px 12px 44px}
+#work-supplement .timeline li::before{position:absolute;content:"";left:18px;top:-6px;bottom:0;border-left:1px solid var(--ring)}
+#work-supplement .timeline li:last-child::before{bottom:auto;height:23px}
+#work-supplement .timeline li::after{position:absolute;content:"";left:15px;top:13px;width:7px;height:7px;border-radius:50%;
+  background:var(--step-color,var(--t3));box-shadow:0 0 0 4px var(--fill)}
+#work-supplement .timeline li div{align-items:center;min-height:22px;flex-wrap:wrap;gap:4px 8px}
+#work-supplement .timeline li div>p{flex:1;min-width:0}
+#work-supplement .timeline li div>span:first-child{color:var(--step-color,var(--t2))}
+#work-supplement .timeline p{margin:2px 0 0;font:450 14px/1.5 var(--sans)}
+#work-supplement .timeline li[data-state="running"]{--step-color:var(--ok)}
+#work-supplement .timeline li[data-state="failed"]{--step-color:var(--danger)}
+#work-supplement .timeline li[data-state="stopped"]{--step-color:var(--warn)}
+#work-supplement .timeline .work-file{margin-top:6px;min-height:36px}
+@media(pointer:coarse),(max-width:720px){#work-supplement .timeline .work-file{min-height:44px}}
+
+/* The graph and navigator share one viewport, independent of the editing drawer. */
+.gs-canvas{min-width:0;min-height:245px;flex:1 0 auto;display:grid;grid-template-rows:minmax(0,1fr) auto;
+  container:studio-canvas / inline-size;border-radius:19px;
+  background:radial-gradient(ellipse at 50% 40%,var(--fill),transparent 78%);box-shadow:inset 0 0 0 1px var(--ring)}
+.gs-window{position:relative;min-height:0;overflow:hidden;overflow:clip;border-radius:19px 19px 0 0}
+.gs-window:focus-visible{outline-offset:-3px}
+.gs-window[data-pan]{cursor:grab;touch-action:pinch-zoom;user-select:none}
+.gs-window.dragging,.gs-window.dragging *{cursor:grabbing}
+#studio .gs-window .gs-stage{position:absolute;top:0;left:0;transform-origin:0 0;padding:14px 10px 20px}
+.gs-zoom{display:flex;align-items:center;gap:3px;padding:4px 10px;border-top:1px solid var(--ring);font:var(--caption)}
+.gs-zoom button,.gs-zoom label{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  font:inherit;color:var(--t2);background:none;border:0;border-radius:10px;min-width:36px;min-height:36px;padding:0}
+.gs-zoom [data-canvas=reset]{min-width:50px;font-variant-numeric:tabular-nums;color:var(--t1)}
+.gs-zoom button:hover,.gs-zoom label:hover,.gs-zoom label:focus-within{background:var(--fill);color:var(--t1)}
+.gs-zoom label{min-width:0;padding-inline:10px}
+.gs-zoom label span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.gs-zoom select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.gs-zoom label:focus-within{outline:2px solid var(--acc)}
+#studio .gs-zoom label svg:last-of-type{width:13px;height:13px}
+.gs-zoom [data-canvas=map]{margin-inline-start:auto;padding:4px 6px;width:clamp(76px,22cqw,126px);height:44px;
+  touch-action:none;box-shadow:var(--edge);background:var(--well);cursor:crosshair}
+#studio .gs-zoom [data-canvas=map] svg{width:100%;height:100%;fill:var(--t3);stroke:none;overflow:visible}
+.gs-zoom rect.chosen{fill:var(--acc)}
+.gs-zoom rect.gs-lens{fill:var(--fill);stroke:var(--acc);stroke-width:1.2;vector-effect:non-scaling-stroke}
+@media(pointer:coarse),(max-width:720px){.gs-zoom button,.gs-zoom label{min-width:44px;min-height:44px}}
+@container studio-canvas (max-width:480px){
+  .gs-zoom{gap:1px;padding-inline:5px}
+  .gs-zoom label{padding-inline:0}
+  .gs-zoom label span,.gs-zoom label svg:last-of-type{display:none}
+  .gs-zoom [data-canvas=map]{width:clamp(44px,22cqw,90px)}
+}
+@container studio-canvas (max-width:289px){
+  .gs-zoom{gap:0;padding-inline:1px}
+  .gs-zoom [data-canvas=map]{width:44px}
+}

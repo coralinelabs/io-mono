@@ -24,8 +24,9 @@ import {
   Transfers, UPLOAD_MAX_BYTES, uploadFile, uploadName, type FileEntry as Entry, type FileLocation, type Directory,
 } from "./files.ts";
 import { avatarInitial, colorsOf, fileIcon, folderIcon, foreground, ICON, projectColors } from "./icons.ts";
-import { opens, type Step, type removal, type Win, team, unlockRisk, working } from "./model.ts";
-import { $, el, html, readingArea, S, shown } from "./page.ts";
+import { drawTimelines, type TimedStep } from "./timelines.ts";
+import { type removal, type Win, team, unlockRisk, working } from "./model.ts";
+import { $, el, html, readingArea, S } from "./page.ts";
 import { drawNumbers } from "./numbers.ts";
 import { onPress, type Press } from "./press.ts";
 import type { ModelPress } from "./session.ts";
@@ -81,7 +82,8 @@ export interface IslandActions {
   /** Not connected for a while: the workspace may be gone for good. */
   gone(): boolean;
   recent(): string[];
-  activity(): Step[];
+  activity(): TimedStep[];
+  context(agent: string): number | undefined;
   watch(on: boolean): void; // the workspace's desktop, live, while the island shows it
   input(i: ScreenInput): Promise<void | DesktopGrant>;
   stopLead(): void;
@@ -409,22 +411,8 @@ export class Island {
 
   refreshActivity(): void {
     if (this.box.dataset.bench !== "activity") return;
-    const steps = this.#act.activity(), on = this.#act.connected();
-    const list = steps.map((s) => {
-      const state = s.state === "done" ? t("Done") : s.state === "failed" ? t("Failed") :
-        s.state === "stopped" ? t("Stopped") : s.state === "running" && on ? t("Working") : "";
-      const file = s.path && opens(s.path) ? `<button type="button" data-file="${esc(s.path)}" class="work-file">${esc(s.path)}</button>` : "";
-      return `<li><div><b>${esc(shown(s.agent))}</b> ${esc(state)}<time>${esc(hhmm(s.at))}</time></div>
-        <p dir="auto">${esc(s.text)}${s.note ? " · " + esc(s.note) : ""}</p>${file}</li>`;
-    }).join("");
-    const active = this.#pane.querySelector<HTMLElement>(":focus")?.dataset.file;
-    const pos = this.#pane.scrollTop;
-    html(this.#pane, `<h2>${t("Activity")}</h2>${!on ? `<p>${t("Not connected")}</p>` : ""}` +
-      (list ? `<ol>${list}</ol>` : `<p>${t("No recorded steps yet.")}</p>`));
-    this.#pane.scrollTop = pos;
-    if (active) this.#pane.querySelector<HTMLElement>(`[data-file="${CSS.escape(active)}"]`)?.focus({ preventScroll: true });
+    drawTimelines(this.#pane, this.#act.activity(), this.#act.connected(), this.#act.context);
   }
-
 
   constructor(act: IslandActions) {
     this.#act = act;

@@ -1,14 +1,15 @@
 import { composing } from "./ime.ts";
-import { t } from "./i18n.ts";
+import { locale, t } from "./i18n.ts";
 import { reviewDestination, reviewRecipients } from "./destination.ts";
 import { ICON } from "./icons.ts";
-import { html } from "./page.ts";
+import { html, S } from "./page.ts";
 import { esc } from "./text.ts";
 import { onPress, type Press } from "./press.ts";
 import {
   activeDestination, availableAgents, firstModel, graphDestination, type GraphIssue, graphIssues, graphRecipients, graphRoute,
   newGraph, providerIssue, providerState, workerCount, workerLimit,
 } from "./studio_graph.ts";
+import { StudioCanvas } from "./studio_canvas.ts";
 import { type Selection, StudioMap, plus, seatName } from "./studio_map.ts";
 import type { AgentGraph, ModelStudioState, StudioRPC } from "./studio_types.ts";
 
@@ -43,12 +44,15 @@ export class GraphEditor {
   #graph!: AgentGraph;
   #selection: Selection = { kind: "lead" };
   #map?: StudioMap;
+  #canvas?: StudioCanvas;
+  #view?: StudioCanvas["view"];
   #epoch = 0;
   #revision = 0;
   #rename = false;
   #notice = "";
   #conflict = false;
   #manual = false;
+  #inspecting = !matchMedia("(max-width: 860px)").matches;
   #lastRemoval?: { timeStamp: number; clientX: number; clientY: number };
   busy = false;
 
@@ -95,6 +99,9 @@ export class GraphEditor {
   }
 
   suspend(): void {
+    if (this.#canvas) this.#view = this.#canvas.view;
+    this.#canvas?.destroy();
+    this.#canvas = undefined;
     this.#map?.destroy();
     this.#map = undefined;
     this.#epoch++;
@@ -102,6 +109,7 @@ export class GraphEditor {
 
   destroy(): void {
     this.suspend();
+    this.#view = undefined;
   }
 
   #load(id?: string): void {
@@ -140,7 +148,7 @@ export class GraphEditor {
     <div class="gs-work">
       <div class="gs-summary"><span id="gs-total"></span><button type="button" class="gs-btn quiet" data-add-seat>${plus} ${esc(t("Add subagent"))}</button></div>
       <div class="gs-stage" role="group" aria-label="${esc(t("Agent graph"))}"></div>
-      <div class="gs-inspector" role="group" aria-label="${esc(t("Selected seat"))}"></div>
+      <div class="gs-inspector" id="gs-inspector" role="group" aria-label="${esc(t("Selected seat"))}" aria-describedby="gs-seat-name"${this.#inspecting ? "" : " hidden"}></div>
     </div><div class="gs-foot"><div class="gs-context"><span role="status" class="gs-error"></span><div class="gs-recipients"></div></div><div class="gs-actions"></div></div>`);
     const ops = this.#get(".gs-operations"), more = this.#get("[data-more]");
     const collapse = () => more.setAttribute("aria-expanded", "false");
@@ -202,6 +210,7 @@ export class GraphEditor {
         this.#write(() => this.rpc.deleteGraph(p!, g.id, state.n)));
     };
     this.#map = new StudioMap(this.#get(".gs-stage"));
+    this.#canvas = new StudioCanvas(this.#get(".gs-stage"), g.id, () => this.#map?.layout(), this.#view);
     this.#lastRemoval = undefined;
     this.#get(".gs-work").onclick = (e) => {
       const btn = (e.target as HTMLElement).closest("button");
@@ -226,6 +235,8 @@ export class GraphEditor {
   #draw(): void {
     const state = this.#state, g = this.#graph, n = g.subagents.length, workers = workerCount(g);
     this.#map?.draw(state, g, this.#selection, graphIssues(state, g));
+    this.#canvas?.refresh();
+    this.#syncInspector();
     this.#get("#gs-total").textContent = n ? `${n === 1 ? t("1 subagent") : t("{n} subagents", { n })} · ${workers === 1 ? t("1 worker") : t("{n} workers", { n: workers })}` : t("Solo");
     const add = this.#get<HTMLButtonElement>(".gs-summary [data-add-seat]");
     add.hidden = n === 0;
@@ -238,17 +249,35 @@ export class GraphEditor {
     this.#footer();
   }
 
+  // The diagram replaces its controls during edits. Resolve the selected node
+  // again on close so focus returns to the current seat, even after a rename.
+  #syncInspector(): void {
+    this.#get(".gs-inspector").hidden = !this.#inspecting;
+    for (const node of this.host.querySelectorAll(".gs-node[data-seat], .gs-node[data-workers]:not(.gs-empty-pool)")) {
+      node.setAttribute("aria-controls", "gs-inspector");
+      node.setAttribute("aria-expanded", String(this.#inspecting && node.getAttribute("aria-pressed") === "true"));
+    }
+  }
+
+  #closeInspector(): void {
+    this.#inspecting = false;
+    this.#syncInspector();
+    const node = this.#get('.gs-node[aria-pressed="true"]');
+    node?.focus({ preventScroll: true });
+    node?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
   #select(next: Selection): void {
     this.#selection = next;
+    this.#inspecting = true;
     this.#manual = false;
     this.#notice = "";
     this.#draw();
     this.#inspector();
-    const key = next.kind === "pool" ? "workers" : "seat", id = next.kind === "lead" ? "lead" : next.id;
-    this.#get(`[data-${key}="${CSS.escape(id)}"]`).focus({ preventScroll: true });
-    if (this.#get(".gs-stage").classList.contains("gs-tree")) {
-      this.#get(".gs-inspector").scrollIntoView({ block: "nearest" });
-    }
+    const pane = this.#get(".gs-inspector");
+    pane.scrollTop = 0;
+    pane.scrollIntoView({ block: "nearest" });
+    this.#get("#gs-seat-name").focus({ preventScroll: true });
   }
 
   #add(): void {
@@ -276,11 +305,16 @@ export class GraphEditor {
     const explicit = target && !models.some((m) => m.id === target.model);
     const limit = s && workerLimit(state, g, s);
     const sub = agent ? availableAgents(state, g, agent.id) : [];
-    const title = agent ? t("Subagent") : pool ? t("Workers for {name}", { name: seatName(s!) }) : t("Lead");
+    const role = agent ? t("Subagent") : pool ? t("Workers for {name}", { name: seatName(s!) }) : t("Lead");
+    const title = () => agent ? seatName(agent) : pool
+      ? pool.label || (pool.count === 1 ? t("1 worker") : t("{n} workers", { n: pool.count })) : S.name;
+    const host = provider?.url && URL.canParse(provider.url) ? new URL(provider.url).host : "";
     const pane = this.#get(".gs-inspector");
-    html(pane, `<div class="gs-inspector-head"><strong dir="auto">${esc(title)}</strong>
-        ${s ? `<button type="button" class="gs-remove" data-remove-seat>${esc(pool ? t("Remove workers") : t("Remove subagent"))}</button>` :
-          `<button type="button" class="gs-remove" data-manage>${esc(t("Manage providers"))}</button>`}</div>
+    html(pane, `<div class="gs-inspector-head">
+        <div><span class="gs-seat-role" id="gs-seat-role" dir="auto">${esc(role)}</span>
+        <h3 id="gs-seat-name" tabindex="-1" dir="auto" aria-describedby="gs-seat-role">${esc(title())}</h3></div>
+        <button type="button" class="gs-icon" data-inspector-close aria-label="${esc(t("Close sidebar"))}">${ICON.x}</button>
+      </div>
       <div class="gs-props">
       ${agent ? select("agent", t("Agent"), (sub.some((a) => a.name === agent.agent) ? "" : option("", agent.agent + " · " + t("Unavailable"), true, true)) +
         sub.map((a) => option(a.name, a.name, a.name === agent.agent)).join("")) +
@@ -294,7 +328,29 @@ export class GraphEditor {
         : select("model", t("Model"), (explicit ? option(target.model, target.model || t("Choose a model"), true) : "") +
         models.map((m) => option(m.id, m.id === "trial" && provider?.kind === "trial" ? t("Trial model") : m.id, target.model === m.id)).join("") +
         (provider?.kind === "trial" ? "" : option("", t("Enter model ID…"))))}
-      </div>`);
+      </div>
+      <div class="gs-seat-info">
+        ${host ? `<bdi>${esc(host)}</bdi>` : ""}
+        <div class="gs-capacity" hidden><span>${esc(t("Context window"))}</span><b></b></div>
+      </div>
+      ${s ? `<button type="button" class="gs-remove" data-remove-seat>${esc(pool ? t("Remove workers") : t("Remove subagent"))}</button>` :
+        `<button type="button" class="gs-remove" data-manage>${esc(t("Manage providers"))}</button>`}`);
+    const details = () => {
+      this.#get("#gs-seat-name").textContent = title();
+      // A model's published capacity is separate from actual task token usage.
+      const capacity = models.find((m) => m.id === target?.model)?.window;
+      const badge = this.#get(".gs-capacity");
+      badge.hidden = !capacity;
+      this.#get(".gs-capacity b").textContent = capacity ? t("{count} tokens", { count: capacity.toLocaleString(locale) }) : "";
+    };
+    details();
+    this.#get("[data-inspector-close]").onclick = () => this.#closeInspector();
+    pane.onkeydown = (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented || composing(event)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.#closeInspector();
+    };
     this.#markFields(graphIssues(state, g));
     const change = (key: string, apply: (value: string) => void) => {
       const field = this.#get<HTMLSelectElement>("#gs-" + key);
@@ -313,7 +369,7 @@ export class GraphEditor {
     };
     const type = (key: string, apply: (value: string) => void) => {
       const field = this.#get<HTMLInputElement>("#gs-" + key);
-      field.oninput = () => { this.#notice = ""; apply(field.value); this.#draw(); };
+      field.oninput = () => { this.#notice = ""; apply(field.value); details(); this.#draw(); };
     };
     if (agent) {
       change("agent", (v) => {

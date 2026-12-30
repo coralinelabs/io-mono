@@ -121,6 +121,7 @@ export class StudioMap {
     root.classList.toggle("gs-tree", narrow);
     const svg = root.querySelector<SVGSVGElement>(".gs-lines")!;
     const origin = root.getBoundingClientRect(), rect = lead.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${origin.width} ${origin.height}`);
     const x = rect.left - origin.left + rect.width / 2, y = rect.bottom - origin.top;
     const links: SVGPathElement[] = [];
     const line = (d: string, selected = false) => {
