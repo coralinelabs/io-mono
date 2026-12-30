@@ -37,6 +37,8 @@ const gallery = [
   "team",
   "palette",
   "lookup",
+  "library",
+  "matches",
   "approval",
   "question",
   "studio",
@@ -55,7 +57,7 @@ const gallery = [
   "reconnecting",
   "empty",
 ];
-const flows = ["navigation", "artifacts", "graph", "decide"];
+const flows = ["navigation", "artifacts", "graph", "decide", "search"];
 const files = {
   brief: "Brief.md",
   image: "Star.svg",
@@ -69,6 +71,21 @@ async function show(page, scene) {
   const click = (selector) => page.locator(selector).first().click();
   if (scene === "away") await page.evaluate(() => globalThis.__away());
   if (scene === "team") await click("#idots");
+  if (scene === "library" || scene === "matches") {
+    await click("#ihead");
+    await click('[data-enter="Field guide"]');
+    await click('#face-open [data-file$="Brief.md"]');
+    await page.waitForSelector(".doc h1");
+    await click("#ihead");
+    await page.keyboard.press("Control+Shift+f");
+    await page.waitForSelector("#library-input:focus");
+    if (scene === "matches") {
+      await page.fill("#library-input", "guide");
+      await page.waitForSelector(".library-body mark");
+    }
+    await click(".library-pin");
+    await page.waitForSelector('.library-pin[aria-pressed="true"]');
+  }
   if (scene === "palette" || scene === "question") await page.waitForSelector('.ask .q-o[data-armed="1"]');
   if (scene === "palette" || scene === "lookup") {
     await page.keyboard.press("Control+k");

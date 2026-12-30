@@ -96,6 +96,7 @@ export class ChatView {
   #liveDrawn = new WeakMap<Element, string>(); // what the answer being written was last drawn from
   #outboxDrawn = "";
   #snug = false; // the whole conversation fitted the window when it was last drawn whole (see sizeRoom)
+  #reveal?: AbortController;
   #place?: () => void; // the conversation was drawn whole and is not yet put where it belongs (see renderAll)
   #els = new Map<number, HTMLElement>();
   #drawn = new WeakMap<Element, string>(); // what each piece was drawn from: the same text keeps the same node
@@ -179,7 +180,7 @@ export class ChatView {
     // keyboard: a pointer's press moves nothing (what is pressed stays where it was pressed, or the press is none).
     this.scroller.addEventListener("focusin", (e) => {
       const t = e.target as HTMLElement;
-      if (!t.matches?.(":focus-visible")) return;
+      if (!t.matches?.(":focus-visible") || t.matches(".turn.revealed")) return;
       const above = t.getBoundingClientRect().top - this.#header();
       const under = t.getBoundingClientRect().bottom + 12 - $("dock").getBoundingClientRect().top;
       if (under > 0) this.scroller.scrollTop += under;
@@ -289,11 +290,34 @@ export class ChatView {
   reveal(n: number): void {
     const turn = this.#els.get(n);
     if (!turn?.isConnected) return;
+    this.#place?.();
     this.#away();
+    this.#reveal?.abort();
+    const jump = this.#reveal = new AbortController(), { signal } = jump;
+    // Materialize an older turn before measuring it. Focusing its container
+    // leaves buttons in a decision untouched, even for keyboard navigation.
+    turn.classList.add("revealed");
     turn.tabIndex = -1;
     turn.focus({ preventScroll: true });
-    const { top } = readingArea();
-    this.scroller.scrollTop += turn.getBoundingClientRect().top - top - 8;
+    const offset = () => turn.getBoundingClientRect().top - readingArea().top - 8;
+    this.scroller.scrollBy({ top: offset(), behavior: reduced ? "auto" : "smooth" });
+    // Nearby deferred replies may change height as the destination comes
+    // into view. Correct once after layout, unless the reader took over.
+    const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (signal.aborted || document.activeElement !== turn) return;
+      const delta = offset();
+      if (Math.abs(delta) > 1) this.scroller.scrollTop += delta;
+    }));
+    if (reduced) settle();
+    else this.scroller.addEventListener("scrollend", settle, { once: true, signal });
+    const cancel = () => jump.abort();
+    for (const event of ["wheel", "pointerdown", "keydown"]) this.scroller.addEventListener(event, cancel, { signal, passive: true });
+    const timer = setTimeout(cancel, 1600);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      turn.classList.remove("revealed");
+      this.#reveal = undefined;
+    });
   }
 
   #draw(t: Turn): void {

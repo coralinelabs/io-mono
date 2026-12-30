@@ -7,6 +7,9 @@ import type { ModelStudioState } from "./studio_types.ts";
 import { modelLabel, workerCount } from "./studio_graph.ts";
 import { CLIENT_NAME } from "./client_name.ts";
 import { arrived, bookmark } from "./arrival.ts";
+import { createLibrary } from "./library.ts";
+import { libraryIndex } from "./library_search.ts";
+import { libraryPins } from "./library_pins.ts";
 import { createPalette } from "./palette.ts";
 import { type PaletteItem, pendingDecisions, searchPalette } from "./palette_search.ts";
 import { chooseMode, initAppearance } from "./appearance.ts";
@@ -97,7 +100,7 @@ const views: SessionEvents = {
     if ((s.at !== "member" || s.link !== "open") && (S.agents.length || S.live.size)) (S.agents = [], S.live.clear(), chat.live());
     // (a gate is the whole screen: the island folds and the settings close under it, with whatever they said)
     if (s.at !== "member" && s.at !== "loading") island.rest();
-    if (s.at !== "member") palette.close();
+    if (s.at !== "member") { palette.close(); library.close(); }
     gate(s, session, wanted);
     palette.refresh();
     // (a question about a link that came with the name stands over the first screen for a moment: the name waits for it)
@@ -106,6 +109,7 @@ const views: SessionEvents = {
     syncSend();
     chat.tick();
     island.connection();
+    library.refresh();
     island.refreshActivity();
     views.lend?.();
     island.drawDevices();
@@ -119,6 +123,12 @@ const views: SessionEvents = {
     for (const e of c.entries.box) (await device(e, notes), boxSeq = e.seq);
     lefts = notes.filter((n) => n.what === "left");
     conv = Conversation.from(c.entries.chat, c.chat, notes);
+    const epoch = bookmark(c, -1).epoch;
+    if (epoch !== pinEpoch) {
+      library.close();
+      pins = undefined;
+      pinEpoch = epoch;
+    }
     shown = c;
     if (!arrival.hidden) clearArrival();
     away = 0;
@@ -127,6 +137,7 @@ const views: SessionEvents = {
     S.live.clear();
     stream.reset();
     chat.renderAll(true);
+    library.refresh();
     // (what was on its way and is in the records now has arrived: it is drawn there)
     const kept = new Set(c.entries.chat.map((e) => e.body.type === "say" ? e.body.ref : undefined));
     for (let i = outbox.length - 1; i >= 0; i--) if (kept.has(outbox[i].ref)) outbox.splice(i, 1);
@@ -173,6 +184,7 @@ const views: SessionEvents = {
     chat.update(t);
     island.refreshActivity();
     palette.refresh();
+    library.refresh();
     status();
   },
   delta: (agent, text, generation, reset) => {
@@ -339,6 +351,11 @@ async function device(e: Entry, notes: DeviceNote[]): Promise<void> {
 
 /** A new entry of the device list, on an open connection (the session kept it first). */
 async function listed(c: Shown, e: Entry): Promise<void> {
+  if (c === shown && e.body.type === "history.reset") {
+    library.close();
+    pins = undefined;
+    pinEpoch = e.hash;
+  }
   const notes: DeviceNote[] = [];
   await device(e, notes);
   if (c !== shown) return;
@@ -695,6 +712,8 @@ let draining = false, visit = 0;
 // Reconnecting to the same workspace keeps the draft. Leaving it discards all
 // pending local work, including any file reads that finish after the switch.
 function leaveWorkspace(): void {
+  library.close();
+  pins = undefined;
   palette.close();
   clearArrival();
   visit++;
@@ -1032,7 +1051,8 @@ function paletteResults(query: string) {
   }
   commands.push(
     { id: "island", group, label: translate("Island") },
-    { id: "find", group, label: translate("Find in conversation"), shortcut: navigator.platform.startsWith("Mac") ? "⇧ ⌘ K" : "Ctrl Shift K" },
+    { id: "library", group, label: translate("Session library"), shortcut: navigator.platform.startsWith("Mac") ? "⇧ ⌘ F" : "Ctrl Shift F" },
+    ...(query.trim() ? [{ id: "find", group, label: translate("Find in conversation"), shortcut: navigator.platform.startsWith("Mac") ? "⇧ ⌘ K" : "Ctrl Shift K" }] : []),
     { id: "dark", group: appearance, label: translate("Dark Navy") },
     { id: "light", group: appearance, label: translate("Light") },
     { id: "system", group: appearance, label: translate("System") },
@@ -1040,10 +1060,11 @@ function paletteResults(query: string) {
   return searchPalette(query, commands, conv.turns, island.folders, decisions(), S.name);
 }
 
-function navigate({ id }: PaletteItem): void {
+function navigate({ id }: Pick<PaletteItem, "id">): void {
   if (!canNavigate()) return;
   if (id === "light" || id === "dark" || id === "system") return chooseMode(id);
   if (id === "studio") return void openStudio();
+  if (id === "library") return openLibrary();
   if (id === "find") return transcript.open();
   if (id === "chat") {
     if (island.state !== "rest") island.setState("rest", island.state === "file" ? "file" : undefined);
@@ -1067,7 +1088,31 @@ function navigate({ id }: PaletteItem): void {
   $("workbench").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 
-const palette = createPalette(paletteResults, navigate);
+// A history reset may reuse turn sequence numbers.
+let pinEpoch: string | undefined, pins: ReturnType<typeof libraryPins> | undefined;
+const library = createLibrary(
+  () => libraryIndex(conv.turns, island.folders, decisions(), S.name, island.previews),
+  (id) => navigate({ id }),
+);
+function openLibrary(query = "") {
+  if (!canNavigate() || !shown || document.querySelector("dialog[open]")) return;
+  transcript.close();
+  modelPicker.close();
+  menu.close();
+  library.open(pins ??= libraryPins(shown.boxId, shown.me.id, pinEpoch), query);
+}
+document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || composing(e) || e.altKey || !e.shiftKey || !(e.metaKey || e.ctrlKey) ||
+    (e.code !== "KeyF" && e.key.toLowerCase() !== "f") || !canNavigate()) return;
+  if (!library.isOpen() && !palette.isOpen() && document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (library.isOpen()) return library.close();
+  const query = palette.isOpen() ? $<HTMLInputElement>("palette-input").value : "";
+  palette.close();
+  openLibrary(query);
+}, true);
+const palette = createPalette(paletteResults, navigate, openLibrary);
 function openPalette() {
   if (!canNavigate() || document.querySelector("dialog[open]")) return;
   transcript.close();

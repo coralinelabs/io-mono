@@ -38,6 +38,7 @@ import { diffRows } from "./diff.ts";
 import { diffView } from "./diff_view.ts";
 import { installCodeCopy } from "./code.ts";
 import { artifactCarousel } from "./preview.ts";
+import { PreviewHistory } from "./preview_history.ts";
 import { esc, fileHTML, hostOf, lineChanges, modelLine, modelLocation } from "./text.ts";
 import { apiOf } from "./asks.ts";
 
@@ -257,6 +258,7 @@ export class Island {
   #text?: { path: string; text: string; marks?: string[] }; // the open text file as it was read: what Download saves instantly
   #fileFrom?: FileLocation; // listing to return to on Close, or the conversation when opened from there
   #previewCheck = 0;
+  #previews = new PreviewHistory();
   #blob?: { path: string; chunks: Uint8Array[]; name: string }; // the open binary image as it was previewed
   #transfers = new Transfers();
   #retryUpload?: { dir: string; files: File[] };
@@ -357,6 +359,10 @@ export class Island {
       } else if (e.key === "Home") resize(368);
       else if (e.key === "End") resize(innerWidth);
     };
+  }
+
+  get previews(): ReadonlyMap<string, string> {
+    return this.#previews.entries;
   }
 
   get folders(): ReadonlyMap<string, Directory> {
@@ -635,6 +641,7 @@ export class Island {
     this.#allProjects = false;
     this.#colors.clear();
     this.#pages.clear();
+    this.#previews.clear();
     this.#det.clear();
     this.#numbers = undefined;
     this.#notes.clear();
@@ -885,6 +892,7 @@ export class Island {
       if (!current()) return;
       const result = directoryPage(raw, previous);
       if (!result) throw new Error(t("The folder listing is incomplete. Try again."));
+      this.#previews.reconcile(path, result);
       this.#pages.set(path, result);
       this.#listing.set(path, result.entries);
       if (path === ROOT) {
@@ -896,6 +904,7 @@ export class Island {
       if (!current()) return;
       if (more) this.#dlStatus(t("Couldn’t load more files. Try again."), { error: true });
       else {
+        this.#previews.invalidate(path);
         this.#pages.delete(path);
         this.#listing.set(path, this.#act.explain(e, false));
       }
@@ -1116,6 +1125,7 @@ export class Island {
       this.#transfers.cancel();
       this.#looking.clear();
       this.#pages.clear();
+      this.#previews.clear();
       this.#listing.clear();
       this.#opens++;
       this.#previewCheck++;
@@ -1436,7 +1446,8 @@ export class Island {
     const prior = compare && this.state === "file" && this.#text?.path === path ? this.#text : undefined;
     this.#text = undefined;
     this.#blob = undefined;
-    const mine = ++this.#opens;
+    this.#previews.invalidate(path);
+    const mine = ++this.#opens, version = ++this.#previewCheck;
     const current = () => mine === this.#opens && this.file === path && location.workspaceId === this.#act.boxId();
     const name = location.segments.at(-1)!;
     const listed = this.#pages.get(this.#path())?.entries.find((e) => e.name === name);
@@ -1544,6 +1555,7 @@ export class Island {
     this.#text = { path, text, marks: now };
     frame(body, marks.size || out ? `<span class="pill">${[marks.size && `+${marks.size}`, out && `−${out}`].filter(Boolean).join(" ")}</span>` : "", foot, tools);
     this.#previewModes(body, text, marks, deleted, previous?.text);
+    if (version === this.#previewCheck && this.#act.connected()) this.#previews.remember(path, text);
     requestAnimationFrame(() => {
       if (!current()) return;
       const first = this.faces.file.querySelector<HTMLElement>(".cl.add, .cl.del, .chg"), body = this.faces.file.querySelector<HTMLElement>(".vbody");
@@ -1904,6 +1916,11 @@ export class Island {
   /** Refresh the folder or check for edits to the text on screen. Never jump away from a passage being read. */
   refreshOpen(path?: string): void {
     if (!this.#act.connected()) return;
+    if (path) {
+      this.#previews.invalidate(path);
+      // A change while the file is still opening must not put the stale read into search.
+      if (this.file && containsPath(path, this.file)) this.#previewCheck++;
+    }
     if (this.state === "open") {
       const cur = this.#path();
       if (!path || containsPath(cur, path)) void this.#list(cur);
@@ -1913,13 +1930,17 @@ export class Island {
         await this.#pressOver();
         if (this.state !== "file" || preview !== this.#text || check !== this.#previewCheck) return;
         const changed = preview.text !== String((res as { text?: unknown })?.text ?? "");
+        if (changed) this.#previews.invalidate(preview.path);
+        else if (path) this.#previews.remember(preview.path, preview.text);
         const face = this.faces.file;
         face.querySelector<HTMLElement>(".vfoot")!.hidden = changed;
         face.querySelector<HTMLElement>(".updated")!.hidden = !changed;
         const download = face.querySelector<HTMLElement>("[data-dl]")!;
         download.title = changed ? t("Download the displayed version") : t("Download");
         download.setAttribute("aria-label", download.title);
-      }).catch(() => {});
+      }).catch(() => {
+        if (check === this.#previewCheck) this.#previews.invalidate(preview.path);
+      });
     }
   }
 

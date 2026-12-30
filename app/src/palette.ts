@@ -7,17 +7,18 @@ import { esc } from "./text.ts";
 
 const glyphs: Record<string, string> = {
   chat: ICON.steps, preview: ICON.book, activity: ICON.watch, files: ICON.project, studio: ICON.team,
-  island: ICON.wide, find: ICON.search, dark: ICON.globe, light: ICON.gear, system: ICON.device,
+  island: ICON.wide, library: ICON.book, find: ICON.search, dark: ICON.globe, light: ICON.gear, system: ICON.device,
   file: ICON.file, turn: ICON.steps, decision: ICON.ask,
 };
 
 /** Keep focus on the field while the active option changes. Only choosing an item leaves the dialog. */
-export function createPalette(search: (query: string) => PaletteItem[], run: (item: PaletteItem) => void) {
+export function createPalette(search: (query: string) => PaletteItem[], run: (item: PaletteItem) => void, library: (query: string) => void) {
   const dialog = el(`<dialog id="palette" aria-label="${esc(t("Command palette"))}">
     <header>
       <span aria-hidden="true">${ICON.search}</span>
       <input id="palette-input" maxlength="180" type="text" role="combobox" aria-autocomplete="list" aria-controls="palette-results"
         aria-expanded="true" autofocus autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+      <button id="palette-library" type="button" hidden aria-label="${esc(t("Search in session library"))}" title="${esc(t("Search in session library"))}">${ICON.book}</button>
       <button id="palette-close" type="button" aria-label="${esc(t("Close"))}">${ICON.x}</button>
     </header>
     <div id="palette-results" role="listbox" aria-label="${esc(t("Command palette"))}"></div>
@@ -32,6 +33,7 @@ export function createPalette(search: (query: string) => PaletteItem[], run: (it
   const input = dialog.querySelector("input")!;
   input.placeholder = t("Search commands, messages and files");
   input.setAttribute("aria-label", input.placeholder);
+  const more = dialog.querySelector<HTMLButtonElement>("#palette-library")!;
   const list = dialog.querySelector<HTMLElement>("#palette-results")!;
   const empty = dialog.querySelector<HTMLElement>("#palette-empty")!;
   let items: PaletteItem[] = [], active = -1;
@@ -51,6 +53,7 @@ export function createPalette(search: (query: string) => PaletteItem[], run: (it
   }
 
   function draw(keepSelection = false) {
+    more.hidden = !input.value.trim();
     const last = items;
     items = search(input.value);
     // Background activity may refresh the workspace during navigation. Preserve
@@ -150,7 +153,12 @@ export function createPalette(search: (query: string) => PaletteItem[], run: (it
     e.preventDefault();
     e.stopPropagation();
   };
-  dialog.querySelector("button")!.onclick = close;
+  more.onclick = () => {
+    const text = input.value;
+    close();
+    library(text);
+  };
+  dialog.querySelector<HTMLButtonElement>("#palette-close")!.onclick = close;
   dialog.oncancel = (e) => {
     e.preventDefault();
     close();

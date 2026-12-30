@@ -84,6 +84,76 @@ async function navigation(page) {
   }
 }
 
+async function library(page) {
+  const input = page.locator("#library-input");
+  const rows = page.locator("#library-list .library-row");
+  const pin = rows.locator(".library-pin");
+  const filter = async (kind) => {
+    const chip = page.locator(`#library-filters [data-filter="${kind}"]`);
+    await chip.click();
+    assert.equal(await chip.getAttribute("aria-pressed"), "true");
+  };
+  const open = async (shortcut) => {
+    await page.keyboard.press(shortcut);
+    await page.locator("#library-input:focus").waitFor();
+  };
+
+  // Hand off a palette query without translating or retyping it.
+  await palette(page, "Brief.md");
+  await page.locator("#palette-library").click();
+  await page.locator("#library-input:focus").waitFor();
+  assert.equal(await input.inputValue(), "Brief.md");
+  await filter("files");
+  assert.equal(await rows.count(), 1);
+  assert.equal(await rows.locator("bdi mark").innerText(), "Brief.md");
+  await pin.click();
+  assert.equal(await pin.getAttribute("aria-pressed"), "true");
+  await rows.locator(".library-open").click();
+  await page.locator("#face-file .doc h1").waitFor();
+
+  // An opened file can also be found by a phrase absent from its path or the chat.
+  await open("Control+Shift+f");
+  await input.fill("BARNACLES");
+  assert.equal(await rows.locator(".library-body mark").innerText(), "Barnacles");
+  assert.equal(await pin.getAttribute("aria-pressed"), "true");
+  await filter("decisions");
+  assert.equal(await rows.count(), 0);
+  await input.fill("palettes.csv");
+  await filter("tables");
+  assert.equal(await rows.locator("bdi").innerText(), "palettes.csv");
+  await filter("all");
+  await input.fill("sky blue");
+  await pin.press("Enter");
+  assert.equal(await pin.getAttribute("aria-pressed"), "true");
+  await input.press("ArrowDown");
+  await page.locator(".library-open:focus").press("Enter");
+  assert.match(await page.locator(".turn:focus").innerText(), /sky blue/i);
+
+  const stored = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("io-app.pins.")));
+  assert.equal(stored.length, 1);
+  assert.match(stored[0][0], /^io-app\.pins\.v1\.[\w-]{43}$/);
+  const ids = JSON.parse(stored[0][1]);
+  assert.equal(ids.length, 2);
+  for (const id of ids) assert.match(id, /^[\w-]{43}$/);
+  assert.doesNotMatch(JSON.stringify(stored), /Brief\.md|Barnacles|sky blue|synthetic|fixture|\/work\//i);
+
+  await page.reload();
+  await page.waitForFunction(() => globalThis.__fixtureReady);
+  await open("Meta+Shift+f");
+  await page.locator("#library-pinned").click();
+  assert.equal(await rows.count(), 2);
+  await filter("files");
+  assert.equal(await rows.locator("bdi").innerText(), "Brief.md");
+  await pin.click();
+  assert.equal(await rows.count(), 0);
+  await filter("all");
+  await pin.click();
+  assert.equal(await rows.count(), 0);
+  assert.equal(await page.evaluate((key) => localStorage.getItem(key), stored[0][0]), null);
+  await page.keyboard.press("Escape");
+  await page.locator("#library").waitFor({ state: "hidden" });
+}
+
 async function artifacts(page) {
   const click = (selector) => page.locator(selector).click();
   await click("#ihead");
@@ -218,6 +288,8 @@ async function decide(page) {
 
 function interact(page, scene) {
   switch (scene) {
+    case "search":
+      return library(page);
     case "navigation":
       return navigation(page);
     case "artifacts":

@@ -3,6 +3,7 @@
 async function checkContrast(page, scene) {
   const samples = await page.evaluate(() => {
     const labels = [
+      "#library :is(h2,button,bdi,mark,small,.library-body span,#library-count,input)",
       ".g-card :is(h1,p,button)",
       "#g-name",
       "#g-domain",
