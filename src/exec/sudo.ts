@@ -120,9 +120,56 @@ export const plainPath = (p: string): boolean => /^\/[A-Za-z0-9._\/+@-]{1,512}$/
  * one): the door compares its own with the installed one's and says when they differ.
  */
 export async function helperVersion(src: URL | string): Promise<string> {
+  const files = new Map<string, Uint8Array>();
+  for (const f of HELPER_FILES) files.set(f, await Deno.readFile(new URL(f, src)));
+  return await versionOf(files);
+}
+
+async function versionOf(files: Map<string, Uint8Array>): Promise<string> {
   const parts: Uint8Array[] = [utf8.encode(`deno ${Deno.version.deno}\0${JSON.stringify(HELPER_CONFIG)}\0`)];
-  for (const f of HELPER_FILES) parts.push(utf8.encode(`${f}\0`), await Deno.readFile(new URL(f, src)), utf8.encode("\0"));
+  for (const f of HELPER_FILES) parts.push(utf8.encode(`${f}\0`), files.get(f)!, utf8.encode("\0"));
   return hex(await sha256(...parts)).slice(0, 32);
+}
+
+/**
+ * The helper's source as root takes it when it installs the helper: each file read once, and the name those very
+ * bytes make (`helperVersion`'s). Root's copy is written from these bytes (`putHelperSource`), so what is installed
+ * is what was named, whatever becomes of the folder meanwhile. And each is the plain file at its own place under the
+ * folder: root follows no link out of it (to a file that is root's alone to read, which would then lie in the
+ * helper's folder for everyone), and reads no folder or device in a file's place. The folder itself may be reached
+ * by a link, as an install puts it.
+ */
+export async function helperSource(src: URL | string): Promise<{ v: string; files: Map<string, Uint8Array> }> {
+  const files = new Map<string, Uint8Array>(), sep = Deno.build.os === "windows" ? "\\" : "/";
+  const base = (await Deno.realPath(new URL("./", src))).replace(/[\\/]$/, "");
+  for (const f of HELPER_FILES) {
+    const at = new URL(f, src), no = (why: string) => new Error(`the helper's source ${f} ${why}: nothing was installed`);
+    const seen = await Deno.lstat(at);
+    if (!seen.isFile || await Deno.realPath(at) !== base + sep + f.replaceAll("/", sep)) throw no("is not a plain file in Io's own folder (a link, or something else, is in its place)");
+    const file = await Deno.open(at, { read: true });
+    try {
+      // (the file that was looked at is the one that is read: one put in its place meanwhile is another)
+      const st = await file.stat();
+      if (!st.isFile || st.dev !== seen.dev || st.ino !== seen.ino) throw no("changed while it was read");
+      const bytes = new Uint8Array(st.size);
+      let got = 0;
+      while (got < bytes.length) {
+        const n = await file.read(bytes.subarray(got));
+        if (n === null) break;
+        got += n;
+      }
+      if (got !== bytes.length || await file.read(new Uint8Array(1)) !== null) throw no("changed while it was read");
+      files.set(f, bytes);
+    } finally {
+      file.close();
+    }
+  }
+  return { v: await versionOf(files), files };
+}
+
+/** Root's copy of the helper's source under `stage`, written from the bytes that were named: new files, in the folders made for them. */
+export async function putHelperSource(stage: string, files: Map<string, Uint8Array>): Promise<void> {
+  for (const f of HELPER_FILES) await Deno.writeFile(`${stage}/src/${f}`, files.get(f)!, { createNew: true, mode: 0o644 });
 }
 
 /** The runtime's flags for the helper: what it may do, and nothing fetched or asked for (tested as written). */
