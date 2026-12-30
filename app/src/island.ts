@@ -1972,7 +1972,7 @@ export class Island {
         <section class="s-sec" data-s="secrets"><h3 class="s-h s-title">${t("Secrets")}</h3><div class="s-group" id="s-secrets"></div></section>
         <section class="s-sec s-themes" data-s="look"><h3 class="s-h s-title">${t("Appearance")}</h3>
           <div class="swatches" role="group" aria-label="${esc(t("Theme"))}">
-            <button type="button" data-theme="sky"><span class="sample" aria-hidden="true"><i></i><i></i></span>${t("Sky")}</button>
+            <button type="button" data-theme="sky"><span class="sample" aria-hidden="true"><i></i><i></i></span>${t("Shore")}</button>
             <button type="button" data-theme="places"><span class="sample" aria-hidden="true"><i></i><i></i></span>${t("Places")}</button>
             <button type="button" data-theme="horizon"><span class="sample" aria-hidden="true"><i></i><i></i></span>${t("Horizon")}</button>
           </div>

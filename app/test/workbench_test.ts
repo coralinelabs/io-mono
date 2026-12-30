@@ -18,3 +18,12 @@ Deno.test("activity orders queued work by entry sequence without mutating the fo
   assertEquals(recentSteps(turns, 3).map((s) => s.seq), [7, 5, 4]);
   assertEquals(turns[0].steps.map((s) => s.seq), [0, 4, 7]);
 });
+
+Deno.test("a preview launched from chat keeps recent file order until its folder is read", () => {
+  const recent = ["/shared/review/a.md", "/work/folder/", "/work/b.md", "/work/../hidden", "/work/c.md"];
+  assertEquals(artifactNeighbors("/work/b.md", undefined, recent), {
+    prev: "/shared/review/a.md", next: "/work/c.md", at: 2, total: 3,
+  });
+  assertEquals(artifactNeighbors("/shared/review/a.md", [], recent)?.prev, "/work/c.md");
+  assertEquals(artifactNeighbors("/work/missing.md", undefined, recent), undefined);
+});

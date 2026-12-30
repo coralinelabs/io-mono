@@ -1,4 +1,4 @@
-// Static, local artwork for Sky. A stable seed keeps the same shoreline when the light changes.
+// Static, local artwork for Shore. A stable seed keeps the same shoreline when the light changes.
 // Draw only on theme/size changes. A CSS gradient remains underneath if a canvas is unavailable.
 export function shore(canvas: HTMLCanvasElement, dark: boolean) {
   const w = canvas.clientWidth, h = canvas.clientHeight;

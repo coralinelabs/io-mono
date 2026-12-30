@@ -22,3 +22,17 @@ Deno.test("arrival counts only new recorded work, across queued turns and within
     assertEquals(arrived(source, conv, { ...mark, ...changed }), undefined);
   }
 });
+
+Deno.test("returning to an empty or reset conversation leaves the composer clear", () => {
+  const source = { boxId: "one", me: { id: "this" }, entries: { chat: [], box: [] } } as unknown as Shown;
+  const mark = bookmark(source, -1), conv = new Conversation();
+  assertEquals(arrived(source, conv, mark), undefined);
+  const at = { seq: 0, at: 0 };
+  conv.turns.push({
+    n: 0, first: at, last: at, items: [],
+    steps: [{ ...at, text: "Inspect", agent: "lead", path: "/private/log" }],
+  });
+  assertEquals(arrived(source, conv, mark), { replies: 0, steps: 1, path: undefined });
+  source.entries.box.push({ hash: "new", body: { type: "history.reset" } } as typeof source.entries.box[number]);
+  assertEquals(arrived(source, conv, mark), undefined);
+});

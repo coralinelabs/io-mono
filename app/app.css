@@ -2550,7 +2550,7 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #bench-grip:is(:hover,:focus-visible)::after{background:var(--acc)}
 .app.resizing :is(.chat,.island){transition:none;user-select:none}
 #face-file .vfoot{flex-wrap:wrap;row-gap:4px;line-height:1.45;padding:9px 16px}
-#face-file .vfoot>span:first-child{flex:1 1 95px}
+#face-file .vfoot>span:first-child{flex:1 1 95px;text-wrap:balance}
 #face-file .vfoot .btn{height:auto;min-height:34px;white-space:normal}
 #face-file .artifact-nav{margin-inline-start:auto;display:flex;align-items:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
 #face-file .artifact-nav button{display:grid;place-items:center;border:0;background:var(--fill);color:var(--t1);border-radius:50%;width:32px;height:32px}
@@ -2769,3 +2769,9 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
 #work-supplement h2{margin-bottom:12px}
 #work-supplement h2+p{max-width:34ch;color:var(--t2)}
 @media (max-width:360px){#face-file .vh .vnav button{min-width:38px}}
+
+/* On Shore a clipped bubble should fade out before it can blur into the header. */
+:root[data-theme=sky] #scroller{
+  mask-image:linear-gradient(transparent calc(var(--clear) + 7px),#000 calc(var(--clear) + 16px))
+}
+:root[data-theme=sky] .edge.top{display:none}
