@@ -190,6 +190,7 @@ interface Step {
 interface Held {
   give: (taken?: () => void) => void; // (`taken`: told when the harness has taken it, or has not)
   fail: (e: unknown) => void;
+  drop: () => void; // let go, with no word of it: it was said in a conversation that is no more (`history.reset`)
   mine?: string; // the person's own words to the lead: where the attachment they waited for fails, they wait on for the next
   said?: string; // ...and the entry they became
 }
@@ -266,6 +267,7 @@ export class Agents {
   #owedPendingSealed?: { salt: string; ct: string };
   #owedWrite: Promise<void> = Promise.resolve();
   #owedSeq = 0;
+  #resets = 0; // how often `history.reset` emptied the conversation: what a message carried of the one before is never put back
   #visitTokens = new Map<string, string>(); // visit (<box>/<agent>) -> per-visit capability token
   #torn = false; // the file of what was owed could not be read back: said in the conversation at start
   // Between a stop of the person's own agent and the harness that is started again: what comes for it waits here,
@@ -598,10 +600,14 @@ export class Agents {
       const head = !stopped ? undefined : harness.knows === "nothing" ? STOPPED_NEW : STOPPED;
       if (harness.knows === "nothing") {
         // (what the person said while it was getting ready is given to it below, and is not told as what was said before)
-        const t = await this.#soFar(new Set(this.#early.flatMap((m) => m.said === undefined ? [] : [m.said]))).catch((e) => {
+        const resets = this.#resets;
+        const read = await this.#soFar(new Set(this.#early.flatMap((m) => m.said === undefined ? [] : [m.said]))).catch((e) => {
           console.error(`io-box: the conversation could not be read back for the agent: ${why(e)}`);
           return null;
         });
+        // (the history was reset while it was read back: what was read is the conversation that is no more, and
+        // nothing of it is told; the one that began since has nothing to tell yet)
+        const t = resets === this.#resets ? read : undefined;
         if (t === null || t?.told === 0) this.#logs.note("The agent was started again. It does not remember what was said here before: tell it what it needs.", true);
         const text = t === null ? FORGOT : t?.text;
         if (text !== undefined || head) at.first = { text: [head, text].filter((s) => s !== undefined).join("\n"), telling: !!t?.told };
@@ -1175,6 +1181,7 @@ export class Agents {
         return void this.#coming.push({
           give: (taken) => this.#give(to, text, taken ? { ...how, taken, failed: (e) => (how.failed?.(e), taken()), settled: () => (how.settled?.(), taken()) } : how),
           fail: (e) => how.failed?.(e),
+          drop: () => {},
           ...(how.mine ? { mine: text, said: how.said } : {}),
         });
       }
@@ -1193,6 +1200,7 @@ export class Agents {
       at.held.push({
         give: (taken) => (at.asked -= mine, this.#give(to, text, taken ? { ...how, taken, failed: (e) => (how.failed?.(e), taken()), settled: () => (how.settled?.(), taken()) } : how)),
         fail: (e) => (at.asked -= mine, how.failed?.(e)),
+        drop: () => void (at.asked -= mine),
         ...(how.mine && to === "lead" ? { mine: text } : {}),
       });
       return;
@@ -1216,9 +1224,12 @@ export class Agents {
       for (const o of how.owed) (o.at = at, o.given = true);
       this.#saveOwed();
     }
+    // (Io's words for the lead that a message carried are put back where the harness did not take them, for the
+    // next message: never after a `history.reset`, when they tell a conversation that is no more)
+    const resets = this.#resets;
     (async () => await at.harness.send(at.names.get(to) ?? to, sent, before))().then((outcome) => {
       at.asked -= mine;
-      if (outcome === "unused" && first && !at.gone) at.first ??= first;
+      if (outcome === "unused" && first && !at.gone && resets === this.#resets) at.first ??= first;
       how.taken?.();
       // (the harness has it: what was owed is owed no more, and what was let go of it has been said)
       if (how.owed) {
@@ -1230,7 +1241,7 @@ export class Agents {
       }
     }, (e) => {
       at.asked -= mine;
-      if (first && !at.gone) at.first ??= first;
+      if (first && !at.gone && resets === this.#resets) at.first ??= first;
       for (const o of how.owed ?? []) if (o.at === at) o.at = undefined;
       // (the harness said in the conversation why it did not take it, or went away: nothing more is said, and whoever
       // waits for it is let go all the same)
@@ -1877,7 +1888,12 @@ export class Agents {
 
   /** Drops live session/replay/owed state after a verified `history.reset` so the next prompt starts fresh. */
   resetHistory(): void {
+    this.#resets++;
+    // (what waits for an agent that was stopped, is being started again or is still starting was said in the
+    // conversation that is no more: it is let go as what waits in the daemon's file is, below, and nobody is told)
+    for (const h of this.#coming?.splice(0) ?? []) h.drop();
     if (this.#home) {
+      for (const h of this.#home.held.splice(0)) h.drop();
       this.#home.first = undefined;
       this.#home.steps.clear();
       void this.#home.harness.resetHistory?.();
