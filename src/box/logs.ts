@@ -392,7 +392,11 @@ export class Logs {
           }
           await Deno.remove(tempPath).catch(() => {});
           if (!this.#journals.chat) {
-            this.#journals.chat = await Journal.open(chatPath, keyOpts).catch(() => Journal.open(chatPath).catch(() => undefined));
+            // The journal as it was is opened again, and under the rule the logs are under: where the conversation
+            // must be encrypted, a plain file that stands in its place by now is not opened, with a key or without.
+            const must = this.#mustEncryptChat;
+            this.#journals.chat = await Journal.open(chatPath, { ...keyOpts, ...(must ? { mustEncrypt: true } : {}) })
+              .catch(() => must ? undefined : Journal.open(chatPath).catch(() => undefined));
           }
           throw e;
         }
@@ -435,7 +439,18 @@ export class Logs {
         if (this.#journals.chat?.version === 7) this.#mustEncryptChat = true;
         return loaded;
       } catch (e) {
-        chatJournal.close();
+        // The conversation was locked, and is locked again: this unlock did not happen. No journal it opened stays
+        // the logs' own (a closed one least of all: the next entry would be a write that failed, and every log is
+        // refused after one), and what was read of it is forgotten, as lockChat forgets it. The caller, who was not
+        // told of an unlock, finds a locked conversation at its next try.
+        const left = this.#journals.chat;
+        this.#journals.chat = undefined;
+        for (const j of new Set([chatJournal, left])) {
+          try {
+            j?.close();
+          } catch { /* closed already, where the migration closed it */ }
+        }
+        await this.#forgetChat();
         throw e;
       }
     });
@@ -448,14 +463,19 @@ export class Logs {
         this.#journals.chat.close();
         this.#journals.chat = undefined;
       }
-      this.#chat = await Chat.create(this.boxId, this.roster.chatEpoch);
-      this.#staged.chat = await Chat.create(this.boxId, this.#staged.roster.chatEpoch);
-      this.#views = [];
-      this.#count.chat = 0;
-      this.#open.clear();
-      this.#kept.clear();
-      this.#said.clear();
+      await this.#forgetChat();
     });
+  }
+
+  /** What was read of the conversation is forgotten: its folds start anew, as those of a locked one. */
+  async #forgetChat(): Promise<void> {
+    this.#chat = await Chat.create(this.boxId, this.roster.chatEpoch);
+    this.#staged.chat = await Chat.create(this.boxId, this.#staged.roster.chatEpoch);
+    this.#views = [];
+    this.#count.chat = 0;
+    this.#open.clear();
+    this.#kept.clear();
+    this.#said.clear();
   }
 
   /**
