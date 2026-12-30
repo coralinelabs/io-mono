@@ -1,0 +1,130 @@
+.gallery-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.gallery-studio .gs-summary {
+  flex-wrap: wrap;
+}
+.gallery-studio .gs-btn {
+  min-height: 38px;
+  min-width: 38px;
+  font-size: 15px;
+}
+.gallery-studio .gs-btn:disabled {
+  opacity: .6;
+}
+.gallery-studio .gs-context {
+  overflow-wrap: anywhere;
+}
+.gallery-studio .gs-node svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.gallery-studio .gs-mark svg {
+  width: 24px;
+  height: 24px;
+}
+.gallery-studio .gs-lines {
+  transform-origin: top left;
+  transform: scale(var(--inverse, 1));
+}
+.gallery-canvas {
+  position: relative;
+  max-height: 410px;
+  overflow: auto;
+  border-radius: var(--r-lg);
+  box-shadow: var(--edge);
+  background: radial-gradient(circle, var(--ring) .9px, transparent 1px) center / 21px 21px, var(--well);
+  scrollbar-width: thin;
+  cursor: grab;
+  user-select: none;
+  scroll-padding: 10px;
+}
+.gallery-canvas:active {
+  cursor: grabbing;
+}
+.gallery-board {
+  padding: 12px 15px;
+}
+.gallery-board .gs-stage + .gs-stage {
+  border-top: 1px solid var(--ring);
+  padding-top: 25px;
+}
+.gallery-board .gs-stage {
+  min-width: 0;
+}
+.gallery-board .gs-branch {
+  min-width: 0;
+}
+.gallery-board .gs-agent {
+  min-width: 0;
+}
+.gallery-setup.gate,
+.gallery-prefs.settings {
+  position: static;
+  padding: 0;
+  height: auto;
+  overflow: visible;
+}
+.gallery-setup .g-stem {
+  flex: 1;
+}
+.gallery-setup .g-name {
+  color: var(--t2);
+}
+.gallery-setup .g-name .s-in {
+  color: var(--t1);
+}
+.gallery-setup .g-name:has(input:user-invalid) {
+  outline: 2px solid var(--danger);
+}
+.gallery-setup .g-card h1:focus {
+  outline: none;
+}
+.gallery-setup .g-card h1:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 3px;
+}
+.gallery-prefs .s-sheet {
+  display: grid;
+  padding: clamp(16px, 3vw, 26px);
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 24px;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  overflow-wrap: anywhere;
+}
+.gallery-prefs .s-sec + .s-sec {
+  margin: 0;
+}
+.gallery-prefs canvas {
+  display: block;
+  width: 100%;
+  height: 148px;
+  border-radius: var(--r-md);
+}
+@media (max-width: 500px) {
+  .gallery-board .gs-tree .gs-branch {
+    flex-direction: column;
+    align-items: start;
+    gap: 12px;
+  }
+  .gallery-board .gs-tree .gs-pool {
+    width: calc(100% - 32px);
+    margin-left: 32px;
+  }
+  .gallery-board .gs-tree .gs-agent {
+    width: 100%;
+  }
+  .gallery-prefs .modes button {
+    min-height: 44px;
+  }
+}

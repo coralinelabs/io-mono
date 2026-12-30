@@ -1,0 +1,46 @@
+.column.gallery-thread,
+.gallery-thread .outbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 0;
+  min-width: 0;
+}
+
+.gallery-thread .outbox {
+  max-height: 280px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.gallery-thread .outbox:empty,
+.gallery-thread [hidden],
+.gallery-thread.recovering :is(.fm, details.why) {
+  display: none;
+}
+
+.gallery-thread.welcome .hello {
+  display: grid;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.gallery-thread .hello h2 { font-size: clamp(30px, 3vw, 42px); }
+.gallery-thread .hello p { display: block; }
+.gallery-thread #starters { display: flex; margin: 0; }
+.gallery-thread #starters button { min-height: 40px; height: auto; line-height: 1.25; padding-block: 8px; }
+.gallery-thread #starters svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.gallery-thread > .cbtn { justify-self: start; }
+.gallery-thread .bar-l .cbtn { min-height: 38px; }
+.gallery-thread .composer { background: var(--shine), var(--glass-card); }
+.gallery-thread .composer textarea:focus-visible { outline: 2px solid var(--acc); }
+.gallery-thread .crow span { font: var(--caption); color: var(--t2); margin-right: auto; }
+.gallery-thread .c-icon { background: var(--fill); }
+.gallery-thread .c-icon:hover { background: var(--fill-2); }
+.gallery-thread .chips { padding: 4px; }
+.gallery-thread .b.me.sending { opacity: 1; border: 1px dashed currentColor; }
+.gallery-thread .b.cora:has(>.say):not(:has(>.steps,.typing)) { padding-right: 16px; }
+.gallery-thread .b.cora:has(>.say) > .steps { padding-right: 0; }
+.gallery-thread .b.cora.live { width: 100%; }
+.gallery-thread .b.cora.live .say { min-height: 7.5em; }
+.gallery-thread .b pre:focus-visible { outline: 2px solid var(--acc); }

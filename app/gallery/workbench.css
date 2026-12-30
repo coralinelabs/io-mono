@@ -1,0 +1,118 @@
+.wb-table, .wb-diff, .wb-images, .wb-files {
+  min-width: 0;
+  border-radius: var(--r-md);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--ring);
+  font-variant-numeric: tabular-nums;
+}
+.wb-table, .wb-diff, .wb-preview {
+  overflow: auto;
+  scrollbar-width: thin;
+  max-height: 380px;
+}
+#face-file .wb-table .csv-filter, #face-file .wb-preview .csv-filter {
+  flex-wrap: wrap;
+  gap: 6px;
+  backdrop-filter: var(--blur);
+}
+#face-file :is(.wb-table, .wb-preview) .csv-filter label { flex-basis: 130px; }
+#face-file :is(.wb-table, .wb-preview) .csv-filter input:focus-visible { outline: 2px solid var(--acc); }
+#face-file .wb-table .csv th {
+  position: relative;
+  min-width: 112px;
+}
+#face-file .wb-table .csv th button { padding-inline-end: 20px; }
+.wb-grip {
+  position: absolute;
+  inset: 3px 0 3px auto;
+  width: 16px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  display: grid;
+  place-items: center;
+}
+.wb-grip::before {
+  content: "";
+  width: 3px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--t3);
+}
+.wb-grip:is(:hover, :active, :focus-visible)::before { background: var(--acc); }
+.wb-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  color: var(--t2);
+  font: var(--caption);
+  overflow-wrap: anywhere;
+}
+.wb-diff .wb-path {
+  position: sticky;
+  left: 0;
+  border-top: 1px solid var(--ring);
+}
+.wb-diff .wb-path b { color: var(--ok); margin-inline-start: auto; }
+.wb-diff .wb-path span { color: var(--danger); }
+.wb-split .inline-diff {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 600px;
+}
+.wb-split .cl { border-inline-start: 1px solid var(--ring); }
+#face-file .wb-diff .inline-diff { padding-block: 0 16px; }
+#face-file .wb-diff .cl i { width: 4ch; }
+#face-file .wb-images .vimg {
+  background: none;
+  min-height: 0;
+  height: auto;
+  padding: 14px;
+}
+.wb-images .vimg img { width: 100%; height: auto; }
+.wb-images .wb-path { flex-wrap: wrap; }
+.wb-files {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+  gap: 8px;
+  padding: 10px;
+  align-items: start;
+}
+.wb-files summary { padding: 10px; cursor: pointer; color: var(--t2); font: var(--caption); }
+.wb-files summary svg { vertical-align: middle; }
+.wb-files .row {
+  width: 100%;
+  min-height: 42px;
+  gap: 6px;
+  padding-inline: 7px;
+}
+.wb-files .row[aria-pressed=true] { background: var(--fill-2); }
+.wb-drawer {
+  min-width: 0;
+  border-radius: var(--r-sm);
+  background: var(--shine), var(--glass-sheet);
+  box-shadow: var(--edge), var(--shadow);
+  backdrop-filter: var(--blur);
+}
+.wb-drawer .wb-path {
+  border-bottom: 1px solid var(--ring);
+  padding-block: 6px;
+}
+.wb-drawer .wb-path button {
+  margin-inline-start: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: var(--fill);
+}
+.wb-drawer .wb-path button:hover { background: var(--fill-2); }
+.wb-drawer .wb-path svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.wb-preview { max-height: 244px; }
+#face-file .wb-preview .doc:not(.csv) { padding: 14px; font: 440 14px/1.5 var(--sans); }
+#face-file .wb-preview .doc h2 { font-size: 22px; margin-top: 0; }
+#face-file .wb-preview .code { font-size: 12px; }
+#face-file :is(.wb-diff, .wb-preview, .wb-grip, .wb-table .csv):focus-visible { outline-offset: -2px; }
