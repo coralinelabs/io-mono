@@ -741,7 +741,7 @@ export class ChatView {
     const state = s.state ?? "none", tag = path ? "button" : "div";
     const mark = state === "running" ? (on ? '<span class="pulse"></span>' : '<span class="sm"></span>')
       : state === "none" ? (path ? fileIcon(path) : ICON.steps)
-      : `<span class="sm" role="img" aria-label="${esc(state === "done" ? t("Done") : state === "failed" ? t("Failed") : t("Stopped"))}">${state === "done" ? "✓" : state === "failed" ? "!" : ""}</span>`;
+      : `<span class="sm" role="img" aria-label="${esc(state === "done" ? t("Done") : state === "failed" ? t("Failed") : t("Stopped"))}">${state === "done" ? ICON.check : state === "failed" ? "!" : ""}</span>`;
     const note = s.note ? ` <span class="sn">(${esc(s.note)})</span>` : "";
     // (an agent the lead handed a task to is stopped from its step: by its own name, which stops that task alone. The
     // link stands beside the step, not in it, since a step that opens a file is itself a button)

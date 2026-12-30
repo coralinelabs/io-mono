@@ -96,6 +96,7 @@
 .focus-row>span {outline:2px solid var(--acc);outline-offset:3px;background:var(--fill);border-radius:18px;padding:6px 14px;font:var(--caption)}
 .custom-answer input {flex:1;min-width:120px;font:inherit}
 .replay {margin-top:12px}
+.specimen .atwork:not(:empty) {margin-inline:0}
 .specimen .atwork .wk {align-items:center;background:var(--fill);margin-bottom:5px}
 .specimen .atwork .wk-t {flex:1}
 .specimen .atwork .wk.nested {margin-left:26px;border-left:2px solid var(--ring-acc)}

@@ -35,3 +35,11 @@ The benchmark uses the app's minified browser bundle without deployment-injected
 ## Accessibility
 
 Run `npm run a11y` for [the accessibility report](reports/a11y.md) or `npm run a11y -- --check` to check without updating it. The reference results live in `a11y/baseline.json`. The audit samples actual rendered backgrounds under text and controls, compares focused and blurred screenshots during keyboard navigation, checks Chromium's accessibility tree and exercises reduced motion. Results are limited to the sampled content, states and browser.
+
+## Frontend audit and visual review
+
+- `npm run audit` runs the static scan, control journeys and responsive checks. It refreshes [the zero-stub report](reports/zero-stub-audit.md) and fails on unresolved findings. The production entry check intercepts availability responses locally.
+- `npm run screenshots` rebuilds the [visual matrix](screenshots/README.md). Review the four columns for clipping, contrast and alignment. Each overview includes the toolbar and each section capture extends to its natural height.
+- `npm test` includes a regression test that seeds a missing translation, orphan style, broken controls and unfinished text in memory and verifies that the scanner reports them.
+
+From the repository root, run `deno task check:app` and `deno check --config app/deno.json --node-modules-dir=none app/gallery/*.ts app/gallery/bench/*.ts` for type checks. Use `deno lint app/src app/ext app/test app/build.ts app/gallery` for lint. The gallery uses browser TypeScript and Node ES modules, isolated from the production build and frozen app lockfile.

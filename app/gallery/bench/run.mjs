@@ -129,11 +129,15 @@ async function scenario(browser, url, name) {
       // Deferred layout must not strand old messages when the user jumps through history.
       const middle = page.locator("#scroller .b.cora").nth(234);
       await middle.evaluate((el) => el.scrollIntoView({ block: "center" }));
-      await page.waitForFunction(() => {
-        const el = document.querySelectorAll("#scroller .b.cora")[234];
-        const { top, bottom } = el.getBoundingClientRect();
-        return top > 0 && bottom < innerHeight;
-      }, undefined, { timeout: 3000 });
+      await page.waitForFunction(
+        () => {
+          const el = document.querySelectorAll("#scroller .b.cora")[234];
+          const { top, bottom } = el.getBoundingClientRect();
+          return top > 0 && bottom < innerHeight;
+        },
+        undefined,
+        { timeout: 3000 },
+      );
       assert.match(await middle.innerText(), /Station 235/);
     }
     work.layouts = after.LayoutCount - before.LayoutCount;

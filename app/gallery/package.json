@@ -4,9 +4,12 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node test.mjs",
+    "test": "node --test audit/static_test.mjs && node test.mjs",
     "bench": "node bench/run.mjs",
-    "a11y": "node a11y/run.mjs"
+    "a11y": "node a11y/run.mjs",
+    "audit": "node audit/run.mjs",
+    "screenshots": "node audit/screenshots.mjs",
+    "unit": "node unit.mjs"
   },
   "devDependencies": {
     "playwright": "1.56.1",

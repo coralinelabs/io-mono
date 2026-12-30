@@ -167,7 +167,9 @@ function streaming(root: HTMLElement) {
   ].map((text, seq) => ({ text, seq, at: 0, agent: "lead" }));
   const rows = steps.map(({ text }, i) =>
     `<div class="${i < 2 ? "earlier" : ""}">
-    <div class="step" data-state="done"><span class="sm" role="img" aria-label="${t("Done")}">✓</span>${text}</div>
+    <div class="step" data-state="done"><span class="sm" role="img" aria-label="${
+      t("Done")
+    }">${ICON.check}</span>${text}</div>
   </div>`
   );
   const box = thread(
@@ -246,7 +248,7 @@ function markdown(root: HTMLElement) {
     ${prompt(tr("Compare the tides.", "Сравни приливы.", "比较潮汐。"))}
     ${reply(`${table}\n\n> ${note}`)}
     ${prompt(tr("What’s the range at the pier?", "Каков размах у пирса?", "码头的潮差是多少？"))}
-    ${reply("Δh = 3.6 − 0.4 = **3.2 m**\n\n```js\nconst range = (high, low) => high - low;\n```")}
+    ${reply("Δh = 3.6 − 0.4 = **3.2 m**\n\n```js\nfunction range(high, low) {\n  return high - low;\n}\n```")}
   `,
   );
   codeButtons(box.querySelectorAll<HTMLPreElement>(".say pre"));
