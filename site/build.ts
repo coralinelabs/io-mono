@@ -67,8 +67,13 @@ const hash = async (text: string) => (await sha256(new TextEncoder().encode(text
 
 // Stamp the combined sheet so changes to shared tokens invalidate both sites.
 async function stylesheet(path: string, dest: string): Promise<string> {
-  const sheet = await read("shore.css") + "\n" + await read(path);
   await Deno.mkdir(dest, { recursive: true });
+  let sheet = await read("shore.css") + "\n" + await read(path);
+  if (path === "io/site.css") {
+    const art = "io/shore/contours.svg";
+    sheet = sheet.replace("contours.svg", `contours.svg?v=${await stamp(art)}`);
+    await Deno.copyFile(here + art, `${dest}/contours.svg`);
+  }
   await Deno.writeTextFile(`${dest}/${path.split("/").pop()}`, sheet);
   return await hash(sheet);
 }
@@ -288,11 +293,11 @@ async function io(): Promise<void> {
   await Deno.mkdir(dest, { recursive: true });
   await Deno.mkdir(`${out}/scenes`, { recursive: true });
   await Deno.mkdir(`${dest}/places`, { recursive: true });
+  await Deno.mkdir(`${dest}/img`, { recursive: true });
   const prints: Record<string, string> = {};
   for (const [key, file] of Object.entries({ tide: "low-tide-day", moon: "low-tide-moon", guide: "between-tides", map: "heron-island" })) {
     const original = `io/shore/${file}.webp`;
     prints[key] = `img/${file}-${await stamp(original)}.webp`;
-    await Deno.mkdir(`${dest}/img`, { recursive: true });
     await Deno.copyFile(here + original, `${dest}/${prints[key]}`);
   }
   const sceneHashes = new Map<string, string>();
@@ -444,6 +449,7 @@ async function io(): Promise<void> {
     <a href="${root}open-source/"${p.name === "open-source" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.openSource"))}</a>
     <a href="${root}cyber/"${p.name === "cyber" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.cyber"))}</a>
     ${langLinks}
+    ${home || p.name === "download" ? "" : `<a class="nav-download" href="${root}download/">${esc(str("chrome.footer.download", { client: CLIENT }))}</a>`}
   </nav>
 </header>
 <main id="main">
@@ -487,7 +493,6 @@ ${home ? homeScript : ""}${sceneScript}
   await Deno.writeTextFile(`${dest}/robots.txt`, robots);
   await copyDir(fonts, `${dest}/fonts`);
   await copyDir(`${here}io/fonts`, `${dest}/fonts`);
-  await Deno.mkdir(`${dest}/img`, { recursive: true });
   await Deno.copyFile(`${here}io/io-share.png`, `${dest}/${image}`);
   for (const view of ["hero", "io-window"]) {
     for (const mode of ["light", "dark"]) {

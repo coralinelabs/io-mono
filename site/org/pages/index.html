@@ -2,43 +2,66 @@
 title: coralinelabs
 description: coralinelabs is an alignment lab. We train models to act well for the people they work for, and build Io, the place where that work happens.
 -->
-<section class="lead wrap">
-  <p class="eyebrow">An alignment lab</p>
-  <h1>AI that acts well for the person it works for.</h1>
-  <p class="lede">We train agents, write down what we expect of them and test how they behave. We also build Io, where you can watch an agent work on your own computer.</p>
+<section class="lead wrap" aria-labelledby="aim">
+  <div>
+    <p class="eyebrow">An alignment lab</p>
+    <h1 id="aim">AI that acts well for the person it works for.</h1>
+    <p class="lede">We train agents, write down what we expect of them and test how they behave. We also build Io, where you can watch an agent work on your own computer.</p>
+  </div>
+  <div class="chart" aria-hidden="true">
+    <svg viewBox="0 0 460 390" fill="none" stroke="currentColor">
+      <g transform="translate(222 195)">
+        <circle r="185" stroke-width="10" stroke-dasharray="1 8.08" opacity=".42"/>
+        <circle r="165" opacity=".24"/>
+        <path d="M-205 0H206M0 -193V193M-145 -113L145 113M-145 113L145 -113" stroke-dasharray="2 5" opacity=".4"/>
+        <g class="arcs" stroke-linecap="round">
+          <path d="M130 -102a165 165 0 1 0 0 204" stroke-width="2"/>
+          <path d="M88 -69a112 112 0 1 0 0 138" stroke-width="3"/>
+          <path d="M46 -36a58 58 0 1 0 0 72" stroke-width="5"/>
+        </g>
+        <g class="points" fill="currentColor" stroke="none">
+          <circle cx="130" cy="-102" r="6"/>
+          <circle cx="88" cy="69" r="6"/>
+          <circle cx="-88" cy="-69" r="5"/>
+          <circle cx="-130" cy="102" r="4"/>
+          <path d="M0 -180Q1 -166 15 -165Q1 -164 0 -150Q-1 -164 -15 -165Q-1 -166 0 -180"/>
+        </g>
+      </g>
+    </svg>
+    <span class="isle glass">{{mark}} <b>Cora</b> Ran the tests</span>
+  </div>
 </section>
 
-<div class="tearline wrap"><span>What we work on</span></div>
-<section class="works wrap">
+<section class="works wrap" aria-labelledby="projects">
+  <h2 id="projects">What we work on</h2>
   <article class="work">
     <span class="kind">Our model</span>
-    <h2>Cora</h2>
+    <h3>Cora</h3>
     <p>Cora is the agent in Io. We’re training a model for her that asks when a decision is yours and explains what it did and what remains.</p>
     <span class="state">Not released yet</span>
   </article>
-  <a class="work io" href="{{io}}">
-    <span class="isle-pill" aria-hidden="true"><span class="mark">{{mark}}</span><b>Cora</b><span class="st">Ran the tests</span><span class="dot"></span></span>
+  <a class="work io glass" href="{{io}}">
     <span class="kind">Where Cora works</span>
-    <h2>Io</h2>
+    <h3>Io</h3>
     <p>Io is open source. Cora works on a virtual computer you control and can give other agents tasks of their own.</p>
-    <span class="state live">Pre-alpha<span class="go">{{domain}}<svg viewBox="0 0 16 16"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></span>
+    <span class="state live">Pre-alpha<span class="go">{{domain}}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></span>
   </a>
   <article class="work">
     <span class="kind">A constitution for Cora</span>
-    <h2>Constellation</h2>
+    <h3>Constellation</h3>
     <p>What Cora values, and how it weighs things when they pull apart, written in plain words and published, so that anyone can read it, argue with it and hold us to it.</p>
     <span class="state">To come</span>
   </article>
   <article class="work">
     <span class="kind">Measuring it</span>
-    <h2>Evaluations</h2>
+    <h3>Evaluations</h3>
     <p>How well does an agent act for a person? Attention, consent, need-to-know, honesty, staying on the goal. Open and reproducible, so any lab can run them on its own models.</p>
     <span class="state">To come</span>
   </article>
 </section>
 
-<div class="tearline wrap"><span>How we work</span></div>
-<section class="ways wrap">
+<section class="ways wrap" aria-labelledby="methods">
+  <h2 id="methods">How we work</h2>
   <div class="way">
     <h3>Train the agent itself.</h3>
     <p>We teach the agent to recognize when it needs your consent. Io also enforces permissions independently of what the model decides.</p>

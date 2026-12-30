@@ -321,18 +321,26 @@ html:not(.js) .claim-or { display: none }
   .presence{display:none}
   .mobile-address{margin-left:10px}
 }
-/* Three permission boundaries, each with a local example. */
-.home .handoff,.home .story,.home .ownership{
-  width:min(1120px,89%);display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);
-  gap:7%;align-items:center;margin-block:var(--space);scroll-margin-top:10svh
+/* Keep the reading column open. Reserve the glass for the objects
+   being passed between Cora, the other agent and the visitor. */
+.home :is(.handoff,.story,.ownership) {
+  --width: 1100px;
+  display: grid;
+  grid-template-columns: minmax(0,4fr) minmax(0,5fr);
+  column-gap: 8%;
+  align-items: center;
+  margin-block: var(--space) 0;
+  padding-top: clamp(52px,6vw,86px);
+  border-top: 1px solid var(--line);
+  scroll-margin-top: 30px;
 }
-.handoff .explanation,.story .explanation,.ownership{
-  background:var(--paper);box-shadow:var(--edge),var(--lift);border-radius:var(--r-l);
-  backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost);
-  padding:clamp(28px,3vw,50px)
+.home .handoff { grid-template-columns: minmax(0,5fr) minmax(0,4fr) }
+.home .handoff h2 { font-size: clamp(38px,4vw,58px) }
+@media (min-width: 941px) {
+  .handoff .brief { order: -1 }
+  .home .handoff:has(.brief[hidden]) { display: block; max-width: 45rem }
 }
-.home .handoff h2{font-size:clamp(36px,3.36vw,48px)}
-.handoff .explanation p{margin-top:20px;color:var(--t2);line-height:1.6;font-size:16px;text-wrap:pretty}
+.handoff .explanation p { margin-top: 20px; color: var(--t2); line-height: 1.65; font-size: 17px; text-wrap: pretty }
 .brief{border-radius:28px;margin:0;overflow:hidden;background:var(--sheet);container-type:inline-size}
 .brief figcaption,.dispatch h3{display:flex;align-items:center;gap:9px;font:540 15px/1.4 var(--sans)}
 .brief figcaption{padding:16px 20px}
@@ -363,7 +371,7 @@ html:not(.js) .claim-or { display: none }
 .chapters [open] summary::after{background-size:100% 1.5px,0 0}
 .chapters p,.answers p,.permission p,.start p{font-size:16px;line-height:1.65;color:var(--t2);text-wrap:pretty}
 .chapters p{margin:-3px 0 23px}
-.lab{position:relative;display:grid;align-content:center;grid-template-columns:minmax(0,1fr);gap:12px;min-height:clamp(510px,47vw,608px)}
+.lab{position:relative;display:grid;align-content:center;grid-template-columns:minmax(0,1fr);gap:12px;min-height:510px}
 .lab-caption,.desk-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .lab-caption{justify-self:center;gap:10px;padding:3px 4px 3px 18px;background:var(--paper);box-shadow:var(--edge);
   border-radius:28px;font-size:13px;line-height:1.4}
@@ -423,14 +431,15 @@ html:not(.js) .claim-or { display: none }
 .guide-slot:not([inert]) .palette button:hover{filter:brightness(1.14)}
 .guide-slot[inert] .palette :is(canvas,button){cursor:default}
 html:not(.js) .palette :is(.palette-stage,.palette-head,[data-swatches],.palette-readout){display:none}
-.home .ownership{
-  width:min(88%,630px);display:block;margin-top:0;margin-inline-end:max(8%,calc((100vw - 1100px)/2));
-  padding:clamp(30px,4vw,60px)
+.home .ownership { align-items: start; margin-bottom: var(--space) }
+.home .ownership h2 { font-size: clamp(40px,4.3vw,62px); align-self: end }
+.ownership .text-link { align-self: start; margin-top: 20px; min-height: 44px; font-weight: 550; color: var(--acc) }
+@media (min-width: 941px) {
+  .ownership .answers { grid-row: 1/3; grid-column: 2 }
+  .home .ownership { grid-template-rows: auto 1fr }
 }
-.home .ownership h2{font-size:clamp(40px,3.8vw,60px);margin-bottom:32px}
-.ownership .text-link{margin-top:28px;font-weight:550}
 .answers h3{font:530 21px/1.25 var(--sans);letter-spacing:-.024em;margin-bottom:8px}
-.answers p + h3{margin-top:32px}
+.answers p + h3{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
 .desk-head svg,.permission-title svg{width:23px;height:23px}
 
 .home .story .explanation h2{font-size:clamp(40px,4.6vw,64px)}
@@ -438,29 +447,29 @@ html:not(.js) .palette :is(.palette-stage,.palette-head,[data-swatches],.palette
 .text-link:hover{text-decoration:underline}
 .chapters summary{cursor:pointer}
 .chapters summary::after{flex:none}
-.chapters details[open] summary{cursor:default}
-.chapters summary:hover,.text-link:hover{color:var(--t2)}
+.chapters details[open] summary{cursor:default;color:var(--acc)}
+.chapters summary:hover,.text-link:hover{color:var(--acc)}
 .lab-caption button:hover,.decisions button:not(.small-btn):hover{background:var(--line)}
 .start{
   position:relative;isolation:isolate;text-align:center;
-  padding:clamp(48px,8svh,90px) 0 clamp(64px,10svh,112px)
+  padding:clamp(48px,8svh,90px) 0 clamp(64px,10svh,112px);overflow:hidden
 }
 .start::before{
-  content:"";position:absolute;inset:calc(-1 * var(--space)) 0 -14rem;z-index:-1;pointer-events:none;
-  background:var(--paper);backdrop-filter:var(--frost);-webkit-backdrop-filter:var(--frost);
-  --veil:linear-gradient(transparent,rgba(0,0,0,.12) calc(.33 * var(--space)),#000 calc(var(--space) + 50px));
-  -webkit-mask-image:var(--veil);mask-image:var(--veil)
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(165deg,light-dark(#e0edee,#172944),transparent);
 }
 .start .wrap > p{margin:16px auto 26px;max-width:35em;text-wrap:balance;font-size:18px}
 .start .wrap .requirements{font-size:14px;margin:42px auto 0}
 .start .access .hint{font-size:13px;line-height:1.3;color:var(--t1)}
 html:not(.js) .home :is(.lab-caption,.desk-foot){display:none}
 @media(max-width:1100px){
-  .home .handoff,.home .story{width:91%;gap:4%}
+  .home .handoff,.home .story{gap:4%}
 }
 @media(max-width:940px){
   .home .handoff,.home .story,.home .ownership{grid-template-columns:1fr;width:min(90%,560px);gap:30px}
   .home .ownership{margin-inline:auto}
+  .ownership .text-link{margin-top:0}
+  .home .handoff h2{font-size:40px}
   .chapters{margin-top:22px}
   .lab{min-height:0}
   .start .wrap > p{font-size:16px}
@@ -470,14 +479,13 @@ html:not(.js) .home :is(.lab-caption,.desk-foot){display:none}
   .palette-head{margin-bottom:10px}
   .palette-readout button,.light-switch button{font-size:12px;padding:7px 11px}
   [data-swatches]{gap:6px}
-  .home .handoff .explanation,.home .story .explanation,.home .ownership{padding:26px 22px;border-radius:28px}
   .desk-foot{padding:12px;font-size:12px}
   .desk-foot .small-btn{padding:8px 10px;font-size:13px}
   .permission{padding:19px}
   .permission-title{font-size:16px}
-  .start .wrap{width:94%}
+  .start .wrap{width:90%}
   .start h2{font-size:clamp(33px,9.4vw,41px)}
-  .start .wrap .requirements{margin-top:54px}
+  .start .wrap .requirements{margin-top:24px}
 }
 @media(max-width:380px){
   .desk-foot i{display:none}

@@ -1,63 +1,87 @@
-.brand { font-size: 18px; letter-spacing: -.03em }
-.top-nav .pill { background: var(--fill); box-shadow: var(--edge); padding-inline: 20px }
-body { background: linear-gradient(165deg, light-dark(#e2eeef,#182c47), transparent 48rem) no-repeat, var(--page) }
-/* what the lab is, in one sentence */
-.lead{padding:120px 0 112px}
-.lead h1{max-width:880px}
-.eyebrow{margin:0;font-size:14px;letter-spacing:.02em;color:var(--t3)}
-.lead h1{margin:18px 0 0;font:400 clamp(40px,6vw,74px)/1.05 var(--serif);letter-spacing:-.024em;text-wrap:balance}
-.lead .lede{margin:28px 0 0;max-width:640px;font-size:clamp(17px,1.5vw,19.5px);line-height:1.58;color:var(--t2);text-wrap:pretty}
-
-/* the finely torn line, as in Io: here it names what comes next */
-.tearline{display:flex;align-items:center;gap:18px;font-size:12.5px;letter-spacing:.02em;color:var(--t2)}
-.tearline::before,.tearline::after{content:"";flex:1;height:16px;background:repeat-x left center/6px 16px
-  url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='6' height='16'><path d='M0 10.5 L3 5.5 L6 10.5' fill='none' stroke='rgba(255,255,255,.42)' stroke-width='1.3' stroke-linejoin='round' stroke-linecap='round'/></svg>")}
-
-/* what we work on */
-.works{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:56px 0 120px}
-.work{position:relative;display:flex;flex-direction:column;min-height:280px;padding:28px 30px 26px;border-radius:26px;overflow:hidden;text-decoration:none;
-  background:var(--pane);box-shadow:inset 0 0 0 1px var(--ring),inset 0 1px 0 var(--shine)}
-.work .kind{font-size:13px;color:var(--t3)}
-.work h2{margin:8px 0 0;font:400 34px/1.1 var(--serif);letter-spacing:-.016em}
-.work p{margin:14px 0 0;font-size:16px;line-height:1.6;color:var(--t2);max-width:30em}
-.work .state{margin-top:auto;padding-top:22px;display:flex;align-items:center;gap:9px;font-size:13px;color:var(--t2)}
-.work .state::before{content:"";width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--t3)}
-.work .state.live::before{background:var(--ok);box-shadow:none}
-/* Io is the one piece of sky here */
-.work.io{color-scheme:dark;color:white;isolation:isolate;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),inset 0 1px 0 rgba(255,255,255,.12),0 40px 100px -50px rgba(230,168,135,.35);transition:transform .3s var(--ease)}
-.work.io::before{content:"";position:absolute;inset:0;z-index:-1;background:
-  radial-gradient(58% 46% at 82% 84%,rgba(244,163,132,.55),transparent 70%),
-  radial-gradient(70% 48% at 30% 12%,rgba(126,146,206,.34),transparent 72%),
-  linear-gradient(180deg,#27406a 0%,#43609a 38%,#857fae 70%,#c59597 100%)}
-.work.io:hover{transform:translateY(-2px)}
-.work.io .kind{color:rgba(255,255,255,.72)}
-.work.io p{color:rgba(255,255,255,.88)}
-.work.io .state{color:var(--t1)}
-.work.io .go{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-weight:500}
-.work.io .go svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s var(--ease)}
-.work.io:hover .go svg{transform:translateX(2px)}
-/* a glimpse of Io itself: Cora's island at rest, in its glass */
-.isle-pill{position:absolute;top:22px;right:22px;display:inline-flex;align-items:center;gap:10px;height:44px;padding:0 16px 0 6px;border-radius:22px;font-size:14px;
-  background:rgba(16,20,32,.42);-webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 1px 0 rgba(255,255,255,.16),0 18px 40px -24px rgba(0,0,0,.6)}
-.isle-pill b{font-weight:500}
-.isle-pill .st{color:var(--t2);font-size:13px}
-.isle-pill .dot{width:7px;height:7px;border-radius:50%;background:var(--ok)}
-.isle-pill .mark{display:grid;place-items:center;width:30px;color:white}
-.isle-pill .mark svg{width:21px;height:21px}
-.isle-pill .dot{margin-right:24px;box-shadow:12px 0 0 rgba(255,255,255,.3),24px 0 0 rgba(255,255,255,.3)}
-
-/* how we work */
-.ways{display:grid;grid-template-columns:1fr 1fr;gap:clamp(34px,5vw,56px) clamp(40px,7vw,88px);padding:64px 0 136px}
-.way h3{margin:0;font:400 25px/1.2 var(--serif);letter-spacing:-.012em}
-.way p{margin:11px 0 0;font-size:16px;line-height:1.62;color:var(--t2);max-width:31em}
-
-@media (max-width:760px){
-  .works,.ways{grid-template-columns:1fr}
-  .work{min-height:0;padding:24px 22px 22px}
-  .isle-pill{position:static;align-self:flex-start;margin:0 0 18px}
-  .work h2{font-size:30px}
+/* The lab's chart expands the three arcs of the coralinelabs mark. */
+body { background: linear-gradient(153deg, light-dark(#e1eeef, #182c47), transparent 58rem) no-repeat, var(--page) }
+.brand { font-size: 22px; letter-spacing: -.04em }
+.top-nav .pill {
+  gap: 12px; padding-inline: 20px; font-size: 16px;
+  background: var(--pane); box-shadow: var(--edge);
 }
-@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation:none!important}}
-
-.way a{color:inherit;text-underline-offset:3px}
+.pill::after { content: "↗"; font-size: 18px }
+h1, h2, h3, p { margin: 0 }
+h1, h2, h3 { font: 450 1em/1.1 var(--serif); letter-spacing: -.03em; text-wrap: balance }
+p { color: var(--t2); line-height: 1.63; text-wrap: pretty }
+.lead {
+  display: grid; grid-template-columns: 1.42fr 1fr; gap: 4%; align-items: center;
+  padding-block: calc(.65 * var(--space)) var(--space);
+}
+.eyebrow, .kind {
+  font: 500 13px/1.5 var(--mono); color: var(--acc); letter-spacing: .015em;
+}
+.eyebrow { display: flex; align-items: center; gap: 12px }
+.eyebrow::before { content: ""; width: 36px; height: 1px; background: currentColor }
+h1 { margin-block: 22px; font-size: clamp(46px, 5.9vw, 78px); line-height: 1.02; letter-spacing: -.045em }
+.lede { max-width: 32em; font-size: clamp(17px, 1.4vw, 19px) }
+.chart { display: grid; place-items: center; color: var(--acc) }
+.chart > svg, .isle { grid-area: 1/1 }
+.chart > svg { display: block; width: 100%; height: auto }
+.arcs { stroke: var(--acc) }
+.points { color: var(--ok) }
+.isle {
+  display: inline-flex; align-items: center; gap: 10px; justify-self: end;
+  color: var(--t2); font-size: 14px; padding: 14px 22px; border-radius: 50px;
+}
+.isle b { font-weight: 600; color: var(--t1) }
+.isle .org-mark { width: 22px; height: 22px }
+.isle::after, .state::before {
+  content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok);
+}
+.works { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
+h2 {
+  display: flex; gap: 24px; align-items: center; grid-column: 1/-1;
+  font-size: clamp(31px, 3vw, 42px); margin-bottom: 16px;
+}
+h2::after { content: ""; height: 1px; background: var(--line); flex: 1 }
+.work {
+  display: flex; flex-direction: column; padding: clamp(24px, 2.8vw, 36px);
+  border-radius: var(--r-l); text-decoration: none;
+}
+article.work { background: var(--pane); box-shadow: var(--edge) }
+.work h3 { font-size: clamp(30px, 2.7vw, 38px); margin-block: 10px 14px }
+.work p { max-width: 29em }
+.state {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin-top: auto; padding-top: 26px; font-size: 14px; color: var(--t3);
+}
+.state:not(.live)::before { background: transparent; box-shadow: 0 0 0 1.5px currentColor inset }
+.live { color: var(--ok) }
+.io {
+  background: linear-gradient(135deg, light-dark(#a9dadd61, #3059906e), transparent), var(--glass);
+  transition: transform var(--press) var(--ease), box-shadow var(--press);
+}
+.io:hover { transform: translateY(-2px); box-shadow: var(--edge), var(--lift-far), inset 0 0 0 1px var(--acc) }
+.go { display: inline-flex; align-items: center; gap: 8px; color: var(--acc); margin-left: auto; font-weight: 550 }
+.go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round }
+.ways { padding-block: var(--space) }
+.way {
+  display: grid; grid-template-columns: 2fr 3fr; gap: 4%;
+  padding-block: clamp(24px, 3vw, 40px);
+}
+.way + .way { border-top: 1px solid var(--line) }
+.way h3 { font-size: clamp(24px, 2vw, 30px) }
+.way p { max-width: 38em }
+.way a { color: var(--acc) }
+.way a:hover { color: var(--t1) }
+@media (max-width: 1024px) {
+  .lead { grid-template-columns: 3fr 2fr }
+  .isle { gap: 7px; font-size: 13px; padding: 10px 13px }
+  .isle .org-mark { display: none }
+}
+@media (max-width: 720px) {
+  .lead, .works, .way { grid-template-columns: minmax(0, 1fr) }
+  .lead { gap: 30px; padding-block: 44px }
+  h1 { font-size: clamp(39px, 10.5vw, 56px); max-width: 14em }
+  .chart { width: min(88%, 300px); justify-self: center }
+  .works { gap: 14px }
+  .work { border-radius: var(--r-m) }
+  h2 { gap: 14px; margin-bottom: 8px }
+  .way { gap: 12px }
+}
