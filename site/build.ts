@@ -270,7 +270,8 @@ async function io(): Promise<void> {
   const dir = "io", dest = `${out}/home`, org = flag("org", next && operator.org ? `https://${operator.org}/` : "../org/");
   const css = await stylesheet("io/site.css", dest), js = await stamp("io/site.js");
   let coastStyle = await read("io/home.css") + "\n" + await read("io/showcase.css");
-  let film = await read("io/film.js");
+  const clock = `./ambience.js?v=${await stamp("io/ambience.js")}`;
+  let film = (await read("io/film.js")).replace("./ambience.js", clock);
   const coastAssets: string[] = [];
   for (const hour of ["day", "night"]) {
     for (const ext of [".webp", ".webm", ".mp4", "-phone.webp", "-phone.webm", "-phone.mp4"]) {
@@ -301,7 +302,6 @@ async function io(): Promise<void> {
     await Deno.copyFile(here + original, `${dest}/${prints[key]}`);
   }
   const sceneHashes = new Map<string, string>();
-  const clock = `./ambience.js?v=${await stamp("io/ambience.js")}`;
   for (const place of places) {
     if (place.slug === "crossing") continue;
     const { slug, map } = place;
@@ -400,6 +400,8 @@ async function io(): Promise<void> {
       const view: Record<string, string> = place ? {
         ...Object.fromEntries(Object.entries(prints).map(([key, file]) => [key, assetRoot + file])),
         view: place.slug,
+        sceneName: esc(localizedPlaceName),
+        motionLabel: esc(str("home.scene.motion")),
         viewName: esc(viewName),
         studyTitle: esc(localizedPlaceName).replace("Mont-Saint-Michel", "Mont-<br>Saint-Michel"),
         paletteDay: await poster(landscape?.slug ?? "golden-gate", "day", assetRoot),
@@ -425,8 +427,8 @@ async function io(): Promise<void> {
 
       const homeStyle = `<link rel="stylesheet" href="${assetRoot}home.css?v=${homeStyleHash}">`;
       const placeStyle = `<link rel="stylesheet" href="${assetRoot}places.css?v=${placeStyleHash}">`;
-      const homeScript = `<script src="${assetRoot}home.js?v=${homeJsHash}" defer></script>\n<script src="${assetRoot}film.js?v=${filmJsHash}" defer></script>`;
-      const sceneScript = landscape ? `<script type="module" src="${assetRoot}${landscape.slug}.js?v=${sceneHashes.get(landscape.slug)}"></script>` : "";
+      const homeScript = `<script src="${assetRoot}home.js?v=${homeJsHash}" defer></script>`;
+      const sceneScript = landscape ? `<script type="module" src="${assetRoot}${landscape.slug}.js?v=${sceneHashes.get(landscape.slug)}"></script>` : `<script type="module" src="${assetRoot}film.js?v=${filmJsHash}"></script>`;
       const i18nScript = dictTag ? `<script src="${assetRoot}${dictTag}" defer></script>\n` : "";
 
       const html = `${
@@ -452,7 +454,7 @@ async function io(): Promise<void> {
     ${home || p.name === "download" ? "" : `<a class="nav-download" href="${root}download/">${esc(str("chrome.footer.download", { client: CLIENT }))}</a>`}
   </nav>
 </header>
-<main id="main">
+<main id="main" tabindex="-1">
 ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
 </main>
 <footer class="foot wrap">
@@ -468,7 +470,7 @@ ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
 </footer>
 </div>
 ${i18nScript}<script src="${assetRoot}site.js?v=${js}" defer></script>
-${home ? homeScript : ""}${sceneScript}
+${home ? homeScript + sceneScript : ""}
 </body>
 </html>
 `;
@@ -516,7 +518,7 @@ async function org(): Promise<void> {
   <a class="brand" href="./" aria-label="coralinelabs, home">${MARK}<span>coralinelabs</span></a>
   <nav class="top-nav" aria-label="Main"><a class="pill" href="${ioHref}">Io</a></nav>
 </header>
-<main id="main">
+<main id="main" tabindex="-1">
 ${await fill(dir, p.body, { io: ioHref, app: esc(APP), mark: MARK, domain: DOMAIN })}
 </main>
 <footer class="foot wrap">

@@ -3,6 +3,8 @@
 // site's for a browser without the extension. Whose pages they are, the Worker is told (its deployment's): here, an
 // operator that does not exist.
 import site, { fileOf, NAME } from "../deploy/site-cf/worker.ts";
+import { TARGET_LOCALES } from "../site/i18n/locales.ts";
+import { type LocaleCatalog, processHtml } from "../site/i18n/pipeline.ts";
 import guide from "../site/io/answers.json" with { type: "json" };
 import { NAME as SPELLED } from "../src/core/setup.ts";
 import { assert, assertEquals } from "./assert.ts";
@@ -314,4 +316,29 @@ Deno.test("site: the October archive is read-only, script-free and separate from
   assertEquals((await get(s, at + "/setup")).status, 404);
   assertEquals((await get(s, `https://${HOME}/img/old-hero-dark.webp`)).headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive");
   assertEquals((await get(s, `https://${HOME}/`)).headers.get("X-Robots-Tag"), null);
+});
+
+Deno.test("site: all translations keep the interactive workbench and its local artwork intact", async () => {
+  const source = "partials/showcase.html";
+  const raw = await Deno.readTextFile(new URL(`../site/io/${source}`, import.meta.url));
+  const attributes = (html: string, name: string) =>
+    [...html.matchAll(new RegExp(` ${name}="([^"]+)"`, "g"))].map((match) => match[1]).sort();
+  const files = attributes(raw, "data-print");
+  assertEquals(files, ["guide", "map", "poster"]);
+  assertEquals(attributes(raw, "data-caption-for"), files);
+  assertEquals(attributes(raw, "data-file"), files);
+  const panels = new Set(attributes(raw, "data-panel").flatMap((value) => value.split(" ")));
+  for (const view of attributes(raw, "data-view-panel")) assert(panels.has(view), view);
+  for (const { code } of TARGET_LOCALES) {
+    const catalog: LocaleCatalog = JSON.parse(await Deno.readTextFile(new URL(`../site/i18n/${code}.json`, import.meta.url)));
+    const { html } = await processHtml(source, raw, ({ key, hash }) => {
+      const entry = catalog.entries[key];
+      assert(entry?.text && !entry.stale && entry.hash === hash, `${code} ${key}`);
+      return entry.text;
+    });
+    for (const attr of ["data-view-panel", "data-choice", "data-file", "data-print", "src", "data-tone-choice"]) {
+      assertEquals(attributes(html, attr), attributes(raw, attr), `${code} ${attr}`);
+    }
+    assert(!/<(script|form|iframe)\b|\s(?:onclick|style)=/i.test(html), "The showcase is a local example");
+  }
 });

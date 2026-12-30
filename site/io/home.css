@@ -58,8 +58,6 @@
 }
 
 .coast{
-  /* Pin the crop while Safari's bars slide away. The visible window can
-     grow without scaling the video, its poster or the scene overlays. */
   position:absolute;inset:calc(-1 * var(--nav)) 0 0;overflow:hidden;z-index:-1;
   pointer-events:none;background:var(--air)
 }
@@ -150,7 +148,7 @@ html:not(.js) .claim-or { display: none }
   .hero .download, .ask-link { font-size: 14px }
   .hero .ask-link { margin-top: 0 }
   .hero .download { padding-inline: 10px }
-  .hero:lang(ru) { column-gap: 10px }
+  .hero:lang(ru) { column-gap: 8px }
   .hero:lang(ru) :is(.ask-link,.download) { font-size: 13px; gap: 5px }
   .home .claim-go { padding-inline: 14px }
   .home .claim { padding-left: 14px }
@@ -223,7 +221,7 @@ html:not(.js) .claim-or { display: none }
 .presence{gap:5px;margin-left:auto;padding-inline:8px}
 .presence i,.desk-foot i{display:inline-block;width:7px;height:7px;background:light-dark(#1934693d,#e2eeff4f);border-radius:50%}
 .presence i:nth-child(-n+2),.desk-foot i{background:var(--ok)}
-.inspector-head button,.lab-caption button{width:33px;height:33px;display:grid;place-items:center;border-radius:50%}
+.inspector-head button,.lab-caption button{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:50%}
 .island-head .glyph{width:17px}
 .home .thumbnail{display:block;width:calc(100% - 24px);margin:4px auto 0;padding:8px;border-radius:19px;background:var(--fill);text-align:left}
 /* Let the cover and the sampler follow the chosen exposure, including manual changes. */
@@ -373,7 +371,7 @@ html:not(.js) .claim-or { display: none }
 .chapters p{margin:-3px 0 23px}
 .lab{position:relative;display:grid;align-content:center;grid-template-columns:minmax(0,1fr);gap:12px;min-height:510px}
 .lab-caption,.desk-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.lab-caption{justify-self:center;gap:10px;padding:3px 4px 3px 18px;background:var(--paper);box-shadow:var(--edge);
+.lab-caption{justify-self:center;min-width:0;gap:10px;padding:3px 4px 3px 18px;background:var(--paper);box-shadow:var(--edge);
   border-radius:28px;font-size:13px;line-height:1.4}
 .desk,.permission{border-radius:26px;background:var(--sheet);overflow:hidden}
 .desk-head,.permission-title{display:flex;align-items:center;gap:11px;font-weight:540}
@@ -477,9 +475,9 @@ html:not(.js) .home :is(.lab-caption,.desk-foot){display:none}
 @media(max-width:500px){
   .palette-head strong{font-size:23px}
   .palette-head{margin-bottom:10px}
-  .palette-readout button,.light-switch button{font-size:12px;padding:7px 11px}
+  .palette-readout button,.light-switch button{font-size:13px;padding:7px 11px}
   [data-swatches]{gap:6px}
-  .desk-foot{padding:12px;font-size:12px}
+  .desk-foot{padding:12px;font-size:13px;flex-wrap:wrap}
   .desk-foot .small-btn{padding:8px 10px;font-size:13px}
   .permission{padding:19px}
   .permission-title{font-size:16px}
@@ -489,7 +487,7 @@ html:not(.js) .home :is(.lab-caption,.desk-foot){display:none}
 }
 @media(max-width:380px){
   .desk-foot i{display:none}
-  .desk-foot{font-size:11px}
+  .desk-foot{flex-wrap:wrap;font-size:13px}
 }
 
 /* The demo is interactive. Give its controls the same target size as app actions. */
@@ -498,8 +496,43 @@ html:not(.js) .home :is(.lab-caption,.desk-foot){display:none}
 .home #retention{font-size:13px;line-height:1.4}
 .composer [data-sensitive]{margin:2px 6px;color:var(--warn);font-size:14px;line-height:1.4}
 .home :is(.download,.claim-go,.small-btn,.send):focus-visible{outline:3px solid var(--emphasis);outline-offset:3px;box-shadow:0 0 0 3px var(--inverse)}
-html:not(.js) .home .access{display:flex}
+html:not(.js) .home .access{justify-content:center}
 @media(forced-colors:active){
   .home :is(.download,.claim-go,.claim-field,.send,.small-btn){border:1px solid ButtonText}
   .home :is(.download,.claim-go,.small-btn,.send):focus-visible{outline-color:Highlight}
+}
+
+/* The postcard is always available. Motion is optional. */
+.opening:has(.scene-switch:not([hidden])) { padding-bottom: max(76px,9svh) }
+.home .scene-switch {
+  position: absolute;
+  left: max(var(--gutter), (100% - var(--width)) / 2);
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 14px;
+  padding-inline: 12px;
+  background: var(--glass);
+  box-shadow: var(--edge);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
+  color: var(--t1);
+  font-size: 13px;
+}
+.scene-switch .glyph { width: 16px; height: 16px }
+.scene-switch[aria-pressed=true] path:first-child,
+.scene-switch[aria-pressed=false] path:last-child { display: none }
+.home .scene-switch:hover { background: var(--surface) }
+@media(max-width:900px) {
+  .home .scene-switch { left: 50%; translate: -50%; white-space: nowrap }
+}
+@media(max-width:365px) {
+  .hero { column-gap: 8px }
+  .hero .download, .ask-link { font-size: 13px; gap: 5px }
+}
+@media(forced-colors: active) {
+  .home :is(.showcase button,.scene-switch,.small-btn) { border: 1px solid ButtonText }
+  .showcase button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -4px }
 }

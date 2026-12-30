@@ -73,7 +73,7 @@
 .top-nav .lang-switch :is(summary:hover,a:hover,details[open] summary){color:var(--t1);background:var(--fill,rgba(255,255,255,.08))}
 .lang-switch :is(summary,a):focus-visible{outline:2px solid var(--t1);outline-offset:-2px}
 .lang-line{display:flex}
-.lang-line > *{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px}
+.lang-line > *{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
 .lang-line > * + *::before{content:"";position:absolute;inset-inline-start:-1px;width:2px;height:2px;border-radius:50%;background:currentColor;opacity:.55}
 .lang-line svg,.lang-line + .lang-picker{display:none}
 .lang-picker{position:relative;z-index:2;margin:0}
@@ -91,7 +91,7 @@
   .lang-switch{font-size:12px}
   .lang-line:not(:only-child),.lang-line [aria-current],.lang-line > * + *::before{display:none}
   .lang-line + .lang-picker{display:block}
-  .lang-line a,.lang-picker summary{gap:5px;min-height:44px;padding-inline:5px;color:var(--t1)}
+  .lang-line a,.lang-picker summary{gap:5px;min-width:44px;min-height:44px;padding-inline:5px;color:var(--t1)}
   .lang-line svg,.lang-picker summary svg{display:block;width:16px;height:16px}
   .lang-list > *{min-height:44px}
 }
@@ -114,7 +114,6 @@ html:not(.js) :is([data-claim],[data-recover]),.js .manual{display:none}
 .claim-name input{width:100%;min-width:0;padding:0;border:0;background:none;outline:none;color:var(--t1);caret-color:var(--acc)}
 .claim-name input::placeholder{color:var(--t3);opacity:1}
 .claim-suffix{color:var(--t2);flex:none}
-.claim .btn{height:46px;padding:0 24px;font-size:15.5px}
 
 .more-link a{display:inline-flex;align-items:center;gap:8px;color:var(--t1);text-decoration:none;border-bottom:1px solid currentColor;padding-bottom:2px;transition:border-color .18s,gap .18s var(--ease)}
 .more-link a:hover{border-color:currentColor;gap:11px}
@@ -207,7 +206,6 @@ summary::marker{color:var(--t3)}
 .setup-link code{user-select:all}
 .prose .copy-command{margin-top:12px}
 .prose [role=status]{font-size:14px;color:var(--t2)}
-.inner .foot,.inner .toc{border-color:var(--rule)}
 .inner .sums{box-shadow:inset 0 0 0 1px var(--rule)}
 .inner .prose summary,.inner .prose .contents a{padding-block:10px}
 .build-no{font-size:13.5px;color:var(--t2);font-variant-numeric:tabular-nums}
@@ -284,8 +282,6 @@ summary::marker{color:var(--t3)}
   .prose .contents a { min-height: 44px; font-size: 15px }
 }
 @media (max-width:720px){
-  .claim{padding-left:20px;min-height:60px}
-  .claim .btn{height:42px;padding:0 18px}
   .card-grid{grid-template-columns:1fr}
   .prose ol.steps-of > li{padding:16px 18px 16px 58px}
   .prose ol.steps-of > li::before{left:16px;top:15px}
@@ -300,13 +296,8 @@ summary::marker{color:var(--t3)}
   .table :is(th,td) + td::before{display:block;font:550 13px/1.5 var(--sans);letter-spacing:.03em;color:var(--t3);content:attr(data-label)}
   .prose h2{margin-top:52px;font-size:27px}
   .doc-page{padding-top:36px}
-  .foot{flex-direction:column;align-items:flex-start}
 }
 @media(max-width:540px){
-  .top-nav .btn{margin-left:4px;font-size:13.5px;padding:0 12px}
-  .claim{gap:4px;min-height:54px;padding:6px 6px 6px 16px}
-  .claim-field{font-size:16px}
-  .claim .btn{padding:0 14px;font-size:14px}
   .doc-page{padding:24px 0 64px}
   .prose h1{font-size:clamp(37px,10.6vw,43px)}
   .prose .lede{font-size:17px;margin-top:14px}
@@ -328,13 +319,10 @@ summary::marker{color:var(--t3)}
 }
 @media(max-width:370px){
   .top-nav > a:not(.btn){padding-inline:5px}
-  .claim .btn{padding:0 10px}
-  .claim-suffix{font-size:13px}
-  .claim{padding-left:12px}
 }
 @media(max-width:420px){
   .top:lang(ru) .top-nav{font-size:13px;gap:0}
-  .top:lang(ru) .top-nav > a:not(.btn){padding-inline:5px}
+  .top:lang(ru) .top-nav > a:not(.btn){padding-inline:4px}
   .top:lang(ru) .brand{font-size:21px;gap:5px;white-space:nowrap}
 }
 @media(max-width:389px){
@@ -342,6 +330,7 @@ summary::marker{color:var(--t3)}
 }
 @media(max-width:374px){
   .top .brand span{display:none}
+  .top:lang(ru) .top-nav{font-size:12px}
 }
 
 

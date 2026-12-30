@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 715,
+  "count": 716,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -25,8 +25,8 @@
     },
     "chrome.nav.cyber": {
       "source": "strings.en.ts",
-      "en": "Cyber",
-      "hash": "f729abbf1227"
+      "en": "Security",
+      "hash": "8f6fb4eb7f42"
     },
     "chrome.nav.language": {
       "source": "strings.en.ts",
@@ -252,6 +252,11 @@
       "source": "strings.en.ts",
       "en": "Clipboard unavailable. Copy the selected line manually.",
       "hash": "62ec628ff178"
+    },
+    "home.scene.motion": {
+      "source": "strings.en.ts",
+      "en": "Scene motion",
+      "hash": "fd060b4af0a3"
     },
     "home.examples.0": {
       "source": "strings.en.ts",

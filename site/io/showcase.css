@@ -11,7 +11,7 @@
   background: linear-gradient(135deg, var(--fill), transparent 62%), var(--glass);
   box-shadow: var(--edge), var(--lift-far);
 }
-.showcase :is(header, .switch, .cora, .deck-foot, .choice, .work-tabs, .studio [role=group], button) {
+.showcase :where(header, .switch, .cora, .deck-foot, .choice, .work-tabs, .studio [role=group], button) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -30,6 +30,7 @@
 .showcase :is(button[aria-pressed=true], .step, .quiet):hover { background: var(--line) }
 .showcase .action { background: var(--solid); color: var(--inverse) }
 .showcase .action:hover { background: color-mix(in srgb, var(--solid) 88%, var(--inverse)); box-shadow: var(--lift) }
+.home .showcase .action:focus-visible { outline-color: var(--t1) }
 .showcase .action .glyph { transform: rotate(-45deg); width: 17px }
 .deck-head, .deck-foot { justify-content: space-between; flex-wrap: wrap; padding-block: 16px }
 .deck-head { border-bottom: 1px solid var(--line) }
@@ -115,7 +116,7 @@
 html:not(.js) .showcase :is(button, .switch) { display: none }
 @media (max-width: 1100px) {
   .showcase { --pad: 20px }
-  .showcase button { font-size: 13px; padding-inline: 10px }
+  .showcase button { font-size: 14px; padding-inline: 10px }
   .deck-head { padding-block: 10px }
 }
 @media (max-width: 900px) {
@@ -126,7 +127,7 @@ html:not(.js) .showcase :is(button, .switch) { display: none }
   .showcase { --pad: 16px; --art-height: 58vw; min-height: calc(52vw + 286px) }
   .showcase .deck-head, .showcase .work-tabs { gap: 2px }
   .showcase .cora { font-size: 0; gap: 0 }
-  .showcase .switch button { padding-inline: 9px }
+  .showcase .switch button, .work-tabs button { padding-inline: 9px; font-size: 13px }
   .report { padding-top: 18px }
   .showcase p { font-size: 14px }
   .prints { padding-block: 22px; margin-inline: -6px }
@@ -142,7 +143,7 @@ html:not(.js) .showcase :is(button, .switch) { display: none }
   .studio .action { flex: 1 1 auto }
 }
 @media (max-width: 370px) {
-  .showcase .cora { display: none }
+  .showcase .deck-head .cora { display: none }
   .showcase .switch { width: 100%; justify-content: space-between }
   .showcase .switch button { padding-inline: 6px }
 }

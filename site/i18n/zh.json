@@ -23,8 +23,8 @@
       "text": "开源"
     },
     "chrome.nav.cyber": {
-      "en": "Cyber",
-      "hash": "f729abbf1227",
+      "en": "Security",
+      "hash": "8f6fb4eb7f42",
       "text": "安全"
     },
     "chrome.nav.language": {
@@ -251,6 +251,11 @@
       "en": "Clipboard unavailable. Copy the selected line manually.",
       "hash": "62ec628ff178",
       "text": "剪贴板不可用。请手动复制所选行。"
+    },
+    "home.scene.motion": {
+      "en": "Scene motion",
+      "hash": "fd060b4af0a3",
+      "text": "场景动画"
     },
     "home.examples.0": {
       "en": "How can I use Neon without sharing my whole project?",
@@ -1345,7 +1350,7 @@
     "partials/install.html:div.1": {
       "en": "Select the {{client}} icon in your toolbar, then <1>Open {{client}}</1>. If you chose a name on the homepage, reload the tab with your name in its address.",
       "hash": "4fafeecbb728",
-      "text": "在工具栏中选择 {{client}} 图标，然后 <1>打开 {{client}}</1>。如果你在主页上选择了名称，请在标签页地址中加入该名称后重新加载。"
+      "text": "点击浏览器工具栏中的 {{client}} 图标，再选择<1>“打开 {{client}}”</1>。如果你已在主页选好名称，请重新加载地址中带有该名称的标签页。"
     },
     "partials/install.html:div.2": {
       "en": "<1>Return to this tab after installation. Your address will be filled in.</1>\n    <2>Check that {{client}} is enabled in this browser, then try again.</2>",
@@ -1630,7 +1635,7 @@
     "pages/cyber.html:p.2": {
       "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log and the pending agent message queue on disk. The <1>encrypted vault</1> protects saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key so resetting vault secrets preserves chat history.",
       "hash": "60677eea5832",
-      "text": "在已配对浏览器解锁保险库且 Io 升级对话日志后，Io 会在磁盘上加密该对话日志以及待处理的代理消息队列。<1>加密保险库</1>保护已保存的密钥和提供商密钥，而对话日志密钥保存在独立的加密密钥环中，以便重置保险库密钥时保留聊天记录。"
+      "text": "在已配对浏览器解锁保险库且 Io 升级对话日志后，Io 会在磁盘上加密该对话日志以及待处理的智能体消息队列。<1>加密保险库</1>保护已保存的密钥和提供商密钥，而对话日志密钥保存在独立的加密密钥环中，以便重置保险库密钥时保留聊天记录。"
     },
     "pages/cyber.html:p.3": {
       "en": "The device and approval record and workspace files remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
@@ -1960,7 +1965,7 @@
     "pages/cyber.html:li.37": {
       "en": "<1>To <2>connect another browser</2>,</1> the extension signs a request and encrypts it for your computer. The request expires in ten minutes. Check that <3>io connect</3> shows your workspace and browser. The check code is the fingerprint of the new browser's key. Approve only if the whole code matches.",
       "hash": "b9ea1fe89fd0",
-      "text": "<1>要<2>连接另一个浏览器</2>，</1>扩展会对请求签名，并加密后发送给你的计算机。该请求将在十分钟后失效。检查 <3>io connect</3> 是否显示你的工作区和浏览器。校验码是新浏览器密钥的指纹。仅在完整校验码一致时才批准。"
+      "text": "<1>要<2>连接另一个浏览器</2>，</1>扩展会对请求签名，并加密后发送给你的计算机。该请求将在十分钟后失效。检查 <3>io connect</3> 是否显示你的工作区和浏览器。验证码是新浏览器密钥的指纹。仅在完整验证码一致时才批准。"
     },
     "pages/cyber.html:li.38": {
       "en": "<1>Use Terminal on the computer running Io.</1> If you choose a trusted agent running on that computer, remember it can add a browser. Keep the request out of other chats.",
@@ -2290,7 +2295,7 @@
     "pages/cyber.html:td.54": {
       "en": "An agent installed by Cora",
       "hash": "d7ed8ed2fdde",
-      "text": "由 Cora 安装的代理"
+      "text": "由 Cora 安装的智能体"
     },
     "pages/cyber.html:td.55": {
       "en": "Run programs as its own Linux user, reach its provider, use the task and files Cora gives it, and read and write the common Shared folder.",
@@ -2390,7 +2395,7 @@
     "pages/cyber.html:li.65": {
       "en": "<1>A browser you lend Cora trusts your computer's Io the same way, for as long as you lend it</1>: an hour at most, or until Cora is done. What your browser does is judged in your browser, by that grant; what asks for it is your computer's Io. Stop ends it at once, in the browser first.",
       "hash": "f4bbbf06cc11",
-      "text": "<1>你授权 Cora 使用的浏览器，在授权期间同样信任你电脑上的 Io</1>：最长一小时，或直到 Cora 完成为止。浏览器的行为由该授权在浏览器中进行判断；提出请求的是你电脑上的 Io。“停止”会立即终止授权，首先在浏览器中生效。"
+      "text": "<1>当你把浏览器借给 Cora 时，浏览器在授权期间也会信任你电脑上的 Io。</1>授权最长持续一小时，若 Cora 提前完成任务，授权会随之结束。你电脑上的 Io 发出操作请求，浏览器根据你的授权判断是否允许。点击“停止浏览器访问”即可立即结束授权，首先在浏览器中生效。"
     },
     "pages/cyber.html:li.66": {
       "en": "<1>On Chromium, Io's extension can read and change any site.</1> Browser use needs the browser's debugger, and Chromium says so when you install it. Io uses it only in the tabs Cora works in, and only while you lend your browser; a release that did otherwise would be public. On Firefox the extension asks for every site the first time you lend the browser and keeps that permission afterwards, as Chromium's keeps its own from the install: lending again asks the browser nothing. It works through the page's own events: what a site takes only from a real person, Cora hands to you. While nothing is lent, in either browser, that permission is all the extension holds of your sites (it lets an extension read and change pages, and see which are open), and Io uses none of it: the script that browser use puts into a page is registered for no site and runs in no tab.",
@@ -2665,7 +2670,7 @@
     "pages/extension.html:li.2": {
       "en": "<1>Install Io on your computer.</1> Give the setup note to an AI agent you trust there, or choose Terminal and follow the instructions. For the standard setup, use a Linux host with KVM. If several computers answer, use the six numbers on your installer's screen to choose yours.",
       "hash": "ae26388651e9",
-      "text": "<1>在计算机上安装 Io。</1>将设置说明交给你信任的 AI 代理处理，或选择 终端 并按照说明操作。标准设置请使用带 KVM 的 Linux 主机。如果多台计算机均有响应，请使用安装程序屏幕上的六个数字选择你的计算机。"
+      "text": "<1>在计算机上安装 Io。</1>将设置说明交给这台计算机上你信任的 AI 智能体，或选择“终端”并按照说明操作。标准设置需要一台支持 KVM 的 Linux 主机。如果有多台计算机响应，请根据安装程序显示的六个数字选出你的计算机。"
     },
     "pages/extension.html:summary.0": {
       "en": "Computer requirements",
@@ -2955,7 +2960,7 @@
     "pages/recover.html:li.7": {
       "en": "The old computer no longer answers for your name. Recovery doesn't erase it or revoke credentials saved there.",
       "hash": "f7d0e0ebf9b3",
-      "text": "旧电脑不再响应你的名称。恢复不会删除该名称，也不会撤销保存在那里的凭据。"
+      "text": "旧电脑不再响应你的名称。恢复不会删除旧电脑上的数据，也不会撤销保存在那里的凭据。"
     },
     "pages/recover.html:h2#needs.0": {
       "en": "What you need",
@@ -3065,7 +3070,7 @@
     "pages/app.html:p.8": {
       "en": "<1><2>Already have Io?</2> Enter your workspace name or full address.</1> Choose <3>Connect this browser</3>. Compare the check code and approve in Terminal on the computer running Io. A locked vault still needs a previously paired browser with its key.",
       "hash": "8d68466c9eae",
-      "text": "<1><2>已有 Io？</2> 请输入工作区名称或完整地址。</1>选择<3>连接此浏览器</3>。请在运行 Io 的电脑的终端中检查核对码并确认。如果保险库已锁定，仍需使用持有密钥的已配对浏览器。"
+      "text": "<1><2>已有 Io？</2> 请输入工作区名称或完整地址。</1>选择<3>连接此浏览器</3>。请在运行 Io 的电脑上打开终端，核对验证码并批准连接。如果保险库已锁定，仍需使用持有密钥的已配对浏览器。"
     },
     "pages/app.html:p.9": {
       "en": "Just recovered your name? <1>Finish setup in the recovery terminal</1>.",
