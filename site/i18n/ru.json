@@ -953,54 +953,59 @@
       "text": "<1>{{mark}} Cora</1>"
     },
     "partials/showcase.html:attr.div.aria-label.0": {
-      "en": "Explore Io",
-      "hash": "33433766c227",
-      "text": "Знакомство с Io"
+      "en": "Choose a scenario",
+      "hash": "a21277cf7df2",
+      "text": "Выберите сценарий"
     },
     "partials/showcase.html:button.0": {
-      "en": "Today",
-      "hash": "2b065c7c9ce4",
-      "text": "Сегодня"
+      "en": "Field guide",
+      "hash": "1128b6fdb73f",
+      "text": "Путеводитель"
     },
     "partials/showcase.html:button.1": {
-      "en": "Decisions",
-      "hash": "cfa6a08af3ed",
-      "text": "Решения"
+      "en": "Refactor",
+      "hash": "55ed8b419d94",
+      "text": "Рефакторинг"
     },
     "partials/showcase.html:button.2": {
-      "en": "Studio",
-      "hash": "0aa91af2ec4c",
-      "text": "Студия"
+      "en": "Team data",
+      "hash": "622913eab60c",
+      "text": "Данные"
     },
     "partials/showcase.html:attr.div.aria-label.1": {
       "en": "Workbench",
       "hash": "a4e733eebdd3",
       "text": "Рабочая область"
     },
-    "partials/showcase.html:button.3": {
+    "partials/showcase.html:button#tab-preview.0": {
       "en": "Preview",
       "hash": "324b134f57c7",
       "text": "Просмотр"
     },
-    "partials/showcase.html:button.4": {
+    "partials/showcase.html:button#tab-activity.0": {
       "en": "Activity",
       "hash": "38da1505ca83",
       "text": "Действия"
     },
-    "partials/showcase.html:button.5": {
+    "partials/showcase.html:button#tab-files.0": {
       "en": "Files",
       "hash": "abc7e9892806",
       "text": "Файлы"
     },
+    "partials/showcase.html:button#tab-studio.0": {
+      "en": "Studio",
+      "hash": "0aa91af2ec4c",
+      "text": "Студия"
+    },
     "partials/showcase.html:h2.0": {
-      "en": "While you were away.",
-      "hash": "ce332b7f43a5",
-      "text": "Пока вас не было."
+      "en": "Sunday’s field walk.",
+      "hash": "3dd95d11fb7d",
+      "text": "Воскресная прогулка."
     },
     "partials/showcase.html:p.0": {
-      "en": "I finished the poster, guide and map for Sunday’s walk.",
-      "hash": "ddc5c38e0ae5",
-      "text": "Я подготовила афишу, путеводитель и карту для воскресной прогулки."
+      "en": "Make a pocket guide and a poster for Heron Island.",
+      "hash": "c9ae99d8fb6a",
+      "text": "Подготовь карманный путеводитель и афишу для острова Херон."
     },
     "partials/showcase.html:attr.button.aria-label.0": {
       "en": "Previous file",
@@ -1023,189 +1028,404 @@
       "text": "Карта пешего маршрута по Heron Island"
     },
     "partials/showcase.html:attr.button.aria-label.1": {
-      "en": "Open the selected file",
-      "hash": "b5a3edaee889",
-      "text": "Открыть выбранный файл"
+      "en": "Enlarge the selected print",
+      "hash": "f4ed7eec9abd",
+      "text": "Увеличить выбранную работу"
     },
     "partials/showcase.html:attr.button.aria-label.2": {
       "en": "Next file",
       "hash": "96a7485b66f1",
       "text": "Следующий файл"
     },
-    "partials/showcase.html:h3.0": {
-      "en": "Low Tide",
-      "hash": "187482ad3f1c",
-      "text": "Low Tide"
+    "partials/showcase.html:div.0": {
+      "en": "Iris · Low Tide",
+      "hash": "27d02fb97372",
+      "text": "Iris · Отлив"
     },
-    "partials/showcase.html:p.1": {
-      "en": "Iris · Walk poster",
-      "hash": "733cd598ce5e",
-      "text": "Iris · Афиша прогулки"
+    "partials/showcase.html:div.1": {
+      "en": "Kit · Between Tides",
+      "hash": "ba25c6a30a33",
+      "text": "Kit · Между приливами"
     },
-    "partials/showcase.html:h3.1": {
-      "en": "Between Tides",
-      "hash": "784bcd89543b",
-      "text": "Between Tides"
-    },
-    "partials/showcase.html:p.2": {
-      "en": "Kit · Field guide",
-      "hash": "15c13e3bf805",
-      "text": "Kit · Путеводитель"
-    },
-    "partials/showcase.html:h3.2": {
-      "en": "Heron Island",
-      "hash": "87e42cbbe2eb",
-      "text": "Heron Island"
-    },
-    "partials/showcase.html:p.3": {
-      "en": "Finn · Walking map",
-      "hash": "04b4a52ab9d4",
-      "text": "Finn · Карта маршрута"
-    },
-    "partials/showcase.html:button.6": {
-      "en": "Open [[1]]",
-      "hash": "43f541b86039",
-      "text": "Открыть [[1]]"
-    },
-    "partials/showcase.html:button.7": {
-      "en": "Back to Today",
-      "hash": "83173007758c",
-      "text": "К сводке дня"
+    "partials/showcase.html:div.2": {
+      "en": "Finn · Heron Island",
+      "hash": "a1bdc4af1a19",
+      "text": "Finn · Остров Херон"
     },
     "partials/showcase.html:h2.1": {
-      "en": "Sunday’s walk",
-      "hash": "0df408fe3f53",
-      "text": "Воскресная прогулка"
+      "en": "One price formatter.",
+      "hash": "38784d66aa40",
+      "text": "Единый формат цен."
     },
-    "partials/showcase.html:button.8": {
-      "en": "Low Tide <1>PNG</1>",
-      "hash": "ba495c65d109",
-      "text": "Low Tide <1>PNG</1>"
+    "partials/showcase.html:p.1": {
+      "en": "Help Neon and Kit remove duplicate currency logic in checkout.",
+      "hash": "f19b7b63d299",
+      "text": "Помоги Neon и Kit убрать дублирование кода для вывода цен при оформлении заказа."
     },
-    "partials/showcase.html:button.9": {
-      "en": "Between Tides <1>PDF</1>",
-      "hash": "e913bc0d48c7",
-      "text": "Between Tides <1>PDF</1>"
-    },
-    "partials/showcase.html:button.10": {
-      "en": "Heron Island <1>PDF</1>",
-      "hash": "857b7a8ca176",
-      "text": "Heron Island <1>PDF</1>"
+    "partials/showcase.html:h3.0": {
+      "en": "checkout.diff",
+      "hash": "d082191046f1",
+      "text": "checkout.diff"
     },
     "partials/showcase.html:h2.2": {
+      "en": "The team’s week.",
+      "hash": "3958681cd0b4",
+      "text": "Итоги недели."
+    },
+    "partials/showcase.html:p.2": {
+      "en": "Compare closed tickets with last week and draft a team update.",
+      "hash": "4d34365f4605",
+      "text": "Сравни число закрытых заявок с прошлой неделей и составь отчёт для команды."
+    },
+    "partials/showcase.html:h3.1": {
+      "en": "support.csv",
+      "hash": "1274b2969f68",
+      "text": "support.csv"
+    },
+    "partials/showcase.html:th.0": {
+      "en": "Team",
+      "hash": "5985039f106d",
+      "text": "Команда"
+    },
+    "partials/showcase.html:th.1": {
+      "en": "Last week",
+      "hash": "84c2e09d3390",
+      "text": "Прошлая неделя"
+    },
+    "partials/showcase.html:th.2": {
+      "en": "This week",
+      "hash": "8c4eef5ab253",
+      "text": "Эта неделя"
+    },
+    "partials/showcase.html:th.3": {
+      "en": "North",
+      "hash": "43f853bbb592",
+      "text": "Север"
+    },
+    "partials/showcase.html:th.4": {
+      "en": "West",
+      "hash": "41a6741e9a0f",
+      "text": "Запад"
+    },
+    "partials/showcase.html:th.5": {
+      "en": "East",
+      "hash": "4e2cd851cfda",
+      "text": "Восток"
+    },
+    "partials/showcase.html:th.6": {
+      "en": "Total",
+      "hash": "c9b3c38247f7",
+      "text": "Всего"
+    },
+    "partials/showcase.html:h3.2": {
+      "en": "weekly.md",
+      "hash": "db49c9ac4a3e",
+      "text": "weekly.md"
+    },
+    "partials/showcase.html:h4.0": {
+      "en": "Support · Weekly update",
+      "hash": "6366c83dfa38",
+      "text": "Поддержка · Итоги недели"
+    },
+    "partials/showcase.html:p.3": {
+      "en": "We closed 75 tickets, up 25% from 60 last week.",
+      "hash": "b8b5f96c4ce1",
+      "text": "Закрыли 75 заявок, на 25% больше, чем на прошлой неделе (60)."
+    },
+    "partials/showcase.html:p.4": {
+      "en": "North closed 12 more tickets, West closed 2 more and East closed 1 more.",
+      "hash": "06d5990c22c6",
+      "text": "Север закрыл на 12 заявок больше, Запад — на 2, Восток — на 1."
+    },
+    "partials/showcase.html:p.5": {
+      "en": "All three teams closed more tickets this week.",
+      "hash": "f8ca0fef853b",
+      "text": "Все три команды закрыли больше заявок, чем на прошлой неделе."
+    },
+    "partials/showcase.html:h2.3": {
       "en": "Activity",
       "hash": "38da1505ca83",
       "text": "Действия"
     },
     "partials/showcase.html:li.0": {
-      "en": "<1>09:10</1> You asked Cora to prepare a field walk.",
-      "hash": "4332bcf41dc3",
-      "text": "<1>09:10</1> Вы попросили Cora подготовить прогулку."
+      "en": "Kit drafts a guide to shore life.",
+      "hash": "b62af83b48cc",
+      "text": "Kit готовит путеводитель по обитателям побережья."
     },
     "partials/showcase.html:li.1": {
-      "en": "<1>09:16</1> Kit finished the guide to shore life.",
-      "hash": "60d1b4052a5a",
-      "text": "<1>09:16</1> Kit подготовил путеводитель по побережью."
+      "en": "Iris draws a heron for your poster.",
+      "hash": "79ebdc4b75c6",
+      "text": "Iris рисует цаплю для афиши."
     },
     "partials/showcase.html:li.2": {
-      "en": "<1>09:22</1> Iris drew a heron for your poster.",
-      "hash": "ebfb46a8eea3",
-      "text": "<1>09:22</1> Iris нарисовала цаплю для афиши."
+      "en": "Finn maps the path to the bluff.",
+      "hash": "eb354d29d6f8",
+      "text": "Finn наносит на карту тропу к утёсу."
     },
     "partials/showcase.html:li.3": {
-      "en": "<1>09:34</1> Finn mapped the path to the bluff.",
-      "hash": "a0108d2226b8",
-      "text": "<1>09:34</1> Finn нанёс на карту тропу к обрыву."
+      "en": "Neon finds two copies of the price formatter.",
+      "hash": "6e220009348a",
+      "text": "Neon находит две копии кода для вывода цен."
     },
     "partials/showcase.html:li.4": {
-      "en": "<1>09:35</1> Cora asked to share the map with Kit.",
-      "hash": "e776136c21d4",
-      "text": "<1>09:35</1> Cora спросила, можно ли отправить карту Kit."
+      "en": "Kit writes three regression tests.",
+      "hash": "dee5f70b7802",
+      "text": "Kit пишет три регрессионных теста."
     },
     "partials/showcase.html:li.5": {
-      "en": "<1>09:35</1> You let Cora send the map to Kit.",
-      "hash": "e7810683acca",
-      "text": "<1>09:35</1> Вы разрешили Cora отправить карту Kit."
+      "en": "Neon extracts usd(). All three tests pass.",
+      "hash": "b6673f305808",
+      "text": "Neon выделяет функцию usd(). Все три теста пройдены."
     },
     "partials/showcase.html:li.6": {
-      "en": "<1>09:35</1> You kept the map private.",
-      "hash": "9ca91386524c",
-      "text": "<1>09:35</1> Вы решили не делиться картой."
+      "en": "Cora reads support.csv for three teams.",
+      "hash": "360fae0d1f65",
+      "text": "Cora читает данные трёх команд из support.csv."
     },
-    "partials/showcase.html:button.11": {
-      "en": "Review decision",
-      "hash": "beaf31ea8ef3",
-      "text": "Посмотреть запрос"
+    "partials/showcase.html:li.7": {
+      "en": "Finn checks the totals. 60 → 75 tickets.",
+      "hash": "2966b545c8c6",
+      "text": "Finn сверяет итоговые цифры. 60 → 75 заявок."
     },
-    "partials/showcase.html:attr.img.alt.3": {
-      "en": "Walking map of Heron Island",
-      "hash": "44e6ee998081",
-      "text": "Карта пешего маршрута по Heron Island"
+    "partials/showcase.html:li.8": {
+      "en": "Kit drafts a weekly update with a 25% increase.",
+      "hash": "c1bef3f92b81",
+      "text": "Kit готовит отчёт за неделю и отмечает рост на 25%."
     },
-    "partials/showcase.html:h2.3": {
-      "en": "May I share the map?",
-      "hash": "1c1a85d534eb",
-      "text": "Можно отправить карту?"
-    },
-    "partials/showcase.html:p.4": {
-      "en": "Kit needs the route to add directions to the guide. I’ll send Heron Island.pdf and keep your notes private.",
-      "hash": "2c6c645c8b3f",
-      "text": "Kit нужен маршрут для путеводителя. Я отправлю только Heron Island.pdf, без ваших заметок."
-    },
-    "partials/showcase.html:p.5": {
-      "en": "This is a demo. No files leave the page.",
-      "hash": "841b7ddf6cc0",
-      "text": "Это пример. Файлы никуда не отправляются."
-    },
-    "partials/showcase.html:button.12": {
-      "en": "Keep private",
-      "hash": "3c24c8b9006c",
-      "text": "Не делиться"
-    },
-    "partials/showcase.html:button.13": {
-      "en": "Share with Kit",
-      "hash": "b3182a2272e1",
-      "text": "Отправить Kit"
+    "partials/showcase.html:h3.3": {
+      "en": "Decision",
+      "hash": "640ae4baf960",
+      "text": "Решение"
     },
     "partials/showcase.html:p.6": {
-      "en": "Kit received the map. Your notes stayed private.",
-      "hash": "e546085ae7b2",
-      "text": "Kit получил карту. Ваши заметки остались у вас."
+      "en": "Share the map with Kit to add directions to the guide?",
+      "hash": "fab75495bd98",
+      "text": "Передать карту Kit, чтобы добавить маршрут в путеводитель?"
     },
     "partials/showcase.html:p.7": {
-      "en": "The map stayed private. Kit will leave out the directions.",
-      "hash": "02dd8a43d305",
-      "text": "Карта осталась у вас. Kit не добавит маршрут в путеводитель."
+      "en": "Keep the map private and finish the guide without directions?",
+      "hash": "b70405a68a13",
+      "text": "Оставить карту у себя и закончить путеводитель без маршрута?"
     },
-    "partials/showcase.html:button.14": {
-      "en": "Try again",
-      "hash": "d8b8392e2c54",
-      "text": "Ещё раз"
+    "partials/showcase.html:p.8": {
+      "en": "Merge the refactor into the main branch?",
+      "hash": "2c33d2267692",
+      "text": "Влить изменения в основную ветку?"
+    },
+    "partials/showcase.html:p.9": {
+      "en": "Keep the patch on a review branch and leave main unchanged?",
+      "hash": "7067fde26e7e",
+      "text": "Оставить изменения в отдельной ветке для проверки, не меняя main?"
+    },
+    "partials/showcase.html:p.10": {
+      "en": "Send the team update with the regional breakdown?",
+      "hash": "907cb020de94",
+      "text": "Отправить команде отчёт с разбивкой по регионам?"
+    },
+    "partials/showcase.html:p.11": {
+      "en": "Remove the regional breakdown and send just the summary?",
+      "hash": "677c945909c9",
+      "text": "Убрать разбивку по регионам и отправить только сводку?"
+    },
+    "partials/showcase.html:button.3": {
+      "en": "Revise",
+      "hash": "f1323f09f63c",
+      "text": "Изменить"
+    },
+    "partials/showcase.html:button.4": {
+      "en": "Approve",
+      "hash": "6007acbe30b2",
+      "text": "Одобрить"
+    },
+    "partials/showcase.html:h3.4": {
+      "en": "Complete",
+      "hash": "143b270a3260",
+      "text": "Готово"
+    },
+    "partials/showcase.html:p.12": {
+      "en": "Kit added directions from the map. Your notes stayed private.",
+      "hash": "ed5dd680bf4b",
+      "text": "Kit добавил маршрут по карте. Заметки остались у вас."
+    },
+    "partials/showcase.html:p.13": {
+      "en": "Kit finished the guide without directions. The map stayed private.",
+      "hash": "f93e89933354",
+      "text": "Kit закончил путеводитель без маршрута. Карта осталась у вас."
+    },
+    "partials/showcase.html:p.14": {
+      "en": "Neon merged the tested patch into main.",
+      "hash": "532c025cc5c4",
+      "text": "Neon перенёс проверенные изменения в main."
+    },
+    "partials/showcase.html:p.15": {
+      "en": "Neon saved the patch for review. Main is unchanged.",
+      "hash": "43580e4bb669",
+      "text": "Neon сохранил изменения для проверки. Ветка main не изменилась."
+    },
+    "partials/showcase.html:p.16": {
+      "en": "The team received the full report.",
+      "hash": "5af2b23a528a",
+      "text": "Команда получила полный отчёт."
+    },
+    "partials/showcase.html:p.17": {
+      "en": "The team received a summary without regional figures.",
+      "hash": "0a9bd51b4185",
+      "text": "Команда получила сводку без разбивки по регионам."
     },
     "partials/showcase.html:h2.4": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "Файлы"
+    },
+    "partials/showcase.html:button.5": {
+      "en": "Low Tide <1>PNG</1>",
+      "hash": "ba495c65d109",
+      "text": "Low Tide <1>PNG</1>"
+    },
+    "partials/showcase.html:button.6": {
+      "en": "Between Tides <1>PDF</1>",
+      "hash": "e913bc0d48c7",
+      "text": "Between Tides <1>PDF</1>"
+    },
+    "partials/showcase.html:button.7": {
+      "en": "Heron Island <1>PDF</1>",
+      "hash": "857b7a8ca176",
+      "text": "Heron Island <1>PDF</1>"
+    },
+    "partials/showcase.html:button.8": {
+      "en": "checkout.diff <1>DIFF</1>",
+      "hash": "8c43eb3978a3",
+      "text": "checkout.diff <1>DIFF</1>"
+    },
+    "partials/showcase.html:button.9": {
+      "en": "money.test.ts <1>TS</1>",
+      "hash": "4480f35d9a21",
+      "text": "money.test.ts <1>TS</1>"
+    },
+    "partials/showcase.html:button.10": {
+      "en": "support.csv <1>CSV</1>",
+      "hash": "85516702a7dc",
+      "text": "support.csv <1>CSV</1>"
+    },
+    "partials/showcase.html:button.11": {
+      "en": "weekly.md <1>MD</1>",
+      "hash": "db75b1758488",
+      "text": "weekly.md <1>MD</1>"
+    },
+    "partials/showcase.html:h2.5": {
       "en": "Choose a print",
       "hash": "0e80fd388b67",
       "text": "Выберите вариант"
+    },
+    "partials/showcase.html:attr.img.alt.3": {
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719",
+      "text": "Афиша Low Tide с летящей цаплей"
     },
     "partials/showcase.html:attr.div.aria-label.2": {
       "en": "Poster palette",
       "hash": "84f9e5370b12",
       "text": "Палитра афиши"
     },
-    "partials/showcase.html:button.15": {
+    "partials/showcase.html:button.12": {
       "en": "Sunset",
       "hash": "275dbda9dedb",
       "text": "Закат"
     },
-    "partials/showcase.html:button.16": {
+    "partials/showcase.html:button.13": {
       "en": "Moonlight",
       "hash": "79191631cbf1",
       "text": "Лунный свет"
     },
-    "partials/showcase.html:button.17": {
+    "partials/showcase.html:button.14": {
       "en": "View poster",
       "hash": "748a935f0efa",
       "text": "Открыть афишу"
+    },
+    "partials/showcase.html:h2.6": {
+      "en": "Try the formatter.",
+      "hash": "eb274b6a74c0",
+      "text": "Попробуйте форматирование."
+    },
+    "partials/showcase.html:label.0": {
+      "en": "Amount in cents",
+      "hash": "d251d79637ad",
+      "text": "Сумма в центах"
+    },
+    "partials/showcase.html:button.15": {
+      "en": "Inspect tests",
+      "hash": "f6355d438d8d",
+      "text": "Посмотреть тесты"
+    },
+    "partials/showcase.html:h2.7": {
+      "en": "Tickets closed",
+      "hash": "81cff004a22a",
+      "text": "Закрытые заявки"
+    },
+    "partials/showcase.html:label.1": {
+      "en": "North",
+      "hash": "43f853bbb592",
+      "text": "Север"
+    },
+    "partials/showcase.html:label.2": {
+      "en": "West",
+      "hash": "41a6741e9a0f",
+      "text": "Запад"
+    },
+    "partials/showcase.html:label.3": {
+      "en": "East",
+      "hash": "4e2cd851cfda",
+      "text": "Восток"
+    },
+    "partials/showcase.html:button.16": {
+      "en": "Last week",
+      "hash": "84c2e09d3390",
+      "text": "Прошлая неделя"
+    },
+    "partials/showcase.html:button.17": {
+      "en": "This week",
+      "hash": "8c4eef5ab253",
+      "text": "Эта неделя"
+    },
+    "partials/showcase.html:button.18": {
+      "en": "Read update",
+      "hash": "3c4ab937bfe8",
+      "text": "Читать отчёт"
+    },
+    "partials/showcase.html:div.3": {
+      "en": "<1>Interactive demo</1>\n      <2>No files leave this page.</2>",
+      "hash": "9e6fcd48cd71",
+      "text": "<1>Демонстрация</1> <2>Файлы остаются на странице.</2>"
+    },
+    "partials/showcase.html:attr.button.aria-label.3": {
+      "en": "Restart demo",
+      "hash": "448f4bc2530d",
+      "text": "Начать заново"
+    },
+    "partials/showcase.html:button.19": {
+      "en": "[[1]]Play demo",
+      "hash": "a235d97cdb2d",
+      "text": "[[1]]Запустить"
+    },
+    "partials/showcase.html:button.20": {
+      "en": "Pause",
+      "hash": "858e4ba7a29f",
+      "text": "Пауза"
+    },
+    "partials/showcase.html:button.21": {
+      "en": "Next step",
+      "hash": "298a9207a732",
+      "text": "Далее"
+    },
+    "partials/showcase.html:button.22": {
+      "en": "Review",
+      "hash": "aff0766a5290",
+      "text": "Решить"
+    },
+    "partials/showcase.html:button.23": {
+      "en": "View result",
+      "hash": "fdb7eafd12ba",
+      "text": "Результат"
     },
     "partials/guide.html:div.0": {
       "en": "<1>Io Palette</1>",

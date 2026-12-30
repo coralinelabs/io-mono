@@ -1,80 +1,209 @@
 <section class="showcase glass" aria-label="Interactive demo">
   <header class="deck-head">
     <span class="cora">{{mark}} Cora</span>
-    <div class="switch" role="group" aria-label="Explore Io">
-      <button data-view-panel="today" aria-pressed="true">Today</button>
-      <button data-view-panel="decisions" aria-pressed="false">Decisions</button>
-      <button data-view-panel="studio" aria-pressed="false">Studio</button>
+    <div class="switch" role="group" aria-label="Choose a scenario">
+      <button data-scenario="walk" aria-pressed="true">Field guide</button>
+      <button data-scenario="code" aria-pressed="false">Refactor</button>
+      <button data-scenario="data" aria-pressed="false">Team data</button>
     </div>
   </header>
-  <div class="work-tabs" role="group" aria-label="Workbench" hidden>
-    <button data-view-panel="preview" aria-pressed="true">Preview</button>
-    <button data-view-panel="activity" aria-pressed="false">Activity</button>
-    <button data-view-panel="files" aria-pressed="false">Files</button>
+  <div class="work-tabs" role="tablist" aria-label="Workbench">
+    <button id="tab-preview" role="tab" aria-selected="true" aria-controls="demo-preview" data-view-panel="preview">Preview</button>
+    <button id="tab-activity" role="tab" aria-selected="false" aria-controls="demo-activity" data-view-panel="activity" tabindex="-1">Activity</button>
+    <button id="tab-files" role="tab" aria-selected="false" aria-controls="demo-files" data-view-panel="files" tabindex="-1">Files</button>
+    <button id="tab-studio" role="tab" aria-selected="false" aria-controls="demo-studio" data-view-panel="studio" tabindex="-1">Studio</button>
   </div>
-  <div class="report" data-panel="today">
-    <h2>While you were away.</h2>
-    <p>I finished the poster, guide and map for Sunday’s walk.</p>
-  </div>
-  <div class="prints" data-panel="today preview studio">
-    <button class="step back" aria-label="Previous file"><svg class="glyph" aria-hidden="true"><use href="#next"/></svg></button>
-    <div class="stack">
-      <img data-print="poster" data-position="front" src="{{tide}}" data-day="{{tide}}" data-night="{{moon}}" width="720" height="960" alt="Low Tide poster with a heron in flight">
-      <img data-print="guide" data-position="left" src="{{guide}}" width="720" height="960" alt="Between Tides field guide with an octopus on the cover">
-      <img data-print="map" data-position="right" src="{{map}}" width="720" height="480" alt="Walking map of Heron Island">
-      <button class="inspect-print" aria-label="Open the selected file"></button>
+
+  <div class="deck-body" id="demo-preview" role="tabpanel" aria-labelledby="tab-preview" data-panel="preview" tabindex="0">
+    <div data-project="walk">
+      <div class="report">
+        <h2>Sunday’s field walk.</h2>
+        <p>Make a pocket guide and a poster for Heron Island.</p>
+      </div>
+      <div class="prints">
+        <button class="step back" aria-label="Previous file"><svg class="glyph" aria-hidden="true"><use href="#next"/></svg></button>
+        <div class="stack">
+          <img data-print="poster" data-position="front" src="{{tide}}" data-day="{{tide}}" data-night="{{moon}}" width="720" height="960" alt="Low Tide poster with a heron in flight">
+          <img data-print="guide" data-position="left" src="{{guide}}" width="720" height="960" alt="Between Tides field guide with an octopus on the cover">
+          <img data-print="map" data-position="right" src="{{map}}" width="720" height="480" alt="Walking map of Heron Island">
+          <button class="inspect-print" aria-label="Enlarge the selected print" aria-pressed="false"></button>
+        </div>
+        <button class="step forward" aria-label="Next file"><svg class="glyph" aria-hidden="true"><use href="#next"/></svg></button>
+      </div>
+      <div class="print-label" aria-live="polite" aria-atomic="true">
+        <div data-caption-for="poster">Iris · Low Tide</div>
+        <div data-caption-for="guide" hidden>Kit · Between Tides</div>
+        <div data-caption-for="map" hidden>Finn · Heron Island</div>
+      </div>
     </div>
-    <button class="step forward" aria-label="Next file"><svg class="glyph" aria-hidden="true"><use href="#next"/></svg></button>
-  </div>
-  <div class="deck-foot" data-panel="today preview">
-    <div aria-live="polite" aria-atomic="true">
-      <div data-caption-for="poster"><h3>Low Tide</h3><p>Iris · Walk poster</p></div>
-      <div data-caption-for="guide" hidden><h3>Between Tides</h3><p>Kit · Field guide</p></div>
-      <div data-caption-for="map" hidden><h3>Heron Island</h3><p>Finn · Walking map</p></div>
+    <div data-project="code" hidden>
+      <h2>One price formatter.</h2>
+      <p>Help Neon and Kit remove duplicate currency logic in checkout.</p>
+      <div class="artifact" data-asset="diff">
+        <h3>checkout.diff</h3>
+        <pre>--- a/receipt.ts
++++ b/receipt.ts
+@@ -1,2 +1,3 @@
+<del>- const tax = "$" + fee.toFixed(2);
+- const total = "$" + sum.toFixed(2);</del><ins>+ import { usd } from "./money.ts";
++ const tax = usd(fee);
++ const total = usd(sum);</ins>--- /dev/null
++++ b/money.ts
+@@ -0,0 +1,3 @@
+<ins>+ export function usd(n: number) {
++   return "$" + n.toFixed(2);
++ }</ins></pre>
+      </div>
+      <div class="artifact" data-asset="tests" hidden>
+        <h3>money.test.ts</h3>
+        <pre>import { usd } from "./money.ts";
+import { assertEquals } from "./test.ts";
+
+assertEquals(usd(0), "$0.00");
+assertEquals(usd(1.2), "$1.20");
+assertEquals(usd(34.56), "$34.56");</pre>
+      </div>
     </div>
-    <button class="action" data-view-panel="preview">Open <svg class="glyph" aria-hidden="true"><use href="#arrow"/></svg></button>
-    <button class="quiet" data-view-panel="today" hidden>Back to Today</button>
+    <div data-project="data" hidden>
+      <h2>The team’s week.</h2>
+      <p>Compare closed tickets with last week and draft a team update.</p>
+      <div class="artifact" data-asset="csv">
+        <h3>support.csv</h3>
+        <table>
+          <thead><tr><th scope="col">Team</th><th scope="col">Last week</th><th scope="col">This week</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">North</th><td>24</td><td>36</td></tr>
+            <tr><th scope="row">West</th><td>20</td><td>22</td></tr>
+            <tr><th scope="row">East</th><td>16</td><td>17</td></tr>
+          </tbody>
+          <tfoot><tr><th scope="row">Total</th><td>60</td><td>75</td></tr></tfoot>
+        </table>
+      </div>
+      <article class="artifact" data-asset="memo" hidden>
+        <h3>weekly.md</h3>
+        <h4>Support · Weekly update</h4>
+        <p>We closed 75 tickets, up 25% from 60 last week.</p>
+        <p data-version="original">North closed 12 more tickets, West closed 2 more and East closed 1 more.</p>
+        <p data-version="revised" hidden>All three teams closed more tickets this week.</p>
+      </article>
+    </div>
   </div>
-  <div class="deck-body" data-panel="files" hidden>
-    <h2>Sunday’s walk</h2>
-    <button data-file="poster"><img src="{{tide}}" alt="">Low Tide <span>PNG</span></button>
-    <button data-file="guide"><img src="{{guide}}" alt="">Between Tides <span>PDF</span></button>
-    <button data-file="map"><img src="{{map}}" alt="">Heron Island <span>PDF</span></button>
-  </div>
-  <div class="deck-body" data-panel="activity" hidden>
+
+  <div class="deck-body" id="demo-activity" role="tabpanel" aria-labelledby="tab-activity" data-panel="activity" tabindex="0" hidden>
     <h2>Activity</h2>
-    <ol>
-      <li><time>09:10</time> You asked Cora to prepare a field walk.</li>
-      <li><time>09:16</time> Kit finished the guide to shore life.</li>
-      <li><time>09:22</time> Iris drew a heron for your poster.</li>
-      <li><time>09:34</time> Finn mapped the path to the bluff.</li>
-      <li data-outcome="pending"><time>09:35</time> Cora asked to share the map with Kit.</li>
-      <li data-outcome="shared" hidden><time>09:35</time> You let Cora send the map to Kit.</li>
-      <li data-outcome="private" hidden><time>09:35</time> You kept the map private.</li>
+    <ol data-project="walk">
+      <li>Kit drafts a guide to shore life.</li>
+      <li>Iris draws a heron for your poster.</li>
+      <li>Finn maps the path to the bluff.</li>
     </ol>
-    <button class="quiet" data-view-panel="decisions">Review decision</button>
-  </div>
-  <div class="deck-body decide" data-panel="decisions" hidden>
-    <img src="{{map}}" alt="Walking map of Heron Island">
-    <h2>May I share the map?</h2>
-    <p>Kit needs the route to add directions to the guide. I’ll send Heron Island.pdf and keep your notes private.</p>
-    <p class="aside-note">This is a demo. No files leave the page.</p>
-    <div class="choice" data-outcome="pending">
-      <button class="quiet" data-choice="private">Keep private</button>
-      <button class="action" data-choice="shared">Share with Kit</button>
+    <ol data-project="code" hidden>
+      <li>Neon finds two copies of the price formatter.</li>
+      <li>Kit writes three regression tests.</li>
+      <li>Neon extracts usd(). All three tests pass.</li>
+    </ol>
+    <ol data-project="data" hidden>
+      <li>Cora reads support.csv for three teams.</li>
+      <li>Finn checks the totals. 60 → 75 tickets.</li>
+      <li>Kit drafts a weekly update with a 25% increase.</li>
+    </ol>
+    <div class="decision artifact" hidden>
+      <h3>Decision</h3>
+      <div data-project="walk">
+        <p data-version="original">Share the map with Kit to add directions to the guide?</p>
+        <p data-version="revised" hidden>Keep the map private and finish the guide without directions?</p>
+      </div>
+      <div data-project="code" hidden>
+        <p data-version="original">Merge the refactor into the main branch?</p>
+        <p data-version="revised" hidden>Keep the patch on a review branch and leave main unchanged?</p>
+      </div>
+      <div data-project="data" hidden>
+        <p data-version="original">Send the team update with the regional breakdown?</p>
+        <p data-version="revised" hidden>Remove the regional breakdown and send just the summary?</p>
+      </div>
+      <div class="choice">
+        <button class="quiet" data-choice="revise" aria-pressed="false">Revise</button>
+        <button class="action" data-choice="approve">Approve</button>
+      </div>
     </div>
-    <div class="outcome" role="status">
-      <p data-outcome="shared" hidden>Kit received the map. Your notes stayed private.</p>
-      <p data-outcome="private" hidden>The map stayed private. Kit will leave out the directions.</p>
+    <div class="outcome artifact" hidden>
+      <h3>Complete</h3>
+      <div data-project="walk">
+        <p data-version="original">Kit added directions from the map. Your notes stayed private.</p>
+        <p data-version="revised" hidden>Kit finished the guide without directions. The map stayed private.</p>
+      </div>
+      <div data-project="code" hidden>
+        <p data-version="original">Neon merged the tested patch into main.</p>
+        <p data-version="revised" hidden>Neon saved the patch for review. Main is unchanged.</p>
+      </div>
+      <div data-project="data" hidden>
+        <p data-version="original">The team received the full report.</p>
+        <p data-version="revised" hidden>The team received a summary without regional figures.</p>
+      </div>
     </div>
-    <button class="quiet" data-choice="pending" hidden>Try again</button>
   </div>
-  <div class="studio" data-panel="studio" hidden>
-    <h2>Choose a print</h2>
-    <div role="group" aria-label="Poster palette">
-      <button data-tone-choice="day" aria-pressed="true">Sunset</button>
-      <button data-tone-choice="night" aria-pressed="false">Moonlight</button>
+
+  <div class="deck-body" id="demo-files" role="tabpanel" aria-labelledby="tab-files" data-panel="files" tabindex="0" hidden>
+    <h2>Files</h2>
+    <div data-project="walk">
+      <button data-file="poster"><img src="{{tide}}" alt="">Low Tide <span>PNG</span></button>
+      <button data-file="guide"><img src="{{guide}}" alt="">Between Tides <span>PDF</span></button>
+      <button data-file="map"><img src="{{map}}" alt="">Heron Island <span>PDF</span></button>
     </div>
-    <button class="action" data-view-panel="preview">View poster</button>
+    <div data-project="code" hidden>
+      <button data-open="diff">checkout.diff <span>DIFF</span></button>
+      <button data-open="tests">money.test.ts <span>TS</span></button>
+    </div>
+    <div data-project="data" hidden>
+      <button data-open="csv">support.csv <span>CSV</span></button>
+      <button data-open="memo">weekly.md <span>MD</span></button>
+    </div>
   </div>
+
+  <div class="deck-body studio" id="demo-studio" role="tabpanel" aria-labelledby="tab-studio" data-panel="studio" tabindex="0" hidden>
+    <div data-project="walk">
+      <h2>Choose a print</h2>
+      <img src="{{tide}}" alt="Low Tide poster with a heron in flight">
+      <div class="choice" role="group" aria-label="Poster palette">
+        <button data-tone-choice="day" aria-pressed="true">Sunset</button>
+        <button data-tone-choice="night" aria-pressed="false">Moonlight</button>
+        <button class="quiet" data-file-preview>View poster</button>
+      </div>
+    </div>
+    <div data-project="code" hidden>
+      <h2>Try the formatter.</h2>
+      <label for="price">Amount in cents</label>
+      <input id="price" type="range" min="0" max="10000" value="120">
+      <pre>usd(<output for="price" id="amount">1.2</output>) → <output for="price" id="price-result">$1.20</output></pre>
+      <button class="quiet" data-open="tests">Inspect tests</button>
+    </div>
+    <div data-project="data" hidden>
+      <h2>Tickets closed</h2>
+      <div class="bars">
+        <label>North <meter max="40" value="36"></meter><output>36</output></label>
+        <label>West <meter max="40" value="22"></meter><output>22</output></label>
+        <label>East <meter max="40" value="17"></meter><output>17</output></label>
+      </div>
+      <div class="choice">
+        <button data-week="1" aria-pressed="false">Last week</button>
+        <button data-week="2" aria-pressed="true">This week</button>
+        <button class="quiet" data-open="memo">Read update</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="deck-foot">
+    <div class="demo-status">
+      <div data-progress aria-hidden="true" hidden></div>
+      <strong role="status" aria-atomic="true">Interactive demo</strong>
+      <small>No files leave this page.</small>
+    </div>
+    <div class="transport">
+      <button class="quiet" data-restart aria-label="Restart demo" hidden><svg class="glyph" aria-hidden="true"><use href="#reset"/></svg></button>
+      <button class="action" data-play><svg class="glyph" aria-hidden="true" viewBox="0 0 20 20"><path d="M5 3 16 10 5 17Z"/></svg>Play demo</button>
+      <button class="quiet" data-pause hidden>Pause</button>
+      <button class="action" data-next hidden>Next step</button>
+      <button class="action" data-review hidden>Review</button>
+      <button class="action" data-result-preview hidden>View result</button>
+    </div>
+  </footer>
 </section>

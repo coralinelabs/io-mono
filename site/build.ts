@@ -5,6 +5,7 @@
 // a draft path and at the root.
 //   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
 //       [--org URL] [--deployment FILE] [--installer FILE] [--fonts FOLDER]
+import { stripTypeScriptTypes } from "node:module";
 import { homepageFile, type Place, places } from "./places.ts";
 import { languagePicker } from "./i18n/picker.ts";
 import { appPath, DEFAULT_LOCALE, LOCALES, localePath, type LocaleSpec } from "./i18n/locales.ts";
@@ -284,7 +285,7 @@ async function io(): Promise<void> {
   }
   const homeStyleHash = await hash(coastStyle);
   // Ship the same sensitive-text guard as the app, before enabling the public composer.
-  const homeJs = (await read("../app/src/sensitive.js")) + "\n;\n" + (await read("io/home.js")) + "\n" + (await read("io/showcase.js"));
+  const homeJs = (await read("../app/src/sensitive.js")) + "\n;\n" + (await read("io/home.js")) + "\n" + stripTypeScriptTypes(await read("io/showcase.ts"));
   const homeJsHash = await hash(homeJs);
   const filmJsHash = await hash(film);
 

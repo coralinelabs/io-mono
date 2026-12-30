@@ -327,8 +327,23 @@ Deno.test("site: all translations keep the interactive workbench and its local a
   assertEquals(files, ["guide", "map", "poster"]);
   assertEquals(attributes(raw, "data-caption-for"), files);
   assertEquals(attributes(raw, "data-file"), files);
-  const panels = new Set(attributes(raw, "data-panel").flatMap((value) => value.split(" ")));
-  for (const view of attributes(raw, "data-view-panel")) assert(panels.has(view), view);
+  const views = ["activity", "files", "preview", "studio"];
+  assertEquals(attributes(raw, "data-panel"), views);
+  assertEquals(attributes(raw, "data-view-panel"), views);
+  assertEquals(attributes(raw, "aria-controls"), views.map((v) => `demo-${v}`));
+  assertEquals(attributes(raw, "aria-labelledby"), views.map((v) => `tab-${v}`));
+  assertEquals(attributes(raw, "data-scenario"), ["code", "data", "walk"]);
+  assertEquals(attributes(raw, "data-choice"), ["approve", "revise"]);
+  assertEquals(attributes(raw, "data-asset"), ["csv", "diff", "memo", "tests"]);
+  for (const asset of attributes(raw, "data-open")) assert(attributes(raw, "data-asset").includes(asset));
+  for (const project of attributes(raw, "data-scenario")) {
+    const log = raw.split(`<ol data-project="${project}"`)[1].split("</ol>")[0];
+    assertEquals(log.match(/<li>/g)?.length, 3, project);
+    for (const card of ["decision", "outcome"]) {
+      const panel = raw.split(`class="${card} artifact"`)[1].split(`data-project="${project}"`)[1].split("</div>")[0];
+      assertEquals(attributes(panel, "data-version"), ["original", "revised"]);
+    }
+  }
   for (const { code } of TARGET_LOCALES) {
     const catalog: LocaleCatalog = JSON.parse(await Deno.readTextFile(new URL(`../site/i18n/${code}.json`, import.meta.url)));
     const { html } = await processHtml(source, raw, ({ key, hash }) => {
@@ -336,7 +351,7 @@ Deno.test("site: all translations keep the interactive workbench and its local a
       assert(entry?.text && !entry.stale && entry.hash === hash, `${code} ${key}`);
       return entry.text;
     });
-    for (const attr of ["data-view-panel", "data-choice", "data-file", "data-print", "src", "data-tone-choice"]) {
+    for (const attr of ["data-scenario", "data-project", "data-version", "data-asset", "data-view-panel", "data-choice", "data-file", "data-print", "src", "data-tone-choice"]) {
       assertEquals(attributes(html, attr), attributes(raw, attr), `${code} ${attr}`);
     }
     assert(!/<(script|form|iframe)\b|\s(?:onclick|style)=/i.test(html), "The showcase is a local example");

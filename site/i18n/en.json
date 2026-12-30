@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 716,
+  "count": 760,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -955,53 +955,58 @@
     },
     "partials/showcase.html:attr.div.aria-label.0": {
       "source": "partials/showcase.html",
-      "en": "Explore Io",
-      "hash": "33433766c227"
+      "en": "Choose a scenario",
+      "hash": "a21277cf7df2"
     },
     "partials/showcase.html:button.0": {
       "source": "partials/showcase.html",
-      "en": "Today",
-      "hash": "2b065c7c9ce4"
+      "en": "Field guide",
+      "hash": "1128b6fdb73f"
     },
     "partials/showcase.html:button.1": {
       "source": "partials/showcase.html",
-      "en": "Decisions",
-      "hash": "cfa6a08af3ed"
+      "en": "Refactor",
+      "hash": "55ed8b419d94"
     },
     "partials/showcase.html:button.2": {
       "source": "partials/showcase.html",
-      "en": "Studio",
-      "hash": "0aa91af2ec4c"
+      "en": "Team data",
+      "hash": "622913eab60c"
     },
     "partials/showcase.html:attr.div.aria-label.1": {
       "source": "partials/showcase.html",
       "en": "Workbench",
       "hash": "a4e733eebdd3"
     },
-    "partials/showcase.html:button.3": {
+    "partials/showcase.html:button#tab-preview.0": {
       "source": "partials/showcase.html",
       "en": "Preview",
       "hash": "324b134f57c7"
     },
-    "partials/showcase.html:button.4": {
+    "partials/showcase.html:button#tab-activity.0": {
       "source": "partials/showcase.html",
       "en": "Activity",
       "hash": "38da1505ca83"
     },
-    "partials/showcase.html:button.5": {
+    "partials/showcase.html:button#tab-files.0": {
       "source": "partials/showcase.html",
       "en": "Files",
       "hash": "abc7e9892806"
     },
+    "partials/showcase.html:button#tab-studio.0": {
+      "source": "partials/showcase.html",
+      "en": "Studio",
+      "hash": "0aa91af2ec4c"
+    },
     "partials/showcase.html:h2.0": {
       "source": "partials/showcase.html",
-      "en": "While you were away.",
-      "hash": "ce332b7f43a5"
+      "en": "Sunday’s field walk.",
+      "hash": "3dd95d11fb7d"
     },
     "partials/showcase.html:p.0": {
       "source": "partials/showcase.html",
-      "en": "I finished the poster, guide and map for Sunday’s walk.",
-      "hash": "ddc5c38e0ae5"
+      "en": "Make a pocket guide and a poster for Heron Island.",
+      "hash": "c9ae99d8fb6a"
     },
     "partials/showcase.html:attr.button.aria-label.0": {
       "source": "partials/showcase.html",
@@ -1025,188 +1030,403 @@
     },
     "partials/showcase.html:attr.button.aria-label.1": {
       "source": "partials/showcase.html",
-      "en": "Open the selected file",
-      "hash": "b5a3edaee889"
+      "en": "Enlarge the selected print",
+      "hash": "f4ed7eec9abd"
     },
     "partials/showcase.html:attr.button.aria-label.2": {
       "source": "partials/showcase.html",
       "en": "Next file",
       "hash": "96a7485b66f1"
     },
-    "partials/showcase.html:h3.0": {
+    "partials/showcase.html:div.0": {
       "source": "partials/showcase.html",
-      "en": "Low Tide",
-      "hash": "187482ad3f1c"
+      "en": "Iris · Low Tide",
+      "hash": "27d02fb97372"
     },
-    "partials/showcase.html:p.1": {
+    "partials/showcase.html:div.1": {
       "source": "partials/showcase.html",
-      "en": "Iris · Walk poster",
-      "hash": "733cd598ce5e"
+      "en": "Kit · Between Tides",
+      "hash": "ba25c6a30a33"
     },
-    "partials/showcase.html:h3.1": {
+    "partials/showcase.html:div.2": {
       "source": "partials/showcase.html",
-      "en": "Between Tides",
-      "hash": "784bcd89543b"
-    },
-    "partials/showcase.html:p.2": {
-      "source": "partials/showcase.html",
-      "en": "Kit · Field guide",
-      "hash": "15c13e3bf805"
-    },
-    "partials/showcase.html:h3.2": {
-      "source": "partials/showcase.html",
-      "en": "Heron Island",
-      "hash": "87e42cbbe2eb"
-    },
-    "partials/showcase.html:p.3": {
-      "source": "partials/showcase.html",
-      "en": "Finn · Walking map",
-      "hash": "04b4a52ab9d4"
-    },
-    "partials/showcase.html:button.6": {
-      "source": "partials/showcase.html",
-      "en": "Open [[1]]",
-      "hash": "43f541b86039"
-    },
-    "partials/showcase.html:button.7": {
-      "source": "partials/showcase.html",
-      "en": "Back to Today",
-      "hash": "83173007758c"
+      "en": "Finn · Heron Island",
+      "hash": "a1bdc4af1a19"
     },
     "partials/showcase.html:h2.1": {
       "source": "partials/showcase.html",
-      "en": "Sunday’s walk",
-      "hash": "0df408fe3f53"
+      "en": "One price formatter.",
+      "hash": "38784d66aa40"
     },
-    "partials/showcase.html:button.8": {
+    "partials/showcase.html:p.1": {
       "source": "partials/showcase.html",
-      "en": "Low Tide <1>PNG</1>",
-      "hash": "ba495c65d109"
+      "en": "Help Neon and Kit remove duplicate currency logic in checkout.",
+      "hash": "f19b7b63d299"
     },
-    "partials/showcase.html:button.9": {
+    "partials/showcase.html:h3.0": {
       "source": "partials/showcase.html",
-      "en": "Between Tides <1>PDF</1>",
-      "hash": "e913bc0d48c7"
-    },
-    "partials/showcase.html:button.10": {
-      "source": "partials/showcase.html",
-      "en": "Heron Island <1>PDF</1>",
-      "hash": "857b7a8ca176"
+      "en": "checkout.diff",
+      "hash": "d082191046f1"
     },
     "partials/showcase.html:h2.2": {
+      "source": "partials/showcase.html",
+      "en": "The team’s week.",
+      "hash": "3958681cd0b4"
+    },
+    "partials/showcase.html:p.2": {
+      "source": "partials/showcase.html",
+      "en": "Compare closed tickets with last week and draft a team update.",
+      "hash": "4d34365f4605"
+    },
+    "partials/showcase.html:h3.1": {
+      "source": "partials/showcase.html",
+      "en": "support.csv",
+      "hash": "1274b2969f68"
+    },
+    "partials/showcase.html:th.0": {
+      "source": "partials/showcase.html",
+      "en": "Team",
+      "hash": "5985039f106d"
+    },
+    "partials/showcase.html:th.1": {
+      "source": "partials/showcase.html",
+      "en": "Last week",
+      "hash": "84c2e09d3390"
+    },
+    "partials/showcase.html:th.2": {
+      "source": "partials/showcase.html",
+      "en": "This week",
+      "hash": "8c4eef5ab253"
+    },
+    "partials/showcase.html:th.3": {
+      "source": "partials/showcase.html",
+      "en": "North",
+      "hash": "43f853bbb592"
+    },
+    "partials/showcase.html:th.4": {
+      "source": "partials/showcase.html",
+      "en": "West",
+      "hash": "41a6741e9a0f"
+    },
+    "partials/showcase.html:th.5": {
+      "source": "partials/showcase.html",
+      "en": "East",
+      "hash": "4e2cd851cfda"
+    },
+    "partials/showcase.html:th.6": {
+      "source": "partials/showcase.html",
+      "en": "Total",
+      "hash": "c9b3c38247f7"
+    },
+    "partials/showcase.html:h3.2": {
+      "source": "partials/showcase.html",
+      "en": "weekly.md",
+      "hash": "db49c9ac4a3e"
+    },
+    "partials/showcase.html:h4.0": {
+      "source": "partials/showcase.html",
+      "en": "Support · Weekly update",
+      "hash": "6366c83dfa38"
+    },
+    "partials/showcase.html:p.3": {
+      "source": "partials/showcase.html",
+      "en": "We closed 75 tickets, up 25% from 60 last week.",
+      "hash": "b8b5f96c4ce1"
+    },
+    "partials/showcase.html:p.4": {
+      "source": "partials/showcase.html",
+      "en": "North closed 12 more tickets, West closed 2 more and East closed 1 more.",
+      "hash": "06d5990c22c6"
+    },
+    "partials/showcase.html:p.5": {
+      "source": "partials/showcase.html",
+      "en": "All three teams closed more tickets this week.",
+      "hash": "f8ca0fef853b"
+    },
+    "partials/showcase.html:h2.3": {
       "source": "partials/showcase.html",
       "en": "Activity",
       "hash": "38da1505ca83"
     },
     "partials/showcase.html:li.0": {
       "source": "partials/showcase.html",
-      "en": "<1>09:10</1> You asked Cora to prepare a field walk.",
-      "hash": "4332bcf41dc3"
+      "en": "Kit drafts a guide to shore life.",
+      "hash": "b62af83b48cc"
     },
     "partials/showcase.html:li.1": {
       "source": "partials/showcase.html",
-      "en": "<1>09:16</1> Kit finished the guide to shore life.",
-      "hash": "60d1b4052a5a"
+      "en": "Iris draws a heron for your poster.",
+      "hash": "79ebdc4b75c6"
     },
     "partials/showcase.html:li.2": {
       "source": "partials/showcase.html",
-      "en": "<1>09:22</1> Iris drew a heron for your poster.",
-      "hash": "ebfb46a8eea3"
+      "en": "Finn maps the path to the bluff.",
+      "hash": "eb354d29d6f8"
     },
     "partials/showcase.html:li.3": {
       "source": "partials/showcase.html",
-      "en": "<1>09:34</1> Finn mapped the path to the bluff.",
-      "hash": "a0108d2226b8"
+      "en": "Neon finds two copies of the price formatter.",
+      "hash": "6e220009348a"
     },
     "partials/showcase.html:li.4": {
       "source": "partials/showcase.html",
-      "en": "<1>09:35</1> Cora asked to share the map with Kit.",
-      "hash": "e776136c21d4"
+      "en": "Kit writes three regression tests.",
+      "hash": "dee5f70b7802"
     },
     "partials/showcase.html:li.5": {
       "source": "partials/showcase.html",
-      "en": "<1>09:35</1> You let Cora send the map to Kit.",
-      "hash": "e7810683acca"
+      "en": "Neon extracts usd(). All three tests pass.",
+      "hash": "b6673f305808"
     },
     "partials/showcase.html:li.6": {
       "source": "partials/showcase.html",
-      "en": "<1>09:35</1> You kept the map private.",
-      "hash": "9ca91386524c"
+      "en": "Cora reads support.csv for three teams.",
+      "hash": "360fae0d1f65"
     },
-    "partials/showcase.html:button.11": {
+    "partials/showcase.html:li.7": {
       "source": "partials/showcase.html",
-      "en": "Review decision",
-      "hash": "beaf31ea8ef3"
+      "en": "Finn checks the totals. 60 → 75 tickets.",
+      "hash": "2966b545c8c6"
     },
-    "partials/showcase.html:attr.img.alt.3": {
+    "partials/showcase.html:li.8": {
       "source": "partials/showcase.html",
-      "en": "Walking map of Heron Island",
-      "hash": "44e6ee998081"
+      "en": "Kit drafts a weekly update with a 25% increase.",
+      "hash": "c1bef3f92b81"
     },
-    "partials/showcase.html:h2.3": {
+    "partials/showcase.html:h3.3": {
       "source": "partials/showcase.html",
-      "en": "May I share the map?",
-      "hash": "1c1a85d534eb"
-    },
-    "partials/showcase.html:p.4": {
-      "source": "partials/showcase.html",
-      "en": "Kit needs the route to add directions to the guide. I’ll send Heron Island.pdf and keep your notes private.",
-      "hash": "2c6c645c8b3f"
-    },
-    "partials/showcase.html:p.5": {
-      "source": "partials/showcase.html",
-      "en": "This is a demo. No files leave the page.",
-      "hash": "841b7ddf6cc0"
-    },
-    "partials/showcase.html:button.12": {
-      "source": "partials/showcase.html",
-      "en": "Keep private",
-      "hash": "3c24c8b9006c"
-    },
-    "partials/showcase.html:button.13": {
-      "source": "partials/showcase.html",
-      "en": "Share with Kit",
-      "hash": "b3182a2272e1"
+      "en": "Decision",
+      "hash": "640ae4baf960"
     },
     "partials/showcase.html:p.6": {
       "source": "partials/showcase.html",
-      "en": "Kit received the map. Your notes stayed private.",
-      "hash": "e546085ae7b2"
+      "en": "Share the map with Kit to add directions to the guide?",
+      "hash": "fab75495bd98"
     },
     "partials/showcase.html:p.7": {
       "source": "partials/showcase.html",
-      "en": "The map stayed private. Kit will leave out the directions.",
-      "hash": "02dd8a43d305"
+      "en": "Keep the map private and finish the guide without directions?",
+      "hash": "b70405a68a13"
     },
-    "partials/showcase.html:button.14": {
+    "partials/showcase.html:p.8": {
       "source": "partials/showcase.html",
-      "en": "Try again",
-      "hash": "d8b8392e2c54"
+      "en": "Merge the refactor into the main branch?",
+      "hash": "2c33d2267692"
+    },
+    "partials/showcase.html:p.9": {
+      "source": "partials/showcase.html",
+      "en": "Keep the patch on a review branch and leave main unchanged?",
+      "hash": "7067fde26e7e"
+    },
+    "partials/showcase.html:p.10": {
+      "source": "partials/showcase.html",
+      "en": "Send the team update with the regional breakdown?",
+      "hash": "907cb020de94"
+    },
+    "partials/showcase.html:p.11": {
+      "source": "partials/showcase.html",
+      "en": "Remove the regional breakdown and send just the summary?",
+      "hash": "677c945909c9"
+    },
+    "partials/showcase.html:button.3": {
+      "source": "partials/showcase.html",
+      "en": "Revise",
+      "hash": "f1323f09f63c"
+    },
+    "partials/showcase.html:button.4": {
+      "source": "partials/showcase.html",
+      "en": "Approve",
+      "hash": "6007acbe30b2"
+    },
+    "partials/showcase.html:h3.4": {
+      "source": "partials/showcase.html",
+      "en": "Complete",
+      "hash": "143b270a3260"
+    },
+    "partials/showcase.html:p.12": {
+      "source": "partials/showcase.html",
+      "en": "Kit added directions from the map. Your notes stayed private.",
+      "hash": "ed5dd680bf4b"
+    },
+    "partials/showcase.html:p.13": {
+      "source": "partials/showcase.html",
+      "en": "Kit finished the guide without directions. The map stayed private.",
+      "hash": "f93e89933354"
+    },
+    "partials/showcase.html:p.14": {
+      "source": "partials/showcase.html",
+      "en": "Neon merged the tested patch into main.",
+      "hash": "532c025cc5c4"
+    },
+    "partials/showcase.html:p.15": {
+      "source": "partials/showcase.html",
+      "en": "Neon saved the patch for review. Main is unchanged.",
+      "hash": "43580e4bb669"
+    },
+    "partials/showcase.html:p.16": {
+      "source": "partials/showcase.html",
+      "en": "The team received the full report.",
+      "hash": "5af2b23a528a"
+    },
+    "partials/showcase.html:p.17": {
+      "source": "partials/showcase.html",
+      "en": "The team received a summary without regional figures.",
+      "hash": "0a9bd51b4185"
     },
     "partials/showcase.html:h2.4": {
       "source": "partials/showcase.html",
+      "en": "Files",
+      "hash": "abc7e9892806"
+    },
+    "partials/showcase.html:button.5": {
+      "source": "partials/showcase.html",
+      "en": "Low Tide <1>PNG</1>",
+      "hash": "ba495c65d109"
+    },
+    "partials/showcase.html:button.6": {
+      "source": "partials/showcase.html",
+      "en": "Between Tides <1>PDF</1>",
+      "hash": "e913bc0d48c7"
+    },
+    "partials/showcase.html:button.7": {
+      "source": "partials/showcase.html",
+      "en": "Heron Island <1>PDF</1>",
+      "hash": "857b7a8ca176"
+    },
+    "partials/showcase.html:button.8": {
+      "source": "partials/showcase.html",
+      "en": "checkout.diff <1>DIFF</1>",
+      "hash": "8c43eb3978a3"
+    },
+    "partials/showcase.html:button.9": {
+      "source": "partials/showcase.html",
+      "en": "money.test.ts <1>TS</1>",
+      "hash": "4480f35d9a21"
+    },
+    "partials/showcase.html:button.10": {
+      "source": "partials/showcase.html",
+      "en": "support.csv <1>CSV</1>",
+      "hash": "85516702a7dc"
+    },
+    "partials/showcase.html:button.11": {
+      "source": "partials/showcase.html",
+      "en": "weekly.md <1>MD</1>",
+      "hash": "db75b1758488"
+    },
+    "partials/showcase.html:h2.5": {
+      "source": "partials/showcase.html",
       "en": "Choose a print",
       "hash": "0e80fd388b67"
+    },
+    "partials/showcase.html:attr.img.alt.3": {
+      "source": "partials/showcase.html",
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719"
     },
     "partials/showcase.html:attr.div.aria-label.2": {
       "source": "partials/showcase.html",
       "en": "Poster palette",
       "hash": "84f9e5370b12"
     },
-    "partials/showcase.html:button.15": {
+    "partials/showcase.html:button.12": {
       "source": "partials/showcase.html",
       "en": "Sunset",
       "hash": "275dbda9dedb"
     },
-    "partials/showcase.html:button.16": {
+    "partials/showcase.html:button.13": {
       "source": "partials/showcase.html",
       "en": "Moonlight",
       "hash": "79191631cbf1"
     },
-    "partials/showcase.html:button.17": {
+    "partials/showcase.html:button.14": {
       "source": "partials/showcase.html",
       "en": "View poster",
       "hash": "748a935f0efa"
+    },
+    "partials/showcase.html:h2.6": {
+      "source": "partials/showcase.html",
+      "en": "Try the formatter.",
+      "hash": "eb274b6a74c0"
+    },
+    "partials/showcase.html:label.0": {
+      "source": "partials/showcase.html",
+      "en": "Amount in cents",
+      "hash": "d251d79637ad"
+    },
+    "partials/showcase.html:button.15": {
+      "source": "partials/showcase.html",
+      "en": "Inspect tests",
+      "hash": "f6355d438d8d"
+    },
+    "partials/showcase.html:h2.7": {
+      "source": "partials/showcase.html",
+      "en": "Tickets closed",
+      "hash": "81cff004a22a"
+    },
+    "partials/showcase.html:label.1": {
+      "source": "partials/showcase.html",
+      "en": "North",
+      "hash": "43f853bbb592"
+    },
+    "partials/showcase.html:label.2": {
+      "source": "partials/showcase.html",
+      "en": "West",
+      "hash": "41a6741e9a0f"
+    },
+    "partials/showcase.html:label.3": {
+      "source": "partials/showcase.html",
+      "en": "East",
+      "hash": "4e2cd851cfda"
+    },
+    "partials/showcase.html:button.16": {
+      "source": "partials/showcase.html",
+      "en": "Last week",
+      "hash": "84c2e09d3390"
+    },
+    "partials/showcase.html:button.17": {
+      "source": "partials/showcase.html",
+      "en": "This week",
+      "hash": "8c4eef5ab253"
+    },
+    "partials/showcase.html:button.18": {
+      "source": "partials/showcase.html",
+      "en": "Read update",
+      "hash": "3c4ab937bfe8"
+    },
+    "partials/showcase.html:div.3": {
+      "source": "partials/showcase.html",
+      "en": "<1>Interactive demo</1>\n      <2>No files leave this page.</2>",
+      "hash": "9e6fcd48cd71"
+    },
+    "partials/showcase.html:attr.button.aria-label.3": {
+      "source": "partials/showcase.html",
+      "en": "Restart demo",
+      "hash": "448f4bc2530d"
+    },
+    "partials/showcase.html:button.19": {
+      "source": "partials/showcase.html",
+      "en": "[[1]]Play demo",
+      "hash": "a235d97cdb2d"
+    },
+    "partials/showcase.html:button.20": {
+      "source": "partials/showcase.html",
+      "en": "Pause",
+      "hash": "858e4ba7a29f"
+    },
+    "partials/showcase.html:button.21": {
+      "source": "partials/showcase.html",
+      "en": "Next step",
+      "hash": "298a9207a732"
+    },
+    "partials/showcase.html:button.22": {
+      "source": "partials/showcase.html",
+      "en": "Review",
+      "hash": "aff0766a5290"
+    },
+    "partials/showcase.html:button.23": {
+      "source": "partials/showcase.html",
+      "en": "View result",
+      "hash": "fdb7eafd12ba"
     },
     "partials/guide.html:div.0": {
       "source": "partials/guide.html",
