@@ -30,6 +30,10 @@ import { memoryBox } from "./boxworld.ts";
 import { doorWorld } from "./doorworld.ts";
 import { computer, genesisOf, lead, newBox } from "./world.ts";
 
+// The desktop's service takes a person's call only with the person's token (src/inside/screen.ts): this process
+// stands in for a service that was given one, so that the calls below, which carry it, are the person's.
+if (!Deno.env.get("IO_PERSON_TOKEN")) Deno.env.set("IO_PERSON_TOKEN", "test");
+
 const quietShow = { delta: () => {}, agents: () => {}, void: () => {} };
 
 async function chatEntries(logs: Logs) {
