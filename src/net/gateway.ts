@@ -1832,15 +1832,18 @@ export class Gateway {
     this.#o.log?.(`gateway: ${network}: ${line}`);
   }
 
-  /** Whether that address and port is one of a network's places now. */
+  /**
+   * Whether that address and port is one of a network's places now: a place's own address as it was given, or one
+   * its name was answered with to this very network. A place the door pinned (the person's own relay) is reached
+   * wherever it is: on this computer, on its network. Any other (a visit's relay, which the other box named) only at
+   * a public address that is not this computer's own, and that holds for a place given as an address as it does for
+   * one given by a name: `https://127.0.0.1:…` or `https://10.0.0.5`, however a link spelled it, is no way in to here.
+   */
   #place(network: string, ip: string, port: number): boolean {
-    const n = address(ip);
+    const n = address(ip), open = n !== undefined && isPublic(n) && !this.#own.has(ip);
     return (this.#places.get(network) ?? []).some((p) =>
-      p.port === port && (
-        ip === p.hostname ||
-        (!!this.#known.get(`${network} ${p.hostname.toLowerCase()}`)?.has(ip) &&
-          (p.pinned === true || (n !== undefined && isPublic(n) && !this.#own.has(ip))))
-      )
+      p.port === port && (p.pinned === true || open) &&
+      (ip === p.hostname || !!this.#known.get(`${network} ${p.hostname.toLowerCase()}`)?.has(ip))
     );
   }
 
