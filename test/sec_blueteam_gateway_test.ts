@@ -7,9 +7,15 @@
 // `https://2130706433`) went by `ip === p.hostname` and was reached wherever it was: whoever is visited chose a port
 // of this computer, or of its network, for the daemon to call.
 //
+// BLUE-10 (the red team's "Gateway F3"): a model's pin (`as`) is `public`, `unix`, or the one address the model was
+// looked at as, and the gateway calls a pinned model at exactly that. The pattern a pin is held to also takes words
+// that are no address (`dead`, `10`, `2130706433`), and the gateway handed them to the computer to call: there such a
+// word is looked up as a name (a hosts file, a search domain), or read as a number of this computer's own
+// (`2130706433` is 127.0.0.1). The pin was a name again, which is what it is there to end.
+//
 // Everything here is on this computer's loopback: `dial` turns each address the gateway would call into a local server.
 import { Gateway, type GatewayOptions, type Only } from "../src/net/gateway.ts";
-import { assertEquals } from "./assert.ts";
+import { assertEquals, assertRejects } from "./assert.ts";
 
 const text = new TextDecoder(), bytes = new TextEncoder();
 const opts = { sanitizeResources: false, sanitizeOps: false };
@@ -135,6 +141,45 @@ Deno.test({
       assertEquals(await w.reach("127.0.0.1 7001"), "heard: hello");
     } finally {
       await w.end();
+    }
+  },
+});
+
+Deno.test({
+  name: "gateway: a model's pin is called as an address or not at all, and a word that is none is never looked up",
+  ...opts,
+  fn: async () => {
+    const dir = await Deno.makeTempDir({ prefix: "io-blue-g-" }), dialed: string[] = [], looked: string[] = [];
+    const gateway = new Gateway({
+      private: dir,
+      // (what would be called is noted, and nothing is: the question here is only what the gateway hands on)
+      dial: (ip, port) => (dialed.push(`${ip} ${port}`), undefined),
+      lookup: (name) => (looked.push(name), Promise.resolve([])),
+    });
+    await gateway.start();
+    const url = "http://model.example:8080/v1";
+    try {
+      // words the pin's pattern takes, and that are no address: a name, numbers a computer reads as one of its own
+      // addresses, a part above 255, colons that make none
+      for (const as of ["dead", "beef", "cafe", "10", "2130706433", "999.1.1.1", "256.0.0.1", "1:2", "::::", "a:b:c"]) {
+        assertEquals(await gateway.probe({ url, as }), { error: "it could not be reached" }, as);
+        await assertRejects(() => gateway.point({ url, as }), "invalid model choice");
+      }
+      // and what the pattern itself refuses stays refused where the gateway is asked directly
+      for (const as of ["localhost", "0x7f.1", "127.1", "EXAMPLE", "model.example", ""]) {
+        assertEquals(await gateway.probe({ url, as }), { error: "it could not be reached" }, as);
+        await assertRejects(() => gateway.point({ url, as }), "invalid model choice");
+      }
+      assertEquals(dialed, [], "a pin that is no address was handed on to be called");
+      assertEquals(looked, [], "a pin was looked up as a name");
+      // an address in its one spelling is what a pin is, wherever it is: called as it is, and nothing is looked up
+      for (const as of ["192.168.1.50", "127.0.0.1", "::1", "fd00::5"]) await gateway.probe({ url, as });
+      assertEquals(dialed, ["192.168.1.50 8080", "127.0.0.1 8080", "::1 8080", "fd00::5 8080"]);
+      assertEquals(looked, []);
+      await gateway.point({ url, as: "192.168.1.50" });
+    } finally {
+      await gateway.close();
+      await Deno.remove(dir, { recursive: true }).catch(() => {});
     }
   },
 });

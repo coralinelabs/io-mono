@@ -137,6 +137,13 @@ export function isPublic6(a: number[]): boolean {
 const MODEL_KEY = /^[\x21-\x7e]{1,4096}$/;
 /** A model's pin as the door says it (SPEC §18; src/core/log.ts has the same): `public`, `unix`, or one address. */
 const MODEL_AS = /^(?:public|unix|(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}|[0-9a-f:]{2,39})$/;
+/**
+ * Whether a model's pin is one the gateway keeps to: `public`, `unix`, or one address in its one spelling. The
+ * pattern lets more through than that (`dead`, `10`, `2130706433`, `999.1.1.1`), and none of it is an address: given
+ * to the computer to call, it would be looked up as a name, or read as a number of this computer's own (`2130706433`
+ * is 127.0.0.1), and the pin would be a name again.
+ */
+const pinOf = (as: string): boolean => MODEL_AS.test(as) && (as === "public" || as === "unix" || address(as) !== undefined || address6(as) !== undefined);
 
 /** Named sockets only. A historical absolute URL may be read from a log, but cannot select a socket here. */
 export function parseNamedUnixModelUrl(url: string): { name: string; path: string } | null {
@@ -950,7 +957,7 @@ export class Gateway {
     if (!parsed ||
         (keyed !== undefined && keyed !== "door" && keyed !== "trial" && keyed !== "missing") ||
         (key !== undefined && (keyed !== "door" || typeof key !== "string" || !MODEL_KEY.test(key))) ||
-        (as !== undefined && (typeof as !== "string" || !MODEL_AS.test(as) || keyed === "trial")) ||
+        (as !== undefined && (typeof as !== "string" || !pinOf(as) || keyed === "trial")) ||
         (parsed.unix && keyed === "trial")) {
       throw new Error("invalid model choice");
     }
@@ -993,7 +1000,7 @@ export class Gateway {
         !parsed ||
         (p.keyed !== undefined && p.keyed !== "door" && p.keyed !== "trial" && p.keyed !== "missing") ||
         (p.key !== undefined && (p.keyed !== "door" || typeof p.key !== "string" || !MODEL_KEY.test(p.key))) ||
-        (p.as !== undefined && (typeof p.as !== "string" || !MODEL_AS.test(p.as) || p.keyed === "trial")) ||
+        (p.as !== undefined && (typeof p.as !== "string" || !pinOf(p.as) || p.keyed === "trial")) ||
         (parsed.unix && p.keyed === "trial")
       ) {
         throw new Error("invalid model profile entry");
@@ -1201,8 +1208,11 @@ export class Gateway {
       return (n !== undefined ? isPublic(n) : !!six && isPublic6(six)) && !this.#own.has(ip) ? "public" : ip;
     };
     let ip: string | undefined;
-    if (as !== undefined && as !== "public") ip = as;
-    else {
+    if (as !== undefined && as !== "public") {
+      // (a pin is an address, and is called as one: what is none is never handed on, where it would be a name)
+      if (address(as) === undefined && address6(as) === undefined) return undefined;
+      ip = as;
+    } else {
       // every address the name has now: itself, if it is one; else what the computer's own name service says
       const all = address(host) !== undefined || address6(host) ? [host] : await this.#named(host, gone);
       ip = as === "public" ? all.find((a) => kind(a) === "public") : all[0];
@@ -2235,7 +2245,7 @@ if (import.meta.main) {
           try {
             q = JSON.parse(probing[2]);
           } catch { /* below */ }
-          if (typeof q.url === "string" && parseModelTarget(q.url) && (q.key === undefined || typeof q.key === "string") && (q.as === undefined || typeof q.as === "string" && MODEL_AS.test(q.as))) {
+          if (typeof q.url === "string" && parseModelTarget(q.url) && (q.key === undefined || typeof q.key === "string") && (q.as === undefined || typeof q.as === "string" && pinOf(q.as))) {
             const asked = { url: q.url, ...(typeof q.key === "string" ? { key: q.key } : {}), ...(typeof q.name === "string" ? { name: q.name } : {}), ...(typeof q.as === "string" ? { as: q.as } : {}) };
             void gateway.probe(asked).then((a) => console.log(`probed ${probing[1]} ${JSON.stringify(a)}`));
           } else console.log(`probed ${probing[1]} ${JSON.stringify({ error: "not an address" })}`);
