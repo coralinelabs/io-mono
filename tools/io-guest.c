@@ -594,6 +594,8 @@ static int count_user_procs(uid_t uid) {
 // descriptor is held for every folder on the way down). What lies deeper is not left where it is: it is moved up
 // into the folder that is being emptied (`top_fd`), under a name of its own, and goes in the next pass.
 #define RM_DEPTH 64
+// ...and a folder is gone over so many times and no more: what is still in it after that has stayed.
+#define RM_PASSES 4096
 typedef struct {
   int top_fd;          // the folder that is being emptied (-1: none, and nothing is moved)
   unsigned long done;  // what was taken away, or moved up
@@ -673,9 +675,11 @@ static void rm_tree_at(Removal *r, int parent_fd, const char *name, int depth) {
 }
 
 // Empties a folder: everything in it goes, however deep it lies (see `Removal`). True when nothing is left in it.
+// It ends: each pass but the last takes something away, and there are RM_PASSES at most (a folder in it that
+// another user's program keeps putting things into is one that stays, and is said to have stayed).
 static bool rm_dir_contents_fd(int dir_fd) {
   Removal r = { .top_fd = dir_fd };
-  for (;;) {
+  for (int pass = 0; pass < RM_PASSES; pass++) {
     int dup_fd = fcntl(dir_fd, F_DUPFD_CLOEXEC, 3);
     if (dup_fd < 0) return false;
     DIR *d = fdopendir(dup_fd);
@@ -692,6 +696,7 @@ static bool rm_dir_contents_fd(int dir_fd) {
     if (!seen) return true; // nothing is in it
     if (r.done == before) return false; // something is, and nothing could be done about it
   }
+  return false;
 }
 
 // Recursively remove every entry owned by `uid` at any depth under `dir_fd`, descending only through O_NOFOLLOW
@@ -732,7 +737,7 @@ static void rm_owned_in_root(const char *root_path, uid_t uid) {
   if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
     Removal r = { .top_fd = fd };
     // (what lay too deep was moved up into this folder, the user's own still: it goes in the next pass)
-    for (int pass = 0; pass < 4096; pass++) {
+    for (int pass = 0; pass < RM_PASSES; pass++) {
       unsigned long moved = r.moved;
       rm_owned_at(&r, fd, st.st_dev, uid, 0);
       if (r.moved == moved) break;
@@ -745,8 +750,11 @@ static void rm_owned_in_root(const char *root_path, uid_t uid) {
 // (<homes>/subNN), and the folder its runner keeps its records in (<slots>/subNN), which is the worker's to write
 // as well: all of it, not `runs` alone. Each is the slot's again as `io-agent ensure-pool` made it (the second: the
 // worker's, read by `readers`, the group of the person's own agent, 2750). Every removal is descriptor-relative
-// with O_NOFOLLOW + unlinkat, so a link the worker planted is taken away itself and never followed. False where
-// something of the worker's stayed, or a folder could not be looked into: the slot has then not ended.
+// with O_NOFOLLOW + unlinkat, so a link the worker planted is taken away itself and never followed. Each folder
+// is made the slot's alone before it is emptied, not after: a worker may have opened it to every user, and one of
+// those could otherwise put something into it between its being found empty and its being closed, for the next
+// parent's worker to find. False where something stayed, a folder could not be closed to others, or one could not
+// be looked into: the slot has then not ended.
 static bool wipe_pool_slot(const char *homes, const char *slots, const UserInfo *u, gid_t readers) {
   bool clean = true;
   int home_root = open(homes, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
@@ -760,9 +768,9 @@ static bool wipe_pool_slot(const char *homes, const char *slots, const UserInfo 
     hfd = openat(home_root, u->name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
   }
   if (hfd >= 0) {
-    if (!rm_dir_contents_fd(hfd)) clean = false;
     if (fchown(hfd, u->uid, u->gid) != 0) { /* ignore if non-root test */ }
-    fchmod(hfd, 0700);
+    if (fchmod(hfd, 0700) != 0) clean = false;
+    if (!rm_dir_contents_fd(hfd)) clean = false;
     close(hfd);
   } else {
     clean = false;
@@ -772,9 +780,9 @@ static bool wipe_pool_slot(const char *homes, const char *slots, const UserInfo 
   if (slots_root < 0) return clean && errno == ENOENT; // (no pool's folders at all: nothing of a worker's is there)
   int slot_fd = openat(slots_root, u->name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
   if (slot_fd >= 0) {
-    if (!rm_dir_contents_fd(slot_fd)) clean = false;
     if (fchown(slot_fd, u->uid, readers) != 0) { /* ignore if non-root test */ }
-    fchmod(slot_fd, 02750);
+    if (fchmod(slot_fd, 02750) != 0) clean = false;
+    if (!rm_dir_contents_fd(slot_fd)) clean = false;
     if (mkdirat(slot_fd, "runs", 0750) == 0) {
       if (fchownat(slot_fd, "runs", u->uid, readers, AT_SYMLINK_NOFOLLOW) != 0) { /* ignore */ }
       fchmodat(slot_fd, "runs", 0750, 0);

@@ -9,6 +9,13 @@
 // worker. Its removal also went 64 folders deep and no deeper, without a word: whatever lay below stayed, in the
 // home as well, and the slot was said to have ended all the same.
 //
+// BLUE-28, beside it. The guest emptied each of those folders and made it the slot's alone afterwards. A worker may
+// open its folder to every user while it runs; a program of another user's that was still running could then put a
+// file into it between its being found empty and its being closed, and the slot was given on with that file in it.
+// Now a folder is closed to others first. And the passes that BLUE-24 brought (what lay too deep is moved up and
+// goes in the next pass) had no end where each pass found something new to take away, which a folder that such a
+// program keeps writing into gives it: there are RM_PASSES of them now, and then the slot is said not to be clear.
+//
 // What is tested is the guest's own code, built with the test's `main` in place of its own, so that nothing here
 // starts the guest, ends anybody's programs, or needs root: `wipe_pool_slot` is given folders of the test's, and
 // so is the sweep of what a user left in the temporary folders (`rm_owned_in_root`), which takes away what is the
@@ -16,10 +23,45 @@
 import { assert, assertEquals } from "./assert.ts";
 
 const SOURCE = new URL("../tools/io-guest.c", import.meta.url).pathname;
-const HARNESS = `#define main io_guest_main
+const HARNESS = `#define _GNU_SOURCE
+#include <dirent.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+/* What the test watches of the guest's code, by standing in for two calls that it makes.
+   Every removal: one made right in the slot's home or in its own folder while others may still write there is
+   counted (\`io_test_open\`).
+   Every start of a pass over a folder: where that folder is \`io_test_busy\`, one more file is put into it first,
+   as a program of another user's does that keeps writing into a folder the worker opened to it. */
+static ino_t io_test_tops[2], io_test_busy;
+static int io_test_open, io_test_put;
+static int io_test_unlinkat(int fd, const char *name, int flags) {
+  struct stat st;
+  if (fstat(fd, &st) == 0 && (st.st_ino == io_test_tops[0] || st.st_ino == io_test_tops[1]) && (st.st_mode & 022)) io_test_open++;
+  return unlinkat(fd, name, flags);
+}
+static void io_test_rewinddir(DIR *d) {
+  struct stat st;
+  if (io_test_busy && fstat(dirfd(d), &st) == 0 && st.st_ino == io_test_busy) {
+    char name[32];
+    snprintf(name, sizeof(name), "again.%d", io_test_put++);
+    int fd = openat(dirfd(d), name, O_CREAT | O_WRONLY | O_CLOEXEC, 0600);
+    if (fd >= 0) close(fd);
+  }
+  rewinddir(d);
+}
+#define unlinkat io_test_unlinkat
+#define rewinddir io_test_rewinddir
+#define main io_guest_main
 #include ${JSON.stringify(SOURCE)}
 #undef main
-/* wipe <homes> <slots> <name>: the slot's two folders are cleared; 0 when nothing of the worker's stayed
+#undef rewinddir
+#undef unlinkat
+/* wipe <homes> <slots> <name> [busy]: the slot's two folders are cleared. 0 when nothing of the worker's stayed,
+     1 when something did, 3 when something was taken out of one of the two while others could still write there.
+     With "busy", the home is one that keeps filling, and how often it was filled is printed.
    sweep <folder>: what is the caller's under a folder of this test's goes, as a user's does in /tmp */
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "sweep") == 0) {
@@ -27,14 +69,22 @@ int main(int argc, char **argv) {
     rm_owned_in_root(argv[2], getuid());
     return 0;
   }
-  if (argc != 4) return 2;
+  if (argc != 4 && !(argc == 5 && strcmp(argv[4], "busy") == 0)) return 2;
   UserInfo u;
   memset(&u, 0, sizeof(u));
   snprintf(u.name, sizeof(u.name), "%s", argv[3]);
   u.uid = getuid();
   u.gid = getgid();
   snprintf(u.home, sizeof(u.home), "%s/%s", argv[1], argv[3]);
-  return wipe_pool_slot(argv[1], argv[2], &u, getgid()) ? 0 : 1;
+  char slot[2048];
+  snprintf(slot, sizeof(slot), "%s/%s", argv[2], argv[3]);
+  struct stat st;
+  if (lstat(u.home, &st) == 0 && S_ISDIR(st.st_mode)) io_test_tops[0] = st.st_ino;
+  if (lstat(slot, &st) == 0 && S_ISDIR(st.st_mode)) io_test_tops[1] = st.st_ino;
+  if (argc == 5) io_test_busy = io_test_tops[0];
+  bool clean = wipe_pool_slot(argv[1], argv[2], &u, getgid());
+  if (argc == 5) printf("%d\\n", io_test_put);
+  return io_test_open ? 3 : clean ? 0 : 1;
 }
 `;
 
@@ -78,9 +128,12 @@ Deno.test({
       await Deno.writeTextFile(`${slot}/.hidden/x`, "carried");
       await Deno.symlink(`${outside}/keep.txt`, `${slot}/link`);
       await deep(slot, 300);
+      // (both opened to every user, as a worker can open what is its own)
       await Deno.chmod(slot, 0o777);
+      await Deno.chmod(home, 0o777);
 
-      assertEquals(await wipe("sub01"), 0, "the slot was not said to be clear");
+      const first = await wipe("sub01");
+      assertEquals(first, 0, `the slot was not said to be clear (1), or something was taken out of a folder that others could still write (3): ${first}`);
       assertEquals(await names(home), [], "something of the worker's was left in its home");
       assertEquals(await mode(home), 0o700);
       assertEquals(await names(slot), ["runs"], "something of the worker's was left in the slot's own folder");
@@ -102,6 +155,14 @@ Deno.test({
       assert((await Deno.lstat(`${homes}/sub02`)).isDirectory, "the home was left a link");
       assertEquals(await names(`${homes}/sub02`), []);
       await kept();
+
+      // A home that keeps filling: something new is in it at each pass. The guest does not stay at it for ever: after
+      // its passes it says that the slot is not clear. (Left to run, the guest before this did not come back: 124.)
+      await Deno.writeTextFile(`${home}/left`, "old");
+      const busy = await new Deno.Command("/usr/bin/timeout", { args: ["60", bin, homes, slots, "sub01", "busy"], stdout: "piped", stderr: "null" }).output();
+      assertEquals([busy.code, new TextDecoder().decode(busy.stdout).trim()], [1, "4096"], "a home that keeps filling: [how the cleanup ended, how often it was filled]");
+      assertEquals(await wipe("sub01"), 0, "the same home, no longer filling, was not cleared");
+      assertEquals(await names(home), []);
 
       // What a user left in a temporary folder goes however deep it lies, too.
       const swept = `${root}/swept`;
