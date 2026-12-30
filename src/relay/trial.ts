@@ -624,10 +624,11 @@ export class Trial<S extends Sock> {
       const wait = Math.max(1, Math.ceil(((minute + 1) * MINUTE - now) / 1000));
       return Promise.resolve(refusal(a.api, "minute", WORDS.minute(s.minute, wait), wait));
     }
-    const f = this.#flight(name), all = store.get<{ day: string; used: number }>("all");
+    // (what its name has under way, looked at and not made: a request that is refused leaves nothing of its name)
+    const flown = this.#flights.get(name), held = flown?.reserved ?? 0, all = store.get<{ day: string; used: number }>("all");
     const root = row.root, src = a.source && a.source.length <= 128 ? a.source : undefined;
-    const dayUsed = (row.day === day ? row.used ?? 0 : 0) + f.reserved;
-    const totalUsed = (row.total ?? 0) + f.reserved;
+    const dayUsed = (row.day === day ? row.used ?? 0 : 0) + held;
+    const totalUsed = (row.total ?? 0) + held;
     const rootUsed = root ? (store.get<{ used: number }>(`r:${root}`)?.used ?? 0) + (this.#rootReserved.get(root) ?? 0) : 0;
     const ipRow = src ? store.get<{ day: string; used: number }>(`ip:${src}`) : undefined;
     const ipUsed = src ? (ipRow?.day === day ? ipRow.used : 0) + (this.#ipReserved.get(src) ?? 0) : 0;
@@ -642,7 +643,7 @@ export class Trial<S extends Sock> {
       : tierUsed < s.priority ? 0
       : tierUsed < s.priority + (s.standard ?? 0) ? 1
       : 2;
-    if (f.waiting >= s.atOnce) return Promise.resolve(refusal(a.api, "line", WORDS.line(s.atOnce), 5));
+    if ((flown?.waiting ?? 0) >= s.atOnce) return Promise.resolve(refusal(a.api, "line", WORDS.line(s.atOnce), 5));
     // (before a place is taken from anyone: nothing waiting gives its place to a request that is not let in)
     if (!this.#ready().length) return Promise.resolve(refusal(a.api, "down", WORDS.down, 30));
     if (this.#line.length >= TURNS.line) {
@@ -664,6 +665,9 @@ export class Trial<S extends Sock> {
     // let in: counted in its minute, and its reservation held while it is under way
     store.put(`n:${name}`, { ...row, minute, asked: asked + 1 });
     const reserve = Math.ceil(a.bytes / 4) + a.bound;
+    // (its name's count as it is kept now: the request whose place was taken above may have been this name's last,
+    // and its count was put away with it; one held from before would be counted on, and kept by nobody)
+    const f = this.#flight(name);
     f.reserved += reserve, f.waiting++, this.#reserved += reserve;
     if (src) this.#ipReserved.set(src, (this.#ipReserved.get(src) ?? 0) + reserve);
     if (root) this.#rootReserved.set(root, (this.#rootReserved.get(root) ?? 0) + reserve);
@@ -1017,5 +1021,10 @@ export class Trial<S extends Sock> {
     let at = 0;
     for (const m of this.#mem.values()) at += m.load;
     return { line: this.#line.length, at };
+  }
+
+  /** How many names have a request waiting or under way: between its requests, nothing is kept of a name here. */
+  get names(): number {
+    return this.#flights.size;
   }
 }
