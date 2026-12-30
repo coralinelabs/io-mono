@@ -78,6 +78,31 @@ function drawStats(target: HTMLElement, rows: readonly Cells[], index: number) {
   }
 }
 
+/** The table starts in file order. Narrowing a query only detaches rows, keeping each
+ * record's preceding deletion marks with it. Sorting or widening restores from all rows. */
+export function csvFilter<N extends { remove(): void }, R extends { search: string; nodes: N[] }>(
+  rows: R[], trailing: N[], body: { replaceChildren(...nodes: NoInfer<N>[]): void },
+) {
+  let visible = rows, displayedOrder = rows, previous = "";
+  return (ordered: R[], query: string): R[] => {
+    if (ordered === displayedOrder && query.includes(previous)) {
+      if (query === previous) return visible;
+      if (!previous) for (const node of trailing) node.remove();
+      visible = visible.filter((row) => {
+        if (row.search.includes(query)) return true;
+        for (const node of row.nodes) node.remove();
+        return false;
+      });
+    } else {
+      visible = query ? ordered.filter((row) => row.search.includes(query)) : ordered;
+      body.replaceChildren(...visible.flatMap((row) => row.nodes), ...(query ? [] : trailing));
+      displayedOrder = ordered;
+    }
+    previous = query;
+    return visible;
+  };
+}
+
 /** Enhance only the bounded, already escaped CSV preview. The source, diff and download keep their original order. */
 export function interactiveCSV(view: HTMLElement, source?: string): void {
   const table = view.querySelector<HTMLTableElement>(".doc.csv table"), body = table?.tBodies[0];
@@ -132,6 +157,7 @@ export function interactiveCSV(view: HTMLElement, source?: string): void {
   picker.setAttribute("aria-label", t("Column"));
   view.prepend(bar, actions, note, summary);
 
+  const applyFilter = csvFilter(rows, pending, body);
   let ordered = rows, visible = rows;
   const values = () => visible.map((row) => row.cells);
   const refresh = () => {
@@ -170,12 +196,11 @@ export function interactiveCSV(view: HTMLElement, source?: string): void {
 
   function filter(): void {
     const query = input.value.toLocaleLowerCase(locale);
-    visible = query ? ordered.filter((r) => r.search.includes(query)) : ordered;
-    // Detach unmatched rows so next/previous change navigates only the visible marks.
-    body!.replaceChildren(...visible.flatMap((r) => r.nodes), ...(query ? [] : pending));
-    count.textContent = visible.length
+    visible = applyFilter(ordered, query);
+    const label = visible.length
       ? t("Rows: {shown} / {total}", { shown: countFormat.format(visible.length), total: countFormat.format(rows.length) })
       : t("No results");
+    if (count.textContent !== label) count.textContent = label;
     copy.disabled = save.disabled = !visible.length;
     note.textContent = "";
     refresh();

@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "../../test/assert.ts";
-import { columnStats, spreadsheetCSV } from "../src/tables.ts";
+import { columnStats, csvFilter, spreadsheetCSV } from "../src/tables.ts";
 import { csvRows } from "../src/text.ts";
 
 Deno.test("CSV column statistics describe just the supplied rows, ignoring blanks and missing fields", () => {
@@ -37,4 +37,37 @@ Deno.test("CSV exports protect formula-like headers and fields, preserving signe
   assertEquals(result[1].cells, cells.map((s) => "'" + s));
   assertEquals(result[2].cells, numbers);
   assertEquals(cells[0], "=2+2");
+});
+
+Deno.test("CSV narrowing leaves matching rows in place and detaches only unmatched records and their deletion marks", () => {
+  const removed: string[] = [], replaced: string[][] = [];
+  const node = (id: string) => ({ id, remove: () => removed.push(id) });
+  const a = { search: "sea blue", nodes: [node("before a"), node("a")] };
+  const b = { search: "sea", nodes: [node("before b"), node("b")] };
+  const rows = [a, b];
+  const filter = csvFilter(rows, [node("end")], {
+    replaceChildren: (...nodes) => replaced.push(nodes.map((n) => n.id)),
+  });
+  assert(filter(rows, "") === rows);
+  assertEquals(removed, []);
+  assertEquals(filter(rows, "sea").map((r) => r.search), ["sea blue", "sea"]);
+  assertEquals(removed, ["end"]);
+  const narrowed = filter(rows, "sea b");
+  assert(narrowed.length === 1 && narrowed[0] === a);
+  assert(filter(rows, "sea b") === narrowed);
+  assertEquals(removed, ["end", "before b", "b"]);
+  assertEquals(replaced, []);
+
+  // Sorting and widening must each restore the correct DOM and export order.
+  const reversed = [b, a];
+  assertEquals(filter(reversed, "sea b").map((r) => r.search), ["sea blue"]);
+  assertEquals(filter(reversed, "sea").map((r) => r.search), ["sea", "sea blue"]);
+  assert(filter(reversed, "") === reversed);
+  assert(filter(rows, "") === rows);
+  assertEquals(replaced, [
+    ["before a", "a"],
+    ["before b", "b", "before a", "a"],
+    ["before b", "b", "before a", "a", "end"],
+    ["before a", "a", "before b", "b", "end"],
+  ]);
 });
