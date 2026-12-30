@@ -25,9 +25,16 @@
 // a tenth of a second to make and ends that program: the guest, which is root's and starts every program in the
 // workspace; and it did so again each time the slot was to be given to another task. They are emptied by find now,
 // in a program of its own, as the worker's entries in the temporary folders are.
+//
+// BLUE-26: `io-agent remove` took an agent's records away the same way, and before it took back what the agent had
+// left elsewhere on the machine. An agent that made such a chain in its records ended its own removal there: its
+// records stayed, and so did every file of its number, with the bits that make whoever runs one that number. And a
+// home that `userdel` could not go to the bottom of stayed, and was said to be removed. Both go by find now, what
+// the agent left elsewhere is taken back whatever became of them, and what stayed is said.
 import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { ENV_OWN } from "../src/inside/env.ts";
 import { clearPoolFiles } from "../src/inside/guest.ts";
+import { gone } from "../src/inside/agent.ts";
 
 const dec = new TextDecoder();
 const SCREEN = new URL("../src/inside/screen.ts", import.meta.url);
@@ -220,4 +227,61 @@ Deno.test({
       await Deno.remove(root).catch(() => {});
     }
   },
+});
+
+Deno.test({
+  name: "agent: a removed agent's folder goes however deep the agent made it, no link in it is followed, and one that stayed is said",
+  ignore: Deno.build.os !== "linux",
+  async fn() {
+    const root = await Deno.realPath(await Deno.makeTempDir({ prefix: "io-blue-gone-" }));
+    try {
+      const dir = `${root}/var/lib/io-agents/bob`;
+      await Deno.mkdir(`${dir}/runs`, { recursive: true });
+      await Deno.mkdir(`${root}/outside`);
+      await Deno.writeTextFile(`${root}/outside/keep`, "not the agent's");
+      await Deno.writeTextFile(`${dir}/runs/left`, "old");
+      await Deno.symlink(`${root}/outside`, `${dir}/way-out`);
+      const made = await new Deno.Command(Deno.execPath(), {
+        args: ["eval", 'for (let i = 0; i < 25000; i++) (Deno.mkdirSync("d"), Deno.chdir("d")); Deno.writeTextFileSync("bottom", "old");'],
+        cwd: dir, stdout: "null", stderr: "piped",
+      }).output();
+      assert(made.success, `the chain could not be made: ${dec.decode(made.stderr).slice(-300)}`);
+      const there = (p: string) => Deno.lstat(p).then(() => true, () => false);
+      assertEquals([await gone(dir), await there(dir)], [true, false], "the agent's folder stayed");
+      assertEquals(await Deno.readTextFile(`${root}/outside/keep`), "not the agent's", "a link in the folder was followed");
+      // The folder itself a link: the link goes, and nothing it points at. None there at all: gone as well.
+      await Deno.symlink(`${root}/outside`, dir);
+      assertEquals([await gone(dir), await there(dir), await Deno.readTextFile(`${root}/outside/keep`)], [true, false, "not the agent's"]);
+      assertEquals(await gone(`${root}/none`), true);
+      // One that cannot be taken away is said to have stayed (root can take this one away: the case is another user's).
+      if (Deno.uid() !== 0) {
+        await Deno.mkdir(`${root}/closed/in`, { recursive: true });
+        await Deno.chmod(`${root}/closed`, 0o555);
+        try {
+          assertEquals([await gone(`${root}/closed/in`), await there(`${root}/closed/in`)], [false, true]);
+        } finally {
+          await Deno.chmod(`${root}/closed`, 0o755);
+        }
+      }
+    } finally {
+      await new Deno.Command("/usr/bin/find", { args: ["-P", root, "-xdev", "-mindepth", "1", "-depth", "-delete"], stdout: "null", stderr: "null" }).output().catch(() => {});
+      await Deno.remove(root).catch(() => {});
+    }
+  },
+});
+
+Deno.test("inside: no program of root's in the workspace takes a folder away by `Deno.remove` with `recursive`, but the one that is root's alone", async () => {
+  // A tripwire by the source's text, for the next such line (a call is read where it is written on one line, as all
+  // are). What an agent can write goes by find: `emptied` (guest.ts), `gone` (agent.ts).
+  const found: string[] = [];
+  const dir = new URL("../src/inside/", import.meta.url);
+  for await (const e of Deno.readDir(dir)) {
+    if (!e.isFile || !e.name.endsWith(".ts")) continue;
+    for (const l of (await Deno.readTextFile(new URL(e.name, dir))).split("\n")) {
+      if (/^\s*(\/\/|\*|\/\*)/.test(l) || !/Deno\.remove(Sync)?\(.*recursive:\s*true/.test(l)) continue;
+      found.push(`${e.name}: ${l.trim().slice(0, 60)}`);
+    }
+  }
+  // The one that stays is a way's folder, right under /run: root's alone to make and to write (guest.ts, `way`).
+  assertEquals(found, ["guest.ts: await Deno.remove(dir, { recursive: true }).catch(() => {});"]);
 });

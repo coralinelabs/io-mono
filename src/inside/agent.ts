@@ -814,6 +814,17 @@ async function run(cmd: string, args: string[]): Promise<void> {
   if (!r.success) throw new Error(`${cmd.split("/").pop()}: ${dec.decode(r.stderr).trim().slice(0, 300)}`);
 }
 
+/**
+ * A folder goes, with all that is in it, however deep that lies, and no link in it is followed: by find, in a program
+ * of its own, which goes down no stack. `Deno.remove` with `recursive` goes down the stack of the program that calls
+ * it: a chain of some twenty thousand folders, each inside the last, which an agent makes in a tenth of a second,
+ * ends that program where it stands, and nothing after that line is done. Says whether the folder is gone.
+ */
+export async function gone(dir: string): Promise<boolean> {
+  await new Deno.Command("/usr/bin/find", { args: ["-P", dir, "-xdev", "-depth", "-delete"], clearEnv: true, stdin: "null", stdout: "null", stderr: "null" }).output().catch(() => {});
+  return await Deno.lstat(dir).then(() => false, (e) => e instanceof Deno.errors.NotFound);
+}
+
 /** How many programs that user has running (root sees every one; a user sees its own only). */
 async function programs(uid: number): Promise<number> {
   let n = 0;
@@ -898,10 +909,19 @@ async function remove(name: string): Promise<void> {
   await run("/usr/sbin/userdel", ["--remove", name]).catch((e) => {
     if (!/mail spool/.test(e.message)) throw e; // (it never had mail: that is no failure)
   });
+  // userdel says that of the mail before it takes the home away, and a home it cannot go to the bottom of stops it
+  // there (more folders open at once than it may have) or ends it (its own stack; the user is still in the machine's
+  // files then): either reads above as no failure. So what is left is looked at, and not what userdel said. The home
+  // and the runs are the agent's own to write: they go by a means that no shape of them stops, and then the user
+  // itself, where it is still there, which its home is no longer in the way of.
+  const left: string[] = [];
+  for (const dir of [...(u.home === `/home/${name}` ? [u.home] : []), `${RUNS}/${name}`]) if (!await gone(dir)) left.push(dir);
+  if ((await users()).some((x) => x.name === name)) await run("/usr/sbin/userdel", [name]);
   await run("/usr/sbin/groupdel", [name]).catch(() => {}); // (userdel may have removed it already)
-  await Deno.remove(`${RUNS}/${name}`, { recursive: true }).catch(() => {});
   await Deno.remove(`${ENTRIES}/${name}`).catch(() => {});
+  // (whatever became of its folders: an agent removed is one whose number owns nothing anywhere)
   await takeBack(u.uid);
+  if (left.length) throw new Error(`${name} is removed, its programs and its user, but ${left.join(" and ")} could not be taken away: what is there is root's now`);
   said(`${name} is removed: its programs, its user, its home and its runs. What it put into /shared is still there, root's now.`);
 }
 
