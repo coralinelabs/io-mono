@@ -47,6 +47,8 @@ const gallery = [
   "resized",
   "approval",
   "question",
+  "longchoice",
+  "longfiles",
   "studio",
   "inspect",
   "island",
@@ -135,7 +137,7 @@ async function show(page, scene) {
     await click(".library-pin");
     await page.waitForSelector('.library-pin[aria-pressed="true"]');
   }
-  if (scene === "palette" || scene === "question") await page.waitForSelector('.ask .q-o[data-armed="1"]');
+  if (["palette", "question", "longchoice"].includes(scene)) await page.waitForSelector('.ask .q-o[data-armed="1"]');
   if (scene === "palette" || scene === "lookup") {
     await page.keyboard.press("Control+k");
     await page.waitForSelector("#palette-input:focus");
@@ -150,7 +152,7 @@ async function show(page, scene) {
       await page.waitForSelector("#gs-role");
     }
   }
-  if (Object.hasOwn(files, scene) || ["activity", "files", "island", "empty", "resized"].includes(scene)) {
+  if (Object.hasOwn(files, scene) || ["activity", "files", "island", "empty", "resized", "longfiles"].includes(scene)) {
     await click("#ihead");
     if (scene === "activity") {
       await click("[data-workbench=activity]");
@@ -207,14 +209,16 @@ async function show(page, scene) {
   await page.mouse.move(0, 0);
 }
 
-async function capture(browser, width, mode, scene) {
-  const name = [scene, width, mode].join("-");
+const locales = { en: "en-US", ru: "ru-RU", zh: "zh-CN" };
+
+async function capture(browser, width, mode, scene, lang) {
+  const name = [scene, width, mode, lang].join("-");
   const context = await browser.newContext({
     viewport: { width, height: sizes[width] },
     deviceScaleFactor: 1,
     reducedMotion: "reduce",
     colorScheme: "light",
-    locale: "en-US",
+    locale: locales[lang],
     timezoneId: "UTC",
     offline: true,
     serviceWorkers: "block",
@@ -257,12 +261,15 @@ async function capture(browser, width, mode, scene) {
     if (scene === "setup") await page.waitForSelector(".g-card");
     else await page.waitForFunction(() => globalThis.__fixtureReady);
     assert.equal(await page.getAttribute("html", "data-bg"), mode);
+    assert.equal(await page.getAttribute("html", "lang"), lang === "zh" ? "zh-Hans" : lang);
     if (flows.includes(scene)) {
-      await require("./interactions.cjs").interact(page, scene);
+      await require("./interactions.cjs").interact(page, scene, lang);
     } else {
       await show(page, scene);
       await page.evaluate(() => document.fonts.ready);
-      await page.waitForTimeout(320);
+      await page.evaluate(() =>
+        new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      );
       await page.screenshot({ path: path.join(output, name + ".png") });
       if (scene === "diff" || scene === "split") {
         assert.equal(
@@ -300,11 +307,13 @@ async function main() {
   for (const scene of scenes) assert(all.includes(scene), "Unknown scene " + scene);
   const widths = process.env.IO_WIDTH ? [Number(process.env.IO_WIDTH)] : Object.keys(sizes).map(Number);
   const modes = process.env.IO_MODE ? [process.env.IO_MODE] : ["dark", "light"];
+  const languages = process.env.IO_LANG ? [process.env.IO_LANG] : Object.keys(locales);
+  for (const lang of languages) assert(Object.hasOwn(locales, lang), "Expected en, ru or zh");
   const jobs = [];
   for (const width of widths) {
     for (const mode of modes) {
       assert(sizes[width] && ["dark", "light"].includes(mode));
-      for (const scene of scenes) jobs.push([width, mode, scene]);
+      for (const lang of languages) for (const scene of scenes) jobs.push([width, mode, scene, lang]);
     }
   }
   fs.mkdirSync(output, { recursive: true });
@@ -332,7 +341,7 @@ async function main() {
   }
   console.log(count - failures.length, "passed,", failures.length, "failed");
   if (failures.length) process.exitCode = 1;
-  else if (process.argv.length === 2 && !process.env.IO_WIDTH && !process.env.IO_MODE) {
+  else if (process.argv.length === 2 && !process.env.IO_WIDTH && !process.env.IO_MODE && !process.env.IO_LANG) {
     const template = fs.readFileSync(path.join(__dirname, "gallery.html"), "utf8");
     const html = template.replace("<!-- scenes -->", gallery.map((scene) => `<option>${scene}</option>`).join(""));
     fs.writeFileSync(path.join(output, "index.html"), html);

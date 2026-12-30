@@ -29,7 +29,7 @@ function highlight(element: HTMLElement, text: string, pattern?: RegExp) {
 export function createLibrary(read: () => LibraryEntry[], navigate: (id: string) => void) {
   const filters: [LibraryFilter, string][] = [
     ["all", t("All")], ["decisions", t("Decisions")], ["files", t("Files")],
-    ["code", t("Code")], ["tables", t("Tables")], ["media", t("Media")],
+    ["code", t("Source code")], ["tables", t("Tables")], ["media", t("Media")],
   ];
   const dialog = el(`<dialog id="library" aria-labelledby="library-title">
     <header><h2 id="library-title">${esc(t("Session library"))}</h2>
@@ -49,6 +49,7 @@ export function createLibrary(read: () => LibraryEntry[], navigate: (id: string)
   const count = dialog.querySelector<HTMLElement>("#library-count")!;
   const pinned = dialog.querySelector<HTMLButtonElement>("#library-pinned")!;
   const chips = dialog.querySelector("#library-filters")!;
+  const rowKeys = new WeakMap<HTMLElement, string>();
   let filter: LibraryFilter = "all", onlyPins = false, limit = 40;
   let entries: LibraryEntry[] = [], pins: ReturnType<typeof libraryPins> | undefined;
   let timer: number | undefined;
@@ -72,13 +73,17 @@ export function createLibrary(read: () => LibraryEntry[], navigate: (id: string)
     if (!pins || !dialog.open) return;
     const focused = document.activeElement;
     const previous = focused && list.contains(focused) ? focused.closest<HTMLElement>(".library-row") : null;
-    const position = previous ? [...list.children].indexOf(previous) : -1;
+    const key = previous && rowKeys.get(previous);
+    const moreFocused = focused?.matches(".library-more") && list.contains(focused);
     const top = list.scrollTop;
     if (reset) limit = 40;
     pinned.setAttribute("aria-pressed", String(onlyPins));
     for (const chip of chips.querySelectorAll("button")) chip.setAttribute("aria-pressed", String(chip.dataset.filter === filter));
     const hits = searchLibrary(entries, input.value, filter);
     const shown = onlyPins ? hits.filter((h) => pins!.has(h.key)) : hits;
+    // A newer turn can move the focused result, even past a page boundary.
+    const position = key ? shown.findIndex((hit) => hit.key === key) : -1;
+    if (position >= limit) limit = position + 1;
     const words = input.value.trim().split(/\s+/).filter(Boolean).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     const pattern = words.length ? new RegExp(words.join("|"), "giu") : undefined;
     const fragment = document.createDocumentFragment();
@@ -94,6 +99,7 @@ export function createLibrary(read: () => LibraryEntry[], navigate: (id: string)
         </button>
         <button type="button" class="library-pin">${mark}</button>
       </div>`);
+      rowKeys.set(row, hit.key);
       const open = row.querySelector<HTMLButtonElement>(".library-open")!;
       highlight(row.querySelector("bdi")!, hit.title, pattern);
       highlight(row.querySelector(".library-body span")!, hit.excerpt, pattern);
@@ -122,10 +128,11 @@ export function createLibrary(read: () => LibraryEntry[], navigate: (id: string)
     }
     list.replaceChildren(fragment);
     list.scrollTop = reset ? 0 : top;
-    if (position >= 0) {
-      const target = list.children[Math.min(position, list.children.length - 1)];
-      (target?.querySelector<HTMLButtonElement>(focused?.matches(".library-pin") ? ".library-pin" : ".library-open") ?? input)
-        .focus({ preventScroll: true });
+    if (previous || moreFocused) {
+      const target = moreFocused ? list.querySelector<HTMLButtonElement>(".library-more")
+        : list.children[position]?.querySelector<HTMLButtonElement>(focused?.matches(".library-pin") ? ".library-pin" : ".library-open");
+      (target ?? input).focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "nearest" });
     }
   }
 

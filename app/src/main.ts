@@ -362,6 +362,8 @@ async function listed(c: Shown, e: Entry): Promise<void> {
   if (c !== shown) return;
   for (const n of notes) (n.what === "left" && lefts.push(n), chat.update(conv.note(n)));
   chat.tick(notes.length > 0); // a decision, a window, a device that left: what cards and lines show may have changed
+  palette.refresh();
+  library.refresh();
   status();
   await marks(c);
 }

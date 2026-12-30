@@ -442,7 +442,7 @@ button:disabled{cursor:default}
 .mark{flex:none;display:grid;place-items:center;color:white;width:32px;height:32px;border-radius:50%;
   background:radial-gradient(ellipse at 70% 100%,#4a345b 20%,#ad5d5b 68%,#ffd6ad 108%);box-shadow:inset 0 0 0 1px rgba(var(--accent),.36)}
 :is([data-theme="sky"],[data-theme="places"]) .mark{color:#fff;background:linear-gradient(150deg,#fff3,#ffffff0d)}
-:root:is([data-theme="sky"],[data-theme="places"])[data-bg="light"] .mark{color:var(--acc);background:linear-gradient(150deg,#fff9,#9bafcd4f)}
+:root:is([data-theme="sky"],[data-theme="places"])[data-bg="light"] .mark:not(.idle .mark){color:var(--acc);background:linear-gradient(150deg,#fff9,#9bafcd4f)}
 .mark svg{width:75%;height:75%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #io-mark{background:none;box-shadow:none;color:var(--acc);width:25px;height:25px;margin-right:6px}
 #io-mark svg{width:19px;height:19px;stroke-width:1.45}
@@ -3077,6 +3077,7 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
   #library #library-pinned{padding:0 10px;gap:4px}
   #library button{min-height:44px}
   #library #library-filters button{padding-inline:9px}
+  #library:lang(ru) #library-filters button{padding-inline:5px}
   #library-filters{gap:2px}
   #library-count{margin-top:10px}
   #library .library-open{gap:8px}

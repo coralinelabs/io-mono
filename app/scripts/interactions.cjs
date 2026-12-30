@@ -1,4 +1,9 @@
 const assert = require("node:assert/strict");
+const catalogs = {
+  en: require("../i18n/en.json"),
+  ru: require("../i18n/ru.json"),
+  zh: require("../i18n/zh.json"),
+};
 
 // Await real controls and DOM state rather than assuming a frame or file read takes a particular time.
 async function palette(page, query = "", shortcut = "Control+k") {
@@ -14,7 +19,7 @@ async function choose(page, query, shortcut) {
   await page.locator("#palette").waitFor({ state: "hidden" });
 }
 
-async function navigation(page) {
+async function navigation(page, labels, number) {
   const press = (key) => page.keyboard.press(key);
   const input = page.locator("#input");
   const theme = await page.locator("html").getAttribute("data-bg");
@@ -34,6 +39,7 @@ async function navigation(page) {
   await query.fill("no such artifact 777");
   assert.equal(await options.count(), 0);
   assert(await page.locator("#palette-empty").isVisible());
+  assert.equal(await page.locator("#palette-empty").innerText(), labels["No results"]);
   await press("Enter");
   assert(await query.isVisible());
   await press("Escape");
@@ -43,10 +49,10 @@ async function navigation(page) {
   assert.match(await page.locator(".turn:focus").innerText(), /sky blue/i);
   await choose(page, "Brief.md");
   assert.equal(await page.locator("#face-file .doc h1").innerText(), "Tidal pools");
-  await choose(page, "activity");
+  await choose(page, labels.Activity);
   await page.locator("[data-workbench=activity]:focus").waitFor();
   const group = page.locator('.timeline[data-agent="claude"]');
-  assert.equal(await group.locator(".step-duration").innerText(), "6 s");
+  assert.equal(await group.locator(".step-duration").innerText(), labels["{n} s"].replace("{n}", number(6)));
   assert.equal(await group.locator('li[data-state="running"]').count(), 1);
   await group.locator("summary").press("Enter");
   await group.locator("ol").waitFor({ state: "hidden" });
@@ -59,7 +65,7 @@ async function navigation(page) {
   await group.locator(".work-file").press("Enter");
   await page.locator("#face-file.on .doc h1").waitFor();
 
-  await choose(page, "activity");
+  await choose(page, labels.Activity);
   await press("ArrowRight");
   await page.locator("#face-open.on").waitFor();
   await press("Home");
@@ -69,7 +75,7 @@ async function navigation(page) {
   await press("Escape");
   await page.locator("#ihead:focus").waitFor();
 
-  await choose(page, "chat");
+  await choose(page, labels.Chat);
   await page.locator("#input:focus").waitFor();
   assert.equal(await input.inputValue(), "Keep this draft.");
   await press("Control+Shift+k");
@@ -78,13 +84,13 @@ async function navigation(page) {
   await press("Escape");
   await page.locator("#finder").waitFor({ state: "hidden" });
   for (const mode of [theme === "dark" ? "light" : "dark", theme]) {
-    await choose(page, mode === "dark" ? "Dark Navy" : "Light");
+    await choose(page, labels[mode === "dark" ? "Dark Navy" : "Light"]);
     assert.equal(await page.locator("html").getAttribute("data-bg"), mode);
     assert.equal(await page.evaluate(() => localStorage.getItem("io-app.bg")), mode);
   }
 }
 
-async function resize(page) {
+async function resize(page, labels) {
   const grip = page.locator("#bench-grip");
   const toggle = page.locator("#ihead");
   const width = page.viewportSize().width;
@@ -109,6 +115,7 @@ async function resize(page) {
   }
   await grip.waitFor();
   assert.equal(await grip.getAttribute("role"), "separator");
+  assert.equal(await grip.getAttribute("aria-label"), labels["Resize sidebar"]);
   assert.equal(await grip.getAttribute("aria-orientation"), "vertical");
   assert.equal(await grip.getAttribute("aria-valuemin"), "368");
   assert.equal(await grip.getAttribute("aria-valuemax"), String(width - 420));
@@ -149,7 +156,7 @@ async function resize(page) {
   await expectWidth(initial);
 }
 
-async function attach(page) {
+async function attach(page, labels) {
   const input = page.locator("#file");
   const chips = page.locator("#chips .chip");
   const draft = page.locator("#input");
@@ -166,6 +173,10 @@ async function attach(page) {
   assert.equal(await chips.first().locator(".chip-icon").getAttribute("data-kind"), "file");
   assert.equal(await chips.last().locator(".chip-icon").getAttribute("data-kind"), "table");
   assert.equal(await chips.first().locator(".chip-sz").textContent(), Buffer.byteLength(text) + " B");
+  assert.equal(
+    await chips.first().locator(".chip-open").getAttribute("aria-label"),
+    labels["Preview {file}"].replace("{file}", "shore.txt"),
+  );
   await chips.first().locator(".chip-open").press("Enter");
   await preview.waitFor();
   assert.equal(await preview.locator("pre").textContent(), text);
@@ -208,7 +219,7 @@ async function attach(page) {
   assert.equal(await page.locator("#file").inputValue(), "");
 }
 
-async function library(page) {
+async function library(page, labels) {
   const input = page.locator("#library-input");
   const rows = page.locator("#library-list .library-row");
   const pin = rows.locator(".library-pin");
@@ -227,6 +238,7 @@ async function library(page) {
   await page.locator("#palette-library").click();
   await page.locator("#library-input:focus").waitFor();
   assert.equal(await input.inputValue(), "Brief.md");
+  assert.equal(await page.locator("#library-title").innerText(), labels["Session library"]);
   await filter("files");
   assert.equal(await rows.count(), 1);
   assert.equal(await rows.locator("bdi mark").innerText(), "Brief.md");
@@ -250,6 +262,11 @@ async function library(page) {
   await pin.press("Enter");
   assert.equal(await pin.getAttribute("aria-pressed"), "true");
   await input.press("ArrowDown");
+  // The latest matching message should not take over a focused keyboard result.
+  await page.evaluate(() => globalThis.__incoming());
+  await rows.nth(1).waitFor();
+  assert.match(await rows.first().innerText(), /sky blue enough/i);
+  assert.equal(await rows.nth(1).locator(".library-open:focus").count(), 1);
   await page.locator(".library-open:focus").press("Enter");
   assert.match(await page.locator(".turn:focus").innerText(), /sky blue/i);
 
@@ -278,12 +295,13 @@ async function library(page) {
   await page.locator("#library").waitFor({ state: "hidden" });
 }
 
-async function artifacts(page) {
+async function artifacts(page, labels, number) {
   const click = (selector) => page.locator(selector).click();
   await click("#ihead");
   await click('[data-enter="Field guide"]');
   await click('#face-open [data-file$="/palettes.csv"]');
   const filter = page.locator(".csv-filter input");
+  assert.equal(await filter.getAttribute("aria-label"), labels["Filter rows"]);
   const sort = page.locator(".csv thead th:nth-child(2) button");
   const values = () => page.locator(".csv tbody tr td:last-child").allTextContents();
   await sort.click();
@@ -295,11 +313,11 @@ async function artifacts(page) {
   await sort.click();
   await click("[data-csv=stats]");
   const stats = () => page.locator("#csv-summary dd").allTextContents();
-  assert.deepEqual(await stats(), ["7", "0", "2", "5.71", "12"]);
+  assert.deepEqual(await stats(), [7, 0, 2, 40 / 7, 12].map(number));
   await filter.fill("BLUE");
   await filter.press("ArrowRight");
   assert.deepEqual(await values(), ["4", "12"]);
-  assert.deepEqual(await stats(), ["2", "0", "4", "8", "12"]);
+  assert.deepEqual(await stats(), [2, 0, 4, 8, 12].map(number));
   const csv = '"Palette","Count"\r\n"Blue, green","4"\r\n"Sky blue","12"\r\n';
   await click("[data-csv=copy]");
   assert.equal(await page.evaluate(() => globalThis.__copied), csv);
@@ -346,9 +364,9 @@ async function artifacts(page) {
   assert.equal(await page.locator(".diff-split").count(), 0);
   assert.deepEqual(await changes(), additions);
 }
-async function graph(page) {
+async function graph(page, labels) {
   const press = (key) => page.keyboard.press(key);
-  await choose(page, "studio", "Meta+k");
+  await choose(page, labels["Model Studio"], "Meta+k");
   const layout = page.locator("[data-canvas=layout]");
   await layout.selectOption("row");
   await page.locator(".gs-stage:not(.gs-tree)").waitFor();
@@ -388,7 +406,7 @@ async function graph(page) {
   await page.locator("#choose-model:focus").waitFor();
 }
 
-async function decide(page) {
+async function decide(page, labels) {
   const choices = page.locator('.ask .q-o[aria-checked="false"]');
   assert.equal(await choices.count(), 2);
   await page.evaluate(() => {
@@ -401,7 +419,7 @@ async function decide(page) {
   await palette(page);
   assert.equal(
     await page.locator('#palette-results [aria-selected="true"] .palette-label').innerText(),
-    "Review question",
+    labels["Review question"],
   );
   await page.keyboard.press("Enter");
   await page.locator(".ask:not(.settled):focus").waitFor();
@@ -410,22 +428,26 @@ async function decide(page) {
   assert.deepEqual(await page.evaluate(() => globalThis.__decisionCalls), []);
 }
 
-function interact(page, scene) {
+function interact(page, scene, lang = "en") {
+  // The same workspace content must be searchable under every UI language.
+  const labels = catalogs[lang], locale = lang === "zh" ? "zh-Hans" : lang;
+  assert(labels, "Unknown language " + lang);
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format;
   switch (scene) {
     case "resize":
-      return resize(page);
+      return resize(page, labels);
     case "attach":
-      return attach(page);
+      return attach(page, labels);
     case "search":
-      return library(page);
+      return library(page, labels);
     case "navigation":
-      return navigation(page);
+      return navigation(page, labels, number);
     case "artifacts":
-      return artifacts(page);
+      return artifacts(page, labels, number);
     case "graph":
-      return graph(page);
+      return graph(page, labels);
     case "decide":
-      return decide(page);
+      return decide(page, labels);
     default:
       throw new Error("Unknown interaction scene " + scene);
   }

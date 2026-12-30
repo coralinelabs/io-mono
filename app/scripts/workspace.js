@@ -1,5 +1,6 @@
 // Offline session boundary. Exercise the real conversation fold, views, file renderers and Studio.
 // This is bundled only by showcase.cjs, never by app/build.ts.
+import "../src/i18n.ts";
 import { Session } from "../src/session.ts";
 import { Chat, Roster } from "../../src/core/log.ts";
 import { initial } from "../test/studio_fixture.ts";
@@ -89,15 +90,103 @@ const log = (by, seconds, body) => {
   return item;
 };
 const chat = new Chat("");
-if (mode === "question") {
-  log(who, 180, { type: "say", text: "Can you make a field guide I can take to the beach?" });
-  const questions = [{
-    text: "Which format should I use for the **first proof**?",
-    options: [{ label: "Pocket booklet", note: "Eight folded pages, easy to carry." }, {
-      label: "Single sheet",
-      note: "One page with all the illustrations side by side.",
-    }],
-  }];
+// Exercise real translated controls alongside long, natural user and agent content.
+// The original short English scenarios stay stable across locales for comparison.
+const stress = {
+  en: {
+    prompt: "Could you prepare a field guide for Saturday’s low-tide walk that we can read outdoors without a signal?",
+    question: "How should I arrange the **illustrated guide** so we can identify species on the rocky shore?",
+    options: [
+      {
+        label: "Fold the illustrated map into a waterproof pocket booklet",
+        note: "Keep the species index on the back cover for quick reference.",
+      },
+      {
+        label: "Make a continuous vertical guide for reading on a phone",
+        note: "Group the illustrations by tidal zone and enlarge the identifying details.",
+      },
+    ],
+    request: "Which files should I bring to the intertidal biodiversity survey on Saturday?",
+    answer:
+      "I’ve grouped the identification notes, georeferenced observations and illustrations by tidal zone. The print edition is ready for review.",
+    files: [
+      "Illustrated identification guide to invertebrates of the northwestern rocky shore.pdf",
+      "Georeferenced observations of spring tides and water temperatures by sampling station.csv",
+      "HighResolutionIllustrationsOfIntertidalInvertebratesForThePocketEdition.svg",
+      "Field notes and supplementary descriptions of the lower intertidal zone.md",
+    ],
+  },
+  ru: {
+    prompt:
+      "Подготовь к субботней прогулке во время отлива полевой определитель, которым можно пользоваться без интернета.",
+    question:
+      "Как лучше оформить **иллюстрированный определитель**, чтобы на каменистом берегу было проще узнавать морских обитателей?",
+    options: [
+      {
+        label: "Карманная книжка с раскладной картой на непромокаемой бумаге",
+        note: "На обороте обложки будет алфавитный указатель видов.",
+      },
+      {
+        label: "Вертикальная лента иллюстраций для просмотра на телефоне",
+        note: "Сгруппирую виды по приливным зонам и увеличу важные детали.",
+      },
+    ],
+    request: "Какие материалы взять на субботнее исследование биоразнообразия приливно-отливной зоны?",
+    answer:
+      "Я сгруппировала наблюдения, фотографии беспозвоночных и описания характерных признаков по зонам побережья. Печатную версию уже можно проверить.",
+    files: [
+      "Иллюстрированный определитель беспозвоночных скалистого побережья северо-западного залива.pdf",
+      "Температура воды и высота прилива по станциям гидрометеорологических наблюдений.csv",
+      "ВысокодетализированныеИллюстрацииМорскихБеспозвоночныхДляКарманногоИздания.svg",
+      "Полевые заметки и дополнительные описания обитателей нижней части литорали.md",
+    ],
+  },
+  "zh-Hans": {
+    prompt: "请为周六退潮时的海岸观察活动准备一本野外图鉴，方便我们在没有网络信号的地方随时查阅。",
+    question: "为了方便大家在岩石海岸辨认不同潮间带的生物，你希望我怎样编排这本**海岸生物图鉴**？",
+    options: [
+      {
+        label: "制作一本附有折叠地图、可以随身携带的防水口袋图鉴",
+        note: "在封底加上按物种名称排列的索引，方便现场快速查找。",
+      },
+      {
+        label: "制作一份适合在手机上单手滑动浏览的纵向电子图鉴",
+        note: "按潮间带分区排列插图，放大有助于辨认物种的局部细节。",
+      },
+    ],
+    request: "周六我们要去调查岩石海岸潮间带的生物多样性，需要提前准备哪些资料？",
+    answer: "我已经按照潮间带分区整理了物种识别记录、地理坐标和海洋无脊椎动物的细节插图。现在可以检查印刷版了。",
+    files: [
+      "西北海湾岩石海岸潮间带常见海洋无脊椎动物野外识别图鉴印刷校样.pdf",
+      "春季大潮期间各个海岸采样站点的海水温度与潮位变化详细观测记录.csv",
+      "适用于便携式口袋图鉴印刷版本的潮间带无脊椎动物高清细节插图.svg",
+      "低潮区海洋生物栖息环境与物种识别特征的野外观察笔记及补充说明.md",
+    ],
+  },
+}[document.documentElement.lang];
+
+if (mode === "longfiles") {
+  stress.files.forEach((name, i) =>
+    list["/work/Field guide"].push({
+      name: "0" + (i + 1) + " — " + name,
+      dir: false,
+      size: [7284165, 189342, 1380456, 10243][i],
+    })
+  );
+  log(who, 240, { type: "say", text: stress.request });
+  log(lead, 165, { type: "say", text: stress.answer + "\n\n`/work/Field guide/01 — " + stress.files[0] + "`" });
+} else if (mode === "question" || mode === "longchoice") {
+  const long = mode === "longchoice";
+  log(who, 180, { type: "say", text: long ? stress.prompt : "Can you make a field guide I can take to the beach?" });
+  const questions = [
+    long ? { text: stress.question, options: stress.options } : {
+      text: "Which format should I use for the **first proof**?",
+      options: [{ label: "Pocket booklet", note: "Eight folded pages, easy to carry." }, {
+        label: "Single sheet",
+        note: "One page with all the illustrations side by side.",
+      }],
+    },
+  ];
   const entry = log(lead, 20, { type: "question", questions });
   chat.asks.set(entry.hash, { seq: entry.seq, hash: entry.hash, at: entry.at, by: "lead", questions });
 } else if (mode === "approval") {
@@ -191,6 +280,9 @@ if (["team", "activity", "chat", "timeline"].includes(mode)) {
   log(reviewer, 17, { type: "step", text: "Checking species names" });
   log({ kind: "agent", name: "codex" }, 11, { type: "step", text: "Preparing print layout" });
 }
+globalThis.__incoming = () => {
+  views.entry(client, "chat", log(who, 1, { type: "say", text: "Is the sky blue enough?" }));
+};
 globalThis.__away = () => {
   Object.defineProperty(document, "hidden", { value: true, configurable: true });
   Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
