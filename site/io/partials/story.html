@@ -1,0 +1,109 @@
+<section class="daybook wrap" id="day-with-cora" aria-labelledby="day-title">
+  <header class="day-head">
+    <h2 id="day-title">A day with Cora.</h2>
+    <div class="day-tabs glass" role="tablist" aria-labelledby="day-title" hidden>
+      <button type="button" role="tab" id="day-desktop" aria-controls="day-morning" aria-selected="true">
+        <time>08:15</time> <span>Shore</span>
+      </button>
+      <button type="button" role="tab" id="day-island" aria-controls="day-helpers" aria-selected="false" tabindex="-1">
+        <time>10:20</time> <span>Island</span>
+      </button>
+      <button type="button" role="tab" id="day-phone" aria-controls="day-approval" aria-selected="false" tabindex="-1">
+        <time>12:45</time> <span>Phone</span>
+      </button>
+      <button type="button" role="tab" id="day-workbench" aria-controls="day-delivery" aria-selected="false" tabindex="-1">
+        <time>16:30</time> <span>Workbench</span>
+      </button>
+    </div>
+  </header>
+  <div class="day-stage">
+    <div class="day-sky" aria-hidden="true">
+      <svg viewBox="0 0 700 400" preserveAspectRatio="none">
+        <path fill="currentColor" opacity=".25" d="M0 161 54 172 92 206 148 202 251 246 375 237 457 207 481 210 512 195 536 199 577 177 621 171 663 149 700 157V300H0Z"/>
+        <path fill="currentColor" opacity=".45" d="M700 195 640 214 623 213 572 237 544 234 510 252 375 266H0V199L91 222 115 218 212 245 308 248 407 258 700 264Z"/>
+        <path fill="currentColor" opacity=".67" d="M0 222 67 231 96 248 209 256 222 269H0ZM700 232 659 245 632 246 618 252 563 261 558 266H700Z"/>
+        <path fill="currentColor" opacity=".72" d="M0 267H700V400H0Z"/>
+        <path stroke="currentColor" opacity=".5" d="M0 280h310M432 296h268M618 317h82M0 333h264M440 372h260M0 384h174"/>
+        <g stroke="#fff3d4" opacity=".56">
+          <path d="M38 275h58m8 0h32M90 284h60m-32 10h57m-164 8h64m-43 20h147m360-49h105m-62 6h80m-13 7h41m-160 6h65m-10 16h51m8 0h13M584 331h115m-77 23h37"/>
+          <path stroke-width="3" d="M102 289h52m-90 6h32m503 9h15m8 0h21m-42 35h29"/>
+        </g>
+        <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M578 119q9-2 14 4 2-8 10-10m-40 18q5-2 8 1 2-5 7-6m70-28q6-1 11 3 3-7 10-7"/>
+      </svg>
+    </div>
+    <div class="day-beat" role="tabpanel" id="day-morning" aria-labelledby="day-desktop">
+      <div class="day-copy">
+        <h3>Morning return</h3>
+        <p>Back at your desk, you open last night’s rehearsal notes in Shore and pick up where you left off.</p>
+      </div>
+      <div class="day-window day-shore glass">
+        <div class="day-bar">{{mark}} Cora <i aria-hidden="true"></i></div>
+        <div class="day-request">
+          <p>Make a poster for our concert on the pier.</p>
+          <div><svg class="glyph" aria-hidden="true"><use href="#file"/></svg> rehearsal.md</div>
+        </div>
+        <p class="day-answer">I’ll ask Kit to check the time and Iris to draw the pier.</p>
+      </div>
+    </div>
+    <div class="day-beat" role="tabpanel" id="day-helpers" aria-labelledby="day-island">
+      <div class="day-copy">
+        <h3>Parallel helpers</h3>
+        <p>You switch tabs. The floating Island shows both helpers at work.</p>
+      </div>
+      <div class="day-window day-island glass">
+        <div class="day-bar">{{mark}} Cora <span>2 helpers</span></div>
+        <div class="day-job">
+          <svg class="glyph" aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8"/><path d="M10 5v5l3 2"/></svg>
+          <div><strong>Kit</strong> Checking the schedule</div>
+        </div>
+        <div class="day-job">
+          <svg class="glyph" aria-hidden="true" viewBox="0 0 20 20"><path d="m3 13 10-10q1-1 3 1t1 3L7 17l-5 1 1-5 4 4m4-12 4 4"/></svg>
+          <div><strong>Iris</strong> Drawing the pier</div>
+        </div>
+      </div>
+    </div>
+    <div class="day-beat" role="tabpanel" id="day-approval" aria-labelledby="day-phone">
+      <div class="day-copy">
+        <h3>Quick mobile approval</h3>
+        <p>Over lunch, you confirm the start time for Cora with one tap on your phone.</p>
+      </div>
+      <div class="day-window day-phone glass">
+        <div class="day-bar">{{mark}} Cora</div>
+        <p>Doors open at 17:30. Should the poster say the music starts at 18:00?</p>
+        <button type="button" data-day-approve disabled>Approve 18:00</button>
+      </div>
+    </div>
+    <div class="day-beat" role="tabpanel" id="day-delivery" aria-labelledby="day-workbench">
+      <div class="day-copy">
+        <h3>Final delivery</h3>
+        <p>Back at your desk, you find the finished poster in the workbench, ready to print.</p>
+      </div>
+      <div class="day-window day-file glass">
+        <div class="day-bar">
+          <svg class="glyph" aria-hidden="true"><use href="#folder"/></svg> concert.svg
+          <span><svg class="glyph" aria-hidden="true" viewBox="0 0 20 20"><path d="m3 10 5 5 9-10"/></svg> Ready</span>
+        </div>
+        <div class="day-poster">
+          <strong>Music on the pier</strong>
+          <span>Saturday · 18:00</span>
+          <svg viewBox="0 0 240 136" aria-hidden="true">
+            <circle cx="93" cy="63" r="49" fill="#ffedb3"/>
+            <path fill="#a22e23" d="M0 68 44 92 82 99 132 91 191 54 207 48 240 44V136H0Z"/>
+            <path fill="#133550" d="M0 83 53 95 73 103 152 94 202 75 240 71V136H0Z"/>
+            <path stroke="#ffb370" stroke-width="2" d="M51 109h49m16 0h17m-68 5h53m-59 6h17m7 0h32m-59 6h39m-13 6h55"/>
+            <g stroke="#142035" fill="#142035">
+              <path d="M125 77h115v6H125zM132 81v29m16-29v22m17-22v26m18-26v20m21-20v16m22-16v11" stroke-width="4"/>
+              <path d="M128 77V56m48 21V49m50 28V37" stroke-width="2"/>
+              <path d="M128 57q24 24 48-7 25 25 50-12" fill="none"/>
+              <path d="M23 37q7-4 15 3 5-8 14-8-9 3-13 13-8-8-16-8m18-14q4-3 9 1 3-5 9-6-5 2-8 10-5-5-10-5" stroke="none"/>
+            </g>
+            <g fill="#ffedb3">
+              <circle cx="139" cy="67" r="2"/><circle cx="150" cy="69" r="2"/><circle cx="162" cy="65" r="2"/>
+              <circle cx="187" cy="59" r="2"/><circle cx="200" cy="60" r="2"/><circle cx="213" cy="54" r="2"/>
+            </g>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

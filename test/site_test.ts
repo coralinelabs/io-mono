@@ -488,3 +488,23 @@ Deno.test("site: the local handbook serves seven linked guides with translated m
   }
   assertEquals([titles.size, descriptions.size], [3, 3]);
 });
+
+Deno.test("site: the four storyboard moments preserve focus targets and the approved time in each locale", async () => {
+  const surfaces = ["day-desktop", "day-island", "day-phone", "day-workbench"];
+  const moments = ["day-morning", "day-helpers", "day-approval", "day-delivery"];
+  for (const { code } of LOCALES) {
+    const home = await localizedFragment("pages/index.html", code);
+    assert(home.includes("{{> story}}") && home.includes("{{> showcase}}"));
+    const html = await localizedFragment("partials/story.html", code);
+    const tabs = [...html.matchAll(/role="tab" id="([^"]+)" aria-controls="([^"]+)"/g)];
+    const panels = [...html.matchAll(/role="tabpanel" id="([^"]+)" aria-labelledby="([^"]+)"/g)];
+    assertEquals(tabs.map((m) => m.slice(1)), surfaces.map((id, i) => [id, moments[i]]));
+    assertEquals(panels.map((m) => m.slice(1)), moments.map((id, i) => [id, surfaces[i]]));
+    assertEquals(html.match(/aria-selected="true"/g)?.length, 1);
+    assertEquals(html.match(/<time>\d\d:\d\d<\/time>/g)?.length, 4);
+    const [before, delivery] = html.split('id="day-delivery"');
+    assert(/data-day-approve disabled>[^<]*18:00/.test(before));
+    assert(delivery.includes("concert.svg") && delivery.includes("18:00"));
+    assert(!/<(script|form|iframe)\b|(?:src|href)="https?:/i.test(html));
+  }
+});

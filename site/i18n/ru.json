@@ -1437,6 +1437,131 @@
       "hash": "fdb7eafd12ba",
       "text": "Результат"
     },
+    "partials/story.html:h2#day-title.0": {
+      "en": "A day with Cora.",
+      "hash": "2afc4a530b68",
+      "text": "Один день с Cora."
+    },
+    "partials/story.html:button#day-desktop.0": {
+      "en": "<1>08:15</1> <2>Shore</2>",
+      "hash": "98c0f91fe2d9",
+      "text": "<1>08:15</1> <2>Shore</2>"
+    },
+    "partials/story.html:button#day-island.0": {
+      "en": "<1>10:20</1> <2>Island</2>",
+      "hash": "32ac13339394",
+      "text": "<1>10:20</1> <2>Island</2>"
+    },
+    "partials/story.html:button#day-phone.0": {
+      "en": "<1>12:45</1> <2>Phone</2>",
+      "hash": "65f06cb2f6fe",
+      "text": "<1>12:45</1> <2>Телефон</2>"
+    },
+    "partials/story.html:button#day-workbench.0": {
+      "en": "<1>16:30</1> <2>Workbench</2>",
+      "hash": "e6493c3cfd9c",
+      "text": "<1>16:30</1> <2>Рабочая область</2>"
+    },
+    "partials/story.html:h3.0": {
+      "en": "Morning return",
+      "hash": "eaeaefb11470",
+      "text": "Снова за работой"
+    },
+    "partials/story.html:p.0": {
+      "en": "Back at your desk, you open last night’s rehearsal notes in Shore and pick up where you left off.",
+      "hash": "145fb95e1f94",
+      "text": "Утром за компьютером вы открываете в Shore заметки со вчерашней репетиции и продолжаете работу."
+    },
+    "partials/story.html:div.0": {
+      "en": "{{mark}} Cora [[1]]",
+      "hash": "bf0de2af9e46",
+      "text": "{{mark}} Cora [[1]]"
+    },
+    "partials/story.html:p.1": {
+      "en": "Make a poster for our concert on the pier.",
+      "hash": "3481c79c7b73",
+      "text": "Сделай афишу нашего концерта на пирсе."
+    },
+    "partials/story.html:div.1": {
+      "en": "[[1]] rehearsal.md",
+      "hash": "48386dd2f27b",
+      "text": "[[1]] rehearsal.md"
+    },
+    "partials/story.html:p.2": {
+      "en": "I’ll ask Kit to check the time and Iris to draw the pier.",
+      "hash": "090faf31d98e",
+      "text": "Попрошу Kit сверить время, а Iris нарисовать пирс."
+    },
+    "partials/story.html:h3.1": {
+      "en": "Parallel helpers",
+      "hash": "d104af73a8b3",
+      "text": "Два помощника"
+    },
+    "partials/story.html:p.3": {
+      "en": "You switch tabs. The floating Island shows both helpers at work.",
+      "hash": "588797181b1b",
+      "text": "Вы переходите на другую вкладку. На плавающей панели Island видно, как оба помощника работают одновременно."
+    },
+    "partials/story.html:div.2": {
+      "en": "{{mark}} Cora <1>2 helpers</1>",
+      "hash": "04f9098f5daf",
+      "text": "{{mark}} Cora <1>2 помощника</1>"
+    },
+    "partials/story.html:div.3": {
+      "en": "<1>Kit</1> Checking the schedule",
+      "hash": "7bd5f812a969",
+      "text": "<1>Kit</1> Сверяет расписание"
+    },
+    "partials/story.html:div.4": {
+      "en": "<1>Iris</1> Drawing the pier",
+      "hash": "13d35b464996",
+      "text": "<1>Iris</1> Рисует пирс"
+    },
+    "partials/story.html:h3.2": {
+      "en": "Quick mobile approval",
+      "hash": "790528fe729b",
+      "text": "Ответ с телефона"
+    },
+    "partials/story.html:p.4": {
+      "en": "Over lunch, you confirm the start time for Cora with one tap on your phone.",
+      "hash": "b45543a4c1d0",
+      "text": "За обедом вы одним касанием подтверждаете на телефоне время начала концерта."
+    },
+    "partials/story.html:div.5": {
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea",
+      "text": "{{mark}} Cora"
+    },
+    "partials/story.html:p.5": {
+      "en": "Doors open at 17:30. Should the poster say the music starts at 18:00?",
+      "hash": "50234113396e",
+      "text": "Вход с 17:30. Написать на афише, что концерт начнётся в 18:00?"
+    },
+    "partials/story.html:button.0": {
+      "en": "Approve 18:00",
+      "hash": "28bf52a650b8",
+      "text": "Подтвердить 18:00"
+    },
+    "partials/story.html:h3.3": {
+      "en": "Final delivery",
+      "hash": "018fbd3f388d",
+      "text": "Афиша готова"
+    },
+    "partials/story.html:p.6": {
+      "en": "Back at your desk, you find the finished poster in the workbench, ready to print.",
+      "hash": "311bd24593e9",
+      "text": "Вы возвращаетесь за компьютер. В рабочей области вас ждёт готовая афиша. Её уже можно печатать."
+    },
+    "partials/story.html:div.6": {
+      "en": "[[1]] concert.svg\n          <2>[[3]] Ready</2>",
+      "hash": "b4c1377ce6a2",
+      "text": "[[1]] concert.svg <2>[[3]] Готово</2>"
+    },
+    "partials/story.html:div.7": {
+      "en": "<1>Music on the pier</1>\n          <2>Saturday · 18:00</2>\n          [[3]]",
+      "hash": "12fcd65b0137",
+      "text": "<1>Музыка на пирсе</1> <2>Суббота · 18:00</2> [[3]]"
+    },
     "partials/guide.html:div.0": {
       "en": "<1>Io Palette</1>",
       "hash": "74290bf1c3af",

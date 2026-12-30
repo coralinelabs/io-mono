@@ -273,7 +273,7 @@ function localizedCredits(place: Place, assetRoot: string, str: (k: StringKey, v
 async function io(): Promise<void> {
   const dir = "io", dest = `${out}/home`, org = flag("org", next && operator.org ? `https://${operator.org}/` : "../org/");
   const css = await stylesheet("io/site.css", dest), js = await stamp("io/site.js");
-  let coastStyle = await read("io/home.css") + "\n" + await read("io/showcase.css");
+  let coastStyle = await read("io/home.css") + "\n" + await read("io/showcase.css") + "\n" + await read("io/story.css");
   const clock = `./ambience.js?v=${await stamp("io/ambience.js")}`;
   let film = (await read("io/film.js")).replace("./ambience.js", clock);
   const coastAssets: string[] = [];
@@ -288,7 +288,12 @@ async function io(): Promise<void> {
   }
   const homeStyleHash = await hash(coastStyle);
   // Ship the same sensitive-text guard as the app, before enabling the public composer.
-  const homeJs = (await read("../app/src/sensitive.js")) + "\n;\n" + (await read("io/home.js")) + "\n" + stripTypeScriptTypes(await read("io/showcase.ts"));
+  const homeJs = [
+    await read("../app/src/sensitive.js"),
+    await read("io/home.js"),
+    stripTypeScriptTypes(await read("io/showcase.ts")),
+    stripTypeScriptTypes(await read("io/story.ts")),
+  ].join("\n;\n");
   const homeJsHash = await hash(homeJs);
   const filmJsHash = await hash(film);
 
