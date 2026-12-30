@@ -7,7 +7,7 @@ import { esc } from "./text.ts";
 
 const glyphs: Record<string, string> = {
   chat: ICON.steps, preview: ICON.book, activity: ICON.watch, files: ICON.project, studio: ICON.team,
-  island: ICON.wide, library: ICON.book, find: ICON.search, dark: ICON.globe, light: ICON.gear, system: ICON.device,
+  shortcuts: ICON.keys, island: ICON.wide, library: ICON.book, find: ICON.search, dark: ICON.globe, light: ICON.gear, system: ICON.device,
   file: ICON.file, turn: ICON.steps, decision: ICON.ask,
 };
 

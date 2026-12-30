@@ -384,6 +384,17 @@ export class Island {
           files.click();
           files.focus({ preventScroll: true });
         };
+        const sketch = el(`<div class="empty-sketch" aria-hidden="true">
+          <svg viewBox="0 0 148 92" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+            <path opacity=".44" d="m53 68-7-42 41-7 2 9m20 3 4 2-6 34"/>
+            <path fill="var(--glass-card)" d="M58 69V14h32l13 13v41m-13-54v13h13"/>
+            <path opacity=".7" d="M66 36h28M66 43h17"/>
+            <path fill="var(--fill-2)" d="M58 68v-7l12-9 8 6 11-11 14 12v9"/>
+            <circle cx="69" cy="26" r="3.5" fill="currentColor" stroke="none"/>
+            <path d="M27 69h94M35 75h23m7 0h33m-46 6h22m14 0h10" opacity=".62"/>
+            <path d="M28 38v8m-4-4h8m85-29v6m-3-3h6"/>
+          </svg></div>`);
+        this.#pane.prepend(sketch);
         this.#pane.append(browse);
       }
     } else this.#pane.replaceChildren();

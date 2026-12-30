@@ -19,6 +19,65 @@ async function choose(page, query, shortcut) {
   await page.locator("#palette").waitFor({ state: "hidden" });
 }
 
+async function keys(page, labels) {
+  const input = page.locator("#input");
+  const sheet = page.locator("#shortcuts");
+  const close = page.locator("#shortcuts-close");
+  const toggle = page.locator("#ihead");
+  const press = (key) => page.keyboard.press(key);
+  await input.fill("What next");
+  await input.press("End");
+  await press("?");
+  assert.equal(await input.inputValue(), "What next?");
+  assert(await sheet.isHidden());
+
+  await toggle.focus();
+  await toggle.dispatchEvent("keydown", { key: "?", code: "Slash", shiftKey: true, isComposing: true });
+  assert(await sheet.isHidden());
+  await press("?");
+  await page.locator("#shortcuts-close:focus").waitFor();
+  assert.equal(await page.locator("#shortcuts-title").innerText(), labels["Keyboard shortcuts"]);
+  assert.equal(await sheet.locator(".shortcut-group").count(), 6);
+  await press("Tab");
+  await page.locator("#shortcuts-list:focus").waitFor();
+  await press("End");
+  await press("Escape");
+  await page.locator("#ihead:focus").waitFor();
+  assert(await sheet.isHidden());
+
+  await input.focus();
+  await choose(page, labels["Keyboard shortcuts"]);
+  await page.locator("#shortcuts-close:focus").waitFor();
+  assert.equal(await page.locator("#shortcuts-list").evaluate((el) => el.scrollTop), 0);
+  await close.click();
+  await page.locator("#input:focus").waitFor();
+  assert.equal(await input.inputValue(), "What next?");
+}
+
+async function handoff(page, labels) {
+  // Read both connection methods using the keyboard without initiating enrollment.
+  await page.locator(".g-connect h1:focus").waitFor();
+  assert.equal(await page.locator(".g-connect h1").innerText(), labels["Connect this browser"]);
+  const terminal = page.locator("#g-tab-terminal"), agent = page.locator("#g-tab-agent");
+  await terminal.press("ArrowRight");
+  await page.locator("#g-tab-agent:focus").waitFor();
+  assert.equal(await agent.getAttribute("aria-selected"), "true");
+  assert(await page.locator("#g-panel-terminal").isHidden());
+  const summary = page.locator("#g-panel-agent summary");
+  await summary.press("Enter");
+  await page.locator("#g-text").waitFor();
+  await page.locator("#g-text").press("Escape");
+  await page.locator("#g-panel-agent summary:focus").waitFor();
+  assert(await page.locator("#g-text").isHidden());
+  await agent.press("Home");
+  await page.locator("#g-tab-terminal:focus").waitFor();
+  assert.equal(await terminal.getAttribute("aria-selected"), "true");
+  await page.locator("#g-panel-terminal summary").press("Enter");
+  await page.locator("#g-cmd").waitFor();
+  assert.match(await page.locator("#g-cmd").innerText(), /IO_REQUEST/);
+  assert.equal(await page.evaluate(() => globalThis.__copied), undefined);
+}
+
 async function navigation(page, labels, number) {
   const press = (key) => page.keyboard.press(key);
   const input = page.locator("#input");
@@ -434,6 +493,10 @@ function interact(page, scene, lang = "en") {
   assert(labels, "Unknown language " + lang);
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format;
   switch (scene) {
+    case "keys":
+      return keys(page, labels);
+    case "handoff":
+      return handoff(page, labels);
     case "resize":
       return resize(page, labels);
     case "attach":

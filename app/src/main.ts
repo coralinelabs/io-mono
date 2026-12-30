@@ -11,6 +11,7 @@ import { createAttachmentPreview, isAudioAttachment } from "./attachment_preview
 import { createLibrary } from "./library.ts";
 import { libraryIndex } from "./library_search.ts";
 import { libraryPins } from "./library_pins.ts";
+import { createShortcuts, shortcutsKey } from "./shortcuts.ts";
 import { createPalette } from "./palette.ts";
 import { type PaletteItem, pendingDecisions, searchPalette } from "./palette_search.ts";
 import { chooseMode, initAppearance } from "./appearance.ts";
@@ -101,7 +102,7 @@ const views: SessionEvents = {
     if ((s.at !== "member" || s.link !== "open") && (S.agents.length || S.live.size)) (S.agents = [], S.live.clear(), chat.live());
     // (a gate is the whole screen: the island folds and the settings close under it, with whatever they said)
     if (s.at !== "member" && s.at !== "loading") island.rest();
-    if (s.at !== "member") { palette.close(); library.close(); attachmentPreview.close(); clearDrop(); }
+    if (s.at !== "member") { palette.close(); library.close(); shortcuts.close(); attachmentPreview.close(); clearDrop(); }
     gate(s, session, wanted);
     palette.refresh();
     // (a question about a link that came with the name stands over the first screen for a moment: the name waits for it)
@@ -721,6 +722,7 @@ function leaveWorkspace(): void {
   library.close();
   pins = undefined;
   palette.close();
+  shortcuts.close();
   clearArrival();
   visit++;
   modelReview?.close();
@@ -1058,6 +1060,7 @@ function paletteResults(query: string) {
   commands.push(
     { id: "island", group, label: translate("Island") },
     { id: "library", group, label: translate("Session library"), shortcut: navigator.platform.startsWith("Mac") ? "⇧ ⌘ F" : "Ctrl Shift F" },
+    { id: "shortcuts", group, label: translate("Keyboard shortcuts"), shortcut: "?" },
     ...(query.trim() ? [{ id: "find", group, label: translate("Find in conversation"), shortcut: navigator.platform.startsWith("Mac") ? "⇧ ⌘ K" : "Ctrl Shift K" }] : []),
     { id: "dark", group: appearance, label: translate("Dark Navy") },
     { id: "light", group: appearance, label: translate("Light") },
@@ -1071,6 +1074,7 @@ function navigate({ id }: Pick<PaletteItem, "id">): void {
   if (id === "light" || id === "dark" || id === "system") return chooseMode(id);
   if (id === "studio") return void openStudio();
   if (id === "library") return openLibrary();
+  if (id === "shortcuts") return shortcuts.open();
   if (id === "find") return transcript.open();
   if (id === "chat") {
     if (island.state !== "rest") island.setState("rest", island.state === "file" ? "file" : undefined);
@@ -1118,6 +1122,15 @@ document.addEventListener("keydown", (e) => {
   palette.close();
   openLibrary(query);
 }, true);
+const shortcuts = createShortcuts();
+document.addEventListener("keydown", (e) => {
+  if (!shortcutsKey(e) || !canNavigate() || document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  transcript.close();
+  menu.close();
+  modelPicker.close();
+  shortcuts.open();
+});
 const palette = createPalette(paletteResults, navigate, openLibrary);
 function openPalette() {
   if (!canNavigate() || document.querySelector("dialog[open]")) return;

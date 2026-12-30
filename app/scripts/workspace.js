@@ -233,8 +233,27 @@ Session.prototype.load = async function () {
   // here so a fallback font cannot move that anchor between otherwise identical runs.
   await Promise.all(["Inter", "Source Serif 4", "JetBrains Mono"].map((name) => document.fonts.load(`16px "${name}"`)));
   views = this.ev;
-  if (mode === "locked") {
-    this.stage = { at: "approvedLocked", name: "shore" };
+  // Synthetic handoffs only. No pairing links, requests or credentials are generated.
+  const gates = {
+    locked: { at: "approvedLocked", name: "shore" },
+    connect: {
+      at: "asked",
+      does: "join",
+      name: "shore",
+      link: { box: "fixture", code: "sample", relay: "https://fixture.invalid" },
+    },
+    pairing: {
+      at: "connecting",
+      name: "shore",
+      label: "Chromium",
+      request: "io-connect1.fixture",
+      code: "H24KV-6XQF9-J4N8R-P5W2B",
+      expires: seed + 8 * 60000,
+      nonce: "sample",
+    },
+  };
+  if (Object.hasOwn(gates, mode)) {
+    this.stage = gates[mode];
     this.ev.stage(this.stage);
     globalThis.__fixtureReady = true;
     return;

@@ -31,10 +31,13 @@ const fixture = prefix + execFileSync("deno", [
 
 const gallery = [
   "setup",
+  "connect",
+  "pairing",
   "welcome",
   "away",
   "chat",
   "team",
+  "shortcuts",
   "palette",
   "lookup",
   "library",
@@ -65,7 +68,7 @@ const gallery = [
   "reconnecting",
   "empty",
 ];
-const flows = ["navigation", "artifacts", "graph", "decide", "search", "resize", "attach"];
+const flows = ["navigation", "artifacts", "graph", "decide", "search", "resize", "attach", "keys", "handoff"];
 const files = {
   brief: "Brief.md",
   image: "Star.svg",
@@ -77,6 +80,7 @@ const files = {
 
 async function show(page, scene) {
   const click = (selector) => page.locator(selector).first().click();
+  if (scene === "shortcuts") await page.locator("#ihead").press("?");
   if (scene === "away") await page.evaluate(() => globalThis.__away());
   if (scene === "team") await click("#idots");
   if (["tray", "reading", "voice"].includes(scene)) {
@@ -190,6 +194,9 @@ async function show(page, scene) {
   }
   if (scene === "approval") await page.waitForSelector('.ask [data-press="run"][data-armed="1"]');
   const ready = {
+    connect: '.g-connect [data-request][data-armed="1"]:visible',
+    pairing: ".g-approve .g-code",
+    shortcuts: "#shortcuts-close:focus",
     welcome: "#hello",
     away: "#arrival",
     chat: ".turn .b",
@@ -255,8 +262,13 @@ async function capture(browser, width, mode, scene, lang) {
       }
       return route.fulfill({ path: local });
     });
-    const scenario = { navigation: "timeline", decide: "question", palette: "question", empty: "nopreview" }[scene] ||
-      scene;
+    const scenario = {
+      handoff: "connect",
+      navigation: "timeline",
+      decide: "question",
+      palette: "question",
+      empty: "nopreview",
+    }[scene] || scene;
     await page.goto(origin + "/index.html?scene=" + encodeURIComponent(scenario));
     if (scene === "setup") await page.waitForSelector(".g-card");
     else await page.waitForFunction(() => globalThis.__fixtureReady);
