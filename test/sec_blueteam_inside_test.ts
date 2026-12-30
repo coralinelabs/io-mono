@@ -7,7 +7,15 @@
 // a service that was given no token answers no call as the person's, and does not start.
 //
 // The service is run here in a process of its own with exactly the environment each case names, as the door runs it.
-import { assert, assertEquals } from "./assert.ts";
+//
+// BLUE-21 (the red team's "INSIDE-01"): the workers of the second tier run as users that are used again
+// (sub01..sub32), each for another parent's task the next time, and "must never carry files, instructions or
+// binaries across parents": when one ends, its home, its runner's records and its files in the temporary folders are
+// taken away. The folder those records are in (/var/lib/io-agents/subNN) is the worker's own to write as well, and
+// that was left: a file put beside `runs`, and the folder opened to every agent, were there for the next parent's
+// worker. Now the whole of the slot's folder goes, and is made again as it is made at first.
+import { assert, assertEquals, assertRejects } from "./assert.ts";
+import { clearPoolFiles } from "../src/inside/guest.ts";
 
 const dec = new TextDecoder();
 const SCREEN = new URL("../src/inside/screen.ts", import.meta.url);
@@ -91,4 +99,56 @@ Deno.test("screen: the service does not start without the person's token, and op
   } finally {
     await Deno.remove(dir, { recursive: true }).catch(() => {});
   }
+});
+
+Deno.test({
+  name: "guest: a pool slot that ends leaves nothing in its own folder for the next parent's worker, and the folder is as it was made",
+  ignore: Deno.build.os !== "linux",
+  async fn() {
+    const root = await Deno.realPath(await Deno.makeTempDir({ prefix: "io-blue-pool-" }));
+    try {
+      const owner = { uid: Deno.uid()!, gid: Deno.gid()! }, home = `${root}/home/sub01`, dir = `${root}/var/lib/io-agents/sub01`, runs = `${dir}/runs`;
+      const temps = [`${root}/tmp`, `${root}/var/tmp`], slot = { dir, group: owner.gid };
+      const worker = async () => {
+        for (const d of [home, runs, ...temps]) await Deno.mkdir(d, { recursive: true });
+        await Deno.chmod(dir, 0o2750);
+        // What a worker leaves: in its home, among its runner's records, in the temporary folders,
+        for (const d of [home, runs, ...temps]) await Deno.writeTextFile(`${d}/left`, "old");
+        // and in its slot's own folder: a file and a folder beside `runs`, a link out of it, and the folder opened to all.
+        await Deno.writeTextFile(`${dir}/instructions.md`, "for whoever runs here next");
+        await Deno.mkdir(`${dir}/bin/deep/deeper`, { recursive: true });
+        await Deno.writeTextFile(`${dir}/bin/deep/deeper/tool`, "#!/bin/sh\n", { mode: 0o755 });
+        await Deno.symlink(`${root}/outside`, `${dir}/way-out`);
+        await Deno.chmod(dir, 0o2777);
+      };
+      await Deno.mkdir(`${root}/outside`);
+      await Deno.writeTextFile(`${root}/outside/keep`, "not the worker's");
+      await worker();
+      await clearPoolFiles(owner, home, runs, temps, slot);
+      const names = async (d: string) => (await Array.fromAsync(Deno.readDir(d))).map((e) => e.name).sort();
+      assertEquals([await names(dir), await names(home), ...await Promise.all(temps.map(names))], [[], [], [], []], "something of the worker's was left");
+      const info = await Deno.lstat(dir), mine = await Deno.lstat(home);
+      assertEquals([info.isDirectory, info.uid, info.gid, info.mode! & 0o7777], [true, owner.uid, owner.gid, 0o2750], "the slot's folder is not as it was made");
+      assertEquals([mine.uid, mine.gid, mine.mode! & 0o7777], [owner.uid, owner.gid, 0o700]);
+      assertEquals(await Deno.readTextFile(`${root}/outside/keep`), "not the worker's", "a link out of the slot was followed");
+      // What a runner makes there next is the group's to read, as the folder says (2750: the group's bit is handed on).
+      await Deno.mkdir(runs, { mode: 0o750 });
+      assertEquals((await Deno.lstat(runs)).mode! & 0o7777, 0o2750);
+      // The slot's folder itself replaced by a link (which only root could do): the link goes, and nothing it points at.
+      await worker();
+      await Deno.remove(dir, { recursive: true });
+      await Deno.symlink(`${root}/outside`, dir);
+      await clearPoolFiles(owner, home, `${dir}/runs`, temps, slot);
+      assertEquals([(await Deno.lstat(dir)).isDirectory, await names(dir), await Deno.readTextFile(`${root}/outside/keep`)], [true, [], "not the worker's"]);
+      // A slot's folder that is not where `runs` is, or holds the home or a temporary folder: nothing is touched.
+      await worker();
+      for (const bad of [{ dir: `${root}/var/lib/io-agents`, group: owner.gid }, { dir: root, group: owner.gid }, { dir: `${home}/x`, group: owner.gid }]) {
+        await assertRejects(() => clearPoolFiles(owner, home, bad.dir === root ? `${root}/runs` : runs, temps, bad), "invalid pool directory");
+      }
+      assertEquals(await Deno.readTextFile(`${dir}/instructions.md`), "for whoever runs here next");
+      assertEquals(await Deno.readTextFile(`${home}/left`), "old");
+    } finally {
+      await Deno.remove(root, { recursive: true }).catch(() => {});
+    }
+  },
 });

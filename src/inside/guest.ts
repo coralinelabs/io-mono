@@ -211,9 +211,19 @@ async function programs(uid: number): Promise<number> {
   return processCount(counted.code, dec.decode(counted.stdout));
 }
 
-/** A stopped worker's private directories and its entries (even nested ones) in shared temporary storage. */
-export async function clearPoolFiles(user: Pick<User, "uid" | "gid">, home: string, runs: string, temps: string[]): Promise<void> {
-  for (const dir of [home, runs]) {
+/**
+ * A stopped worker's private directories and its entries (even nested ones) in shared temporary storage.
+ *
+ * `slot`: the folder `runs` is in (`/var/lib/io-agents/subNN`), which is the worker's own to write as well, beside
+ * what its runner keeps there. Given, the whole of it goes, whatever was put in it and however it was opened to
+ * others, and it is made again as `io-agent ensure-pool` makes it (the worker's, read by `group`, 2750): the runner
+ * makes `runs` in it anew, the group's to read as its transcripts are.
+ */
+export async function clearPoolFiles(user: Pick<User, "uid" | "gid">, home: string, runs: string, temps: string[], slot?: { dir: string; group: number }): Promise<void> {
+  if (slot && (runs !== `${slot.dir}/runs` || [home, ...temps].some((d) => d === slot.dir || d.startsWith(`${slot.dir}/`) || slot.dir.startsWith(`${d}/`)))) {
+    throw new Error("invalid pool directory");
+  }
+  for (const dir of slot ? [home, slot.dir] : [home, runs]) {
     // The worker may have replaced runs with a link. Remove the entry itself and recreate it
     // under its original parent. Never run chmod or chown on anything the worker left behind.
     const parent = dir.slice(0, dir.lastIndexOf("/"));
@@ -225,8 +235,8 @@ export async function clearPoolFiles(user: Pick<User, "uid" | "gid">, home: stri
       if (!(e instanceof Deno.errors.NotFound)) throw e;
     }
     await Deno.mkdir(dir, { mode: 0o700 });
-    await Deno.chown(dir, user.uid, user.gid);
-    await Deno.chmod(dir, 0o700);
+    await Deno.chown(dir, user.uid, dir === slot?.dir ? slot.group : user.gid);
+    await Deno.chmod(dir, dir === slot?.dir ? 0o2750 : 0o700);
   }
   for (const temp of temps) {
     if (!(await Deno.lstat(temp)).isDirectory) throw new Error("invalid temporary directory");
@@ -258,7 +268,9 @@ async function end(conn: Deno.Conn, m: Record<string, unknown>): Promise<void> {
   if (user.uid >= SUBAGENTS.first && user.uid <= SUBAGENTS.last) {
     const slot = `sub${String(user.uid - SUBAGENTS.first + 1).padStart(2, "0")}`;
     if (user.name !== slot || user.home !== `/home/${slot}`) throw new Error("invalid pool user");
-    await clearPoolFiles(user, user.home, `/var/lib/io-agents/${slot}/runs`, ["/tmp", "/var/tmp", "/dev/shm"]);
+    // (the slot's own folder with them: what a worker put beside its runner's records is another parent's to find)
+    const dir = `/var/lib/io-agents/${slot}`;
+    await clearPoolFiles(user, user.home, `${dir}/runs`, ["/tmp", "/var/tmp", "/dev/shm"], { dir, group: (await userOf("cora")).gid });
   }
   await teller(conn)({ ended: had });
 }
