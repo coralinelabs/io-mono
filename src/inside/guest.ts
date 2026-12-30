@@ -212,6 +212,21 @@ async function programs(uid: number): Promise<number> {
 }
 
 /**
+ * Everything in a folder goes, however deep it lies, and no link is followed: by find, in a program of its own, as
+ * a worker's entries in the temporary folders go. Not by `Deno.remove` with `recursive`, which goes down on the
+ * stack of the program that calls it: a chain of some twenty thousand folders, which a worker makes in a tenth of a
+ * second, ends that program. Here that is the guest: its service is started again, and every program it had
+ * started, which are all of its service, is ended first.
+ */
+async function emptied(dir: string): Promise<void> {
+  const gone = await new Deno.Command("/usr/bin/find", {
+    args: ["-P", dir, "-xdev", "-mindepth", "1", "-depth", "-delete"],
+    clearEnv: true, stdout: "null", stderr: "null",
+  }).output();
+  if (!gone.success) throw new Error("could not clear the worker's folder");
+}
+
+/**
  * A stopped worker's private directories and its entries (even nested ones) in shared temporary storage.
  *
  * `slot`: the folder `runs` is in (`/var/lib/io-agents/subNN`), which is the worker's own to write as well, beside
@@ -230,7 +245,8 @@ export async function clearPoolFiles(user: Pick<User, "uid" | "gid">, home: stri
     if (!(await Deno.lstat(parent)).isDirectory) throw new Error("invalid pool directory");
     try {
       const info = await Deno.lstat(dir);
-      await Deno.remove(dir, { recursive: info.isDirectory });
+      if (info.isDirectory) await emptied(dir);
+      await Deno.remove(dir);
     } catch (e) {
       if (!(e instanceof Deno.errors.NotFound)) throw e;
     }

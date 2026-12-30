@@ -19,6 +19,12 @@
 // command as a secret's name, and forwarded to no agent (src/inside/env.ts). The list named the shell's, the
 // loader's and some of each interpreter's; it is the whole of what `sudo` takes out of an environment for the same
 // reason now, and the same of git, node, java and TLS.
+//
+// BLUE-25: those folders of a worker's were taken away by `Deno.remove` with `recursive`, which goes down on the
+// stack of the program that calls it. A chain of some twenty thousand folders, each inside the last, takes a worker
+// a tenth of a second to make and ends that program: the guest, which is root's and starts every program in the
+// workspace; and it did so again each time the slot was to be given to another task. They are emptied by find now,
+// in a program of its own, as the worker's entries in the temporary folders are.
 import { assert, assertEquals, assertRejects } from "./assert.ts";
 import { ENV_OWN } from "../src/inside/env.ts";
 import { clearPoolFiles } from "../src/inside/guest.ts";
@@ -184,4 +190,34 @@ Deno.test("env: a name that steers how a program starts is no secret's name and 
     "PYTHON_KEYRING_BACKEND", "JAVA_HOME", "LOGIN_CODE", "API_KEY", "TERM", "TZ", "EDITOR_TOKEN",
   ];
   for (const name of given) assert(!ENV_OWN.has(name), `${name} is refused, and steers nothing`);
+});
+
+Deno.test({
+  name: "guest: a chain of folders that a worker made deeper than a program's own stack goes with the rest of its slot, and does not end the guest",
+  ignore: Deno.build.os !== "linux",
+  async fn() {
+    const root = await Deno.realPath(await Deno.makeTempDir({ prefix: "io-blue-deep-" }));
+    try {
+      const owner = { uid: Deno.uid()!, gid: Deno.gid()! }, home = `${root}/home/sub01`, dir = `${root}/var/lib/io-agents/sub01`, runs = `${dir}/runs`;
+      const temps = [`${root}/tmp`], slot = { dir, group: owner.gid };
+      for (const d of [home, runs, ...temps]) await Deno.mkdir(d, { recursive: true });
+      // 25,000 folders, each made inside the last by going into it: no path is that long, and it takes a moment.
+      // (`Deno.remove` with `recursive` ends the program that calls it on such a chain: from about 20,000 on.)
+      for (const at of [home, dir]) {
+        const made = await new Deno.Command(Deno.execPath(), {
+          args: ["eval", 'for (let i = 0; i < 25000; i++) (Deno.mkdirSync("d"), Deno.chdir("d")); Deno.writeTextFileSync("bottom", "old");'],
+          cwd: at, stdout: "null", stderr: "piped",
+        }).output();
+        assert(made.success, `the chain could not be made: ${dec.decode(made.stderr).slice(-300)}`);
+      }
+      await clearPoolFiles(owner, home, runs, temps, slot);
+      const names = async (d: string) => (await Array.fromAsync(Deno.readDir(d))).map((e) => e.name).sort();
+      assertEquals([await names(home), await names(dir)], [[], []], "something of the worker's was left");
+      assertEquals([(await Deno.lstat(home)).mode! & 0o7777, (await Deno.lstat(dir)).mode! & 0o7777], [0o700, 0o2750]);
+    } finally {
+      // (what a failure left may be as deep: taken away as the guest takes it away, never by `Deno.remove` with `recursive`)
+      await new Deno.Command("/usr/bin/find", { args: ["-P", root, "-xdev", "-mindepth", "1", "-depth", "-delete"], stdout: "null", stderr: "null" }).output().catch(() => {});
+      await Deno.remove(root).catch(() => {});
+    }
+  },
 });
