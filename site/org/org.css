@@ -176,47 +176,193 @@ h1 em { color: var(--ice); font-style: normal }
   .top-nav .visit { padding-inline: 4px }
   #honesty span { right: auto; left: 50%; top: 33px; transform: translateX(-50%); padding-block: 6px }
 }
-.works { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
-h2 {
-  display: flex; gap: 24px; align-items: center; grid-column: 1/-1;
-  font-size: clamp(31px, 3vw, 42px); margin-bottom: 16px;
-}
-h2::after { content: ""; height: 1px; background: var(--line); flex: 1 }
-.work {
-  display: flex; flex-direction: column; padding: clamp(24px, 2.8vw, 36px);
-  border-radius: var(--r-l); text-decoration: none;
-}
-article.work { background: var(--pane); box-shadow: var(--edge) }
-.work h3 { font-size: clamp(30px, 2.7vw, 38px); margin-block: 10px 14px }
-.work p { max-width: 29em }
-.state {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-  margin-top: auto; padding-top: 26px; font-size: 14px; color: var(--t3);
-}
-.state:not(.live)::before { background: transparent; box-shadow: 0 0 0 1.5px currentColor inset }
-.live { color: var(--ok) }
-.io {
-  background: linear-gradient(135deg, light-dark(#a9dadd61, #3059906e), transparent), var(--glass);
-  transition: transform var(--press) var(--ease), box-shadow var(--press);
-}
-.io:hover { transform: translateY(-2px); box-shadow: var(--edge), var(--lift-far), inset 0 0 0 1px var(--acc) }
-.go { display: inline-flex; align-items: center; gap: 8px; color: var(--acc); margin-left: auto; font-weight: 550 }
-.go svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round }
-.ways { padding-block: var(--space) }
-.way {
-  display: grid; grid-template-columns: 2fr 3fr; gap: 4%;
-  padding-block: clamp(24px, 3vw, 40px);
-}
-.way + .way { border-top: 1px solid var(--line) }
-.way h3 { font-size: clamp(24px, 2vw, 30px) }
-.way p { max-width: 38em }
-.way a { color: var(--acc) }
-.way a:hover { color: var(--t1) }
 
-@media (max-width: 720px) {
-  .works, .way { grid-template-columns: minmax(0, 1fr) }
-  .works { gap: 14px }
-  .work { border-radius: var(--r-m) }
-  h2 { gap: 14px; margin-bottom: 8px }
-  .way { gap: 12px }
+/* Projects, principles and research */
+.lab-section { overflow-wrap: anywhere }
+.lab-section + .lab-section { margin-top: var(--space) }
+.lab-section :is(h2,h3) { font: 450 clamp(30px,3vw,38px)/1.14 var(--serif); letter-spacing: -.035em; text-wrap: balance }
+.lab-section h2 { font-size: clamp(35px,4.2vw,54px); margin-bottom: clamp(22px,2.8vw,36px) }
+.lab-section a { color: var(--acc) }
+.lab-section a:hover { color: var(--t1) }
+.lab-link {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 16px;
+  font: 550 16px/1.4 var(--sans); text-decoration: none;
+}
+.lab-link span { font-size: 20px }
+@media (prefers-reduced-motion: no-preference) {
+  .lab-link span { transition: transform var(--press) var(--ease) }
+  .lab-link:is(:hover,:focus-visible) span { transform: translate(2px,-2px) }
+}
+
+.projects { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(14px,1.5vw,22px) }
+.project {
+  display: flex; flex-direction: column; align-items: start;
+  padding: clamp(22px,2.5vw,34px); border-radius: var(--r-l);
+  background: radial-gradient(ellipse at 40% -5%, color-mix(in srgb,var(--acc) 13%,transparent), transparent 72%), var(--glass);
+}
+.project p { margin-block: 12px 24px }
+.project-status {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: auto;
+  font-size: 13px; font-weight: 540; color: var(--ok);
+}
+.project-status::before, .study-island span::before {
+  content: ""; width: 6px; height: 6px; border-radius: 50%; flex: none;
+  background: currentColor; box-shadow: 0 0 0 4px color-mix(in srgb,currentColor 10%,transparent);
+}
+.study {
+  width: 100%; height: 88px; margin-block: 4px 26px;
+  fill: none; stroke: var(--ok); stroke-width: 1.5; stroke-linecap: round; color: var(--acc);
+  background: radial-gradient(circle, var(--line) .8px, transparent 1px) center/16px 16px;
+}
+.study circle { fill: var(--ok); stroke: none; filter: drop-shadow(0 0 4px var(--ok)) }
+.io-project {
+  grid-column: 1/-1; display: grid; grid-template-columns: minmax(0,4fr) minmax(0,5fr);
+  align-items: stretch; padding: 0;
+}
+.io-copy { padding: clamp(28px,3.8vw,54px); align-self: center }
+.io-copy h3 { font-size: clamp(42px,4.2vw,54px); margin-top: 14px }
+.io-copy p { margin-bottom: 0; max-width: 40ch; font-size: clamp(16px,1.3vw,18px) }
+
+/* A static Shore conversation and floating Island over the sampled colors. */
+.shore-study {
+  --sky: light-dark(#72b5dc,#162f54); --horizon: light-dark(#ffe5bb,#d5988c);
+  --surf: light-dark(#bcdad8,#7992a3); --bay: light-dark(#498497,#294265);
+  --ridge: light-dark(#9abfc4,#50668a); --bluff: light-dark(#225364,#112541);
+  display: grid; align-content: center; justify-items: center; grid-template-columns: minmax(0,1fr); gap: 16px;
+  position: relative; isolation: isolate; padding: 36px 18px;
+  overflow: clip; border-radius: 0 var(--r-l) var(--r-l) 0;
+}
+.shore-inlet { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
+.shore-study::before {
+  content: ""; position: absolute; right: 6%; top: 16%; width: 8%; aspect-ratio: 1;
+  border-radius: 50%; background: #fff0cd; box-shadow: 0 0 46px #ffe5bb60;
+}
+.shore-study::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--edge) }
+.shore-study .glass { background: var(--sheet); box-shadow: var(--edge),var(--lift-far); font-size: 14px }
+.study-island { display: flex; align-items: center; gap: 8px; padding: 11px 18px; font-weight: 600; border-radius: 99px }
+.study-island .org-mark { width: 20px; height: 20px }
+.study-island span { display: flex; align-items: center; gap: 8px; margin-left: 10px; font-size: 13px; font-weight: 480; color: var(--ok) }
+.study-shore { width: min(100%,345px); padding: 18px 22px; border-radius: 22px }
+.study-shore > div:first-child { display: flex; align-items: center; justify-content: space-between; font-weight: 600 }
+.study-shore span { font: 12px var(--mono); color: var(--t2) }
+.study-shore p { margin: 0; line-height: 1.48 }
+.swatches { display: flex; height: 40px; border-radius: 10px; overflow: clip; margin-block: 14px }
+.swatches i { flex: 1; box-shadow: inset 0 0 0 1px var(--line) }
+.swatches i:nth-child(1) { background: var(--bluff) }
+.swatches i:nth-child(2) { background: var(--bay) }
+.swatches i:nth-child(3) { background: var(--ridge) }
+.swatches i:nth-child(4) { background: var(--surf) }
+.swatches i:nth-child(5) { background: var(--horizon) }
+.swatches i:nth-child(6) { background: #fff0cd }
+
+.pillars { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 7% }
+.pillars article { border-top: 1px solid var(--line); padding-block: 28px 20px }
+@media (min-width: 681px) {
+  .pillars article { display: grid; grid-row: span 3; grid-template-rows: subgrid }
+}
+.pillars h3 { font-size: clamp(25px,2.5vw,34px); margin-bottom: 14px }
+.pillars details { padding-top: 12px; max-width: 52ch }
+.pillars summary {
+  list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px;
+  font-size: 15px; font-weight: 550; color: var(--acc); border-radius: 4px;
+}
+.pillars summary::-webkit-details-marker { display: none }
+.pillars summary::before {
+  content: ""; flex: none; width: 14px; height: 14px;
+  background: linear-gradient(currentColor,currentColor) center/100% 1.5px no-repeat,
+    linear-gradient(currentColor,currentColor) center/1.5px 100% no-repeat;
+}
+.pillars summary:hover { color: var(--t1) }
+.pillars details[open] summary::before { background-size: 100% 1.5px, 0 0 }
+.pillars details p { font-size: 15px; padding: 4px 0 8px 24px }
+
+#research {
+  display: grid; grid-template-columns: minmax(0,2fr) minmax(0,3fr); column-gap: 7%;
+  border-top: 1px solid var(--line); padding-block: clamp(48px,6vw,84px) var(--space);
+}
+#research h2 { font-size: clamp(32px,3.8vw,50px); margin-bottom: 4px }
+.questions h3 { font: 550 clamp(18px,1.7vw,21px)/1.4 var(--sans); letter-spacing: -.02em; margin-bottom: 8px }
+.questions article + article { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 24px }
+.foot > span { display: flex; align-items: center; gap: 10px; min-height: 44px }
+.foot .org-mark { width: 21px; height: 21px }
+.foot a { gap: 6px }
+
+@media (max-width: 850px) {
+  .projects, .io-project, #research { grid-template-columns: minmax(0,1fr) }
+  .io-copy { padding: 26px 26px 16px }
+  .io-copy p { max-width: 56ch }
+  .shore-study { border-radius: 0 0 var(--r-l) var(--r-l) }
+  .project:not(.io-project) { display: grid; grid-template-columns: minmax(0,1fr) 32%; column-gap: 4% }
+  .study { grid-column: 2; grid-row: 1/4; margin: 0; align-self: center }
+  .questions { margin-top: 24px }
+}
+@media (max-width: 680px) {
+  .pillars { grid-template-columns: minmax(0,1fr) }
+  .pillars article { padding-block: 22px 12px }
+  .pillars details { max-width: none; padding-top: 6px }
+}
+@media (max-width: 540px) {
+  .project:not(.io-project) { display: flex }
+  .project p { margin-bottom: 16px }
+  .study { height: 70px; margin-bottom: 18px }
+  .io-copy { padding-inline: 22px }
+  .io-copy p, .study-shore p { margin-bottom: 0 }
+  .study-island { padding-inline: 14px }
+  .study-shore { padding: 16px }
+  .shore-study { padding-block: 26px; gap: 10px }
+  .shore-study::before { right: 4%; top: 6%; width: 7% }
+  .shore-inlet path:last-child { display: none }
+}
+@media (forced-colors: active) {
+  .project, .shore-study .glass { border: 1px solid CanvasText }
+  .shore-inlet, .swatches, .study { display: none }
+  .pillars summary { list-style: revert; display: list-item }
+  .pillars summary::before { display: none }
+}
+@media print {
+  @page { margin: 16mm 18mm }
+  :root { color-scheme: light }
+  body { background: white; font-size: 10.5pt }
+  .page, main, .hero, .lead { display: block; min-height: auto; padding: 0; background: none }
+  .wrap { width: 100% }
+  .top-nav, .skip, .horizon, .lead::before, .lead::after, .explore, .observatory, .study, .shore-study,
+  .project-status::before, .pillars summary::before { display: none }
+  .top { position: static; min-height: 0; border-bottom: 1pt solid var(--line); padding: 0 0 8pt }
+  .glass { background: none; border-radius: 0; box-shadow: none; backdrop-filter: none }
+  .org-mark, h1 em, .eyebrow { color: var(--acc) }
+  .brand, .foot > span, .foot a, .lab-link { min-height: 0 }
+  .brand { font-size: 14pt }
+  .brand .org-mark { width: 18pt; height: 18pt; color: var(--acc) }
+  .intro { text-align: left; padding: 26pt 0 }
+  .eyebrow { justify-content: start; font-size: 9pt }
+  .eyebrow::after { display: none }
+  h1 { font-size: 30pt; margin: 10pt 0 14pt }
+  .lede { font-size: 12pt; max-width: 70ch; margin: 0; line-height: 1.4 }
+  .lab-section + .lab-section { margin-top: 0 }
+  .lab-section h2, #research h2 { font-size: 22pt; margin-bottom: 14pt; break-after: avoid }
+  .lab-section h3 { font-size: 15pt; margin: 0 0 4pt }
+  .lab-section p, .lab-section details p { font-size: 10.5pt; line-height: 1.4; margin: 0 }
+  .lab-link, .lab-link span { font-size: 10pt; margin: 0 }
+  .projects { display: block }
+  .projects .project, .projects .project:not(.io-project) {
+    display: grid; grid-template-columns: 32% 1fr; column-gap: 3%; padding: 14pt 0;
+    background: none; border-top: 1px solid var(--line); break-inside: avoid;
+  }
+  .io-copy { display: contents }
+  .project h3 { grid-area: 1/1 }
+  .project-status { grid-area: 2/1; margin: 0; font-size: 10pt }
+  .project p { grid-area: 1/2/3; max-width: none }
+  .project a { grid-column: 2; margin-top: 5pt }
+  #principles { break-before: page }
+  .pillars { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 6% }
+  .pillars article { display: block; grid-row: auto; padding: 10pt 0; break-inside: avoid }
+  .pillars details { padding-top: 6pt }
+  .pillars summary { font-size: 10.5pt; min-height: 0 }
+  .pillars details::details-content { content-visibility: visible }
+  .pillars details p { padding: 2pt 0 0 }
+  #research { display: block; padding: 14pt 0; break-inside: avoid }
+  #research h2 { margin-bottom: 4pt }
+  .questions, .questions article + article { margin-top: 10pt; border: none; padding-top: 0 }
+  .questions h3 { font-size: 12pt }
+  .foot { flex-direction: row; align-items: center; font-size: 10pt; padding-block: 8pt 0 }
 }

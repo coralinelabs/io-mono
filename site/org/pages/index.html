@@ -7,7 +7,7 @@ description: We train AI agents to act in the interests of the people they work 
   <div class="hero wrap">
     <div class="intro">
       <p class="eyebrow">An alignment lab</p>
-      <h1 id="aim">AI that acts well<br>for the person<br><em>it works for.</em></h1>
+      <h1 id="aim">AI that acts well <br>for the person <br><em>it works for.</em></h1>
       <p class="lede">We train agents, write down what we expect of them and test how they behave. We also build Io, where you can follow an agent’s work on your own computer.</p>
       <a class="explore" href="#work">Explore our work
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg>
@@ -27,55 +27,151 @@ description: We train AI agents to act in the interests of the people they work 
   </div>
 </section>
 
-<section id="work" class="works wrap" aria-labelledby="projects">
+<section id="work" class="lab-section wrap" aria-labelledby="projects">
   <h2 id="projects">What we work on</h2>
-  <article class="work">
-    <span class="kind">Our model</span>
-    <h3>Cora</h3>
-    <p>Cora is the agent in Io. We’re training a model for her that asks when a decision is yours and explains what it did and what remains.</p>
-    <span class="state">Not released yet</span>
-  </article>
-  <a class="work io glass" href="{{io}}">
-    <span class="kind">Where Cora works</span>
-    <h3>Io</h3>
-    <p>Io is open source. Cora works on a virtual computer you control and can give other agents tasks of their own.</p>
-    <span class="state live">Pre-alpha<span class="go">{{domain}}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></span>
-  </a>
-  <article class="work">
-    <span class="kind">A constitution for Cora</span>
-    <h3>Constellation</h3>
-    <p>What Cora values, and how it weighs things when they pull apart, written in plain words and published, so that anyone can read it, argue with it and hold us to it.</p>
-    <span class="state">To come</span>
-  </article>
-  <article class="work">
-    <span class="kind">Measuring it</span>
-    <h3>Evaluations</h3>
-    <p>How well does an agent act for a person? Attention, consent, need-to-know, honesty, staying on the goal. Open and reproducible, so any lab can run them on its own models.</p>
-    <span class="state">To come</span>
-  </article>
+  <div class="projects">
+    <article class="project io-project glass">
+      <div class="io-copy">
+        <span class="project-status">Pre-alpha · Open source</span>
+        <h3>Io</h3>
+        <p>Cora works on a virtual computer you control. In Shore, you can follow her conversations with helpers, review a request and take over the desktop.</p>
+        <a class="lab-link" href="{{io}}">Explore {{domain}} <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="shore-study" aria-hidden="true">
+        <svg class="shore-inlet" viewBox="0 0 640 320" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="inlet-sky" x2="0" y2="1">
+              <stop stop-color="var(--sky)"/><stop offset=".92" stop-color="var(--horizon)"/>
+            </linearGradient>
+            <linearGradient id="inlet-sea" x2="0" y2="1">
+              <stop stop-color="var(--surf)"/><stop offset="1" stop-color="var(--bay)"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#inlet-sky)" d="M0 0H640V200H0Z"/>
+          <path fill="var(--ridge)" d="M0 104l75 32 16-8 55 17 25-7 120 38 142-12 63-18 35 5 68-33 41-7v93H0Z"/>
+          <path fill="var(--bay)" d="M0 131l24-6 31 19 48 12 39 24 61 11 226-4 99-15 50-19 62-14v72H0Z"/>
+          <path fill="url(#inlet-sea)" d="M0 190H640V320H0Z"/>
+          <path stroke="#fff6dd" opacity=".65" stroke-linecap="round" d="M36 198h64m4 0h13m-36 5h42m-15 6h29m390-14h25m-57 4h46m4 0h11m-39 6h33m-44 5h62m-38 8h14m-48 5h48m3 0h19m-46 8h3m4 0h36m-48 6h30m-11 8h40m-83 4h36m-6 9h45m-69 8h56m-34 13h30"/>
+          <path fill="var(--bluff)" d="M0 146l51 15 44 33 41 5 23 11H0Zm640 14-43 16-26 17-30 5h99ZM0 227l54 27 42 6 38 34 121 26H0Zm640 10-52 18-41 41-101 24h194Z"/>
+          <path stroke="var(--bluff)" stroke-width="1.7" stroke-linecap="round" fill="none" d="M111 86q7-1 10 6 4-8 11-10M135 105q5-1 8 4 3-6 8-7M457 59q4 0 6 3 3-5 7-5"/>
+        </svg>
+        <div class="study-island glass">{{mark}} Cora <span>Ready to review</span></div>
+        <div class="study-shore glass">
+          <div>Shore <span>Coastal palette</span></div>
+          <div class="swatches"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <p>I sent the six colors to the helper. The photo stayed in your project.</p>
+        </div>
+      </div>
+    </article>
+
+    <article class="project glass">
+      <svg class="study" viewBox="0 0 300 90" aria-hidden="true">
+        <defs>
+          <path id="study-wave" d="M9 45C47 45 53 34 83 34S118 76 154 76 194 15 225 15 239 45 291 45"/>
+        </defs>
+        <g stroke="currentColor">
+          <use href="#study-wave" transform="translate(0 -9)" opacity=".3"/>
+          <use href="#study-wave" transform="translate(0 -4.5)" opacity=".6"/>
+          <use href="#study-wave"/>
+          <use href="#study-wave" transform="translate(0 4.5)" opacity=".6"/>
+          <use href="#study-wave" transform="translate(0 9)" opacity=".3"/>
+        </g>
+        <path d="M9 45C47 45 53 60 83 60S118 12 154 12 194 74 225 74 239 45 291 45"/>
+        <circle cx="154" cy="12" r="3.5"/>
+      </svg>
+      <h3>Cora</h3>
+      <p>Cora is the agent in Io. We’re training a model for her to recognize which decisions belong to you and explain what she did.</p>
+      <span class="project-status">In training</span>
+    </article>
+
+    <article class="project glass">
+      <svg class="study" viewBox="0 0 300 90" aria-hidden="true">
+        <path d="M21 58 74 34 143 53 198 14 238 40 280 29M74 34 111 78 143 53 208 72 238 40" stroke="currentColor"/>
+        <path d="M21 58 111 78 208 72 280 29M74 34 198 14" opacity=".6" stroke-dasharray="2 5"/>
+        <circle cx="21" cy="58" r="2"/><circle cx="74" cy="34" r="3"/><circle cx="111" cy="78" r="2"/>
+        <circle cx="198" cy="14" r="3"/><circle cx="238" cy="40" r="3"/><circle cx="208" cy="72" r="2"/>
+        <circle cx="280" cy="29" r="2"/>
+        <path fill="var(--ok)" d="M143 40q0 13 13 13-13 0-13 13 0-13-13-13 13 0 13-13Z"/>
+      </svg>
+      <h3>Constellation</h3>
+      <p>We’re writing Cora’s constitution in plain language. When two goals conflict, people should be able to question how she weighs them.</p>
+      <span class="project-status">Drafting in public</span>
+    </article>
+
+    <article class="project glass">
+      <svg class="study" viewBox="0 0 300 90" aria-hidden="true">
+        <path d="M30 12v66M70 12v66M110 12v66M150 12v66M190 12v66M230 12v66M270 12v66" stroke="currentColor" stroke-dasharray="1 4"/>
+        <path d="M30 52v17M70 46v14M110 26v19M150 36v20M190 21v17M230 16v20M270 32v17" stroke="currentColor" stroke-width="8" stroke-linecap="round" opacity=".38"/>
+        <path d="M30 59 70 53 110 38 150 47 190 27 230 26 270 41"/>
+        <circle cx="30" cy="59" r="3"/><circle cx="70" cy="53" r="3"/><circle cx="110" cy="38" r="3"/>
+        <circle cx="150" cy="47" r="3"/><circle cx="190" cy="27" r="3"/><circle cx="230" cy="26" r="3"/><circle cx="270" cy="41" r="3"/>
+      </svg>
+      <h3>Evaluations</h3>
+      <p>Would an agent ask before sharing a file? We turn questions like this into tests that other labs can repeat with their own models.</p>
+      <span class="project-status">Open suite</span>
+    </article>
+  </div>
 </section>
 
-<section id="principles" class="ways wrap" aria-labelledby="methods">
+<section id="principles" class="lab-section wrap" aria-labelledby="methods">
   <h2 id="methods">How we work</h2>
-  <div class="way">
-    <h3>Train the agent itself.</h3>
-    <p>We teach the agent to recognize when it needs your consent. Io also enforces permissions independently of what the model decides.</p>
-  </div>
-  <div class="way">
-    <h3>Privacy is real.</h3>
-    <p>Io has no usage analytics. Our relay carries encrypted traffic. If you use our welcome model, our model service sees what Cora sends it. <a href="{{io}}privacy/">Read about privacy in Io.</a></p>
-  </div>
-  <div class="way">
-    <h3>Your attention is the budget.</h3>
-    <p>Security that nags gets clicked through. We make the safe thing the default, and ask only when a decision is truly yours.</p>
-  </div>
-  <div class="way">
-    <h3>Show the work.</h3>
-    <p>Follow Cora’s work in your browser. You can also <a href="{{io}}open-source/">read the code behind Io</a> to see how agents get their own accounts and how Io checks your approvals.</p>
+  <div class="pillars">
+    <article>
+      <h3>Train the agent itself</h3>
+      <p>We teach Cora to recognize when she needs consent. Io checks permissions independently of the model.</p>
+      <details>
+        <summary>Running a command</summary>
+        <p>If a command needs to run on your host, you can inspect the script and approve a single run without granting ongoing access.</p>
+      </details>
+    </article>
+    <article>
+      <h3>Privacy is real</h3>
+      <p>Io has no usage analytics. The relay carries encrypted traffic. Our welcome model service sees what Cora sends it. <a href="{{io}}privacy/">Privacy in Io</a></p>
+      <details>
+        <summary>Sharing a photo</summary>
+        <p>To build a color picker, a helper can work from six color codes. Cora can keep the original photo in her own project.</p>
+      </details>
+    </article>
+    <article>
+      <h3>Your attention is the budget</h3>
+      <p>Each interruption costs you time. We want Cora to handle routine steps and bring you the choices that change the outcome.</p>
+      <details>
+        <summary>Reviewing a draft</summary>
+        <p>Cora can check spelling while you work. Choosing whether to send a draft to a client is a decision for you.</p>
+      </details>
+    </article>
+    <article>
+      <h3>Show the work</h3>
+      <p>You can follow Cora’s work in your browser and <a href="{{io}}open-source/">read the code behind Io</a> to see how the workspace handles approvals.</p>
+      <details>
+        <summary>Checking a change</summary>
+        <p>For a bug fix, we want Cora to show the patch, name the tests she ran and flag anything she couldn’t verify.</p>
+      </details>
+    </article>
   </div>
 </section>
 
-<section class="ways wrap" id="research" aria-labelledby="focus">
-  <h2 id="focus">Research</h2>
-  <p>We study how to test an agent’s decisions throughout a task, from the first request to the final handoff.</p>
+<section id="research" class="lab-section wrap" aria-labelledby="focus">
+  <div>
+    <h2 id="focus">Open engineering &amp; research focus</h2>
+    <a class="lab-link" href="https://github.com/coralinelabs/io-mono">Io on GitHub <span aria-hidden="true">↗</span></a>
+  </div>
+  <div class="questions">
+    <article>
+      <h3>Verifiable agent trajectories</h3>
+      <p>Can a reviewer follow an instruction through each tool call and handoff, then check the result against the original request?</p>
+    </article>
+    <article>
+      <h3>Long-context architectures</h3>
+      <p>When a project outgrows a model’s context, how can it retain earlier decisions, constraints and unanswered questions?</p>
+    </article>
+    <article>
+      <h3>Reproducible evaluation harnesses</h3>
+      <p>In Io’s <a href="https://github.com/coralinelabs/io-mono/blob/main/test/delegate_test.ts">delegation tests</a>, local programs stand in for live agents so anyone can replay a handoff and inspect the transcript.</p>
+    </article>
+    <article>
+      <h3>Local-first human–agent interfaces</h3>
+      <p>In Shore, a <a href="{{io}}docs/#pair">paired browser</a> lets you review a request on a second device while the workspace stays on your Linux host.</p>
+    </article>
+  </div>
 </section>

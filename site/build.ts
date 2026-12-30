@@ -623,11 +623,11 @@ async function org(): Promise<void> {
 ${await fill(dir, p.body, { io: ioHref, app: esc(APP), mark: MARK, domain: DOMAIN })}
 </main>
 <footer class="foot wrap">
-  <span>© 2026 coralinelabs</span>
+  <span>${MARK} © 2026 coralinelabs</span>
   <nav aria-label="Elsewhere">
-    <a href="${ioHref}">Io</a>
     <a href="https://github.com/coralinelabs" rel="noopener">GitHub</a>
     <a href="https://huggingface.co/coralinelabs" rel="noopener">Hugging Face</a>
+    <a href="${ioHref}">Io <span aria-hidden="true">↗</span></a>
   </nav>
 </footer>
 </div>
