@@ -272,13 +272,14 @@ Deno.test({
 
 Deno.test("inside: no program of root's in the workspace takes a folder away by `Deno.remove` with `recursive`, but the one that is root's alone", async () => {
   // A tripwire by the source's text, for the next such line (a call is read where it is written on one line, as all
-  // are). What an agent can write goes by find: `emptied` (guest.ts), `gone` (agent.ts).
+  // are; the option is found however its value is written: the line `emptied` took the place of had
+  // `recursive: info.isDirectory`). What an agent can write goes by find: `emptied` (guest.ts), `gone` (agent.ts).
   const found: string[] = [];
   const dir = new URL("../src/inside/", import.meta.url);
   for await (const e of Deno.readDir(dir)) {
     if (!e.isFile || !e.name.endsWith(".ts")) continue;
     for (const l of (await Deno.readTextFile(new URL(e.name, dir))).split("\n")) {
-      if (/^\s*(\/\/|\*|\/\*)/.test(l) || !/Deno\.remove(Sync)?\(.*recursive:\s*true/.test(l)) continue;
+      if (/^\s*(\/\/|\*|\/\*)/.test(l) || !/Deno\.remove(Sync)?\(.*\brecursive\b/.test(l)) continue;
       found.push(`${e.name}: ${l.trim().slice(0, 60)}`);
     }
   }
