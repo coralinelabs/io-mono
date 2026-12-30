@@ -1,5 +1,43 @@
 # Io · Shore, Navy and Glass
 
+## Wave 3
+
+Deep Navy remains the default. Daylight follows a light system preference. Both use translucent surfaces, local fonts and the same high-contrast controls. English, Russian and Simplified Chinese share the templates and client scripts. Every resource needed to use these features ships with the site.
+
+| Milestone | Local commit | What to try |
+| --- | --- | --- |
+| W3-1 | `8a1942e` | On `/teams/#economics`, vary the team size, daily workflows and context depth. Drag the chart or step through months with the keyboard. Expand the assumptions below it. This file now includes the original root summary and the Wave 2 notes. |
+| W3-2 | `c2d1838` | At `/docs/`, search 19 sections across seven guides. Try `/compact`, follow the result, copy the command and move to the next guide. The search index comes from the translated page. All seven guides remain readable without scripting. |
+| W3-3 | `59c58a2` | On `/#day-with-cora`, follow a concert poster from a Shore conversation through two helpers on the Island to a phone decision. Approve 18:00 to reveal the finished artwork. Click the timeline or use the left and right arrow keys, Home and End. |
+| W3-4 | This commit | Review all three viewport sizes in both themes. Calculator focus indicators have more space. Keyboard combinations stay together, with the Mac key spelled `Cmd` so every local font can display it. |
+
+### Reading the estimates
+
+The calculator uses fictional prices, power draws and workload thresholds. It provides an example to test against real workloads and quotes. A monthly estimate allocates the equipment cost over 36 months. The cumulative chart records the purchase once at month zero and adds only power. The first whole month when cloud spending catches up is the break-even month. A dash means no crossing within 36 months.
+
+At the default 20 people, 12 workflows a day and 64k input tokens per workflow, the example suggests a multi-Blackwell appliance. It shows about $1,140 a month for the API, $782 locally and break-even in month 24. An independent calculation checked all 122,880 slider combinations.
+
+### Verification
+
+Each milestone passed `deno task check`, `deno task i18n:check`, the site tests, a static preview build and Chromium review. The final run covered 978 segments per locale, 19 site tests, six additional i18n tests and 1,995 local URL references. The preview used restored media and the sibling checkout’s fonts, installer and extension packages. Nothing was deployed. The branch diff against `origin/main` stays within `site/` and `test/site_test.ts`.
+
+The [final browser review](.review/W3-4/final/verification.json) covered 44 HTML outputs at 1440 × 900, 1024 × 768 and 390 × 844 in both Navy and Daylight. The 264 layouts, 528 screenshots and 306 additional interaction states included the localized pages, three daily scenes, lab and archive. There were no horizontal overflows, console errors, failed requests or missing control names. Separate checks covered copy success and denial with a simulated clipboard, browser history, mobile drawers, JavaScript-free reading and reduced motion.
+
+[Accessibility and contrast checks](.review/W3-4/contrast.json) sampled the four storyboard moments, calculator extremes, assumptions, search results and every guide. Across 270 accessibility snapshots, 8,616 control instances had names. The lowest sampled contrast among 6,228 visible text runs was 5.39 to 1. These are local browser checks without a physical phone or standalone screen reader.
+
+The storyboard uses a steady glass frame, animated details and a moving sun. During keyboard or pointer interaction it layers translucent tints to avoid repeatedly blurring the moving sky. With reduced motion, all four moments change immediately. [Three local runs](.review/W3-3/fps.json) of eight transitions each averaged 60.0 animation-frame callbacks per second, with 95th-percentile intervals of 16.7–16.8 ms. These short headless measurements vary with device and load.
+
+| Measure | Highest observed | Review limit |
+| --- | ---: | ---: |
+| HTML, CSS and JavaScript, gzipped | 63,798 bytes | 96 KiB |
+| Initial transfer | 3,305,017 bytes | 4 MiB |
+| Transfer including scrolling and interaction | 3,305,017 bytes | 4 MiB |
+| DOM elements | 741 | 1,200 |
+
+Transfer estimates count each local file once, using gzip for text and original bytes for fonts and media. They exclude protocol overhead, explicit downloads and opt-in video. Chromium can request desktop backgrounds while capturing a full mobile page. To keep the viewport fixed, the [review](.review/W3-4/final/audit.json) stitches ordinary viewport screenshots of the homepage scenes and counts all requested files. A [second check without screenshots](.review/W3-4/no-shots/verification.json) covered all 18 mobile homepage combinations and peaked at 2,077,915 bytes on Russian Landwasser in Daylight.
+
+## Wave 1
+
 Five local commits on `feat/io-shore-site` from `2c58ec1`. Each milestone passed `deno task check`, `deno task i18n:check`, `deno test --cached-only --allow-all test/site_test.ts`, a static build and desktop and mobile screenshot review in both color schemes.
 
 | Milestone | Commit | What changed | Local screenshots |
@@ -10,7 +48,7 @@ Five local commits on `feat/io-shore-site` from `2c58ec1`. Each milestone passed
 | M4 | `e1cfc56` | Keyboard navigation, touch targets, motion controls, opt-in video and stronger locale checks. | `.screenshots/M4/` · 32 pages and 6 motion checks |
 | M5 | `ddb3909` | Smoothed the mobile scene edge, aligned the footer and download cards, refined Russian and Chinese text, and kept focus visible when changing views. | `.screenshots/M5/` · two passes of 304, plus 42 demo and 6 motion captures |
 
-## Final review
+### Original review
 
 [Pass 1](../.screenshots/M5/pass-1/) and [pass 2](../.screenshots/M5/pass-2/) each cover all 38 HTML outputs, including daily scenes, all three languages, the lab and the archive. Each has viewport and full-page PNGs at 1440 × 900 and 390 × 844 in dark and light. Long pages use tiled captures through the footer. Each folder includes `audit.json` and `verification.json`.
 
@@ -24,7 +62,7 @@ Start with [desktop](../.screenshots/M5/pass-2/home-desktop-dark.png), [mobile](
 
 Chromium ran against a local preview. The build used fonts, installer and browser packages from the sibling `io-mono` checkout. The installer and both ZIPs matched `release.sha256`. Name availability and chat used mocked replies. Nothing was deployed.
 
-# Io · Shore, Navy and Glass · Wave 2
+## Wave 2
 
 This continues the first five milestones on `feat/io-shore-site`. The site defaults to deep Navy and follows a light system preference. The October archive remains script-free.
 
@@ -35,19 +73,19 @@ This continues the first five milestones on `feat/io-shore-site`. The site defau
 | W2-3 | `1c7c40d` | On `/download/`, switch platforms, verify either browser ZIP, walk through installation or jump to troubleshooting and release notes. The desktop tabs explain the actual Linux/KVM host requirement. The extension provides the personalized setup command. |
 | W2-4 | `6cf6a01` | Nine localized 1200 × 630 SVG and PNG pairs cover the homepage, teams and downloads. Each daily scene shares its locale’s home card. The build publishes the cards with cache keys and absolute Open Graph and Twitter image URLs. |
 
-## Checks
+### Checks
 
 Each gate included `deno task check`, `deno task i18n:check`, `deno test --cached-only --allow-all test/site_test.ts`, a local build and Chromium review. The final run covered 844 segments in English, Russian and Simplified Chinese, 15 site tests and 6 additional i18n tests. A link audit resolved 1,714 local references. The local preview used restored media and the sibling checkout’s fonts, installer and browser packages. The three distribution files matched `release.sha256`. Nothing was deployed.
 
 The workbench runs locally without requests to agent services. The browser checks exercised timed playback, paused steps, both decision paths, file and Studio controls, restart and project changes. The team diagram and setup guides remain readable without JavaScript. Clipboard, name availability and public chat tests used simulated replies, including a clipboard denial.
 
-## Visual and accessibility review
+### Visual and accessibility review
 
 Both [pass 1](.review/W2-4/pass-1/) and [pass 2](.review/W2-4/pass-2/) covered 41 HTML outputs, including the daily views, localized pages, lab and archive. Each pass paired a viewport image with a full-page capture at 1440 × 900 and 390 × 844 in dark and light. Pages taller than 16,000 pixels were captured in tiles. All 656 PNGs had the expected dimensions and visible content through the bottom. Of 328 pairs, 279 were identical. The other 49 were homepage variants with moving scenes or minor antialiasing changes. No layout overflow, clipping, missing accessible names or browser errors surfaced in either pass.
 
 Keyboard and accessibility-tree checks covered 161 snapshots and 5,336 control instances, including repeated interactions. Checks included focus after decisions, arrow keys, Home and End, skip links, forced colors and reduced motion. We strengthened selected-tab borders and the Studio price contrast. The live pages passed 3,150 sampled text contrast checks. The historic claim-bar illustration remains deliberately dim. These are local Chromium checks, without a standalone screen reader or physical phone.
 
-## Performance
+### Performance
 
 The picker now samples the same portrait render already loaded by the mobile hero. On the Russian Landwasser page in mobile light mode, the estimate after scrolling fell from 4,470,231 bytes to 2,061,041 bytes. The active desktop workbench uses layered translucent tints to avoid repeatedly blurring moving water. It keeps the full frost at rest. Across five short headless Chromium runs, animation-frame callbacks averaged 59.3–60.0 fps with 95th-percentile intervals of 16.7–16.8 ms. This measures local frame scheduling. Hardware and browser results can vary.
 
@@ -67,7 +105,10 @@ Transfer estimates use one cold request per resource, gzip for text and original
 Run from the repository root with a local site build, Node 22.24 or newer, `playwright-core` 1.50.1 on the Node search path and `CHROMIUM` set to a local executable. The review tool serves the built files through request interception, blocks external traffic and exits unsuccessfully on budget or audit failures. Logs and screenshots stay local under `site/.review/`.
 
 ```sh
-deno check site/io/showcase.ts
+deno task check
+deno task i18n:check
+deno check site/io/showcase.ts site/io/explorer.ts site/io/docs/docs.ts site/io/story.ts
+deno lint site/io/economics.ts site/io/explorer.ts site/io/docs/docs.ts site/io/story.ts site/review.cjs
 deno test --cached-only --allow-all test/site_test.ts test/i18n_test.ts
 node site/review.cjs site/.review/first
 REFERENCE=site/.review/first node site/review.cjs site/.review/second

@@ -461,6 +461,26 @@ async function localizedFragment(source: string, code: string) {
   })).html;
 }
 
+Deno.test("site: the assumptions table and slider limits agree with the model in every locale", async () => {
+  const scenarios = [estimate(5, 1, 8), estimate(20, 12, 64), estimate(100, 40, 256)];
+  for (const { code } of LOCALES) {
+    const html = await localizedFragment("partials/economics.html", code);
+    const sliders = [...html.matchAll(/<input id="(\w+)" type="range" min="(\d+)" max="(\d+)"/g)];
+    assertEquals(sliders.map((m) => m.slice(1)), [
+      ["seats", "5", "100"], ["workflows", "1", "40"], ["depth", "8", "256"], ["month", "0", "36"],
+    ]);
+    for (const [, id] of sliders) assert(html.includes(`<label for="${id}">`), id);
+    const table = html.split("<details>")[1].split("</details>")[0];
+    const rows = [...table.matchAll(/<tr><th scope="row">.+?<\/th><td>.+?<\/td><td>\$([\d,]+)<\/td><td>([\d,]+) W<\/td>/g)];
+    assertEquals(rows.length, scenarios.length);
+    for (const model of scenarios) {
+      const [, price, watts] = rows[model.tier];
+      assertEquals(Number(price.replaceAll(",", "")), model.price);
+      assertEquals(Number(watts.replaceAll(",", "")) / 1000 * 720 * 0.16, model.power);
+    }
+  }
+});
+
 Deno.test("site: the local handbook serves seven linked guides with translated metadata and intact commands", async () => {
   const ids = ["quickstart", "shore", "cora", "studio", "shortcuts", "appliances", "troubleshooting"];
   const titles = new Set(), descriptions = new Set();

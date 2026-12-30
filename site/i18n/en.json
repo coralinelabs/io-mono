@@ -3490,8 +3490,8 @@
     },
     "docs/index.html:p.24": {
       "source": "docs/index.html",
-      "en": "Press <1>Shift</1> + <2>Enter</2> for a new line and <3>Enter</3> to send. In chat, use <4>Ctrl</4> + <5>K</5> or <6>⌘</6> + <7>K</7> on Mac to search the messages loaded in this tab.",
-      "hash": "80936a12e5ea"
+      "en": "Press <1>Shift</1> + <2>Enter</2> for a new line and <3>Enter</3> to send. In chat, use <4>Ctrl</4> + <5>K</5> or <6>Cmd</6> + <7>K</7> on Mac to search the messages loaded in this tab.",
+      "hash": "400e6bed7ebc"
     },
     "docs/index.html:h2.5": {
       "source": "docs/index.html",

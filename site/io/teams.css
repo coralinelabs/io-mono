@@ -153,7 +153,7 @@
 }
 .estimate h3 { font: 550 15px/1.4 var(--sans); color: var(--t2) }
 .estimate input {
-  display: block; width: 100%; height: 44px; margin: 0; cursor: pointer;
+  display: block; width: 100%; height: 44px; margin: 5px 0; cursor: pointer;
   accent-color: var(--acc);
 }
 .workload, .comparison { padding: var(--pad) }
@@ -190,6 +190,7 @@
 .timeline { color: var(--t3); font-size: 14px }
 .timeline label { color: var(--t1) }
 .economics summary { padding: 16px 0; color: var(--acc) }
+.economics summary:focus-visible { outline-offset: -2px }
 .economics details p { max-width: 84ch; font-size: 15px }
 .economics details p + p { margin-top: 10px }
 .economics .table { margin-block: 18px }

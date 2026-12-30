@@ -3488,9 +3488,9 @@
       "text": "Пишите и находите сообщения"
     },
     "docs/index.html:p.24": {
-      "en": "Press <1>Shift</1> + <2>Enter</2> for a new line and <3>Enter</3> to send. In chat, use <4>Ctrl</4> + <5>K</5> or <6>⌘</6> + <7>K</7> on Mac to search the messages loaded in this tab.",
-      "hash": "80936a12e5ea",
-      "text": "Нажмите <1>Shift</1> + <2>Enter</2>, чтобы начать новую строку, и <3>Enter</3>, чтобы отправить сообщение. Для поиска по загруженным в этой вкладке сообщениям нажмите в чате <4>Ctrl</4> + <5>K</5> или <6>⌘</6> + <7>K</7> на Mac."
+      "en": "Press <1>Shift</1> + <2>Enter</2> for a new line and <3>Enter</3> to send. In chat, use <4>Ctrl</4> + <5>K</5> or <6>Cmd</6> + <7>K</7> on Mac to search the messages loaded in this tab.",
+      "hash": "400e6bed7ebc",
+      "text": "Нажмите <1>Shift</1> + <2>Enter</2>, чтобы начать новую строку, и <3>Enter</3>, чтобы отправить сообщение. Для поиска по загруженным в этой вкладке сообщениям нажмите в чате <4>Ctrl</4> + <5>K</5> или <6>Cmd</6> + <7>K</7> на Mac."
     },
     "docs/index.html:h2.5": {
       "en": "Private team appliances",

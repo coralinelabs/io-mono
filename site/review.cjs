@@ -10,7 +10,12 @@ const { chromium } = require("playwright-core");
 const { PNG } = require("playwright-core/lib/utilsBundle");
 
 const root = path.resolve("site/dist");
-const limits = { gzipCode: 96 * 1024, transfer: 4 * 1024 * 1024, elements: 1200 };
+const limits = { gzipCode: 96 * 1024, initialTransfer: 4 * 1024 * 1024, transfer: 4 * 1024 * 1024, elements: 1200 };
+const viewports = {
+  desktop: { width: 1440, height: 900 },
+  tablet: { width: 1024, height: 768 },
+  mobile: { width: 390, height: 844 },
+};
 const [out, ...requested] = process.argv.slice(2);
 if (!out) throw Error("Provide an output directory");
 fs.mkdirSync(out, { recursive: true });
@@ -85,10 +90,30 @@ function audit() {
   return { elements: all.length, height: document.documentElement.scrollHeight, errors };
 }
 
+// CDP's full-page capture can change the aspect ratio and swap the hero
+// artwork, causing a second download or a canceled request. The
+// homepage has no sticky elements, so stitch real viewport captures instead.
+async function scenePage(page, height) {
+  const { width, height: rows } = page.viewportSize();
+  const png = new PNG({ width, height });
+  for (let y = 0; y < height; y += rows) {
+    const top = await page.evaluate((y) => {
+      scrollTo({ top: y, behavior: "instant" });
+      return scrollY;
+    }, y);
+    const tile = PNG.sync.read(await page.screenshot({ animations: "disabled" }));
+    // The last viewport can overlap the preceding one at the end of the page.
+    tile.data.copy(png.data, 4 * width * y, 4 * width * (y - top));
+  }
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  return PNG.sync.write(png, { deflateLevel: 3, filterType: 0 });
+}
+
 // Chromium may truncate tall images past the GPU's texture size. Capture
 // vertical tiles in one coordinate space, without scrolling sticky elements.
 async function fullPage(page, session, height) {
   const width = page.viewportSize().width;
+  if (await page.locator(".opening").count()) return scenePage(page, height);
   const capture = async (y, rows) => {
     const clip = { x: 0, y, width, height: rows, scale: 1 };
     const { data } = await session.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip });
@@ -113,9 +138,60 @@ function save(file, data, width, height) {
   if (reference && !data.equals(fs.readFileSync(path.join(reference, file)))) differences.push(file);
 }
 
-async function review(browser, mobile, colorScheme, queue) {
-  const viewport = mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 };
-  const group = (mobile ? "mobile-" : "desktop-") + colorScheme;
+// Check the interactive layouts too. Use the same local requests, CSP and
+// error listeners as the initial load, without contacting any live service.
+async function exercise(page, route, errors) {
+  const feature = route.name.replace(/^(ru|zh)-/, "");
+  if (!["home", "teams", "docs"].includes(feature)) return 0;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  let states = 0;
+  async function check(selector) {
+    await page.locator(selector).waitFor({ state: "visible", timeout: 5000 });
+    for (const issue of (await page.evaluate(audit)).errors) errors.push(selector + ": " + issue);
+    states++;
+  }
+  if (feature === "teams") {
+    for (const [key, month] of [["Home", "—"], ["End", "2"]]) {
+      for (const id of ["seats", "workflows", "depth", "month"]) await page.locator("#" + id).press(key);
+      if (await page.locator("[data-break]").textContent() !== month) errors.push("Unexpected break-even month");
+      await check("#economics .estimate");
+    }
+    await page.locator("#economics summary").click();
+    await check("#economics table");
+  } else if (feature === "docs") {
+    const drawer = page.locator(".docs-toggle");
+    if (await drawer.isVisible()) await drawer.click();
+    const search = page.locator("#docs-search");
+    await search.fill("/COMPACT");
+    await check('.docs-nav a[href="#commands"]');
+    await search.press("Enter");
+    await check("#commands h3:focus");
+    for (const id of ["quickstart", "shore", "cora", "studio", "shortcuts", "appliances", "troubleshooting"]) {
+      if (await drawer.isVisible()) await drawer.click();
+      await page.locator(`.docs-nav a[href="#${id}"]`).click();
+      await check("#" + id + " h2:focus");
+    }
+  } else {
+    const story = page.locator("#day-with-cora");
+    await story.locator("#day-desktop").focus();
+    for (const id of ["day-morning", "day-helpers", "day-approval", "day-delivery"]) {
+      if (id === "day-delivery") await story.locator("[data-day-approve]").click();
+      else if (id !== "day-morning") await page.keyboard.press("ArrowRight");
+      await check("#" + id + ":not([inert])");
+      if (await story.locator('[role="tab"]:focus').getAttribute("aria-controls") !== id) errors.push("Lost focus");
+      if (await story.evaluate((el) => el.getAnimations({ subtree: true }).length)) errors.push("Motion in " + id);
+    }
+    await page.keyboard.press("ArrowLeft");
+    await check("#day-approval:not([inert])");
+  }
+  await page.emulateMedia({ reducedMotion: null });
+  return states;
+}
+
+async function review(browser, device, colorScheme, queue) {
+  const viewport = viewports[device];
+  const mobile = device !== "desktop";
+  const group = device + "-" + colorScheme;
   const page = await browser.newPage({
     viewport,
     isMobile: mobile,
@@ -126,6 +202,10 @@ async function review(browser, mobile, colorScheme, queue) {
   const session = await page.context().newCDPSession(page);
   const errors = [], resources = new Set();
   let route;
+  page.on("requestfailed", (request) => errors.push(request.url() + " " + request.failure()?.errorText));
+  page.on("response", (response) => {
+    if (response.status() >= 400) errors.push(response.status() + " " + response.url());
+  });
   page.on("pageerror", (err) => errors.push(err.message));
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text().slice(0, 200));
@@ -182,11 +262,10 @@ async function review(browser, mobile, colorScheme, queue) {
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     });
     const layout = await page.evaluate(audit);
-    const loaded = weight(resources);
     const { nodes } = await session.send("Accessibility.getFullAXTree");
     const controls = nodes.filter((node) =>
       !node.ignored &&
-      ["button", "link", "tab", "textbox", "combobox", "checkbox", "radio", "DisclosureTriangle"].includes(
+      ["button", "link", "tab", "textbox", "searchbox", "slider", "combobox", "checkbox", "radio", "DisclosureTriangle"].includes(
         node.role.value,
       )
     );
@@ -200,7 +279,10 @@ async function review(browser, mobile, colorScheme, queue) {
       await page.locator(".skip").press("Enter");
       if (!(await page.locator("main:focus").count())) errors.push("Skip link missed main");
     }
-    const entry = { route: route.name, group, ...layout, controls: controls.length, initialTransfer, ...loaded };
+    const states = await exercise(page, route, errors);
+    const entry = {
+      route: route.name, group, ...layout, controls: controls.length, states, initialTransfer, ...weight(resources),
+    };
     for (const [key, limit] of Object.entries(limits)) if (entry[key] > limit) errors.push(key + " over " + limit);
     entry.errors.push(...errors);
     if (entry.errors.length) console.error(entry);
@@ -214,10 +296,10 @@ async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ["--disable-gpu"] });
   try {
     const workers = [];
-    for (const mobile of [false, true]) {
+    for (const device of Object.keys(viewports)) {
       for (const mode of ["dark", "light"]) {
         const queue = [...pages];
-        for (let i = 0; i < Math.min(2, pages.length); i++) workers.push(review(browser, mobile, mode, queue));
+        for (let i = 0; i < Math.min(2, pages.length); i++) workers.push(review(browser, device, mode, queue));
       }
     }
     await Promise.all(workers);
@@ -229,9 +311,11 @@ async function main() {
   const stats = {
     pages: pages.length,
     layouts: reports.length,
+    interactiveStates: reports.reduce((total, item) => total + item.states, 0),
     screenshots: reports.length * 2,
     failures: reports.filter((item) => item.errors.length).length,
     limits,
+    viewports,
     maxima: Object.fromEntries(["raw", "gzipCode", "initialTransfer", "transfer", "elements", "height"].map((key) => {
       const record = reports.reduce((a, b) => a[key] > b[key] ? a : b);
       return [key, [record[key], record.route, record.group]];
@@ -241,7 +325,7 @@ async function main() {
   };
   fs.writeFileSync(path.join(out, "verification.json"), JSON.stringify(stats, null, 2) + "\n");
   console.log({ ...stats, differences: reference ? differences.length : undefined });
-  if (stats.failures || reports.length !== 4 * pages.length) process.exitCode = 1;
+  if (stats.failures || reports.length !== Object.keys(viewports).length * 2 * pages.length) process.exitCode = 1;
 }
 main().catch((err) => {
   console.error(err);

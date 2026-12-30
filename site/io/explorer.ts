@@ -39,7 +39,9 @@ function explorer(root: HTMLElement) {
     find("#seat-count").textContent = seats.value;
     find("#workflow-count").textContent = workflows.value;
     find("#depth-count").textContent = depth.value + "k";
-    depth.setAttribute("aria-valuetext", (depth.valueAsNumber * 1000).toLocaleString(locale));
+    // Use plain spaces for thousands in the accessibility tree.
+    const tokens = (depth.valueAsNumber * 1000).toLocaleString(locale).replace(/\s/g, " ");
+    depth.setAttribute("aria-valuetext", tokens);
     find("[data-hardware]").textContent = root.querySelectorAll("tbody th")[model.tier].textContent;
     money("[data-price]", model.price);
     money("[data-power]", model.power);
