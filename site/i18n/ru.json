@@ -1405,7 +1405,7 @@
     "pages/open-source.html:p.2": {
       "en": "<1>View on GitHub</1>\n    <2>Download main branch ZIP</2>\n    <3>Stable source ZIP · {{version}}</3>",
       "hash": "1a898ade12f3",
-      "text": "<1>Открыть на GitHub</1> <2>Скачать ZIP ветки main</2> <3>Исходный код стабильной версии {{version}} в ZIP</3>"
+      "text": "<1>Открыть на GitHub</1> <2>Скачать ZIP ветки main</2> <3>Код стабильной версии {{version}} · ZIP</3>"
     },
     "pages/open-source.html:h2.0": {
       "en": "Why an extension?",
@@ -1950,7 +1950,7 @@
     "pages/cyber.html:li.35": {
       "en": "<1>Check the computer.</1> The installer shows six numbers. If more than one computer answers, select the matching numbers in Io. You can also check them in Settings after setup.",
       "hash": "09bc021d08b0",
-      "text": "<1>Убедитесь, что подключаетесь к нужному компьютеру.</1> Установщик покажет шесть чисел. Если ответят несколько компьютеров, выберите в Io совпадающий набор чисел. После настройки их также можно сверить в разделе «Settings»."
+      "text": "<1>Убедитесь, что подключаетесь к нужному компьютеру.</1> Установщик покажет шесть чисел. Если ответят несколько компьютеров, выберите в Io совпадающий набор чисел. После настройки их также можно сверить в разделе «Настройки»."
     },
     "pages/cyber.html:li.36": {
       "en": "<1>Your browser signs the entry.</1> Once connected, the claiming browser signs the link between your name, your computer's keys, the relay address and the public part of the recovery key.",
@@ -2780,7 +2780,7 @@
     "pages/extension.html:p.14": {
       "en": "<1>Io Next {{buildVersion}}</1> includes Model Studio and lets you <2>connect another browser</2> directly from the computer running Io. It builds on Io {{version}}. Previews 0.4.0.7, 0.4.0.8 and 0.4.0.9 remain withdrawn.",
       "hash": "45e98c8d31a2",
-      "text": "<1>Io Next {{buildVersion}}</1> включает Model Studio и позволяет <2>подключить другой браузер</2> непосредственно с компьютера, на котором запущен Io. Он основан на Io {{version}}. Предварительные версии 0.4.0.7, 0.4.0.8 и 0.4.0.9 по-прежнему отозваны."
+      "text": "<1>Io Next {{buildVersion}}</1> включает «Студию моделей» и позволяет <2>подключить другой браузер</2> непосредственно с компьютера, на котором запущен Io. Он основан на Io {{version}}. Предварительные версии 0.4.0.7, 0.4.0.8 и 0.4.0.9 по-прежнему отозваны."
     },
     "pages/extension.html:p.15": {
       "en": "<1>Download the latest ZIP</1> and keep the same browser profile. Leave Io Next installed to preserve your keys.",
@@ -2815,7 +2815,7 @@
     "pages/extension.html:p.19": {
       "en": "After both updates, open <1>Settings → Cora → Model Studio</1> to add providers and build a team.",
       "hash": "2fdad9db03a1",
-      "text": "После обновления обоих компонентов откройте <1>Settings → Cora → Model Studio</1>, чтобы добавить провайдеров и собрать команду."
+      "text": "После обновления обоих компонентов откройте <1>Настройки → Cora → Студия моделей</1>, чтобы добавить провайдеров и собрать команду."
     },
     "pages/extension.html:h2#checksums.0": {
       "en": "Check your download",
@@ -2950,7 +2950,7 @@
     "pages/recover.html:li.5": {
       "en": "Connect your model again in Settings. Where we offer a welcome model, Cora starts there.",
       "hash": "ebf6224b0e3f",
-      "text": "Снова подключите свою модель в «Settings». Если доступна пробная модель, Cora начнёт работать с ней."
+      "text": "Снова подключите свою модель в разделе «Настройки». Если доступна пробная модель, Cora начнёт работать с ней."
     },
     "pages/recover.html:li.6": {
       "en": "Your other browsers still connect to the old computer. To <1>connect them to the new workspace</1>, use a new profile or sign out of Io in each browser first.",

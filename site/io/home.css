@@ -286,7 +286,7 @@ html:not(.js) .claim-or { display: none }
 /* Share one uninterrupted backdrop from the last address field through the footer. */
 .home .page{overflow:clip}
 .home .foot{
-  position:relative;border:0;padding:22px max(5%,calc((100vw - 1180px) / 2));width:100%;color:var(--t2)
+  position:relative;border:0;padding:22px max(var(--gutter),calc((100% - var(--width)) / 2));width:100%;color:var(--t2)
 }
 .home .foot button{font:inherit;color:var(--t2);cursor:pointer}
 .home .foot button:hover{color:var(--t1)}
@@ -441,6 +441,7 @@ html:not(.js) .palette :is(.palette-stage,.palette-head,[data-swatches],.palette
 .desk-head svg,.permission-title svg{width:23px;height:23px}
 
 .home .story .explanation h2{font-size:clamp(40px,4.6vw,64px)}
+.story h2:lang(zh){word-break:keep-all}
 .text-link{display:inline-flex;align-items:center;gap:10px;text-decoration:none}
 .text-link:hover{text-decoration:underline}
 .chapters summary{cursor:pointer}
@@ -526,7 +527,7 @@ html:not(.js) .home .access{justify-content:center}
 .scene-switch[aria-pressed=false] path:last-child { display: none }
 .home .scene-switch:hover { background: var(--surface) }
 @media(max-width:900px) {
-  .home .scene-switch { left: 50%; translate: -50%; white-space: nowrap }
+  .home .scene-switch { inset-inline: 0; width: max-content; margin-inline: auto }
 }
 @media(max-width:365px) {
   .hero { column-gap: 8px }

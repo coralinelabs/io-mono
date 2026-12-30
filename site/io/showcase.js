@@ -33,7 +33,7 @@
     }
     one(".inspect-print").hidden = view !== "today";
     for (const step of all(".step")) step.hidden = view === "studio";
-    if (focus) one('[aria-pressed="true"][data-view-panel]').focus({ preventScroll: true });
+    if (focus) one('[aria-pressed="true"][data-view-panel]').focus();
   }
 
   one(".back").onclick = () => select(selected - 1);
@@ -61,7 +61,7 @@
       for (const item of all("[data-outcome]")) item.hidden = item.dataset.outcome !== result;
       const again = one('[data-choice="pending"]');
       again.hidden = result === "pending";
-      (again.hidden ? one('[data-choice="private"]') : again).focus({ preventScroll: true });
+      (again.hidden ? one('[data-choice="private"]') : again).focus();
     };
   }
   select(0);

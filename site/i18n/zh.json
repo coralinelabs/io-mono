@@ -1820,12 +1820,12 @@
     "pages/cyber.html:li.12": {
       "en": "<1>Each agent Cora installs gets its own Linux account.</1> You can ask her to set up a tool like Neon and give it work. It runs as an unprivileged user with its own home and provider login. Cora sends a task and receives the result. The agent can use the network and the common Shared folder. Cora’s private home and projects are out of reach by default. <2>What can leave the computer</2>",
       "hash": "04607d0494b5",
-      "text": "<1>Cora 安装的每个 Agent 都有自己的 Linux 账户。</1>你可以让她配置一个像 Neon 这样的工具并为其分配工作。它以无特权用户身份运行，拥有自己的主目录和服务提供商登录信息。Cora 下发任务并接收结果。该 Agent 可以使用网络和通用的 Shared 文件夹。默认无法访问 Cora 的私有主目录和项目。<2>哪些内容可以离开电脑</2>"
+      "text": "<1>Cora 安装的每个智能体都有自己的 Linux 账户。</1>你可以让她配置一个像 Neon 这样的工具并为其分配工作。它以无特权用户身份运行，拥有自己的主目录和服务提供商登录信息。Cora 下发任务并接收结果。该智能体可以使用网络和通用的 Shared 文件夹。默认无法访问 Cora 的私有主目录和项目。<2>哪些内容可以离开电脑</2>"
     },
     "pages/cyber.html:li.13": {
       "en": "<1>Visiting agents use the conversation and the Shared folder.</1> Your own agent, when it goes into someone else's conversation, runs as a user of the workspace that is not Cora and cannot become Cora, and another person's agent that you invite is answered by one: not Cora's projects, not Cora's home, not the way to the door. What such an agent has of yours is what Cora put into the Shared folder or said in the conversation, much like the Shared folder on a Mac. They read and write that folder, which is a disk of its own, and no link in it is ever followed, by anyone: nothing they put there leads Cora to any other file. What an invited agent writes there is whole files of text, up to a measure for the folder, and each is noted in your conversation, under its name, before it is written. It is one boundary for all of them: no rule sets a guest apart.",
       "hash": "2d76a56661c6",
-      "text": "<1>访问型 Agent 使用对话和 Shared 文件夹。</1>你自己的 Agent 进入别人的对话时，会以工作区中非 Cora 的用户身份运行，且无法变成 Cora；你邀请的其他人的 Agent 也会由这样的用户回应：无法访问 Cora 的项目、Cora 的主目录，也无法找到通往入口的路径。这样的 Agent 能接触到你的内容，仅限于 Cora 放入 Shared 文件夹或在对话中说出的内容，类似于 Mac 上的 Shared 文件夹。它们读写该文件夹，该文件夹是一个独立磁盘；任何人都不会跟随其中的任何链接：它们放入其中的任何内容都不会让 Cora 定位到其他任何文件。被邀请的 Agent 写入该文件夹的内容是完整的文本文件，大小不超过文件夹的配额；每个文件在写入前，都会在你的对话中以其名称注明。对所有这些 Agent 都是同一道边界：没有任何规则将访客单独对待。"
+      "text": "<1>访问型智能体使用对话和 Shared 文件夹。</1>你自己的智能体进入别人的对话时，会以工作区中非 Cora 的用户身份运行，且无法变成 Cora；你邀请的其他人的智能体也会由这样的用户回应：无法访问 Cora 的项目、Cora 的主目录，也无法找到通往入口的路径。这样的智能体能接触到你的内容，仅限于 Cora 放入 Shared 文件夹或在对话中说出的内容，类似于 Mac 上的 Shared 文件夹。它们读写该文件夹，该文件夹是一个独立磁盘；任何人都不会跟随其中的任何链接：它们放入其中的任何内容都不会让 Cora 定位到其他任何文件。被邀请的智能体写入该文件夹的内容是完整的文本文件，大小不超过文件夹的配额；每个文件在写入前，都会在你的对话中以其名称注明。对所有这些智能体都是同一道边界：没有任何规则将访客单独对待。"
     },
     "pages/cyber.html:li.14": {
       "en": "<1>Door checks approvals.</1> This separate host process verifies signatures. The approval card identifies the script, working folder, deadline and requested privileges.",
@@ -2470,7 +2470,7 @@
     "pages/cyber.html:p.23": {
       "en": "Found a hole? Tell us before anyone else. An address for reports will be here before Io leaves pre-alpha.",
       "hash": "e2e92c96f372",
-      "text": "发现漏洞了吗？请在其他人之前告诉我们。在 Io 退出 pre-alpha 阶段前，这里会提供报告地址。"
+      "text": "发现漏洞了吗？请在其他人之前告诉我们。在 Io 退出 Pre-Alpha 阶段前，这里会提供报告地址。"
     },
     "pages/cyber.html:attr.nav.aria-label.0": {
       "en": "On this page",
@@ -2650,7 +2650,7 @@
     "pages/extension.html:p.1": {
       "en": "During pre-alpha, install and <1>update {{client}} by hand</1>. You can <2>check the ZIP</2> before you open it.",
       "hash": "1cef28542897",
-      "text": "在 pre-alpha 阶段，安装并<1>手动更新 {{client}}</1>。打开前，你可以<2>检查 ZIP</2>。"
+      "text": "在 Pre-Alpha 阶段，安装并<1>手动更新 {{client}}</1>。打开前，你可以<2>检查 ZIP</2>。"
     },
     "pages/extension.html:h2#start.0": {
       "en": "Set up your first workspace",
@@ -2780,7 +2780,7 @@
     "pages/extension.html:p.14": {
       "en": "<1>Io Next {{buildVersion}}</1> includes Model Studio and lets you <2>connect another browser</2> directly from the computer running Io. It builds on Io {{version}}. Previews 0.4.0.7, 0.4.0.8 and 0.4.0.9 remain withdrawn.",
       "hash": "45e98c8d31a2",
-      "text": "<1>Io Next {{buildVersion}}</1> 包含 Model Studio，并支持你直接从运行 Io 的计算机<2>连接另一个浏览器</2>。它基于 Io {{version}} 构建。预览版 0.4.0.7、0.4.0.8 和 0.4.0.9 仍已撤回。"
+      "text": "<1>Io Next {{buildVersion}}</1> 包含模型工作室，并支持你直接从运行 Io 的计算机<2>连接另一个浏览器</2>。它基于 Io {{version}} 构建。预览版 0.4.0.7、0.4.0.8 和 0.4.0.9 仍已撤回。"
     },
     "pages/extension.html:p.15": {
       "en": "<1>Download the latest ZIP</1> and keep the same browser profile. Leave Io Next installed to preserve your keys.",
@@ -2815,7 +2815,7 @@
     "pages/extension.html:p.19": {
       "en": "After both updates, open <1>Settings → Cora → Model Studio</1> to add providers and build a team.",
       "hash": "2fdad9db03a1",
-      "text": "完成两次更新后，打开 <1>设置 → Cora → Model Studio</1>，添加提供商并组建团队。"
+      "text": "完成两次更新后，打开 <1>设置 → Cora → 模型工作室</1>，添加提供商并组建团队。"
     },
     "pages/extension.html:h2#checksums.0": {
       "en": "Check your download",
