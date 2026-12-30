@@ -21,6 +21,7 @@ async function checkContrast(page, scene) {
       "#arrival :is(h2,span,button:not(#arrival-close))",
       ".b p",
       ".b strong",
+      ".destination :is(h2,p,h3,bdi,button)",
       ".ask-h b",
       ".ask :is(dt,dd,.script,.cbtn,.q-t,.q-l,.q-l small)",
       "#bar :is(.bar-l,.bar-t b,.bar-sub,button)",

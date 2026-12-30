@@ -7,6 +7,7 @@ import type { ModelStudioState } from "./studio_types.ts";
 import { modelLabel, workerCount } from "./studio_graph.ts";
 import { CLIENT_NAME } from "./client_name.ts";
 import { arrived, bookmark } from "./arrival.ts";
+import { announcement } from "./announcements.ts";
 import { createAttachmentPreview, isAudioAttachment } from "./attachment_preview.ts";
 import { createLibrary } from "./library.ts";
 import { libraryIndex } from "./library_search.ts";
@@ -184,6 +185,12 @@ const views: SessionEvents = {
     for (const a of c.chat.asks.values()) if (a.end?.seq === e.seq) changed.add(conv.cards.get(a.hash));
     for (const x of changed) if (x && x !== t) chat.update(x, false);
     chat.update(t);
+    // Only new verified entries reach here. Repainting, replaying history and
+    // streaming draft tokens must never read the transcript aloud.
+    if (!document.hidden && !(e.body.type === "say" && was && t !== was && conv.answering() === was)) {
+      const notice = announcement(e, at());
+      if (notice) $(notice.region).replaceChildren(notice.message);
+    }
     island.refreshActivity();
     palette.refresh();
     library.refresh();
@@ -553,6 +560,8 @@ function status(): void {
   const now = at(), st = session.stage, link = st.at === "member" ? st.link : undefined, on = online();
   const open = now ? windows(now.logs, now.now, now.confirmed) : [];
   const needs = now && on ? conv.pending(now.logs, now.now, open).length + asking(now.logs.chat).length : 0;
+  if (!on && $("reply-status").hasChildNodes()) $("reply-status").replaceChildren();
+  if (!needs && $("decision-status").hasChildNodes()) $("decision-status").replaceChildren();
   // (a connection that went is said quietly at first: a blip, a laptop waking, shows nothing; after a few seconds the
   // pill says it reconnects; one that lasts is said once, in the line beside the pill, with the way to try now)
   const long = !!away && Date.now() - away >= BLIP, lasts = !!away && Date.now() - away >= LASTS;
@@ -1104,11 +1113,24 @@ const library = createLibrary(
   () => libraryIndex(conv.turns, island.folders, decisions(), S.name, island.previews),
   (id) => navigate({ id }),
 );
-function openLibrary(query = "") {
-  if (!canNavigate() || !shown || document.querySelector("dialog[open]")) return;
+// showModal restores the previous focus on dismissal. When a shortcut hides
+// its own origin, hand focus to that layer's persistent control first.
+function prepareDialog() {
+  const origin = document.activeElement;
+  const back = $("finder").contains(origin) ? $("find-toggle")
+    : modelPicker.el.contains(origin) ? $("choose-model")
+    : menu.el.contains(origin) ? input
+    : $("agent-panel").contains(origin) ? $("idots")
+    : $("scene-menu").contains(origin) ? $("scene-button")
+    : undefined;
   transcript.close();
   modelPicker.close();
   menu.close();
+  back?.focus({ preventScroll: true });
+}
+function openLibrary(query = "") {
+  if (!canNavigate() || !shown || document.querySelector("dialog[open]")) return;
+  prepareDialog();
   library.open(pins ??= libraryPins(shown.boxId, shown.me.id, pinEpoch), query);
 }
 document.addEventListener("keydown", (e) => {
@@ -1126,17 +1148,13 @@ const shortcuts = createShortcuts();
 document.addEventListener("keydown", (e) => {
   if (!shortcutsKey(e) || !canNavigate() || document.querySelector("dialog[open]")) return;
   e.preventDefault();
-  transcript.close();
-  menu.close();
-  modelPicker.close();
+  prepareDialog();
   shortcuts.open();
 });
 const palette = createPalette(paletteResults, navigate, openLibrary);
 function openPalette() {
   if (!canNavigate() || document.querySelector("dialog[open]")) return;
-  transcript.close();
-  modelPicker.close();
-  menu.close();
+  prepareDialog();
   palette.open();
 }
 $("find-toggle").addEventListener("click", openPalette);

@@ -560,6 +560,14 @@ export class ChatView {
     }
     this.#sent.delete(what);
     this.refresh(req.hash);
+    // The model review disabled and replaced its opener. Restore it on
+    // cancellation only while focus is still on this exact request.
+    if (what.startsWith("model:") && this.#errors.has(req.hash)) {
+      const held = document.activeElement;
+      if (held instanceof HTMLElement && held.dataset.k === `ask:${req.hash}`) {
+        held.querySelector<HTMLButtonElement>('[data-press="use"]:enabled')?.focus({ preventScroll: true });
+      }
+    }
   }
 
   #header(): number {

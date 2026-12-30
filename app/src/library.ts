@@ -147,7 +147,14 @@ export function createLibrary(read: () => LibraryEntry[], navigate: (id: string)
   pinned.onclick = () => { onlyPins = !onlyPins; render(true); };
   input.oninput = () => render(true);
   dialog.onkeydown = (e) => {
-    if (composing(e) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.defaultPrevented || composing(e) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // A native search field consumes the first Escape when it contains text.
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+      return;
+    }
     const buttons = [...list.querySelectorAll<HTMLButtonElement>(".library-open")];
     if (e.target === input && e.key === "Enter") {
       e.preventDefault();

@@ -3254,3 +3254,20 @@ dialog.destination::backdrop{background:var(--dialog-tint);backdrop-filter:blur(
   #artifact-print :is(tr,blockquote){break-inside:avoid}
   #artifact-print a{color:inherit;text-decoration:underline}
 }
+
+/* Thumb-sized controls stay within the scrollable regions they operate on. */
+@media(max-width:720px){
+  #irow :is(#rename,#review,.idots,.find-toggle,.ihead),#arrival #arrival-close,#agent-panel #team-activity,
+  #library :is(.library-pin,#library-close,#library-filters button),#face-file :is(.vtitle .back,.vfoot .btn,.code-b .copy,.preview-modes button),
+  #studio :is(.gs-btn,.gs-icon,.gs-remove,.gs-tabs button,.gs-empty-pool,.gs-field),
+  #chat .column :is(.path-link,.step.opens,.work-more,.b-copy,.copy,.ask-b .s-link){
+    min-width:44px;min-height:44px}
+  #irow #review{border-radius:22px}
+  #input,#palette-input,#face-file .csv-filter input{min-height:44px}
+  #face-file .vh .discuss{justify-content:center}
+  #face-file .code-b pre{padding-right:52px}
+  #chat .column .b-copy{top:3px;right:3px}
+  #chat .column .b .say pre{border-right-width:48px}
+  #chat .column .path-link{vertical-align:middle;margin-block:2px;border-radius:12px}
+  #library #library-filters button{padding-inline:7px}
+}

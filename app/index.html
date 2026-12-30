@@ -16,6 +16,8 @@
 </head>
 <body>
 <div class="app" id="app">
+  <div id="reply-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <div id="decision-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="backdrop" aria-hidden="true"><div class="sky"></div></div>
 
   <main class="chat" id="chat" aria-label="Your conversation">
@@ -36,7 +38,7 @@
       <div class="column" id="column">
         <div class="history" id="history"></div>
         <div class="tear" id="tear" role="separator" hidden><svg viewBox="0 0 620 16" aria-hidden="true"><path></path></svg><span></span></div>
-        <div class="now" id="now" aria-live="polite"></div>
+        <div class="now" id="now"></div>
         <div class="room" id="room"></div>
       </div>
     </div>

@@ -595,6 +595,115 @@ async function graph(page, labels) {
   await page.locator("#choose-model:focus").waitFor();
 }
 
+// Let the app's normal half-second keyboard rest elapse before releasing
+// Space. The destination screen is only a review. Never accept a switch.
+async function reviewPicker(button) {
+  await button.focus();
+  await button.and(button.page().locator('[data-armed="1"]')).waitFor();
+  await button.press("Space", { delay: 550 });
+  await button.page().locator(".destination .dest-body:focus").waitFor();
+}
+
+async function openDestination(page) {
+  await page.locator("#review").press("Enter");
+  await page.locator(".ask.mdl:focus").waitFor();
+  await reviewPicker(page.locator('.ask.mdl [data-press="use"]'));
+}
+
+async function focus(page, labels) {
+  const press = (key) => page.keyboard.press(key);
+  const escapeTo = async (selector) => {
+    await press("Escape");
+    await page.locator(selector + ":focus").waitFor();
+  };
+  const input = page.locator("#input");
+  await input.fill("Keep this draft.");
+  await palette(page, labels.Files);
+  await press("Control+Shift+f");
+  await page.locator("#library-input:focus").waitFor();
+  assert.equal(await page.locator("#library-input").inputValue(), labels.Files);
+  await escapeTo("#input");
+  assert(await page.locator("#library").isHidden());
+  assert(await page.locator("#palette").isHidden());
+
+  await press("Control+Shift+k");
+  await page.locator("#query:focus").fill("trial");
+  await palette(page);
+  await escapeTo("#find-toggle");
+  assert(await page.locator("#finder").isHidden());
+
+  await page.locator("#idots").click();
+  await page.locator("#add-agent").focus();
+  await press("?");
+  await page.locator("#shortcuts-close:focus").waitFor();
+  await escapeTo("#idots");
+  assert(await page.locator("#agent-panel").isHidden());
+
+  await page.locator("#choose-model").click();
+  await page.locator("#mpick input:focus").waitFor();
+  await palette(page);
+  await escapeTo("#choose-model");
+  assert(await page.locator("#mpick").isHidden());
+  await page.locator("#choose-model").click();
+  const row = page.locator("#mpick .mp-i:enabled").first();
+  await reviewPicker(row);
+  await press("Escape");
+  await page.locator(".destination").waitFor({ state: "hidden" });
+  assert(await row.evaluate((el) => el === document.activeElement));
+  await press("Escape");
+  await page.locator("#mpick").waitFor({ state: "hidden" });
+
+  await openDestination(page);
+  assert.equal(await page.locator(".destination h2").innerText(), labels["Share recent conversation context?"]);
+  await escapeTo('.ask.mdl [data-press="use"]');
+  await escapeTo("#review");
+  assert(await page.locator(".ask.mdl:not(.settled)").isVisible());
+  assert.deepEqual(await page.evaluate(() => globalThis.__decisionCalls), []);
+  assert.equal(await input.inputValue(), "Keep this draft.");
+}
+
+async function announce(page, labels) {
+  const reply = page.locator("#reply-status"), decision = page.locator("#decision-status");
+  await page.locator(".b.live .say p").waitFor();
+  for (const region of [reply, decision]) {
+    assert.equal(await region.getAttribute("role"), "status");
+    assert.equal(await region.getAttribute("aria-live"), "polite");
+    assert.equal(await region.getAttribute("aria-atomic"), "true");
+    assert.equal(await region.textContent(), "");
+  }
+  assert.notEqual(await page.locator("#now").getAttribute("aria-live"), "polite");
+  const input = page.locator("#input");
+  await input.fill("Unfinished notes");
+  await page.evaluate(() => globalThis.__finishReply());
+  await page.locator(".b.live .say").waitFor({ state: "hidden" });
+  await page.getByText("The first draft of the spread is ready.", { exact: true }).waitFor();
+  await page.waitForFunction(
+    (text) => document.querySelector("#reply-status").textContent === text,
+    labels["Reply ready."],
+  );
+  await page.evaluate(() => globalThis.__incoming());
+  assert.equal(await decision.textContent(), "");
+  await page.evaluate(() => globalThis.__question());
+  await page.waitForFunction(
+    (text) => document.querySelector("#decision-status").textContent === text,
+    labels["A decision needs your attention."],
+  );
+  assert(await input.evaluate((el) => document.activeElement === el));
+  const desktop = page.viewportSize().width >= 840;
+  if (desktop) await page.locator("#ihead").click();
+  await page.locator("#review").press("Enter");
+  await page.locator(".ask:not(.settled):focus").waitFor();
+  const choices = page.locator(".ask .q-o");
+  await choices.first().press("ArrowDown");
+  assert(await choices.last().evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("Escape");
+  await page.locator("#review:focus").waitFor();
+  assert.equal(await page.locator('.ask .q-o[aria-checked="false"]').count(), 2);
+  if (desktop) assert(await page.locator("#workbench").isVisible());
+  assert.deepEqual(await page.evaluate(() => globalThis.__decisionCalls), []);
+  assert.equal(await input.inputValue(), "Unfinished notes");
+}
+
 async function decide(page, labels) {
   const choices = page.locator('.ask .q-o[aria-checked="false"]');
   assert.equal(await choices.count(), 2);
@@ -641,6 +750,10 @@ function interact(page, scene, lang = "en") {
       return artifacts(page, labels, number);
     case "graph":
       return graph(page, labels);
+    case "focus":
+      return focus(page, labels);
+    case "announce":
+      return announce(page, labels);
     case "decide":
       return decide(page, labels);
     default:
@@ -648,4 +761,4 @@ function interact(page, scene, lang = "en") {
   }
 }
 
-module.exports = { interact };
+module.exports = { interact, openDestination };

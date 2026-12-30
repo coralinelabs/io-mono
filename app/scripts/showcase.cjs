@@ -50,6 +50,7 @@ const gallery = [
   "resized",
   "approval",
   "question",
+  "destination",
   "longchoice",
   "longfiles",
   "studio",
@@ -81,6 +82,8 @@ const flows = [
   "keys",
   "handoff",
   "inspector",
+  "focus",
+  "announce",
 ];
 const files = {
   brief: "Brief.md",
@@ -95,6 +98,7 @@ const files = {
 
 async function show(page, scene) {
   const click = (selector) => page.locator(selector).first().click();
+  if (scene === "destination") await require("./interactions.cjs").openDestination(page);
   if (scene === "shortcuts") await page.locator("#ihead").press("?");
   if (scene === "away") await page.evaluate(() => globalThis.__away());
   if (scene === "team") await click("#idots");
@@ -213,6 +217,7 @@ async function show(page, scene) {
   }
   if (scene === "approval") await page.waitForSelector('.ask [data-press="run"][data-armed="1"]');
   const ready = {
+    destination: '.destination [data-context][data-armed="1"]',
     connect: '.g-connect [data-request][data-armed="1"]:visible',
     pairing: ".g-approve .g-code",
     shortcuts: "#shortcuts-close:focus",
@@ -285,6 +290,8 @@ async function capture(browser, width, mode, scene, lang) {
     });
     const scenario = {
       handoff: "connect",
+      focus: "destination",
+      announce: "streaming",
       navigation: "timeline",
       decide: "question",
       palette: "question",

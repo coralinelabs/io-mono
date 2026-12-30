@@ -470,6 +470,13 @@ export class Island {
     document.addEventListener("keydown", (e) => {
       // The frontmost Studio dialog owns Escape, including a pending discard prompt.
       if (e.key !== "Escape" || composing(e) || e.defaultPrevented || document.querySelector("dialog[open]:not(#settings)") || document.querySelector("#agent-panel:popover-open, #scene-menu:popover-open")) return;
+      // Leave the decision pending. A workbench alongside it stays where it was.
+      if (document.activeElement?.closest("#column .ask:not(.settled)")) {
+        e.preventDefault();
+        const review = $("review");
+        (review.hidden ? $("input") : review).focus({ preventScroll: true });
+        return;
+      }
       // (the settings or account menu close, and the keyboard is back on the account row)
       if (!this.settings.hidden) return void (e.preventDefault(), this.#closeSettings());
       if (this.#menu) return void this.#acctMenu(false, true);

@@ -221,6 +221,11 @@ if (mode === "longfiles") {
   ];
   const entry = log(lead, 20, { type: "question", questions });
   chat.asks.set(entry.hash, { seq: entry.seq, hash: entry.hash, at: entry.at, by: "lead", questions });
+} else if (mode === "destination") {
+  log(who, 45, { type: "say", text: "Can we finish the guide with the trial model?" });
+  const model = { to: "trial" };
+  const entry = log(lead, 20, { type: "model.ask", ...model });
+  chat.asks.set(entry.hash, { seq: entry.seq, hash: entry.hash, at: entry.at, by: "lead", model });
 } else if (mode === "approval") {
   log(who, 35, { type: "say", text: "What version of Python is installed on this computer?" });
   const cmd = { command: "python3 --version", timeout: 30 };
@@ -252,6 +257,7 @@ const client = {
   standing: "current",
   confirmed: { box: -1 },
   hasStudio: true,
+  freshContext: mode === "destination",
   doorNow: () => seed,
   watchScreen: () => Promise.resolve(),
   files: (op, path) => {
@@ -313,6 +319,7 @@ Session.prototype.load = async function () {
   }
   globalThis.__fixtureReady = true;
 };
+Session.prototype.model = () => Promise.resolve(decisions.push("model"));
 Session.prototype.studio = () => Promise.resolve(initial("mixed"));
 Session.prototype.secrets = () => Promise.resolve({ at: seed, vault: { open: seed }, secrets: [] });
 Session.prototype.wake = () => {};
@@ -331,6 +338,17 @@ if (["team", "activity", "chat", "timeline"].includes(mode)) {
   log(reviewer, 17, { type: "step", text: "Checking species names" });
   log({ kind: "agent", name: "codex" }, 11, { type: "step", text: "Preparing print layout" });
 }
+globalThis.__finishReply = () => {
+  views.entry(client, "chat", log(lead, 2, { type: "say", text: "The first draft of the spread is ready." }));
+  client.agents = [{ name: "lead", state: "idle" }];
+  views.agents(client.agents);
+};
+globalThis.__question = () => {
+  const questions = [{ text: stress.question, options: stress.options }];
+  const entry = log(lead, 0, { type: "question", questions });
+  chat.asks.set(entry.hash, { seq: entry.seq, hash: entry.hash, at: entry.at, by: "lead", questions });
+  views.entry(client, "chat", entry);
+};
 globalThis.__incoming = () => {
   views.entry(client, "chat", log(who, 1, { type: "say", text: "Is the sky blue enough?" }));
 };

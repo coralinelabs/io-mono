@@ -7,7 +7,7 @@ async function checkFrame(page, scene) {
     const modal = document.activeElement?.closest("dialog:modal") ??
       [...document.querySelectorAll("dialog:modal")].at(-1);
     const root = modal ?? document;
-    const controls = "button, a[href], input, textarea, select, summary, [role=button], [role=option]";
+    const controls = "button, a[href], input, textarea, select, summary, [role=button], [role=option], [role=tab]";
     // Include structural siblings. Hit tests on controls alone miss a translucent
     // drawer covering the edge of the canvas or text running into a toolbar.
     const regions = [
@@ -54,6 +54,14 @@ async function checkFrame(page, scene) {
       const layer = el.closest(":popover-open, dialog:modal, .cmds, .mpick");
       const rect = el.getBoundingClientRect();
       if (rect.width <= 1 || rect.height <= 1) continue;
+      if (width <= 720 && el.matches(controls)) {
+        // A wrapping label activates its input across the full painted field.
+        const label = el.closest("label");
+        const target = label?.control === el ? label.getBoundingClientRect() : rect;
+        if (target.width < 43.99 || target.height < 43.99) {
+          issues.add(name(el) + " target " + Math.round(target.width) + "×" + Math.round(target.height));
+        }
+      }
       // Clip to actual scrollports, stopping at the top layer. A popover is
       // painted outside its DOM parent's overflow and may cover it by design.
       let left = 0, top = 0, right = width, bottom = height, pannable = false;
