@@ -575,6 +575,9 @@ async function graph(page, labels) {
     await page.locator("[data-canvas=map] rect:not(.gs-lens)").count(),
     await page.locator(".gs-stage .gs-node").count(),
   );
+  await page.locator(".gs-window").dispatchEvent("keydown", { code: "KeyF", key: "а" });
+  assert(parseInt(await scale(), 10) <= 100);
+  await press("=");
   await press("f");
   assert(parseInt(await scale(), 10) <= 100);
   await layout.selectOption("tree");
@@ -626,7 +629,8 @@ async function focus(page, labels) {
   assert(await page.locator("#library").isHidden());
   assert(await page.locator("#palette").isHidden());
 
-  await press("Control+Shift+k");
+  // On a Cyrillic layout the physical K key produces Л.
+  await input.dispatchEvent("keydown", { code: "KeyK", key: "Л", ctrlKey: true, shiftKey: true });
   await page.locator("#query:focus").fill("trial");
   await palette(page);
   await escapeTo("#find-toggle");

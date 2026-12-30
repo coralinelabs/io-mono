@@ -95,7 +95,7 @@ export class StudioCanvas {
     this.#shell.onkeydown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || composing(e) || e.target === select) return;
       const commands: Record<string, string> = { "+": "in", "=": "in", "-": "out", "0": "reset", f: "fit" };
-      const key = commands[e.key];
+      const key = e.code === "KeyF" ? "fit" : commands[e.key.toLowerCase()];
       if (key) this.#command(key);
       else if (e.key === "ArrowLeft" || e.key === "ArrowRight") this.#pan(e.key === "ArrowLeft" ? -64 : 64, 0);
       else if (e.key === "ArrowUp" || e.key === "ArrowDown") this.#pan(0, e.key === "ArrowUp" ? -64 : 64);

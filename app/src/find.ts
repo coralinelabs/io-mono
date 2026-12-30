@@ -110,7 +110,7 @@ export function initFind(showChat: () => void) {
   $("end-find").addEventListener("click", () => (close(), toggle.focus()));
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || composing(e) || !!document.querySelector("dialog[open]")) return;
-    if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "k" &&
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && (e.code === "KeyK" || e.key.toLowerCase() === "k") &&
       !toggle.hidden && $("gate").hidden && !$("chat").inert) {
       e.preventDefault();
       open();

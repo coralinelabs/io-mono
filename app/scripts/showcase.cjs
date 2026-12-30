@@ -322,6 +322,12 @@ async function capture(browser, width, mode, scene, lang) {
         assert(await page.locator("#chips").evaluate((el) => el.scrollHeight <= el.clientHeight + 1), "Tray clipped");
       }
       if (scene === "inspect" && width === 390) assert(await page.locator(".gs-canvas").isHidden());
+      if (scene === "shortcuts" && width >= 1024) {
+        assert(
+          await page.locator("#shortcuts-list").evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+          "Shortcuts clipped",
+        );
+      }
       if (scene === "palette") {
         assert(
           await page.locator("#palette-results").evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
