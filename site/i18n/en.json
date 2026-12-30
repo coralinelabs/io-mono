@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 1024,
+  "count": 1088,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -37,6 +37,11 @@
       "source": "strings.en.ts",
       "en": "Showcase",
       "hash": "9a15dc9c62db"
+    },
+    "chrome.nav.compare": {
+      "source": "strings.en.ts",
+      "en": "Compare",
+      "hash": "e888155d8c7d"
     },
     "chrome.nav.cyber": {
       "source": "strings.en.ts",
@@ -3055,8 +3060,8 @@
     },
     "pages/teams.html:p.8": {
       "source": "pages/teams.html",
-      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends.",
-      "hash": "82f842d01f93"
+      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends. <1>Compare local and browser workflows</1>",
+      "hash": "1bc99e9694d2"
     },
     "pages/teams.html:footer.0": {
       "source": "pages/teams.html",
@@ -3827,6 +3832,321 @@
       "source": "showcase/index.html",
       "en": "Read the Shore guide",
       "hash": "caf158deddc6"
+    },
+    "compare/index.html:meta.title": {
+      "source": "compare/index.html",
+      "en": "Compare local and browser workflows · {{client}}",
+      "hash": "55ef3ed03ab6"
+    },
+    "compare/index.html:meta.description": {
+      "source": "compare/index.html",
+      "en": "Follow a tide survey through a browser tab and Io’s Linux runtime. Compare file storage, paired devices and a proposed on-premises Blackwell deployment.",
+      "hash": "07eaf341c7b6"
+    },
+    "compare/index.html:p.0": {
+      "source": "compare/index.html",
+      "en": "Io · Architecture",
+      "hash": "013f1d669ce9"
+    },
+    "compare/index.html:h1.0": {
+      "source": "compare/index.html",
+      "en": "Where the work runs.",
+      "hash": "8c558c52a088"
+    },
+    "compare/index.html:p.1": {
+      "source": "compare/index.html",
+      "en": "Follow a tide survey from raw readings to a chart. Compare Io’s standard Linux setup with a page that runs a script in one tab, with no background service or saved session.",
+      "hash": "b89cb328e1a2"
+    },
+    "compare/index.html:attr.div.aria-label.0": {
+      "source": "compare/index.html",
+      "en": "Choose a workflow",
+      "hash": "b900afa8e97c"
+    },
+    "compare/index.html:button#choose-close.0": {
+      "source": "compare/index.html",
+      "en": "Close the tab",
+      "hash": "820a72b24e4e"
+    },
+    "compare/index.html:button#choose-pair.0": {
+      "source": "compare/index.html",
+      "en": "Switch devices",
+      "hash": "a2d007e35851"
+    },
+    "compare/index.html:button#choose-local.0": {
+      "source": "compare/index.html",
+      "en": "Run on site",
+      "hash": "23625de87f1b"
+    },
+    "compare/index.html:li.0": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Tab closed</2>",
+      "hash": "5894d65300a8"
+    },
+    "compare/index.html:li.1": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Linux host</2>",
+      "hash": "14b89aec3a1e"
+    },
+    "compare/index.html:li.2": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Saved chart</2>",
+      "hash": "b9909b2c96e1"
+    },
+    "compare/index.html:h2.0": {
+      "source": "compare/index.html",
+      "en": "Finish the chart",
+      "hash": "6481629ec651"
+    },
+    "compare/index.html:p.2": {
+      "source": "compare/index.html",
+      "en": "<1>In one tab</1> Closing the page stops the script. You keep any chart you already exported.",
+      "hash": "774b65c3e392"
+    },
+    "compare/index.html:p.3": {
+      "source": "compare/index.html",
+      "en": "<1>In Shore</1> Once Cora has the readings, she can finish the chart while the host stays awake. Some steps may need your approval.",
+      "hash": "91f4d55ca7b3"
+    },
+    "compare/index.html:a.0": {
+      "source": "compare/index.html",
+      "en": "Explore Shore and the Island",
+      "hash": "1540caa505e4"
+    },
+    "compare/index.html:li.3": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Paired laptop</2>",
+      "hash": "9a0f95260f0a"
+    },
+    "compare/index.html:li.4": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Relay</2>",
+      "hash": "fcb08b256980"
+    },
+    "compare/index.html:li.5": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Same host</2>",
+      "hash": "399210192a84"
+    },
+    "compare/index.html:h2.1": {
+      "source": "compare/index.html",
+      "en": "Review from the field",
+      "hash": "35894c9a16df"
+    },
+    "compare/index.html:p.4": {
+      "source": "compare/index.html",
+      "en": "<1>In one tab</1> Take an exported chart with you or copy the readings and run the script again.",
+      "hash": "5afd5bc0d202"
+    },
+    "compare/index.html:p.5": {
+      "source": "compare/index.html",
+      "en": "<1>In Shore</1> Approve the laptop’s browser on the host. It connects to the same workspace. A locked vault still needs a paired browser with its vault key.",
+      "hash": "b5dc57f29df9"
+    },
+    "compare/index.html:a.1": {
+      "source": "compare/index.html",
+      "en": "Connect a second browser",
+      "hash": "b4fa7c41318b"
+    },
+    "compare/index.html:li.6": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Lab laptop</2>",
+      "hash": "3bf1b6185d27"
+    },
+    "compare/index.html:li.7": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Blackwell</2>",
+      "hash": "026ed1dbd9ea"
+    },
+    "compare/index.html:li.8": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Local model</2>",
+      "hash": "7310095b28b0"
+    },
+    "compare/index.html:h2.2": {
+      "source": "compare/index.html",
+      "en": "Plan a private lab",
+      "hash": "36c338b43b14"
+    },
+    "compare/index.html:p.6": {
+      "source": "compare/index.html",
+      "en": "<1>In one tab</1> A local script can plot readings on the laptop. Calling a remote model sends data to its provider.",
+      "hash": "ebb63bf9ee1e"
+    },
+    "compare/index.html:p.7": {
+      "source": "compare/index.html",
+      "en": "<1>In Shore</1> Harbor Lab could run Io and a model on one Blackwell appliance. This is a proposed design. The lab would manage access, capacity and backups.",
+      "hash": "c9845c55b308"
+    },
+    "compare/index.html:a.2": {
+      "source": "compare/index.html",
+      "en": "Estimate hardware and power costs",
+      "hash": "c36c469da9c9"
+    },
+    "compare/index.html:h2#runtime.0": {
+      "source": "compare/index.html",
+      "en": "What persists between sessions",
+      "hash": "92955e2f43f2"
+    },
+    "compare/index.html:p.8": {
+      "source": "compare/index.html",
+      "en": "Shore shows the work in your browser. The Linux host runs Io and holds the workspace. The two can share a machine.",
+      "hash": "acc24027eeb1"
+    },
+    "compare/index.html:th.0": {
+      "source": "compare/index.html",
+      "en": "Component",
+      "hash": "ce54f0e22dbb"
+    },
+    "compare/index.html:th.1": {
+      "source": "compare/index.html",
+      "en": "Temporary tab",
+      "hash": "23b70027c00f"
+    },
+    "compare/index.html:th.2": {
+      "source": "compare/index.html",
+      "en": "Io on Linux",
+      "hash": "0f9f5e273303"
+    },
+    "compare/index.html:th.3": {
+      "source": "compare/index.html",
+      "en": "Execution",
+      "hash": "a45cd4bd0998"
+    },
+    "compare/index.html:td.0": {
+      "source": "compare/index.html",
+      "en": "The page runs the plotting code in the browser. The browser can suspend a background tab.",
+      "hash": "c342b537e0d8"
+    },
+    "compare/index.html:td.1": {
+      "source": "compare/index.html",
+      "en": "A host process called Door starts a KVM virtual machine. Cora runs tools inside that guest.",
+      "hash": "443f63f9439f"
+    },
+    "compare/index.html:th.4": {
+      "source": "compare/index.html",
+      "en": "History",
+      "hash": "0e7696009337"
+    },
+    "compare/index.html:td.2": {
+      "source": "compare/index.html",
+      "en": "The page keeps progress in memory until you reload or close it.",
+      "hash": "593fc9204a78"
+    },
+    "compare/index.html:td.3": {
+      "source": "compare/index.html",
+      "en": "The box daemon records completed messages, steps and outcomes on the host. Streaming text is a preview.",
+      "hash": "59591a7b3550"
+    },
+    "compare/index.html:th.5": {
+      "source": "compare/index.html",
+      "en": "Files",
+      "hash": "abc7e9892806"
+    },
+    "compare/index.html:td.4": {
+      "source": "compare/index.html",
+      "en": "The script reads a file you select. Save the output before leaving.",
+      "hash": "5ffdf57550f9"
+    },
+    "compare/index.html:td.5": {
+      "source": "compare/index.html",
+      "en": "Projects live in the workspace under <1>/work</1>. Back them up separately. Recovering an Io name starts a fresh workspace.",
+      "hash": "379bb5464adb"
+    },
+    "compare/index.html:th.6": {
+      "source": "compare/index.html",
+      "en": "Host access",
+      "hash": "73a593cf350c"
+    },
+    "compare/index.html:td.6": {
+      "source": "compare/index.html",
+      "en": "The script uses browser APIs with the permissions you grant the page.",
+      "hash": "300343a4b93c"
+    },
+    "compare/index.html:td.7": {
+      "source": "compare/index.html",
+      "en": "For host scripts, Door checks the device’s signed approval or a timed grant and signs the outcome.",
+      "hash": "1434d4d0c5ab"
+    },
+    "compare/index.html:a.3": {
+      "source": "compare/index.html",
+      "en": "Read about workspace isolation",
+      "hash": "b8d7920b6381"
+    },
+    "compare/index.html:h2#data.0": {
+      "source": "compare/index.html",
+      "en": "Who can see the readings?",
+      "hash": "0ba2398a2f4e"
+    },
+    "compare/index.html:p.9": {
+      "source": "compare/index.html",
+      "en": "The encrypted connection from a paired browser ends at the host. Trace each destination separately, even when Cora uses a local model.",
+      "hash": "19869094443c"
+    },
+    "compare/index.html:th.7": {
+      "source": "compare/index.html",
+      "en": "Destination",
+      "hash": "293d404a500f"
+    },
+    "compare/index.html:th.8": {
+      "source": "compare/index.html",
+      "en": "What moves",
+      "hash": "2f00672ec761"
+    },
+    "compare/index.html:th.9": {
+      "source": "compare/index.html",
+      "en": "What to check",
+      "hash": "5d4b90accf7e"
+    },
+    "compare/index.html:th.10": {
+      "source": "compare/index.html",
+      "en": "Relay",
+      "hash": "c226b0485361"
+    },
+    "compare/index.html:td.8": {
+      "source": "compare/index.html",
+      "en": "The relay forwards encrypted messages. It sees connection addresses, timing and traffic volume.",
+      "hash": "4510b7b648e2"
+    },
+    "compare/index.html:td.9": {
+      "source": "compare/index.html",
+      "en": "When pairing, match the workspace, browser and full check code on the host.",
+      "hash": "8edcad2e7fc7"
+    },
+    "compare/index.html:th.11": {
+      "source": "compare/index.html",
+      "en": "Model provider",
+      "hash": "ea70384c465d"
+    },
+    "compare/index.html:td.10": {
+      "source": "compare/index.html",
+      "en": "For a managed model, the gateway adds the provider key outside the VM. The model receives the prompt and any data Cora includes.",
+      "hash": "2981d3a549ab"
+    },
+    "compare/index.html:td.11": {
+      "source": "compare/index.html",
+      "en": "Check the selected model server and its retention policy before sending the survey.",
+      "hash": "ec23f9b48525"
+    },
+    "compare/index.html:th.12": {
+      "source": "compare/index.html",
+      "en": "Helper agents",
+      "hash": "7aacb77b8797"
+    },
+    "compare/index.html:td.12": {
+      "source": "compare/index.html",
+      "en": "Each installed helper has a separate Linux account. All helpers can read and write <1>/shared</1>.",
+      "hash": "ed73f2e3a8ad"
+    },
+    "compare/index.html:td.13": {
+      "source": "compare/index.html",
+      "en": "Keep private notes in Cora’s project. A helper can send anything it can read to its own provider.",
+      "hash": "9cfe84270743"
+    },
+    "compare/index.html:a.4": {
+      "source": "compare/index.html",
+      "en": "See what a helper can share",
+      "hash": "42b2494a91ca"
     },
     "pages/download.html:meta.title": {
       "source": "pages/download.html",

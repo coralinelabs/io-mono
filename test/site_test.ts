@@ -544,3 +544,20 @@ Deno.test("site: the surface gallery pairs four local previews with accessible c
     assert(!/<(script|form|iframe)\b|(?:src|href)="https?:/i.test(html));
   }
 });
+
+Deno.test("site: workflow scenarios and comparison tables stay readable without scripts in every locale", async () => {
+  const cases = ["close", "pair", "local"];
+  for (const { code } of LOCALES) {
+    const html = await localizedFragment("compare/index.html", code);
+    const tabs = [...html.matchAll(/role="tab" id="choose-(\w+)" aria-controls="trace-(\w+)"/g)];
+    const panels = [...html.matchAll(/role="tabpanel" id="trace-(\w+)" aria-labelledby="choose-(\w+)">/g)];
+    for (const controls of [tabs, panels]) assertEquals(controls.map((m) => m.slice(1)), cases.map((id) => [id, id]));
+    assertEquals(html.match(/<table /g)?.length, 2);
+    assertEquals(html.match(/<th scope="col">/g)?.length, 6);
+    assertEquals(html.match(/<th scope="row">/g)?.length, 7);
+    for (const term of ["Blackwell", "KVM", "/work", "/shared", "docs/#pair", "teams/#economics", "showcase/"]) {
+      assert(html.includes(term), code + " " + term);
+    }
+    assert((await localizedFragment("pages/teams.html", code)).includes('href="{{root}}compare/"'));
+  }
+});

@@ -37,6 +37,11 @@
       "hash": "9a15dc9c62db",
       "text": "界面"
     },
+    "chrome.nav.compare": {
+      "en": "Compare",
+      "hash": "e888155d8c7d",
+      "text": "对比"
+    },
     "chrome.nav.cyber": {
       "en": "Security",
       "hash": "8f6fb4eb7f42",
@@ -3053,9 +3058,9 @@
       "text": "为了比较不同的观测结果，研究员可以邀请同事的智能体加入对话。受邀的智能体能够查看 Shared 文件夹中的图表。"
     },
     "pages/teams.html:p.8": {
-      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends.",
-      "hash": "82f842d01f93",
-      "text": "这是一种部署设想。公开的早期预览版需要在你提供的 Linux 电脑上运行。如果使用外部模型，模型提供方能看到 Cora 发给它的内容。"
+      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends. <1>Compare local and browser workflows</1>",
+      "hash": "1bc99e9694d2",
+      "text": "这是一种部署设想。公开的早期预览版需要在你提供的 Linux 电脑上运行。如果使用外部模型，模型提供方能看到 Cora 发给它的内容。 <1>对比本地与浏览器工作流程</1>"
     },
     "pages/teams.html:footer.0": {
       "en": "<1>Try Io</1>",
@@ -3826,6 +3831,321 @@
       "en": "Read the Shore guide",
       "hash": "caf158deddc6",
       "text": "阅读 Shore 指南"
+    },
+    "compare/index.html:meta.title": {
+      "en": "Compare local and browser workflows · {{client}}",
+      "hash": "55ef3ed03ab6",
+      "text": "本地与浏览器工作流程对比 · {{client}}"
+    },
+    "compare/index.html:meta.description": {
+      "en": "Follow a tide survey through a browser tab and Io’s Linux runtime. Compare file storage, paired devices and a proposed on-premises Blackwell deployment.",
+      "hash": "07eaf341c7b6",
+      "text": "以一次潮汐观测为例，了解浏览器标签页和 Io 的 Linux 运行环境如何处理数据。对比文件存储、设备配对和基于 Blackwell 的本地部署设想。"
+    },
+    "compare/index.html:p.0": {
+      "en": "Io · Architecture",
+      "hash": "013f1d669ce9",
+      "text": "Io · 架构"
+    },
+    "compare/index.html:h1.0": {
+      "en": "Where the work runs.",
+      "hash": "8c558c52a088",
+      "text": "任务在哪里运行？"
+    },
+    "compare/index.html:p.1": {
+      "en": "Follow a tide survey from raw readings to a chart. Compare Io’s standard Linux setup with a page that runs a script in one tab, with no background service or saved session.",
+      "hash": "b89cb328e1a2",
+      "text": "从原始读数到潮汐图，对比两种工作方式。一种是在 Linux 上按标准方式安装 Io，另一种是在单个浏览器标签页中运行脚本，不使用后台服务，也不保存会话。"
+    },
+    "compare/index.html:attr.div.aria-label.0": {
+      "en": "Choose a workflow",
+      "hash": "b900afa8e97c",
+      "text": "选择工作场景"
+    },
+    "compare/index.html:button#choose-close.0": {
+      "en": "Close the tab",
+      "hash": "820a72b24e4e",
+      "text": "关闭标签页"
+    },
+    "compare/index.html:button#choose-pair.0": {
+      "en": "Switch devices",
+      "hash": "a2d007e35851",
+      "text": "切换设备"
+    },
+    "compare/index.html:button#choose-local.0": {
+      "en": "Run on site",
+      "hash": "23625de87f1b",
+      "text": "本地部署"
+    },
+    "compare/index.html:li.0": {
+      "en": "[[1]]<2>Tab closed</2>",
+      "hash": "5894d65300a8",
+      "text": "[[1]]<2>标签页已关闭</2>"
+    },
+    "compare/index.html:li.1": {
+      "en": "[[1]]<2>Linux host</2>",
+      "hash": "14b89aec3a1e",
+      "text": "[[1]]<2>Linux 主机</2>"
+    },
+    "compare/index.html:li.2": {
+      "en": "[[1]]<2>Saved chart</2>",
+      "hash": "b9909b2c96e1",
+      "text": "[[1]]<2>图表已保存</2>"
+    },
+    "compare/index.html:h2.0": {
+      "en": "Finish the chart",
+      "hash": "6481629ec651",
+      "text": "完成绘图"
+    },
+    "compare/index.html:p.2": {
+      "en": "<1>In one tab</1> Closing the page stops the script. You keep any chart you already exported.",
+      "hash": "774b65c3e392",
+      "text": "<1>在标签页中</1> 关闭页面后，脚本会停止运行。已经导出的图表仍会保留。"
+    },
+    "compare/index.html:p.3": {
+      "en": "<1>In Shore</1> Once Cora has the readings, she can finish the chart while the host stays awake. Some steps may need your approval.",
+      "hash": "91f4d55ca7b3",
+      "text": "<1>在 Shore 中</1> Cora 收到读数后，只要主机保持唤醒，就能继续绘图。某些步骤可能需要你批准。"
+    },
+    "compare/index.html:a.0": {
+      "en": "Explore Shore and the Island",
+      "hash": "1540caa505e4",
+      "text": "体验 Shore 和 Island"
+    },
+    "compare/index.html:li.3": {
+      "en": "[[1]]<2>Paired laptop</2>",
+      "hash": "9a0f95260f0a",
+      "text": "[[1]]<2>已配对的电脑</2>"
+    },
+    "compare/index.html:li.4": {
+      "en": "[[1]]<2>Relay</2>",
+      "hash": "fcb08b256980",
+      "text": "[[1]]<2>中继服务</2>"
+    },
+    "compare/index.html:li.5": {
+      "en": "[[1]]<2>Same host</2>",
+      "hash": "399210192a84",
+      "text": "[[1]]<2>同一台主机</2>"
+    },
+    "compare/index.html:h2.1": {
+      "en": "Review from the field",
+      "hash": "35894c9a16df",
+      "text": "在野外查看结果"
+    },
+    "compare/index.html:p.4": {
+      "en": "<1>In one tab</1> Take an exported chart with you or copy the readings and run the script again.",
+      "hash": "5afd5bc0d202",
+      "text": "<1>在标签页中</1> 带上已导出的图表，或复制读数后再次运行脚本。"
+    },
+    "compare/index.html:p.5": {
+      "en": "<1>In Shore</1> Approve the laptop’s browser on the host. It connects to the same workspace. A locked vault still needs a paired browser with its vault key.",
+      "hash": "b5dc57f29df9",
+      "text": "<1>在 Shore 中</1> 在主机上批准笔记本电脑的浏览器接入同一工作区。如果保险库已锁定，仍需使用持有密钥的已配对浏览器解锁。"
+    },
+    "compare/index.html:a.1": {
+      "en": "Connect a second browser",
+      "hash": "b4fa7c41318b",
+      "text": "连接第二个浏览器"
+    },
+    "compare/index.html:li.6": {
+      "en": "[[1]]<2>Lab laptop</2>",
+      "hash": "3bf1b6185d27",
+      "text": "[[1]]<2>实验室电脑</2>"
+    },
+    "compare/index.html:li.7": {
+      "en": "[[1]]<2>Blackwell</2>",
+      "hash": "026ed1dbd9ea",
+      "text": "[[1]]<2>Blackwell</2>"
+    },
+    "compare/index.html:li.8": {
+      "en": "[[1]]<2>Local model</2>",
+      "hash": "7310095b28b0",
+      "text": "[[1]]<2>本地模型</2>"
+    },
+    "compare/index.html:h2.2": {
+      "en": "Plan a private lab",
+      "hash": "36c338b43b14",
+      "text": "规划私有实验室"
+    },
+    "compare/index.html:p.6": {
+      "en": "<1>In one tab</1> A local script can plot readings on the laptop. Calling a remote model sends data to its provider.",
+      "hash": "ebb63bf9ee1e",
+      "text": "<1>在标签页中</1> 本地脚本可以直接在笔记本电脑上绘图。调用远程模型时，数据会发给该模型的服务商。"
+    },
+    "compare/index.html:p.7": {
+      "en": "<1>In Shore</1> Harbor Lab could run Io and a model on one Blackwell appliance. This is a proposed design. The lab would manage access, capacity and backups.",
+      "hash": "c9845c55b308",
+      "text": "<1>在 Shore 中</1> 按照这一设想，Harbor Lab 可以在同一台 Blackwell 一体机上运行 Io 和模型。访问权限、算力和备份均由实验室管理。"
+    },
+    "compare/index.html:a.2": {
+      "en": "Estimate hardware and power costs",
+      "hash": "c36c469da9c9",
+      "text": "估算硬件和电力成本"
+    },
+    "compare/index.html:h2#runtime.0": {
+      "en": "What persists between sessions",
+      "hash": "92955e2f43f2",
+      "text": "会话结束后会保留什么？"
+    },
+    "compare/index.html:p.8": {
+      "en": "Shore shows the work in your browser. The Linux host runs Io and holds the workspace. The two can share a machine.",
+      "hash": "acc24027eeb1",
+      "text": "你可以在浏览器中通过 Shore 查看进展。Linux 主机负责运行 Io 和存放工作区。两者可以用同一台电脑。"
+    },
+    "compare/index.html:th.0": {
+      "en": "Component",
+      "hash": "ce54f0e22dbb",
+      "text": "组件"
+    },
+    "compare/index.html:th.1": {
+      "en": "Temporary tab",
+      "hash": "23b70027c00f",
+      "text": "临时标签页"
+    },
+    "compare/index.html:th.2": {
+      "en": "Io on Linux",
+      "hash": "0f9f5e273303",
+      "text": "Linux 上的 Io"
+    },
+    "compare/index.html:th.3": {
+      "en": "Execution",
+      "hash": "a45cd4bd0998",
+      "text": "任务执行"
+    },
+    "compare/index.html:td.0": {
+      "en": "The page runs the plotting code in the browser. The browser can suspend a background tab.",
+      "hash": "c342b537e0d8",
+      "text": "页面在浏览器中运行绘图代码。浏览器可以暂停后台标签页。"
+    },
+    "compare/index.html:td.1": {
+      "en": "A host process called Door starts a KVM virtual machine. Cora runs tools inside that guest.",
+      "hash": "443f63f9439f",
+      "text": "主机上的 Door 进程启动 KVM 虚拟机，Cora 在虚拟机内运行工具。"
+    },
+    "compare/index.html:th.4": {
+      "en": "History",
+      "hash": "0e7696009337",
+      "text": "历史记录"
+    },
+    "compare/index.html:td.2": {
+      "en": "The page keeps progress in memory until you reload or close it.",
+      "hash": "593fc9204a78",
+      "text": "页面在内存中保存进度，直到你重新加载或关闭页面。"
+    },
+    "compare/index.html:td.3": {
+      "en": "The box daemon records completed messages, steps and outcomes on the host. Streaming text is a preview.",
+      "hash": "59591a7b3550",
+      "text": "主机上的 box 守护进程记录完整消息、执行步骤及其结果。流式显示的文字是预览内容。"
+    },
+    "compare/index.html:th.5": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "文件"
+    },
+    "compare/index.html:td.4": {
+      "en": "The script reads a file you select. Save the output before leaving.",
+      "hash": "5ffdf57550f9",
+      "text": "脚本会读取你选定的文件。离开前请保存结果。"
+    },
+    "compare/index.html:td.5": {
+      "en": "Projects live in the workspace under <1>/work</1>. Back them up separately. Recovering an Io name starts a fresh workspace.",
+      "hash": "379bb5464adb",
+      "text": "项目存放在工作区的 <1>/work</1> 目录中，请单独备份。恢复 Io 名称会创建全新的工作区。"
+    },
+    "compare/index.html:th.6": {
+      "en": "Host access",
+      "hash": "73a593cf350c",
+      "text": "主机访问"
+    },
+    "compare/index.html:td.6": {
+      "en": "The script uses browser APIs with the permissions you grant the page.",
+      "hash": "300343a4b93c",
+      "text": "脚本在你授予页面的权限范围内调用浏览器 API。"
+    },
+    "compare/index.html:td.7": {
+      "en": "For host scripts, Door checks the device’s signed approval or a timed grant and signs the outcome.",
+      "hash": "1434d4d0c5ab",
+      "text": "运行主机脚本时，Door 会核验由设备签名的批准记录或限时授权，并对结果签名。"
+    },
+    "compare/index.html:a.3": {
+      "en": "Read about workspace isolation",
+      "hash": "b8d7920b6381",
+      "text": "了解工作区隔离机制"
+    },
+    "compare/index.html:h2#data.0": {
+      "en": "Who can see the readings?",
+      "hash": "0ba2398a2f4e",
+      "text": "谁能看到读数？"
+    },
+    "compare/index.html:p.9": {
+      "en": "The encrypted connection from a paired browser ends at the host. Trace each destination separately, even when Cora uses a local model.",
+      "hash": "19869094443c",
+      "text": "来自已配对浏览器的加密连接在主机处终止。即使 Cora 使用的是本地模型，也请逐一检查数据的去向。"
+    },
+    "compare/index.html:th.7": {
+      "en": "Destination",
+      "hash": "293d404a500f",
+      "text": "接收方"
+    },
+    "compare/index.html:th.8": {
+      "en": "What moves",
+      "hash": "2f00672ec761",
+      "text": "传输的内容"
+    },
+    "compare/index.html:th.9": {
+      "en": "What to check",
+      "hash": "5d4b90accf7e",
+      "text": "需要检查的事项"
+    },
+    "compare/index.html:th.10": {
+      "en": "Relay",
+      "hash": "c226b0485361",
+      "text": "中继服务"
+    },
+    "compare/index.html:td.8": {
+      "en": "The relay forwards encrypted messages. It sees connection addresses, timing and traffic volume.",
+      "hash": "4510b7b648e2",
+      "text": "中继服务转发加密消息，可以看到连接地址、时间和流量。"
+    },
+    "compare/index.html:td.9": {
+      "en": "When pairing, match the workspace, browser and full check code on the host.",
+      "hash": "8edcad2e7fc7",
+      "text": "配对时，在主机上核对工作区、浏览器和完整的验证码。"
+    },
+    "compare/index.html:th.11": {
+      "en": "Model provider",
+      "hash": "ea70384c465d",
+      "text": "模型服务商"
+    },
+    "compare/index.html:td.10": {
+      "en": "For a managed model, the gateway adds the provider key outside the VM. The model receives the prompt and any data Cora includes.",
+      "hash": "2981d3a549ab",
+      "text": "使用托管模型时，网关会在虚拟机外添加服务商密钥。模型会收到提示词和 Cora 在请求中附带的数据。"
+    },
+    "compare/index.html:td.11": {
+      "en": "Check the selected model server and its retention policy before sending the survey.",
+      "hash": "ec23f9b48525",
+      "text": "发送观测数据前，请核实所选的模型服务器及其数据保留政策。"
+    },
+    "compare/index.html:th.12": {
+      "en": "Helper agents",
+      "hash": "7aacb77b8797",
+      "text": "助手智能体"
+    },
+    "compare/index.html:td.12": {
+      "en": "Each installed helper has a separate Linux account. All helpers can read and write <1>/shared</1>.",
+      "hash": "ed73f2e3a8ad",
+      "text": "每个已安装的助手都有独立的 Linux 账户。所有助手都可以读写 <1>/shared</1> 目录。"
+    },
+    "compare/index.html:td.13": {
+      "en": "Keep private notes in Cora’s project. A helper can send anything it can read to its own provider.",
+      "hash": "9cfe84270743",
+      "text": "请将私人笔记保存在 Cora 的项目内。助手可以将自己能读取的任何数据发送给它的服务商。"
+    },
+    "compare/index.html:a.4": {
+      "en": "See what a helper can share",
+      "hash": "42b2494a91ca",
+      "text": "了解助手可以分享哪些信息"
     },
     "pages/download.html:meta.title": {
       "en": "Download {{client}}",

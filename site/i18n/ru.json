@@ -37,6 +37,11 @@
       "hash": "9a15dc9c62db",
       "text": "Галерея"
     },
+    "chrome.nav.compare": {
+      "en": "Compare",
+      "hash": "e888155d8c7d",
+      "text": "Сравнение"
+    },
     "chrome.nav.cyber": {
       "en": "Security",
       "hash": "8f6fb4eb7f42",
@@ -3053,9 +3058,9 @@
       "text": "Чтобы сравнить наблюдения, исследовательница могла бы пригласить в беседу агента коллеги. Он увидел бы график в папке Shared."
     },
     "pages/teams.html:p.8": {
-      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends.",
-      "hash": "82f842d01f93",
-      "text": "Это пример развёртывания. Публичная пре-альфа работает на вашем компьютере с Linux. Если вы выберете внешнюю модель, её провайдер увидит всё, что ей отправит Cora."
+      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends. <1>Compare local and browser workflows</1>",
+      "hash": "1bc99e9694d2",
+      "text": "Это пример развёртывания. Публичная пре-альфа работает на вашем компьютере с Linux. Если вы выберете внешнюю модель, её провайдер увидит всё, что ей отправит Cora. <1>Сравнить локальную работу и работу в браузере</1>"
     },
     "pages/teams.html:footer.0": {
       "en": "<1>Try Io</1>",
@@ -3826,6 +3831,321 @@
       "en": "Read the Shore guide",
       "hash": "caf158deddc6",
       "text": "Читать руководство по Shore"
+    },
+    "compare/index.html:meta.title": {
+      "en": "Compare local and browser workflows · {{client}}",
+      "hash": "55ef3ed03ab6",
+      "text": "Сравнение локальной работы и работы в браузере · {{client}}"
+    },
+    "compare/index.html:meta.description": {
+      "en": "Follow a tide survey through a browser tab and Io’s Linux runtime. Compare file storage, paired devices and a proposed on-premises Blackwell deployment.",
+      "hash": "07eaf341c7b6",
+      "text": "Проследите путь данных о приливах во вкладке браузера и в Io на Linux. Сравните хранение файлов, подключение устройств и вариант развёртывания на Blackwell."
+    },
+    "compare/index.html:p.0": {
+      "en": "Io · Architecture",
+      "hash": "013f1d669ce9",
+      "text": "Io · Архитектура"
+    },
+    "compare/index.html:h1.0": {
+      "en": "Where the work runs.",
+      "hash": "8c558c52a088",
+      "text": "Где идёт работа"
+    },
+    "compare/index.html:p.1": {
+      "en": "Follow a tide survey from raw readings to a chart. Compare Io’s standard Linux setup with a page that runs a script in one tab, with no background service or saved session.",
+      "hash": "b89cb328e1a2",
+      "text": "Проследите, как показания уровня воды превращаются в график. Сравните стандартную установку Io на Linux со скриптом в одной вкладке без фоновой службы и сохранения сеанса."
+    },
+    "compare/index.html:attr.div.aria-label.0": {
+      "en": "Choose a workflow",
+      "hash": "b900afa8e97c",
+      "text": "Выберите сценарий"
+    },
+    "compare/index.html:button#choose-close.0": {
+      "en": "Close the tab",
+      "hash": "820a72b24e4e",
+      "text": "Закрыть вкладку"
+    },
+    "compare/index.html:button#choose-pair.0": {
+      "en": "Switch devices",
+      "hash": "a2d007e35851",
+      "text": "Сменить устройство"
+    },
+    "compare/index.html:button#choose-local.0": {
+      "en": "Run on site",
+      "hash": "23625de87f1b",
+      "text": "Запустить локально"
+    },
+    "compare/index.html:li.0": {
+      "en": "[[1]]<2>Tab closed</2>",
+      "hash": "5894d65300a8",
+      "text": "[[1]]<2>Вкладка закрыта</2>"
+    },
+    "compare/index.html:li.1": {
+      "en": "[[1]]<2>Linux host</2>",
+      "hash": "14b89aec3a1e",
+      "text": "[[1]]<2>Хост Linux</2>"
+    },
+    "compare/index.html:li.2": {
+      "en": "[[1]]<2>Saved chart</2>",
+      "hash": "b9909b2c96e1",
+      "text": "[[1]]<2>График сохранён</2>"
+    },
+    "compare/index.html:h2.0": {
+      "en": "Finish the chart",
+      "hash": "6481629ec651",
+      "text": "Завершить график"
+    },
+    "compare/index.html:p.2": {
+      "en": "<1>In one tab</1> Closing the page stops the script. You keep any chart you already exported.",
+      "hash": "774b65c3e392",
+      "text": "<1>Во вкладке</1> Закрытие страницы останавливает скрипт. У вас остаётся график, который вы успели экспортировать."
+    },
+    "compare/index.html:p.3": {
+      "en": "<1>In Shore</1> Once Cora has the readings, she can finish the chart while the host stays awake. Some steps may need your approval.",
+      "hash": "91f4d55ca7b3",
+      "text": "<1>В Shore</1> Получив данные, Cora может закончить график, пока компьютер не спит. Для некоторых действий может понадобиться ваше согласие."
+    },
+    "compare/index.html:a.0": {
+      "en": "Explore Shore and the Island",
+      "hash": "1540caa505e4",
+      "text": "Посмотреть на Shore и Island"
+    },
+    "compare/index.html:li.3": {
+      "en": "[[1]]<2>Paired laptop</2>",
+      "hash": "9a0f95260f0a",
+      "text": "[[1]]<2>Связанный ноутбук</2>"
+    },
+    "compare/index.html:li.4": {
+      "en": "[[1]]<2>Relay</2>",
+      "hash": "fcb08b256980",
+      "text": "[[1]]<2>Ретранслятор</2>"
+    },
+    "compare/index.html:li.5": {
+      "en": "[[1]]<2>Same host</2>",
+      "hash": "399210192a84",
+      "text": "[[1]]<2>Тот же хост</2>"
+    },
+    "compare/index.html:h2.1": {
+      "en": "Review from the field",
+      "hash": "35894c9a16df",
+      "text": "Проверить в полевых условиях"
+    },
+    "compare/index.html:p.4": {
+      "en": "<1>In one tab</1> Take an exported chart with you or copy the readings and run the script again.",
+      "hash": "5afd5bc0d202",
+      "text": "<1>Во вкладке</1> Возьмите с собой экспортированный график или скопируйте показания и снова запустите скрипт."
+    },
+    "compare/index.html:p.5": {
+      "en": "<1>In Shore</1> Approve the laptop’s browser on the host. It connects to the same workspace. A locked vault still needs a paired browser with its vault key.",
+      "hash": "b5dc57f29df9",
+      "text": "<1>В Shore</1> Разрешите подключение браузера ноутбука на компьютере с Io. Откроется то же рабочее пространство. Если хранилище заблокировано, нужен уже подключённый браузер с ключом от него."
+    },
+    "compare/index.html:a.1": {
+      "en": "Connect a second browser",
+      "hash": "b4fa7c41318b",
+      "text": "Подключить второй браузер"
+    },
+    "compare/index.html:li.6": {
+      "en": "[[1]]<2>Lab laptop</2>",
+      "hash": "3bf1b6185d27",
+      "text": "[[1]]<2>Ноутбук</2>"
+    },
+    "compare/index.html:li.7": {
+      "en": "[[1]]<2>Blackwell</2>",
+      "hash": "026ed1dbd9ea",
+      "text": "[[1]]<2>Blackwell</2>"
+    },
+    "compare/index.html:li.8": {
+      "en": "[[1]]<2>Local model</2>",
+      "hash": "7310095b28b0",
+      "text": "[[1]]<2>Своя модель</2>"
+    },
+    "compare/index.html:h2.2": {
+      "en": "Plan a private lab",
+      "hash": "36c338b43b14",
+      "text": "Оснастить лабораторию"
+    },
+    "compare/index.html:p.6": {
+      "en": "<1>In one tab</1> A local script can plot readings on the laptop. Calling a remote model sends data to its provider.",
+      "hash": "ebb63bf9ee1e",
+      "text": "<1>Во вкладке</1> Скрипт может построить график прямо на ноутбуке. При вызове удалённой модели данные уходят её провайдеру."
+    },
+    "compare/index.html:p.7": {
+      "en": "<1>In Shore</1> Harbor Lab could run Io and a model on one Blackwell appliance. This is a proposed design. The lab would manage access, capacity and backups.",
+      "hash": "c9845c55b308",
+      "text": "<1>В Shore</1> В этом примере Harbor Lab могла бы запустить Io и модель на одном сервере Blackwell. За доступ, вычислительные ресурсы и резервные копии отвечала бы лаборатория."
+    },
+    "compare/index.html:a.2": {
+      "en": "Estimate hardware and power costs",
+      "hash": "c36c469da9c9",
+      "text": "Оценить затраты на оборудование и электричество"
+    },
+    "compare/index.html:h2#runtime.0": {
+      "en": "What persists between sessions",
+      "hash": "92955e2f43f2",
+      "text": "Что сохраняется между сеансами"
+    },
+    "compare/index.html:p.8": {
+      "en": "Shore shows the work in your browser. The Linux host runs Io and holds the workspace. The two can share a machine.",
+      "hash": "acc24027eeb1",
+      "text": "В браузере вы следите за работой через Shore. Io и рабочее пространство находятся на компьютере с Linux. Это может быть тот же компьютер."
+    },
+    "compare/index.html:th.0": {
+      "en": "Component",
+      "hash": "ce54f0e22dbb",
+      "text": "Компонент"
+    },
+    "compare/index.html:th.1": {
+      "en": "Temporary tab",
+      "hash": "23b70027c00f",
+      "text": "Временная вкладка"
+    },
+    "compare/index.html:th.2": {
+      "en": "Io on Linux",
+      "hash": "0f9f5e273303",
+      "text": "Io на Linux"
+    },
+    "compare/index.html:th.3": {
+      "en": "Execution",
+      "hash": "a45cd4bd0998",
+      "text": "Выполнение"
+    },
+    "compare/index.html:td.0": {
+      "en": "The page runs the plotting code in the browser. The browser can suspend a background tab.",
+      "hash": "c342b537e0d8",
+      "text": "Страница строит график в браузере. Браузер может приостановить работу фоновой вкладки."
+    },
+    "compare/index.html:td.1": {
+      "en": "A host process called Door starts a KVM virtual machine. Cora runs tools inside that guest.",
+      "hash": "443f63f9439f",
+      "text": "На хосте процесс Door запускает виртуальную машину KVM. В ней Cora работает с инструментами."
+    },
+    "compare/index.html:th.4": {
+      "en": "History",
+      "hash": "0e7696009337",
+      "text": "История"
+    },
+    "compare/index.html:td.2": {
+      "en": "The page keeps progress in memory until you reload or close it.",
+      "hash": "593fc9204a78",
+      "text": "Страница хранит промежуточные результаты в памяти до перезагрузки или закрытия."
+    },
+    "compare/index.html:td.3": {
+      "en": "The box daemon records completed messages, steps and outcomes on the host. Streaming text is a preview.",
+      "hash": "59591a7b3550",
+      "text": "Демон box записывает на хосте готовые сообщения, шаги и результаты. Во время генерации текст виден в предварительном просмотре."
+    },
+    "compare/index.html:th.5": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "Файлы"
+    },
+    "compare/index.html:td.4": {
+      "en": "The script reads a file you select. Save the output before leaving.",
+      "hash": "5ffdf57550f9",
+      "text": "Скрипт читает выбранный вами файл. Сохраните результат перед выходом."
+    },
+    "compare/index.html:td.5": {
+      "en": "Projects live in the workspace under <1>/work</1>. Back them up separately. Recovering an Io name starts a fresh workspace.",
+      "hash": "379bb5464adb",
+      "text": "Проекты хранятся в папке <1>/work</1> рабочего пространства. Делайте резервные копии отдельно. При восстановлении имени Io создаётся новое пространство."
+    },
+    "compare/index.html:th.6": {
+      "en": "Host access",
+      "hash": "73a593cf350c",
+      "text": "Доступ к хосту"
+    },
+    "compare/index.html:td.6": {
+      "en": "The script uses browser APIs with the permissions you grant the page.",
+      "hash": "300343a4b93c",
+      "text": "Скрипт использует API браузера с разрешениями, которые вы дали странице."
+    },
+    "compare/index.html:td.7": {
+      "en": "For host scripts, Door checks the device’s signed approval or a timed grant and signs the outcome.",
+      "hash": "1434d4d0c5ab",
+      "text": "Для скриптов на хосте Door проверяет подписанное устройством разрешение или временный доступ и подписывает результат."
+    },
+    "compare/index.html:a.3": {
+      "en": "Read about workspace isolation",
+      "hash": "b8d7920b6381",
+      "text": "Как устроена изоляция рабочего пространства"
+    },
+    "compare/index.html:h2#data.0": {
+      "en": "Who can see the readings?",
+      "hash": "0ba2398a2f4e",
+      "text": "Кто видит показания?"
+    },
+    "compare/index.html:p.9": {
+      "en": "The encrypted connection from a paired browser ends at the host. Trace each destination separately, even when Cora uses a local model.",
+      "hash": "19869094443c",
+      "text": "Шифрованное соединение с подключённым браузером заканчивается на хосте. Проверяйте каждого получателя отдельно, даже если Cora работает с локальной моделью."
+    },
+    "compare/index.html:th.7": {
+      "en": "Destination",
+      "hash": "293d404a500f",
+      "text": "Получатель"
+    },
+    "compare/index.html:th.8": {
+      "en": "What moves",
+      "hash": "2f00672ec761",
+      "text": "Что передаётся"
+    },
+    "compare/index.html:th.9": {
+      "en": "What to check",
+      "hash": "5d4b90accf7e",
+      "text": "Что проверить"
+    },
+    "compare/index.html:th.10": {
+      "en": "Relay",
+      "hash": "c226b0485361",
+      "text": "Ретранслятор"
+    },
+    "compare/index.html:td.8": {
+      "en": "The relay forwards encrypted messages. It sees connection addresses, timing and traffic volume.",
+      "hash": "4510b7b648e2",
+      "text": "Ретранслятор пересылает зашифрованные сообщения. Он видит адреса, время соединения и объём трафика."
+    },
+    "compare/index.html:td.9": {
+      "en": "When pairing, match the workspace, browser and full check code on the host.",
+      "hash": "8edcad2e7fc7",
+      "text": "При подключении сверьте рабочее пространство, браузер и весь код проверки на хосте."
+    },
+    "compare/index.html:th.11": {
+      "en": "Model provider",
+      "hash": "ea70384c465d",
+      "text": "Провайдер модели"
+    },
+    "compare/index.html:td.10": {
+      "en": "For a managed model, the gateway adds the provider key outside the VM. The model receives the prompt and any data Cora includes.",
+      "hash": "2981d3a549ab",
+      "text": "При работе с управляемой моделью шлюз добавляет ключ провайдера за пределами виртуальной машины. Модель получает запрос и данные, которые в него включила Cora."
+    },
+    "compare/index.html:td.11": {
+      "en": "Check the selected model server and its retention policy before sending the survey.",
+      "hash": "ec23f9b48525",
+      "text": "Прежде чем отправлять показания, проверьте выбранный сервер модели и правила хранения данных."
+    },
+    "compare/index.html:th.12": {
+      "en": "Helper agents",
+      "hash": "7aacb77b8797",
+      "text": "Агенты-помощники"
+    },
+    "compare/index.html:td.12": {
+      "en": "Each installed helper has a separate Linux account. All helpers can read and write <1>/shared</1>.",
+      "hash": "ed73f2e3a8ad",
+      "text": "У каждого установленного помощника своя учётная запись Linux. Все помощники могут читать и записывать файлы в <1>/shared</1>."
+    },
+    "compare/index.html:td.13": {
+      "en": "Keep private notes in Cora’s project. A helper can send anything it can read to its own provider.",
+      "hash": "9cfe84270743",
+      "text": "Храните личные заметки в проекте Cora. Помощник может отправить своему провайдеру всё, что может прочитать."
+    },
+    "compare/index.html:a.4": {
+      "en": "See what a helper can share",
+      "hash": "42b2494a91ca",
+      "text": "Чем может поделиться помощник"
     },
     "pages/download.html:meta.title": {
       "en": "Download {{client}}",

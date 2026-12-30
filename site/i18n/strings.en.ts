@@ -10,6 +10,7 @@ export const EN_STRINGS = {
   "chrome.nav.teams": "Teams",
   "chrome.nav.docs": "Docs",
   "chrome.nav.showcase": "Showcase",
+  "chrome.nav.compare": "Compare",
   "chrome.nav.cyber": "Security",
   "chrome.nav.language": "Language",
   "chrome.footerAria.home": "Footer",

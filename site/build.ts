@@ -343,7 +343,7 @@ async function io(): Promise<void> {
 
   // Load each inner page’s interactive tools only on that page.
   const features = new Map<string, { style: string; script: string }>();
-  const sections = ["docs", "showcase"];
+  const sections = ["docs", "showcase", "compare"];
   for (const name of ["teams", "download", ...sections]) {
     const source = sections.includes(name) ? `io/${name}/${name}` : `io/${name}`;
     await Deno.copyFile(here + `${source}.css`, `${dest}/${name}.css`);
@@ -510,6 +510,7 @@ ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
     <a href="${root}teams/">${esc(str("chrome.nav.teams"))}</a>
     <a href="${root}docs/">${esc(str("chrome.nav.docs"))}</a>
     <a href="${root}showcase/">${esc(str("chrome.nav.showcase"))}</a>
+    <a href="${root}compare/"${p.name === "compare" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.compare"))}</a>
     <a class="nav-cyber" href="${root}cyber/">${esc(str("chrome.nav.cyber"))}</a>
     <a class="nav-source" href="${root}open-source/">${esc(str("chrome.nav.openSource"))}</a>
     <a href="${root}privacy/">${esc(str("chrome.footer.privacy"))}</a>
