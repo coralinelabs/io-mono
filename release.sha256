@@ -1,4 +1,4 @@
-833588fe41d6a17c8ef564900433ab6bbaa1406587395e8cbcbdad537fba4c44  deploy/relay-cf/io.tgz
-33b440b73c689e63796b197eec77cd52de8d098960664b2ac7f96f13be69c299  deploy/relay-cf/install.sh
-769278c2b2c0503de927303308e5af7623966007766f821a845d4e83d17fa95e  deploy/site-cf/dist/home/extension/io-chrome.zip
-f754554bd0fd3d50d777e6220e53f509ffda18febbb82aa1ec60c21a4b5ae3cf  deploy/site-cf/dist/home/extension/io-firefox.zip
+19fd4b19ac65d018332fb3916cd533299bf28f9f53cd6c43372dbe61d852b561  deploy/relay-cf/io.tgz
+1a888150c6f51056927cdf89ad2e851e5cc24e0aa2d0f551b3803e63843f9cc0  deploy/relay-cf/install.sh
+d9166088fc3dfba7401d02c89fe9970953ffe4f58cc28535f564365ff65b1f1a  deploy/site-cf/dist/home/extension/io-chrome.zip
+af2628e3da5c7a13a99559dd0e18d3bf88edabb3eafca12083ba045c6087a3fa  deploy/site-cf/dist/home/extension/io-firefox.zip
