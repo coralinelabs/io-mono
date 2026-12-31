@@ -1,0 +1,136 @@
+.surfaces {
+  padding-block: clamp(26px,4vw,56px) 48px; display: grid; align-items: end;
+  grid-template-columns: minmax(0,1fr) auto; gap: 26px 36px; overflow-wrap: anywhere;
+}
+.surfaces :is(h1,h2,p,figure) { margin: 0 }
+.surfaces h1 { font: 450 clamp(40px,4.6vw,62px)/1.06 var(--serif); letter-spacing: -.04em; text-wrap: balance }
+.surfaces h1:lang(zh) { letter-spacing: 0; line-height: 1.2 }
+.surface-intro p { max-width: 56ch; color: var(--t2); margin-top: 14px; text-wrap: balance }
+.surface-tools, .surface-switch, .surfaces button, .surface-choices { display: flex; align-items: center }
+.surface-tools { gap: 10px; flex-wrap: wrap }
+.surface-switch, .surface-list { border-radius: var(--r-m); padding: 4px; gap: 3px }
+.surfaces button {
+  background: transparent; border: 0; color: var(--t2); border-radius: 14px;
+  min-height: 44px; justify-content: center; padding: 9px 12px; gap: 8px;
+  font: 530 14px/1.35 var(--sans); transition: background var(--press),color var(--press);
+}
+.surfaces button:focus-visible { outline-offset: -2px }
+.surfaces button:where(:enabled:hover) { background: var(--fill) }
+.surfaces button:is([aria-selected=true],[aria-pressed=true]) { color: var(--inverse); background: var(--acc) }
+.surfaces button svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round }
+.surface-layout { grid-column: 1/-1 }
+.surface-list { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 14px }
+.surface-list button { padding-inline: 8px; font-size: 15px; letter-spacing: -.014em }
+.surface-list button svg { height: 21px; width: 21px }
+.surface-stage {
+  --zenith: #152e56; --horizon: #c98b86; --ridge: #415676;
+  --water: #798995; --deep: #183052; --rock: #12243d; --glint: #ffdea7;
+  color-scheme: dark; color: var(--t1); background: var(--zenith);
+  display: grid; grid-template-columns: minmax(0,1fr); place-items: center; position: relative; isolation: isolate;
+  border-radius: var(--r-l); overflow: clip; min-height: 508px; padding: 28px;
+  box-shadow: var(--lift-far);
+}
+.surface-stage[data-scheme=daylight] {
+  color-scheme: light;
+  --zenith: #82bedb; --horizon: #ffe6bd; --ridge: #769bac;
+  --water: #b7d5d2; --deep: #5394a6; --rock: #284e5c; --glint: #fffadc;
+}
+.surface-coast { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2 }
+.surface-stage::before {
+  content: ""; position: absolute; z-index: -1; width: 7%; aspect-ratio: 1; right: 12%; top: 24%;
+  border-radius: 50%; background: #ffefbd; box-shadow: 0 0 64px 20px #ffda9170;
+}
+.surface-stage::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: var(--edge); pointer-events: none }
+.surface-frame {
+  min-width: 0; width: min(580px,78%); border-radius: 23px; font-size: 15px; line-height: 1.5;
+  box-shadow: var(--edge),var(--lift-far);
+  background: linear-gradient(130deg, var(--pane), transparent), var(--sheet);
+}
+.surface-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 48px; border-bottom: 1px solid var(--line); padding: 10px 20px;
+  color: var(--t2); font-size: 13px; font-weight: 580;
+}
+.surface-bar i { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); box-shadow: 14px 0 var(--line),28px 0 var(--line); margin-right: 28px }
+.surface-bar time { font: 12px var(--mono) }
+.surface-frame section { padding: 22px clamp(16px,3vw,32px) 26px; border-radius: 0 0 22px 22px }
+.surface-frame section:focus-visible { outline-offset: -4px }
+.surface-frame section:not([hidden]) + section { border-top: 1px solid var(--line) }
+.surface-frame h2, .surface-lead, .surface-island summary { display: flex; align-items: center; gap: 8px; font: 610 18px/1.4 var(--sans) }
+.surface-frame .org-mark { width: 20px; height: 20px }
+.surface-frame p { max-width: 46ch; margin-top: 14px; text-wrap: pretty }
+.surface-frame .surface-message {
+  background: var(--acc); color: var(--inverse); width: fit-content; max-width: 87%;
+  margin-left: auto; padding: 10px 16px; border-radius: 16px 16px 4px 16px;
+}
+.surface-choices { flex-wrap: wrap; gap: 8px; margin-top: 16px }
+.surface-choices button { box-shadow: var(--edge); font-size: 14px }
+.surface-choices button[aria-pressed=true]:focus-visible, .surfaces button[aria-selected=true]:focus-visible,
+.surface-switch button[aria-pressed=true]:focus-visible { outline-color: var(--inverse); outline-offset: -4px }
+.surface-choices ~ p { padding-top: 14px; border-top: 1px solid var(--line) }
+.surface-island { border-radius: 24px; background: var(--sheet); padding: 6px 18px }
+.surface-island summary { min-height: 46px; font-size: 16px }
+.surface-island summary::after { content: ""; border: solid currentColor; border-width: 0 1.5px 1.5px 0; width: 8px; height: 8px; transform: rotate(45deg) }
+.surface-island[open] summary::after { transform: rotate(225deg) }
+.surface-island summary span { margin-left: auto; font: 530 13px var(--sans); color: var(--ok) }
+.surface-island p { font-size: 14px; margin: 6px 0 16px; color: var(--t2) }
+.surface-job { display: grid; grid-template-columns: 42px 1fr; font-size: 14px; padding: 12px 0; border-top: 1px solid var(--line) }
+.surface-job::after { content: ""; grid-column: 2; margin: 10px 0 6px; width: 75%; height: 4px; background: var(--ok); border-radius: 8px }
+.surface-job:last-child::after { width: 52%; background: var(--acc) }
+.surface-graph {
+  display: grid; grid-template-columns: auto minmax(0,1fr); gap: 46px; align-items: center;
+  margin: 14px 0; padding: 18px 12%; border-radius: 16px;
+  background: radial-gradient(var(--ring) .8px, transparent 1px) center/14px 14px, var(--fill);
+}
+.surface-graph .surface-choices { display: grid; margin: 0; position: relative; gap: 16px }
+.surface-graph .surface-choices::before { content: ""; position: absolute; left: -24px; width: 23px; top: 22px; bottom: 22px; border: 1.5px solid var(--acc); border-right: 0; border-radius: 12px 0 0 12px }
+.surface-graph .surface-choices::after { content: ""; position: absolute; left: -46px; width: 23px; top: 50%; border-top: 1.5px solid var(--acc) }
+.surface-lead { font-size: 15px; padding: 12px; background: var(--sheet); box-shadow: var(--edge); border-radius: 14px }
+.surface-graph ~ p strong { display: block; color: var(--ok); margin-bottom: 4px }
+#workbench { text-align: center }
+#workbench :is(h2,.surface-choices) { justify-content: center }
+#workbench img { display: block; max-width: 100%; width: auto; height: 208px; object-fit: contain; margin: 16px auto 8px; filter: drop-shadow(0 8px 12px #02082124) }
+#workbench figcaption { font: 12px/1.4 var(--mono); color: var(--t2) }
+[data-viewport=phone] .surface-frame { width: min(322px,100%); border-radius: 36px; border: 6px solid #142032; font-size: 14px; padding-bottom: 8px }
+[data-viewport=phone] .surface-frame::after { content: ""; display: block; width: 30%; height: 4px; margin: auto; border-radius: 8px; background: var(--ring) }
+[data-viewport=phone] .surface-bar i { background: #142032; width: 38px; height: 10px; box-shadow: none; margin: 0; border-radius: 6px }
+[data-viewport=phone] .surface-frame section { padding: 16px 14px 22px }
+[data-viewport=phone] .surface-graph { padding-inline: 10px }
+[data-viewport=phone] #island { padding-inline: 8px }
+[data-viewport=desktop]:has(#island:not([hidden])):has(#shore[hidden]) .surface-frame { width: min(370px,100%) }
+.surface-more { display: inline-flex; min-height: 44px; align-items: center; gap: 10px; justify-self: start; color: var(--acc) }
+.surface-more::after { content: "→" }
+@media (max-width: 1050px) {
+  .surfaces { grid-template-columns: minmax(0,1fr); gap: 18px }
+  .surface-tools { justify-content: space-between }
+}
+@media (max-width: 760px) {
+  .surface-list { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .surface-list button { font-size: 14px }
+  .surface-stage { padding: 22px 10px }
+  .surface-frame { width: min(460px,94%) }
+  .surface-graph { padding-inline: 12px }
+  .surface-stage::before { right: 5%; width: 11%; top: 5% }
+}
+@media (max-width: 630px) {
+  .surface-tools { display: grid; gap: 6px; justify-content: stretch }
+  .surface-switch button { flex: 1; padding-inline: 8px }
+}
+@media (max-width: 580px) {
+  .surfaces h1 { font-size: clamp(32px,9.6vw,44px) }
+  .surface-list button { flex-direction: column; gap: 4px; font-size: 13px; padding: 9px 5px }
+  .surface-frame { width: 100%; font-size: 14px }
+  .surface-bar { padding-inline: 14px }
+  .surface-stage { padding: 34px 9px; min-height: 480px }
+  [data-viewport=phone] .surface-frame { width: min(294px,95%) }
+  .surface-choices { gap: 6px }
+  .surface-choices button { padding: 8px 10px; font-size: 13px }
+  .surface-island { padding-inline: 12px }
+  .surface-island summary { gap: 5px }
+  .surface-lead { padding: 10px 6px; font-size: 13px; gap: 5px }
+  .surface-lead .org-mark { width: 16px }
+  .surface-graph { gap: 46px; padding-inline: 6px }
+}
+@media (forced-colors: active) {
+  .surfaces :is([aria-selected=true],[aria-pressed=true]) { outline: 2px solid Highlight; outline-offset: -3px }
+}

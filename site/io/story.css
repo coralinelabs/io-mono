@@ -1,0 +1,238 @@
+/* A day on the waterfront. The sky stays behind the changing glass windows. */
+.daybook {
+  --width: 1100px;
+  margin-block: clamp(24px, 4vw, 58px) var(--space);
+  overflow-wrap: anywhere;
+}
+.day-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: center;
+  margin-bottom: 26px;
+}
+.day-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-self: center;
+  width: min(100%, 32rem);
+  padding: 5px;
+  border-radius: 20px;
+}
+.day-tabs button {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 10px 4px;
+  color: var(--t2);
+  border-radius: 15px;
+  font: 530 14px/1.3 var(--sans);
+}
+.day-tabs time { font: 500 13px/1.3 var(--mono); color: var(--t3) }
+.day-tabs button:hover { background: var(--fill) }
+.day-tabs [aria-selected=true] {
+  background: var(--pane);
+  box-shadow: inset 0 0 0 1.5px var(--ok);
+  color: var(--t1);
+}
+.day-tabs [aria-selected=true] time { color: var(--ok) }
+.day-stage {
+  display: grid;
+  overflow: clip;
+  isolation: isolate;
+  position: relative;
+  border-radius: var(--r-l);
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+.day-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: var(--edge);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.day-sky {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 28%;
+  background: linear-gradient(light-dark(#b4d5df, #243f65), light-dark(#f6e1c0, #b37e80) 66%, light-dark(#83b0c0, #637ca3));
+  color: light-dark(#477888, #102747);
+  mask-image: linear-gradient(90deg, transparent, #000 42%);
+}
+.day-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(light-dark(#7cb9ca, #18345e), light-dark(#e1f0e4, #6a92b2) 66%, light-dark(#7faabb, #415783));
+  opacity: .1;
+}
+.day-sky::after {
+  content: "";
+  position: absolute;
+  width: 10%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff4d6;
+  box-shadow: 0 0 65px 28px #ffde9d52;
+  left: 28%;
+  top: 3%;
+  transform: translate(-105%, 65%);
+}
+.day-sky > svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1 }
+[data-beat=day-helpers] .day-sky::before { opacity: .75 }
+[data-beat=day-helpers] .day-sky::after { transform: translate(160%, 40%) }
+[data-beat=day-approval] .day-sky::before { opacity: 1 }
+[data-beat=day-approval] .day-sky::after { transform: translate(430%, 25%) }
+[data-beat=day-delivery] .day-sky::before { opacity: 0 }
+[data-beat=day-delivery] .day-sky::after { transform: translate(540%, 115%) }
+
+.day-beat {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  align-items: center;
+  min-height: 414px;
+  padding: 42px clamp(24px, 5vw, 68px);
+}
+.day-beat:focus-visible { outline-offset: -5px; border-radius: inherit }
+[data-beat] .day-beat { grid-area: 1 / 1 }
+.day-beat[inert] { visibility: hidden }
+.day-copy { max-width: 21rem; margin-right: 20px }
+.day-copy h3 { font: 450 clamp(34px, 3.4vw, 46px)/1.08 var(--serif); letter-spacing: -.03em; text-wrap: balance }
+.day-copy h3:lang(zh) { letter-spacing: 0; line-height: 1.2 }
+.day-copy p { font-size: 17px; color: var(--t2); margin-top: 16px; text-wrap: pretty }
+.day-window {
+  width: min(100%, 406px);
+  justify-self: center;
+  border-radius: 22px;
+  padding: 16px 20px 20px;
+  font-size: 15px;
+  line-height: 1.45;
+  box-shadow: var(--edge), var(--lift-far);
+}
+.day-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 590;
+}
+.day-bar .org-mark { width: 20px; height: 20px }
+.day-bar i { width: 7px; height: 7px; border-radius: 50%; background: var(--ring); margin-left: auto; box-shadow: -12px 0 var(--ring), -24px 0 var(--ring) }
+.day-bar span { display: flex; gap: 4px; margin-left: auto; align-items: center; font-size: 13px; color: var(--ok) }
+.day-request, .day-answer { max-width: 88%; padding: 11px 15px; border-radius: 18px }
+.day-request { margin: 16px 0 0 auto; background: #355ca8; color: white; border-bottom-right-radius: 5px }
+.day-request div { display: flex; gap: 6px; align-items: center; font: 13px var(--mono); margin-top: 8px }
+.day-shore .day-answer { margin-top: 12px; background: var(--bubble); border-bottom-left-radius: 5px; box-shadow: var(--edge) }
+.day-island { max-width: 288px; border-radius: 32px; padding: 22px }
+.day-job { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; margin-top: 20px }
+.day-job .glyph { width: 40px; height: 40px; padding: 9px; border-radius: 13px; color: var(--ok); background: var(--fill) }
+.day-job div { font-size: 14px; color: var(--t2) }
+.day-job strong { display: block; color: var(--t1); font-size: 15px }
+.day-job div::after {
+  content: "";
+  display: block;
+  width: 78%;
+  height: 3px;
+  margin-top: 9px;
+  border-radius: 4px;
+  background: var(--ok);
+  transform-origin: left;
+}
+.day-job:last-child .glyph { color: var(--warn) }
+.day-job:last-child div::after { width: 55%; background: var(--warn) }
+.day-phone {
+  max-width: 210px;
+  border: 4px solid light-dark(#5f737e,#0b1425);
+  border-radius: 30px;
+  padding: 12px 14px;
+}
+.day-phone::before, .day-phone::after {
+  content: "";
+  display: block;
+  width: 54px;
+  height: 6px;
+  margin: 0 auto 20px;
+  border-radius: 8px;
+  background: var(--ring);
+}
+.day-phone::after { width: 68px; height: 3px; margin: 18px auto 0 }
+.day-phone p { margin: 14px 0; font-size: 14px }
+.day-phone button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  background: var(--acc);
+  color: var(--inverse);
+  border-radius: var(--r-s);
+  font-size: 14px;
+  font-weight: 610;
+}
+.day-phone button:hover { box-shadow: 0 0 0 3px var(--shine) }
+.day-phone button:focus-visible { outline-color: var(--t1) }
+.day-phone button:disabled { cursor: default }
+.day-file { max-width: 360px }
+.day-file .day-bar { font: 13px var(--mono) }
+.day-file .day-bar span { font: 540 13px var(--sans) }
+.day-poster {
+  width: min(196px, 100%);
+  margin: 18px auto 0;
+  padding-top: 15px;
+  overflow: hidden;
+  text-align: center;
+  background: linear-gradient(#ffd788,#ef6b4c);
+  color: #142035;
+  border-radius: 4px;
+  box-shadow: 0 4px 16px #04101f35;
+}
+.day-poster strong { display: block; padding-inline: 12px; font: 600 30px/.98 var(--serif); text-wrap: balance; letter-spacing: -.03em }
+.day-poster span { display: block; margin: 10px auto 0; font: 630 13px/1.4 var(--mono) }
+.day-poster svg { display: block; width: 100% }
+@media (prefers-reduced-motion:no-preference) {
+  /* While the sun moves, layer translucent tints instead of re-blurring
+     the sky under the glass on every frame. */
+  .daybook:focus-within .day-window {
+    --frost: none;
+    background:
+      linear-gradient(145deg, light-dark(#ffffff6b, #c6ddff1a), transparent 75%),
+      linear-gradient(transparent, light-dark(#f8fbf569, #13223a91)),
+      var(--glass);
+  }
+  .day-sky::after { transition: transform 220ms var(--ease) }
+  [data-beat] .day-beat:not([inert]) .day-copy { animation: day-arrive 220ms var(--ease) both }
+  [data-beat=day-helpers] .day-job div::after { animation: day-fill 580ms var(--ease) both }
+  [data-beat=day-helpers] .day-job:last-child div::after { animation-delay: 85ms }
+  [data-beat=day-approval] [data-day-approve],
+  [data-beat=day-morning] .day-answer,
+  [data-beat=day-delivery] .day-poster { animation: day-arrive 320ms var(--ease) 130ms both }
+  @keyframes day-arrive { from { opacity: 0; transform: translateY(12px) } }
+  @keyframes day-fill { from { transform: scaleX(0) } }
+}
+@media (max-width: 1070px) {
+  .day-head { flex-direction: column; text-align: center }
+}
+@media (max-width: 780px) {
+  .daybook { max-width: 560px }
+  .day-head { gap: 18px; margin-bottom: 16px }
+  .day-tabs button { font-size: 13px }
+  .day-beat { grid-template-columns: minmax(0,1fr); gap: 56px; padding: 24px 16px; grid-template-rows: auto minmax(310px,1fr) }
+  [data-beat] .day-stage { grid-template-rows: auto minmax(310px,1fr) }
+  [data-beat] .day-beat { grid-area: 1 / 1 / 3 / 2; grid-template-rows: subgrid }
+  .day-copy { text-align: center; margin: 0 auto; max-width: 25rem }
+  .day-copy p { font-size: 15px; margin-top: 10px }
+  .day-sky { inset: auto 0 0; height: 400px; mask-image: linear-gradient(transparent, #000 24%) }
+  .day-sky::after { left: 16%; top: 12%; width: min(12%, 48px) }
+}
+@media (max-width: 425px) {
+  .day-tabs:lang(en) { grid-template-columns: repeat(3, minmax(0,1fr)) minmax(78px,1fr) }
+  .day-tabs button { font-size: 12px }
+  .day-shore { padding: 14px; font-size: 14px }
+  .day-request, .day-answer { max-width: 93% }
+}
+@media (forced-colors: active) {
+  .day-sky { display: none }
+  .day-tabs [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -4px }
+  .day-window, .day-phone button { border: 1px solid ButtonText }
+}

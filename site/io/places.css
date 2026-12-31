@@ -5,28 +5,31 @@
   inset:min(0px,calc(var(--reveal,36vh) - .178 * var(--plate))) auto auto calc(46vw - .46 * var(--plate));
   width:var(--plate);aspect-ratio:16/9
 }
-[data-view="landwasser"] .coast::after{
-  background:linear-gradient(light-dark(#deecfed6,#030d2482),light-dark(#deecffac,#04122e33) 27%,transparent 36%)
-}
+
 [data-view="mont-saint-michel"] .coast{
   background:linear-gradient(light-dark(#99b7d7,#413860),light-dark(#c3cbd1,#ad94ae) 44%)
 }
 [data-view="mont-saint-michel"] .coast-film{
   --plate:max(100vw,177.78vh);
-  inset:calc(19vh - .106875 * var(--plate)) auto auto calc(13vw - .13 * var(--plate));
+  inset:calc(30vh - .106875 * var(--plate)) auto auto calc(43vw - .13 * var(--plate));
   width:var(--plate);aspect-ratio:16/9
 }
-[data-view="mont-saint-michel"] .coast::after{
-  background:linear-gradient(light-dark(#bed7f45c,#10183dcc),transparent 53%)
+
+@media (min-aspect-ratio: 2/3) {
+  [data-view="mont-saint-michel"] .coast-film {
+    mask-image: linear-gradient(to right, transparent, #000 11%), linear-gradient(transparent, #000 9%);
+    mask-composite: intersect;
+  }
 }
 @media(max-aspect-ratio:2/3){
   [data-view="landwasser"] .coast-film{--plate:92vh;aspect-ratio:2/3;left:calc(38vw - .38 * var(--plate));top:min(0px,calc(var(--reveal,36vh) - .48 * var(--plate)))}
-  [data-view="mont-saint-michel"] .coast-film{--plate:max(143vw,68vh);aspect-ratio:2/3;left:calc(8vw - .35 * var(--plate));top:min(0px,calc(18vh - .28 * var(--plate)))}
-  [data-view="mont-saint-michel"] .coast::after{
-    background:linear-gradient(light-dark(#d7e7fa84,#141a3ded),light-dark(#dcecff70,#1217398c) 26%,transparent 54%)
-  }
-  [data-view="landwasser"] .coast::after{
-    background:linear-gradient(light-dark(#dcecffca,#08173433),light-dark(#dcecffad,#08173433) 32%,transparent 39%)
+  [data-view="mont-saint-michel"] .coast-film{
+    --plate:max(143vw,68vh);
+    aspect-ratio:2/3;
+    left:calc(8vw - .35 * var(--plate));
+    top:min(0px,calc(18vh - .28 * var(--plate)));
+    /* The stacked hero can extend past the bottom of the portrait still. */
+    mask-image:linear-gradient(#000 82%,transparent)
   }
 }
 .scene-layer{position:absolute;inset:0}

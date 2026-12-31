@@ -1,16 +1,10 @@
 import { play, placeHorizon } from "./ambience.js";
 
-// The train passes through the gap above the window at the apex of the curve.
 placeHorizon();
 play(async (host, night, signal) => {
   const draw = await train(host, night, signal);
-  // Clear the paper edge while the train crosses its strip of sky.
-  // The scene layer is removed by the shared clock at the end of the pass.
-  return t => {
-    host.classList.toggle("train-passing", t < 43);
-    draw(Math.min(1, Math.max(0, (t - 18) / 26)));
-  };
-}, { start: 18, end: 44, fps: 60 });
+  return t => draw(Math.min(1, t / 26));
+}, { end: 26, fps: 30 });
 
 // ABe 4/16. The Cycles atlas is 48 px/m, with each car photographed in its
 // own frame. Each body is a chord, supported by two bogies on the 100 m arc.

@@ -1,0 +1,101 @@
+<!--
+title: Io for teams · Private deployments
+description: Explore an example enterprise deployment of Io with an on-premises Blackwell appliance, a dedicated domain and paired devices.
+-->
+<article class="teams doc-page wrap">
+  <header class="team-intro">
+    <div>
+      <p>Io for teams · Deployment concept</p>
+      <h1>On your own hardware.</h1>
+    </div>
+    <p>Imagine a marine lab running its own model on an NVIDIA Blackwell appliance. Follow a tide survey from a laptop in the field to a workspace at the lab.</p>
+  </header>
+
+  <section class="architecture glass" id="architecture" aria-labelledby="lab-title">
+    <header>
+      <h2 id="lab-title">Harbor Lab</h2>
+      <code>io.harbor.example</code>
+    </header>
+    <div class="topology" role="group" aria-label="Explore the architecture">
+      <button type="button" aria-controls="devices" disabled>
+        <svg aria-hidden="true" viewBox="0 0 180 160">
+          <path class="side" d="m30 110 79-28 53 25v6l-80 29-52-26Z"/>
+          <path class="lid" d="m30 110 79-28 53 25-80 29Z"/>
+          <path class="side" d="m38 111 71-25 27 13-70 26Z"/>
+          <path class="face" d="m30 110-11-68 4-3 78-27 12 69Z"/>
+          <path class="screen" d="M30 45 96 22l9 54-66 23Z"/>
+          <path class="detail" d="m40 53 27-9m-26 16 17-6M44 110l65-23m-58 26 65-23m-58 26 65-22m-58 26 65-23m-38 25 18-6"/>
+          <path class="signal" d="M45 81c13-6 9-26 22-18s12 6 18-8l8-14"/>
+        </svg>
+        <span>Devices</span>
+      </button>
+      <button type="button" aria-controls="runtime" disabled>
+        <svg aria-hidden="true" viewBox="0 0 180 160">
+          <path class="side" d="m25 42 65 32 65-32v71l-65 32-65-32Z"/>
+          <path class="face" d="m25 42 65 32v71l-65-32Z"/>
+          <path class="lid" d="M25 42 90 10l65 32-65 32Z"/>
+          <g transform="matrix(1 .49 -1 .49 90 25)">
+            <path class="emblem" d="M20 4a10 10 0 1 0 0 16M17 8a5 5 0 1 0 0 8"/>
+            <circle cx="14" cy="12" r="1.7" class="iris"/>
+          </g>
+          <path class="detail" d="m25 66 65 32 65-32M25 89l65 32 65-32m-54-12 44-22m-44 28 44-22m-44 39 44-22m-44 28 44-22m-44 39 44-22m-44 28 44-22"/>
+          <path class="signal" d="m34 59 5 2.5M34 82l5 2.5M34 105l5 2.5"/>
+          <path class="detail" d="m49 66 30 15M49 89l30 15m-30 8 30 15"/>
+        </svg>
+        <span>Runtime</span>
+      </button>
+      <button type="button" aria-controls="workspace" disabled>
+        <svg aria-hidden="true" viewBox="0 0 180 160">
+          <g transform="matrix(1 -.41 0 1 21 65)">
+            <rect class="lid" x="36" y="3" width="98" height="79" rx="5"/>
+            <rect class="side" x="18" y="2" width="98" height="79" rx="5"/>
+            <rect class="face" width="98" height="79" rx="5"/>
+            <path class="detail" d="M0 15h98M8 8h1m5 0h1m5 0h1M9 25h20M9 32h12M9 39h20M9 46h14M9 53h20"/>
+            <rect class="screen" x="37" y="25" width="52" height="44" rx="3"/>
+            <path class="signal" d="M44 57V46m9 11V34m9 23V41m9 16V36m9 21v-8"/>
+          </g>
+        </svg>
+        <span>Workspace</span>
+      </button>
+    </div>
+    <div class="inspection" aria-live="polite" aria-atomic="true">
+      <div id="devices">
+        <h3>A paired laptop</h3>
+        <p>After the lab approves her browser, a researcher sends Cora a day’s tide readings. The relay carries encrypted messages between the extension and the lab’s computer.</p>
+        <a href="{{root}}extension/#link">How to connect a browser</a>
+      </div>
+      <div id="runtime">
+        <h3>The local runtime</h3>
+        <p>The lab’s appliance would host both Io and the model. On Linux, Io starts a KVM virtual machine for Cora and keeps the conversation log on the host.</p>
+        <a href="{{root}}cyber/#where">Where Io stores data</a>
+      </div>
+      <div id="workspace">
+        <h3>Inside the workspace</h3>
+        <p>Cora asks a helper to plot the readings. She puts a copy in the Shared folder, where every helper can read it, and keeps the field notes in her own project.</p>
+        <a href="{{root}}cyber/#wall">How Io separates agents</a>
+      </div>
+    </div>
+  </section>
+
+  {{> economics}}
+
+  <section class="team-plan" aria-labelledby="provision">
+    <h2 id="provision">Setting up the lab</h2>
+    <div>
+      <h3>Dedicated domain</h3>
+      <p>The lab would run its own names service and relay. Each researcher could choose an address like <code>aya.io.harbor.example</code>.</p>
+    </div>
+    <div>
+      <h3>Team provisioning</h3>
+      <p>IT would set up a workspace with each new researcher, verify the first device together and remove access when the researcher leaves.</p>
+    </div>
+    <div>
+      <h3>Cowork workspaces</h3>
+      <p>To compare surveys, a researcher could invite a colleague’s agent into the conversation. The visiting agent could read the chart in Shared.</p>
+    </div>
+  </section>
+  <footer>
+    <p>This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends. <a href="{{root}}compare/">Compare local and browser workflows</a></p>
+    <a class="btn" href="{{root}}download/">Try Io</a>
+  </footer>
+</article>

@@ -3,6 +3,11 @@
 // site's for a browser without the extension. Whose pages they are, the Worker is told (its deployment's): here, an
 // operator that does not exist.
 import site, { fileOf, NAME } from "../deploy/site-cf/worker.ts";
+import { auditSite } from "../site/audit.ts";
+import { estimate } from "../site/io/economics.ts";
+import { cardPages, cardSvg } from "../site/cards.ts";
+import { LOCALES, TARGET_LOCALES } from "../site/i18n/locales.ts";
+import { escapeAttrValue, type LocaleCatalog, processHtml } from "../site/i18n/pipeline.ts";
 import guide from "../site/io/answers.json" with { type: "json" };
 import { NAME as SPELLED } from "../src/core/setup.ts";
 import { assert, assertEquals } from "./assert.ts";
@@ -314,4 +319,409 @@ Deno.test("site: the October archive is read-only, script-free and separate from
   assertEquals((await get(s, at + "/setup")).status, 404);
   assertEquals((await get(s, `https://${HOME}/img/old-hero-dark.webp`)).headers.get("X-Robots-Tag"), "noindex, nofollow, noarchive");
   assertEquals((await get(s, `https://${HOME}/`)).headers.get("X-Robots-Tag"), null);
+});
+
+Deno.test("site: all translations keep the interactive workbench and its local artwork intact", async () => {
+  const source = "partials/showcase.html";
+  const raw = await Deno.readTextFile(new URL(`../site/io/${source}`, import.meta.url));
+  const attributes = (html: string, name: string) =>
+    [...html.matchAll(new RegExp(` ${name}="([^"]+)"`, "g"))].map((match) => match[1]).sort();
+  const files = attributes(raw, "data-print");
+  assertEquals(files, ["guide", "map", "poster"]);
+  assertEquals(attributes(raw, "data-caption-for"), files);
+  assertEquals(attributes(raw, "data-file"), files);
+  const views = ["activity", "files", "preview", "studio"];
+  assertEquals(attributes(raw, "data-panel"), views);
+  assertEquals(attributes(raw, "data-view-panel"), views);
+  assertEquals(attributes(raw, "aria-controls"), views.map((v) => `demo-${v}`));
+  assertEquals(attributes(raw, "aria-labelledby"), views.map((v) => `tab-${v}`));
+  assertEquals(attributes(raw, "data-scenario"), ["code", "data", "walk"]);
+  assertEquals(attributes(raw, "data-choice"), ["approve", "revise"]);
+  assertEquals(attributes(raw, "data-asset"), ["csv", "diff", "memo", "tests"]);
+  for (const asset of attributes(raw, "data-open")) assert(attributes(raw, "data-asset").includes(asset));
+  for (const project of attributes(raw, "data-scenario")) {
+    const log = raw.split(`<ol data-project="${project}"`)[1].split("</ol>")[0];
+    assertEquals(log.match(/<li>/g)?.length, 3, project);
+    for (const card of ["decision", "outcome"]) {
+      const panel = raw.split(`class="${card} artifact"`)[1].split(`data-project="${project}"`)[1].split("</div>")[0];
+      assertEquals(attributes(panel, "data-version"), ["original", "revised"]);
+    }
+  }
+  for (const { code } of TARGET_LOCALES) {
+    const catalog: LocaleCatalog = JSON.parse(await Deno.readTextFile(new URL(`../site/i18n/${code}.json`, import.meta.url)));
+    const { html } = await processHtml(source, raw, ({ key, hash }) => {
+      const entry = catalog.entries[key];
+      assert(entry?.text && !entry.stale && entry.hash === hash, `${code} ${key}`);
+      return entry.text;
+    });
+    for (const attr of ["data-scenario", "data-project", "data-version", "data-asset", "data-view-panel", "data-choice", "data-file", "data-print", "src", "data-tone-choice"]) {
+      assertEquals(attributes(html, attr), attributes(raw, attr), `${code} ${attr}`);
+    }
+    assert(!/<(script|form|iframe)\b|\s(?:onclick|style)=/i.test(html), "The showcase is a local example");
+  }
+});
+
+Deno.test("site: the teams explorer connects each device, runtime and workspace control to a local description", async () => {
+  const source = "pages/teams.html";
+  const raw = await Deno.readTextFile(new URL(`../site/io/${source}`, import.meta.url));
+  const pages = [raw];
+  for (const { code } of TARGET_LOCALES) {
+    const catalog: LocaleCatalog = JSON.parse(await Deno.readTextFile(new URL(`../site/i18n/${code}.json`, import.meta.url)));
+    const { html } = await processHtml(source, raw, ({ key, hash }) => {
+      const entry = catalog.entries[key];
+      assert(entry?.text && !entry.stale && entry.hash === hash, `${code} ${key}`);
+      return entry.text;
+    });
+    pages.push(html);
+  }
+  for (const html of pages) {
+    const controls = [...html.matchAll(/<button [^>]*aria-controls="([^"]+)"/g)].map((m) => m[1]);
+    assertEquals(controls, ["devices", "runtime", "workspace"]);
+    for (const id of controls) {
+      const detail = html.split(`<div id="${id}">`)[1].split("</div>")[0];
+      assert(detail.includes("<h3>") && detail.includes('href="{{root}}') && !detail.includes(" hidden"));
+    }
+    assert(html.includes("Blackwell") && html.includes("aya.io.harbor.example"));
+    assert(html.includes('aria-live="polite"') && !/<(script|form|iframe)\b/i.test(html));
+  }
+});
+
+Deno.test("site: setup tabs use the shipped extension names and keep commands intact across translations", async () => {
+  const source = "pages/download.html";
+  const raw = await Deno.readTextFile(new URL(`../site/io/${source}`, import.meta.url));
+  const commands = (html: string) =>
+    [...html.matchAll(/<pre>(.*?)<\/pre>\s*<button [^>]*data-command/g)].map((m) => m[1].replaceAll(/<\/?span>/g, ""));
+  const expected = ["shasum -a 256", "sha256sum", "Get-FileHash"].flatMap((cmd) =>
+    ["chrome", "firefox"].map((browser) =>
+      `${cmd} {{zipPrefix}}-${browser}.zip` + (cmd === "Get-FileHash" ? " -Algorithm SHA256" : "")
+    )
+  );
+  expected.push("chrome://extensions", "about:debugging#/runtime/this-firefox", "uname -rm &amp;&amp; ls -l /dev/kvm");
+  assertEquals(commands(raw), expected);
+  for (const { code } of TARGET_LOCALES) {
+    const catalog: LocaleCatalog = JSON.parse(await Deno.readTextFile(new URL(`../site/i18n/${code}.json`, import.meta.url)));
+    const { html } = await processHtml(source, raw, ({ key }) => catalog.entries[key].text);
+    assertEquals(commands(html), expected);
+    for (const os of ["linux", "macos", "windows", "browser"]) {
+      assert(html.includes(`aria-controls="${os}"`) && html.includes(`id="${os}" class="platform-guide"`));
+    }
+    for (const id of ["releases", "troubleshooting"]) assert(html.includes(`id="${id}"`));
+    for (const browser of ["chrome", "firefox"]) assert(html.includes(`href="{{zipRoot}}io-${browser}.zip"`));
+  }
+});
+
+Deno.test("site: each social card has a localized standalone SVG and a 1200 by 630 PNG", async () => {
+  const vectors = new Set<string>(), rasters = new Set<string>();
+  for (const { code } of LOCALES) {
+    for (const page of cardPages) {
+      const svg = cardSvg(page, code);
+      assert(svg.includes('viewBox="0 0 1200 630"') && svg.includes(`lang="${code}"`));
+      assert(!/<script|<image|\{\{|(?:href|src)="(?!#)/i.test(svg));
+      const lines = [...svg.matchAll(/<text x="108" [^>]*>([^<]+)<\/text>/g)].map((m) => m[1]);
+      assertEquals(lines.length, 2);
+      const copy = lines.join("");
+      assert(code === "ru" ? /[а-я]/i.test(copy) : code === "zh" ? /\p{Script=Han}/u.test(copy) : /[a-z]/i.test(copy));
+      vectors.add(copy);
+      const png = await Deno.readFile(new URL(`../site/io/cards/${page}-${code}.png`, import.meta.url));
+      const header = new DataView(png.buffer, png.byteOffset, png.byteLength);
+      assertEquals([header.getUint32(0), header.getUint32(16), header.getUint32(20)], [0x89504e47, 1200, 630]);
+      assert(png.length < 512 * 1024, "Social previews should stay below 512 KiB");
+      rasters.add(String(new Uint8Array(await crypto.subtle.digest("SHA-256", png))));
+    }
+  }
+  assertEquals([vectors.size, rasters.size], [9, 9]);
+});
+
+Deno.test("site: private hardware sizing uses daily input volume and charges the purchase only once", () => {
+  const low = estimate(5, 1, 8);
+  assertEquals([low.tier, low.price, low.breakEven], [0, 6000, null]);
+  assert(low.cloud < low.power);
+  assertEquals(estimate(25, 5, 40).tier, 0);
+  assertEquals(estimate(26, 5, 40).tier, 1);
+  assertEquals(estimate(50, 10, 80).tier, 1);
+  assertEquals(estimate(51, 10, 80).tier, 2);
+  assertEquals(estimate(5, 5, 32).breakEven, null); // Positive savings, outside the 36-month horizon.
+  const team = estimate(20, 12, 64);
+  assertEquals([team.price, team.power, team.cloud, team.breakEven], [24000, 115.2, 1140.48, 24]);
+  assertEquals(team.spend(0), { api: 0, own: team.price });
+  assert(Math.abs(team.local * 36 - team.spend(36).own) < 1e-8);
+  assert(team.spend(23).api < team.spend(23).own && team.spend(24).api >= team.spend(24).own);
+  const high = estimate(100, 40, 256);
+  assertEquals([high.tier, high.price, high.breakEven], [2, 72000, 2]);
+});
+
+/** Apply the same segment keys as the build, including front matter and attributes. */
+async function localizedFragment(source: string, code: string) {
+  const raw = await Deno.readTextFile(new URL(`../site/io/${source}`, import.meta.url));
+  if (code === "en") return raw;
+  const catalog: LocaleCatalog = JSON.parse(await Deno.readTextFile(new URL(`../site/i18n/${code}.json`, import.meta.url)));
+  return (await processHtml(source, raw, ({ key, hash }) => {
+    const entry = catalog.entries[key];
+    assert(entry?.text && !entry.stale && entry.hash === hash, `${code} ${key}`);
+    return entry.text;
+  })).html;
+}
+
+Deno.test("site: the assumptions table and slider limits agree with the model in every locale", async () => {
+  const scenarios = [estimate(5, 1, 8), estimate(20, 12, 64), estimate(100, 40, 256)];
+  for (const { code } of LOCALES) {
+    const html = await localizedFragment("partials/economics.html", code);
+    const sliders = [...html.matchAll(/<input id="(\w+)" type="range" min="(\d+)" max="(\d+)"/g)];
+    assertEquals(sliders.map((m) => m.slice(1)), [
+      ["seats", "5", "100"], ["workflows", "1", "40"], ["depth", "8", "256"], ["month", "0", "36"],
+    ]);
+    for (const [, id] of sliders) assert(html.includes(`<label for="${id}">`), id);
+    const table = html.split("<details>")[1].split("</details>")[0];
+    const rows = [...table.matchAll(/<tr><th scope="row">.+?<\/th><td>.+?<\/td><td>\$([\d,]+)<\/td><td>([\d,]+) W<\/td>/g)];
+    assertEquals(rows.length, scenarios.length);
+    for (const model of scenarios) {
+      const [, price, watts] = rows[model.tier];
+      assertEquals(Number(price.replaceAll(",", "")), model.price);
+      assertEquals(Number(watts.replaceAll(",", "")) / 1000 * 720 * 0.16, model.power);
+    }
+  }
+});
+
+Deno.test("site: the local handbook serves seven linked guides with translated metadata and intact commands", async () => {
+  const ids = ["quickstart", "shore", "cora", "studio", "shortcuts", "appliances", "troubleshooting"];
+  const titles = new Set(), descriptions = new Set();
+  for (const { code, prefix } of LOCALES) {
+    const html = await localizedFragment("docs/index.html", code);
+    const route = `${prefix}/docs/`;
+    const server = store({ [`/home${route}index.html`]: html });
+    const response = await get(server, `https://${HOME}${route}#shortcuts`);
+    assertEquals([response.status, await response.text()], [200, html]);
+    titles.add(html.match(/^title: (.+)$/m)![1]);
+    descriptions.add(html.match(/^description: (.+)$/m)![1]);
+    const nav = html.split("<nav ")[1].split("</nav>")[0];
+    assertEquals([...nav.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]), ids);
+    assertEquals([...html.matchAll(/<article id="([^"]+)">/g)].map((m) => m[1]), ids);
+    for (const [, target] of html.matchAll(/href="#([^"]+)"/g)) assert(html.includes(`id="${target}"`), target);
+    for (const id of ids) {
+      const article = html.split(`<article id="${id}">`)[1].split("</article>")[0];
+      assert(/<h2>.+<\/h2>/.test(article) && /<section id="[^"]+">\s*<h3>/.test(article), id);
+    }
+    assertEquals([...html.matchAll(/<pre><code>(.+?)<\/code><\/pre>/g)].map((m) => m[1]), [
+      "uname -rm &amp;&amp; ls -l /dev/kvm", "/help", "/compact", "about:debugging#/runtime/this-firefox",
+    ]);
+    assert(html.includes('href="{{root}}teams/#economics"') && html.includes('for="docs-search"'));
+    assert(!/<(script|form|iframe)\b|(?:src|href)="https?:/i.test(html));
+  }
+  assertEquals([titles.size, descriptions.size], [3, 3]);
+});
+
+Deno.test("site: the four storyboard moments preserve focus targets and the approved time in each locale", async () => {
+  const surfaces = ["day-desktop", "day-island", "day-phone", "day-workbench"];
+  const moments = ["day-morning", "day-helpers", "day-approval", "day-delivery"];
+  for (const { code } of LOCALES) {
+    const home = await localizedFragment("pages/index.html", code);
+    assert(home.includes("{{> story}}") && home.includes("{{> showcase}}"));
+    const html = await localizedFragment("partials/story.html", code);
+    const tabs = [...html.matchAll(/role="tab" id="([^"]+)" aria-controls="([^"]+)"/g)];
+    const panels = [...html.matchAll(/role="tabpanel" id="([^"]+)" aria-labelledby="([^"]+)"/g)];
+    assertEquals(tabs.map((m) => m.slice(1)), surfaces.map((id, i) => [id, moments[i]]));
+    assertEquals(panels.map((m) => m.slice(1)), moments.map((id, i) => [id, surfaces[i]]));
+    assertEquals(html.match(/aria-selected="true"/g)?.length, 1);
+    assertEquals(html.match(/<time>\d\d:\d\d<\/time>/g)?.length, 4);
+    const [before, delivery] = html.split('id="day-delivery"');
+    assert(/data-day-approve disabled>[^<]*18:00/.test(before));
+    assert(delivery.includes("concert.svg") && delivery.includes("18:00"));
+    assert(!/<(script|form|iframe)\b|(?:src|href)="https?:/i.test(html));
+  }
+});
+
+Deno.test("site: the surface gallery pairs four local previews with accessible controls in each locale", async () => {
+  const views = ["shore", "island", "studio", "workbench"];
+  for (const { code } of LOCALES) {
+    const html = await localizedFragment("showcase/index.html", code);
+    const tabs = [...html.matchAll(/role="tab" id="view-(\w+)" aria-controls="(\w+)"/g)];
+    assertEquals(tabs.map((m) => m.slice(1)), views.map((id) => [id, id]));
+    assertEquals([...html.matchAll(/id="(\w+)" role="tabpanel" aria-labelledby="view-(\w+)"/g)].map((m) => m.slice(1)), views.map((id) => [id, id]));
+    for (const [, id] of html.matchAll(/aria-controls="([^"]+)"/g)) assert(html.includes(`id="${id}"`), id);
+    for (const [key, choices] of [["theme", ["navy", "daylight"]], ["device", ["desktop", "phone"]]] as const) {
+      for (const [i, choice] of choices.entries()) assert(html.includes(`data-${key}="${choice}" aria-pressed="${i === 0}"`));
+    }
+    assert(html.includes('data-scheme="navy"') && html.includes('data-viewport="desktop"'));
+    assert(!/<(script|form|iframe)\b|(?:src|href)="https?:/i.test(html));
+  }
+});
+
+Deno.test("site: workflow scenarios and comparison tables stay readable without scripts in every locale", async () => {
+  const cases = ["close", "pair", "local"];
+  for (const { code } of LOCALES) {
+    const html = await localizedFragment("compare/index.html", code);
+    const tabs = [...html.matchAll(/role="tab" id="choose-(\w+)" aria-controls="trace-(\w+)"/g)];
+    const panels = [...html.matchAll(/role="tabpanel" id="trace-(\w+)" aria-labelledby="choose-(\w+)">/g)];
+    for (const controls of [tabs, panels]) assertEquals(controls.map((m) => m.slice(1)), cases.map((id) => [id, id]));
+    assertEquals(html.match(/<table /g)?.length, 2);
+    assertEquals(html.match(/<th scope="col">/g)?.length, 6);
+    assertEquals(html.match(/<th scope="row">/g)?.length, 7);
+    for (const term of ["Blackwell", "KVM", "/work", "/shared", "docs/#pair", "teams/#economics", "showcase/"]) {
+      assert(html.includes(term), code + " " + term);
+    }
+    assert((await localizedFragment("pages/teams.html", code)).includes('href="{{root}}compare/"'));
+  }
+});
+
+// Build a fresh site without relying on a previous deploy or touching site/dist.
+// Only the file names of the untracked media and release packages matter here.
+async function buildForAudit(dir: string) {
+  const root = decodeURIComponent(new URL("..", import.meta.url).pathname);
+  const link = (path: string) => Deno.symlink(root + path, dir + "/" + path);
+  await Deno.mkdir(dir + "/site/io", { recursive: true });
+  await Deno.mkdir(dir + "/deploy/relay-cf", { recursive: true });
+  for (const path of ["app", "src", "deploy/deployment.ts", "site/i18n", "site/org", "site/shore.css", "site/places.ts", "site/cards.ts"]) {
+    await link(path);
+  }
+  await Deno.copyFile(root + "site/build.ts", dir + "/site/build.ts");
+  for await (const entry of Deno.readDir(root + "site/io")) {
+    if (!["img", "fonts", "places"].includes(entry.name)) await link("site/io/" + entry.name);
+  }
+  const media = JSON.parse(await Deno.readTextFile(root + "media.json"));
+  for (const path of Object.keys(media)) {
+    if (!/^(site\/io\/(fonts|places|img)|app\/fonts)\//.test(path)) continue;
+    const file = dir + "/" + path.replace(/^app\//, "");
+    await Deno.mkdir(file.slice(0, file.lastIndexOf("/")), { recursive: true });
+    await Deno.writeTextFile(file, "");
+  }
+  for (const path of ["deploy/relay-cf/install.sh", "io-chrome.zip", "io-firefox.zip"]) await Deno.writeTextFile(dir + "/" + path, "fixture");
+  const dist = dir + "/site/dist";
+  const result = await new Deno.Command(Deno.execPath(), {
+    args: [
+      "run", "--cached-only", "--allow-read", "--allow-write=" + dist, dir + "/site/build.ts",
+      "--deployment", root + "test/deployment.json", "--extension", dir, "--fonts", dir + "/fonts",
+      "--io", `https://${HOME}/`, "--org", `https://${ORG}/`,
+    ],
+  }).output();
+  assert(result.success, new TextDecoder().decode(result.stderr));
+  return dist;
+}
+
+// The shared crawl checks all internal destinations and assets. Check the lab's
+// controls and the relationships between its metadata and the published files.
+async function checkLab(dist: string) {
+  const url = `https://${ORG}/`, io = `https://${HOME}/`;
+  const html = await Deno.readTextFile(dist + "/org/index.html");
+  const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? "";
+  const footer = html.match(/<footer\b[\s\S]*?<\/footer>/)?.[0] ?? "";
+  assert(header.includes("<nav") && footer.includes("<nav"));
+  for (const href of ["#work", "#principles", "#research", io]) assert(header.includes(`href="${href}"`), href);
+  for (const path of ["privacy/", "open-source/"]) assert(html.includes(`href="${io}${path}"`), path);
+  assert(footer.includes(`href="${io}"`));
+  assertEquals(html.match(/<meta name="theme-color"/g)?.length, 1);
+  assert(header.includes('aria-controls="sections"') && header.includes('aria-expanded="false"'));
+  assertEquals(html.match(/<details>/g)?.length, 4);
+  const theme = header.match(/<button\b[^>]*\bid="theme"[^>]*>/)?.[0];
+  assert(theme?.includes('aria-label="Daylight"') && theme.includes('aria-pressed="false"'), "Daylight must start off");
+  const stars = html.match(/<button\b[^>]*class="[^"]*\bstar\b[^"]*"[^>]*>[\s\S]*?<\/button>/g) ?? [];
+  assertEquals(stars.length, 5);
+  for (const name of ["Attention", "Consent", "Need-to-know", "Honesty", "Goal fidelity"]) {
+    assert(stars.some((star) => star.toLowerCase().includes(name.toLowerCase())), name);
+  }
+  assertEquals(stars.filter((star) => star.includes('aria-pressed="true"')).length, 1);
+  assertEquals(stars.filter((star) => star.includes('aria-pressed="false"')).length, 4);
+  assert(/<[^>]+id="signal"/.test(html) && /role="status"|aria-live="polite"/.test(html));
+
+  // Only the stamped local script is executable. JSON-LD is inert data.
+  assert(!/<style\b|\s(?:style|on\w+)\s*=|\{\{/i.test(html));
+  assertEquals(html.match(/<script\b/g)?.length, 2);
+  const data = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/);
+  assert(data, "Missing lab metadata");
+  const info = JSON.parse(data[1]);
+  assertEquals([info["@context"], info["@type"], info.name, info.url], ["https://schema.org", "ResearchOrganization", "coralinelabs", url]);
+  assert(html.includes(`<meta name="description" content="${escapeAttrValue(info.description)}">`));
+  for (const profile of ["https://github.com/coralinelabs", "https://huggingface.co/coralinelabs"]) {
+    assert(info.sameAs.includes(profile) && footer.includes(`href="${profile}"`), profile);
+  }
+
+  const script = await Deno.readFile(dist + "/org/org.js");
+  const png = await Deno.readFile(dist + "/org" + new URL(info.image).pathname);
+  const stamp = async (bytes: Uint8Array<ArrayBuffer>) =>
+    [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].slice(0, 5).map((b) => b.toString(16).padStart(2, "0")).join("");
+  const src = `./org.js?v=${await stamp(script)}`;
+  assert(html.includes(`src="${src}"`));
+  assertEquals(info.image, `${url}img/lab-${await stamp(png)}.png`);
+  assert(html.includes(`<meta property="og:image" content="${info.image}">`));
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  assertEquals([view.getUint32(0), view.getUint32(16), view.getUint32(20)], [0x89504e47, 1200, 630]);
+
+  const s = store({ "/org/index.html": html, "/org/org.js": "lab" });
+  const csp = (await get(s, url)).headers.get("Content-Security-Policy")!;
+  assert(!/https?:|unsafe-|\*/.test(csp) && csp.includes("script-src 'self'") && csp.includes("style-src 'self'"), csp);
+  assertEquals(await (await get(s, new URL(src, url).href)).text(), "lab");
+  assertEquals((await get(s, new URL(src, io).href)).status, 404);
+}
+
+Deno.test("site: all built documents have local assets, working links, landmarks and consistent social metadata", async () => {
+  const scratch = decodeURIComponent(new URL("../site/.review", import.meta.url).pathname);
+  await Deno.mkdir(scratch, { recursive: true });
+  const dir = await Deno.makeTempDir({ dir: scratch, prefix: "audit-" });
+  try {
+    const dist = await buildForAudit(dir);
+    const { documents, errors } = await auditSite(dist, HOSTS);
+    assertEquals(errors, []);
+    await checkLab(dist);
+    const indexed = new Set<string>();
+    const read = (file: string) => Deno.readTextFile(dist + "/" + file);
+    for (const file of documents) {
+      const head = (await read(file)).split("</head>")[0];
+      assert(!/\{\{|undefined/.test(head), file);
+      const [, siteName, language, part] = file.match(/^(\w+)\/(?:(ru|zh)\/)?(.*)$/)!;
+      const code = language || "en", prefix = language ? "/" + code : "";
+      const host = siteName === "org" ? ORG : HOME;
+      const route = siteName === "scenes" ? "" : part.replace(/index\.html$/, "");
+      const url = `https://${host}` + (route === "app/" ? `/app/?lang=${code}` : `${prefix}/${route}`);
+      const noindex = ["app/", "404.html", "old/"].includes(route);
+      assertEquals(head.includes('name="robots" content="noindex'), noindex, file);
+      if (!noindex) indexed.add(url);
+      assert(head.includes(`<html lang="${code === "zh" ? "zh-Hans" : code}">`), file);
+      assert(head.includes(`<link rel="canonical" href="${url}">`), file);
+      const titles = [...head.matchAll(/<title>([^<]+)<\/title>/g)];
+      assertEquals(titles.length, 1, file);
+      const tags = [...head.matchAll(/<meta (?:name|property)="(description|og:[^"]+|twitter:[^"]+)" content="([^"]+)">/g)];
+      const meta = new Map(tags.map((m) => [m[1], m[2]]));
+      assertEquals(meta.size, tags.length, file);
+      const title = titles[0][1], description = meta.get("description");
+      assert(description && title.trim(), file);
+      for (const value of [title, description]) {
+        if (code === "ru") assert(/\p{Script=Cyrillic}/u.test(value), file);
+        if (code === "zh") assert(/\p{Script=Han}/u.test(value), file);
+      }
+      assertEquals(meta.get("og:url"), url, file);
+      assertEquals(meta.get("og:locale"), { en: "en_US", ru: "ru_RU", zh: "zh_CN" }[code], file);
+      assertEquals(meta.get("twitter:card"), "summary_large_image", file);
+      const image = meta.get("og:image");
+      assert(image?.startsWith(`https://${host}/img/`) && image.endsWith(".png") && meta.get("og:image:alt"), file);
+      for (const network of ["twitter", "og"]) {
+        assertEquals(meta.get(network + ":title"), title, file);
+        assertEquals(meta.get(network + ":description"), description, file);
+        assertEquals(meta.get(network + ":image"), image, file);
+        assertEquals(meta.get(network + ":image:alt"), meta.get("og:image:alt"), file);
+      }
+    }
+    for (const { prefix } of LOCALES) {
+      for (const page of ["", "docs/", "showcase/", "compare/"]) assert(indexed.has(`https://${HOME}${prefix}/${page}`));
+      const compare = await read("home" + prefix + "/compare/index.html");
+      assertEquals(compare.match(/<td data-label="[^"]+">/g)?.length, 14);
+    }
+    for (const [folder, host] of Object.entries(HOSTS)) {
+      const xml = await read(folder + "/sitemap.xml");
+      const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
+      assertEquals(urls, [...indexed].filter((url) => new URL(url).host === host).sort());
+      assert((await read(folder + "/robots.txt")).includes(`Sitemap: https://${host}/sitemap.xml`));
+    }
+
+    // Prove the crawler rejects broken references, including cross-page anchors,
+    // CSS requests, and any inline style/script/event-handler CSP violations.
+    await Deno.writeTextFile(dist + "/home/probe.html", `<html lang="en"><h1>One</h1><h1>Two</h1>
+      <a href="/zh/docs/#absent">Missing</a><img srcset="/lost.png 1x, //cdn.example/art.jpg 2x">
+      <button aria-controls="absent" style="color:red" onclick="alert(1)">Open</button>
+      <script>alert(1)</script><style>body {background:url(https://cdn.example/paper)}</style></html>`);
+    const issues = (await auditSite(dist, HOSTS)).errors.join("\n");
+    for (const expected of ["<main>", "<h1>", "aria-controls", "/zh/docs/#absent", "lost.png", "cdn.example/art.jpg", "cdn.example/paper", "inline <style> violates CSP", "inline style attribute violates CSP", "inline event handler onclick violates CSP", "inline <script> violates CSP"]) {
+      assert(issues.includes(expected), expected);
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
 });
