@@ -17,6 +17,7 @@ import { createPalette } from "./palette.ts";
 import { type PaletteItem, pendingDecisions, searchPalette } from "./palette_search.ts";
 import { chooseMode, initAppearance } from "./appearance.ts";
 import { RemoteSession } from "./remote.ts";
+import { Said } from "../../src/core/client.ts";
 import { fingerprint, idOf } from "../../src/core/keys.ts";
 import type { Entry } from "../../src/core/log.ts";
 import { ChatView, hhmm, type Now } from "./chat.ts";
@@ -421,16 +422,18 @@ const chat = new ChatView(() => conv, at, {
   openFile: (path) => void island.openPath(path),
   decide: (p, hash, run, minutes) => session.decide(p, hash, run, minutes),
   revoke: (p, request) => session.revoke(p, request),
-  stop: async (request) => {
-    const refusal = await live().stop(request);
-    if (refusal) throw new Local(refusal);
-  },
+  stop: (request) => live().stop(request),
   stopHelper: (agent) => {
     const client = session.client;
     if (!client || agent === "lead" || !working(S.agents, agent)) return;
-    void client.stop(agent).then((reason) => {
-      if (client === session.client) note(reason ? translate("Stop refused. {reason}", { reason }) : translate("Stop acknowledged."));
-    }).catch(() => note(translate("Io couldn’t confirm the stop. Check the task before trying again.")));
+    void client.stop(agent).then(() => {
+      if (client === session.client) note(translate("Stop acknowledged."));
+    }).catch((e) => {
+      if (client !== session.client) return;
+      note(e instanceof Said
+        ? translate("Stop refused. {reason}", { reason: e.message })
+        : translate("Io couldn’t confirm the stop. Check the task before trying again."));
+    });
   },
   answer: (question, picked) => live().answer(question, picked),
   giveSecret: (p, request, value) => session.giveSecret(p, request, value),
@@ -901,12 +904,16 @@ function stopLead(): void {
     confirm.textContent = translate("Stopping…");
     let timer: number | undefined;
     try {
-      const refusal = await Promise.race([client.stop("lead"), new Promise<never>((_, reject) => {
+      await Promise.race([client.stop("lead"), new Promise<never>((_, reject) => {
         timer = setTimeout(reject, 15_000);
       })]);
-      if (conv === workspace) note(refusal ? translate("Stop refused. {reason}", {reason:refusal}) : translate("Stop acknowledged."));
-    } catch {
-      if (conv === workspace) note(translate("Io couldn’t confirm the stop. Check the task before trying again."));
+      if (conv === workspace) note(translate("Stop acknowledged."));
+    } catch (e) {
+      if (conv === workspace) {
+        note(e instanceof Said
+          ? translate("Stop refused. {reason}", { reason: e.message })
+          : translate("Io couldn’t confirm the stop. Check the task before trying again."));
+      }
     } finally {
       clearTimeout(timer);
       dialog.close();
