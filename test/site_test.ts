@@ -711,13 +711,14 @@ Deno.test("site: all built documents have local assets, working links, landmarks
       assert((await read(folder + "/robots.txt")).includes(`Sitemap: https://${host}/sitemap.xml`));
     }
 
-    // Prove the crawler rejects broken references, including cross-page anchors
-    // and CSS requests which aren't visible in a scan of navigation alone.
+    // Prove the crawler rejects broken references, including cross-page anchors,
+    // CSS requests, and any inline style/script/event-handler CSP violations.
     await Deno.writeTextFile(dist + "/home/probe.html", `<html lang="en"><h1>One</h1><h1>Two</h1>
       <a href="/zh/docs/#absent">Missing</a><img srcset="/lost.png 1x, //cdn.example/art.jpg 2x">
-      <button aria-controls="absent">Open</button><style>body {background:url(https://cdn.example/paper)}</style></html>`);
+      <button aria-controls="absent" style="color:red" onclick="alert(1)">Open</button>
+      <script>alert(1)</script><style>body {background:url(https://cdn.example/paper)}</style></html>`);
     const issues = (await auditSite(dist, HOSTS)).errors.join("\n");
-    for (const expected of ["<main>", "<h1>", "aria-controls", "/zh/docs/#absent", "lost.png", "cdn.example/art.jpg", "cdn.example/paper"]) {
+    for (const expected of ["<main>", "<h1>", "aria-controls", "/zh/docs/#absent", "lost.png", "cdn.example/art.jpg", "cdn.example/paper", "inline <style> violates CSP", "inline style attribute violates CSP", "inline event handler onclick violates CSP", "inline <script> violates CSP"]) {
       assert(issues.includes(expected), expected);
     }
   } finally {

@@ -168,7 +168,7 @@ async function fill(
   for (const m of text.matchAll(/\{\{> ([\w-]+)\}\}/g)) {
     const partialRaw = await read(`${dir}/partials/${m[1]}.html`);
     const partial = lookup ? (await processHtml(`partials/${m[1]}.html`, partialRaw, lookup)).html : partialRaw;
-    outText = outText.replace(m[0], partial);
+    outText = outText.replace(m[0], () => partial);
   }
   // Select the channel's install instructions before substituting values. Blocks never nest.
   outText = outText.replace(/\{\{#(next|stable)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, channel, copy) => (channel === "next") === next ? copy : "");
@@ -296,9 +296,11 @@ function localizedCredits(place: Place, assetRoot: string, str: (k: StringKey, v
   return "";
 }
 
+const withSlash = (value: string) => value.endsWith("/") ? value : value + "/";
+
 // ---- Io's homepage, and what stands behind it ----
 async function io(): Promise<void> {
-  const dir = "io", dest = `${out}/home`, org = flag("org", next && operator.org ? `https://${operator.org}/` : "../org/");
+  const dir = "io", dest = `${out}/home`, org = withSlash(flag("org", (!draft || next) && operator.org ? `https://${operator.org}/` : "../org/"));
   const css = await stylesheet("io/site.css", dest), js = await stamp("io/site.js");
   let coastStyle = await read("io/home.css") + "\n" + await read("io/showcase.css") + "\n" + await read("io/story.css");
   const clock = `./ambience.js?v=${await stamp("io/ambience.js")}`;
@@ -406,7 +408,7 @@ async function io(): Promise<void> {
       const social = preview({ title, description }, `https://${SITE}/old/`, cover, str("chrome.ogAlt"));
       await Deno.mkdir(`${dest}/old`, { recursive: true });
       await Deno.copyFile(here + "io/old/old.css", `${dest}/old/old.css`);
-      await Deno.writeTextFile(`${dest}/old/index.html`, archive.replace("</head>", `<meta name="description" content="${esc(description)}">${social}\n</head>`));
+      await Deno.writeTextFile(`${dest}/old/index.html`, archive.replace("</head>", () => `<meta name="description" content="${esc(description)}">${social}\n</head>`));
     }
 
     // Emit external static JS dictionary for non-English locales (zero inline scripts -> strict CSP)
@@ -438,7 +440,7 @@ async function io(): Promise<void> {
       const opener = p.name === "app";
       const root = lost || opener ? `${loc.prefix}/` : home ? "./" : "../";
       const assetRoot = lost ? "/" : isDefault ? (home ? "./" : "../") : (home ? "../" : "../../");
-      const orgHref = /^(https?:)?\/\//.test(org) || org.startsWith("/") ? org : `${assetRoot}${org}`;
+      const orgHref = /^(https?:)?\/\//.test(org) || org.startsWith("/") ? org : lost ? org : `${assetRoot}${org}`;
       const zipRoot = isDefault && p.name === "extension" ? "" : `${assetRoot}extension/`;
       const downloadRoot = p.name === "extension" ? "" : `${root}extension/`;
       const vars = {
@@ -592,7 +594,7 @@ ${home ? homeScript + sceneScript : featureScript}
 
 // ---- the operator's own site: the lab ----
 async function org(): Promise<void> {
-  const dir = "org", dest = `${out}/org`, ioHref = esc(flag("io", "../home/"));
+  const dir = "org", dest = `${out}/org`, ioHref = esc(withSlash(flag("io", !draft ? `https://${DOMAIN}/` : "../home/")));
   const css = await stylesheet("org/org.css", dest);
   await Deno.copyFile(here + "org/org.js", dest + "/org.js");
   const p = await page(dir, "index.html");

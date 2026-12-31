@@ -66,18 +66,29 @@ export async function auditSite(distRoot: string, hosts: Hosts) {
     const counts = { main: 0, h1: 0 };
     let language = "";
     const source = text.replace(/<!--[\s\S]*?-->/g, "");
-    for (const [, sheet] of source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) css(file, sheet);
+    for (const [, sheet] of source.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+      errors.push(`${file}: inline <style> violates CSP`);
+      css(file, sheet);
+    }
     const idRefs: { key: string; id: string }[] = [];
     for (const [, tag, body] of source.matchAll(/<([\w:-]+)\b((?:"[^"]*"|'[^']*'|[^"'>])*)>/g)) {
       const attrs = attributes(body);
       const name = tag.toLowerCase();
       if (name === "html") language = attrs.lang;
       if (name === "main" || name === "h1") counts[name]++;
+      if (name === "script") {
+        if (file.startsWith("home/old/")) errors.push(`${file}: archive page must not include <script>`);
+        else if (attrs.src === undefined && attrs.type?.toLowerCase() !== "application/ld+json") {
+          errors.push(`${file}: inline <script> violates CSP`);
+        }
+      }
       if (attrs.id !== undefined) {
         if (targets.has(attrs.id)) errors.push(`${file}: duplicate id #${attrs.id}`);
         targets.add(attrs.id);
       }
       for (const [key, value] of Object.entries(attrs)) {
+        if (key === "style") errors.push(`${file}: inline style attribute violates CSP`);
+        if (/^on[a-z]/i.test(key)) errors.push(`${file}: inline event handler ${key} violates CSP`);
         if (idAttributes.has(key)) {
           for (const id of value.trim().split(/\s+/)) idRefs.push({ key, id });
         }
