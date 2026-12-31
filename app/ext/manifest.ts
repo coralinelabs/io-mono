@@ -13,8 +13,8 @@ import { clientName } from "../src/client_name.ts";
 import { nextAddress } from "./address.ts";
 
 /** The extension's version: raised with every package that goes to a store. */
-export const VERSION = "0.3.7";
-export const NEXT_VERSION = "0.4.0.12";
+export const VERSION = "0.4.0";
+export const NEXT_VERSION = "0.4.0.13";
 
 /** Browser-owned surfaces follow the browser UI language. The product name stays the same. */
 export const manifestLocales: Record<string, Record<string, { message: string }>> = {
