@@ -206,6 +206,36 @@ try {
   },
 });
 
+Deno.test("serveLines: works under exact --allow-net=unix:<path>,unix:<path>.tmp and exact-only fallback", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "io-unix-perm-" });
+  const repo = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
+  try {
+    const sock = `${dir}/door.sock`;
+    const script = `${dir}/listen.ts`;
+    await Deno.writeTextFile(
+      script,
+      `import { serveLines } from "${repo}/src/door/socket.ts";
+const ac = new AbortController();
+await serveLines(${JSON.stringify(sock)}, 0o600, async () => ({ ok: true }), {
+  listening: () => { console.log("LISTENING"); ac.abort(); },
+  signal: ac.signal,
+});
+`,
+    );
+    for (const allowNet of [`unix:${sock},unix:${sock}.tmp`, `unix:${sock}`]) {
+      const out = await new Deno.Command(Deno.execPath(), {
+        args: ["run", "--quiet", "--no-prompt", `--config=${repo}/deno.json`, `--allow-read=${repo},${dir}`, `--allow-write=${dir}`, `--allow-net=${allowNet}`, script],
+        stdout: "piped",
+        stderr: "piped",
+      }).output();
+      assert(out.success, `${allowNet} failed: ${new TextDecoder().decode(out.stderr)}`);
+      assert(new TextDecoder().decode(out.stdout).includes("LISTENING"), `${allowNet} did not listen`);
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true }).catch(() => {});
+  }
+});
+
 // ---- Pillar 2: Encrypted conversation journal (io journal 6) + Vault + Zero-on-Lock ----
 
 Deno.test("journal6: encrypts records opaquely on disk, rejects missing/wrong keys, detects bit flips & swaps, recovers torn tails", async () => {

@@ -121,9 +121,9 @@ export async function serveLines(
     let listener: Deno.Listener | undefined;
     const stop = () => (shut(listener), conns.forEach(shut));
     try {
-      const atomicBind = mode === 0o600 && pathBytes + 7 <= maxSunPath;
+      const atomicBind = mode === 0o600 && pathBytes + 4 <= maxSunPath;
       if (atomicBind) {
-        const tmp = `${path}.s.${crypto.randomUUID().slice(0, 4)}`;
+        const tmp = `${path}.tmp`;
         await Deno.remove(tmp).catch(() => {});
         try {
           listener = Deno.listen({ transport: "unix", path: tmp });
@@ -133,9 +133,10 @@ export async function serveLines(
           shut(listener);
           listener = undefined;
           await Deno.remove(tmp).catch(() => {});
-          throw err;
+          if (!(err instanceof Deno.errors.NotCapable)) throw err;
         }
-      } else {
+      }
+      if (!listener) {
         await Deno.remove(path).catch(() => {});
         listener = Deno.listen({ transport: "unix", path });
         await Deno.chmod(path, mode);
