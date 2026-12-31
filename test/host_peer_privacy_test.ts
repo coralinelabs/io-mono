@@ -166,6 +166,46 @@ Deno.test({
   },
 });
 
+Deno.test({
+  name: "harden: CloudHypervisor.check /dev/kvm probe works even after hardenProcess revokes --allow-ffi",
+  ignore: Deno.build.os !== "linux",
+  fn: async () => {
+    const kvmProbe = await new Deno.Command("/bin/sh", {
+      args: ["-c", "test -r /dev/kvm && test -w /dev/kvm"],
+      stdin: "null", stdout: "null", stderr: "null",
+    }).output();
+    if (!kvmProbe.success) return; // skip when host lacks accessible /dev/kvm
+    const dir = await Deno.makeTempDir({ prefix: "io-kvm-harden-" });
+    const repo = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
+    try {
+      const script = `${dir}/probe.ts`;
+      await Deno.writeTextFile(
+        script,
+        `import { hardenProcess } from "${repo}/src/core/harden.ts";
+import { CloudHypervisor } from "${repo}/src/door/workspace/cloud-hypervisor.ts";
+hardenProcess();
+try {
+  await CloudHypervisor.check({ tools: { net: "/nonexistent/io-net", scope: "/nonexistent/io-scope" }, scratch: "${dir}/s" });
+} catch (e) {
+  console.log((e as Error).message);
+}
+`,
+      );
+      const out = await new Deno.Command(Deno.execPath(), {
+        args: ["run", "--quiet", "--no-prompt", "--allow-all", script],
+        stdout: "piped",
+        stderr: "piped",
+      }).output();
+      assert(out.success, new TextDecoder().decode(out.stderr));
+      const msg = new TextDecoder().decode(out.stdout);
+      assert(!msg.includes("has no /dev/kvm"), `KVM probe misreported missing /dev/kvm after hardenProcess(): ${msg}`);
+      assert(!msg.includes("not yours to open"), `KVM probe misreported denied /dev/kvm after hardenProcess(): ${msg}`);
+    } finally {
+      await Deno.remove(dir, { recursive: true }).catch(() => {});
+    }
+  },
+});
+
 // ---- Pillar 2: Encrypted conversation journal (io journal 6) + Vault + Zero-on-Lock ----
 
 Deno.test("journal6: encrypts records opaquely on disk, rejects missing/wrong keys, detects bit flips & swaps, recovers torn tails", async () => {
