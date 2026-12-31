@@ -29,11 +29,10 @@ function words({ body, at }: Match, length: number): Range | undefined {
   }
 }
 
-export function initFind(): void {
+export function initFind(showChat: () => void) {
   const toggle = $("find-toggle"), box = $("finder"), query = $<HTMLInputElement>("query");
   const count = $("count"), before = $<HTMLButtonElement>("previous"), after = $<HTMLButtonElement>("next");
-  toggle.setAttribute("aria-label", t("Find in conversation"));
-  toggle.title = t("Find in conversation (Ctrl / ⌘ K)");
+  toggle.title = t("Command palette") + " (Ctrl / ⌘ K)";
   query.placeholder = t("Find a message");
   query.setAttribute("aria-label", query.placeholder);
   before.setAttribute("aria-label", t("Previous result"));
@@ -87,14 +86,14 @@ export function initFind(): void {
 
   function close(): void {
     box.hidden = true;
-    toggle.setAttribute("aria-expanded", "false");
     query.value = "";
     find();
   }
 
   function open(): void {
-    if (toggle.hidden || !toggle.getClientRects().length || $("chat").inert || !$("gate").hidden) return;
-    toggle.setAttribute("aria-expanded", "true");
+    if (toggle.hidden || !$("gate").hidden) return;
+    showChat();
+
     box.hidden = false;
     query.focus();
     query.select();
@@ -105,15 +104,14 @@ export function initFind(): void {
     select(current + by);
   }
 
-  toggle.addEventListener("click", () => box.hidden ? open() : close());
   query.addEventListener("input", () => find());
   before.addEventListener("click", () => step(-1));
   after.addEventListener("click", () => step(1));
   $("end-find").addEventListener("click", () => (close(), toggle.focus()));
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || composing(e) || !!document.querySelector("dialog[open]")) return;
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !toggle.hidden && $("gate").hidden &&
-      !$("chat").inert && (!$("island").contains(e.target as Node) || e.target === toggle || e.target === $("ihead"))) {
+    if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && (e.code === "KeyK" || e.key.toLowerCase() === "k") &&
+      !toggle.hidden && $("gate").hidden && !$("chat").inert) {
       e.preventDefault();
       open();
     } else if (!box.hidden && !$("chat").inert && e.key === "Escape") {
@@ -135,4 +133,5 @@ export function initFind(): void {
   new MutationObserver(() => {
     if (!box.hidden && (toggle.hidden || !$("gate").hidden)) close();
   }).observe($("app"), { attributes: true, attributeFilter: ["hidden"], subtree: true });
+  return { open, close };
 }

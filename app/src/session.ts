@@ -373,7 +373,10 @@ export class Session implements SessionLike {
         // (the pairing as it is kept now: the connection that joined has moved its key on already)
         await this.#change((was) => was?.box?.boxId === saved.boxId && !was.joining ? undefined : { v: 5, me, box: was?.joining?.box.boxId === saved.boxId ? was.joining.box : saved, how: was?.joining?.owner ? { name: was.joining.owner.name } : { link: Date.now() }, heads: c.heads(), confirmed: c.confirmed.box });
         joining = undefined;
-        if (left && left !== saved.boxId) await store.forget(`lines:${left}:`).catch(() => {});
+        if (left && left !== saved.boxId) {
+          await store.forget(`lines:${left}:`).catch(() => {});
+          await store.forget(`pins:${left}:`).catch(() => {});
+        }
         await this.#keep(c);
       },
       state: (s) => {
@@ -477,7 +480,10 @@ export class Session implements SessionLike {
         // Never offer to reconnect using the removed identity if storage changed or couldn't clear it.
         return this.#lost(e);
       }
-      if (boxId) await store.forget(`lines:${boxId}:`).catch(() => {});
+      if (boxId) {
+        await store.forget(`lines:${boxId}:`).catch(() => {});
+        await store.forget(`pins:${boxId}:`).catch(() => {});
+      }
       return this.#halt({ at: "removed", own: this.#own });
     }
     if (end.why === "refused" && this.rec?.joining?.approvedLocked) return this.#halt({ at: "approvedLocked", name: this.rec.joining.owner?.name });

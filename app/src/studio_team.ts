@@ -2,7 +2,7 @@
 // while a previous run is still working, so nesting comes from the live roster.
 import { t } from "./i18n.ts";
 import type { AgentInfo } from "../../src/core/wire.ts";
-import type { AgentInfoGraphExt } from "./studio_types.ts";
+import type { AgentInfoGraphExt, ModelStudioState } from "./studio_types.ts";
 
 type Live = AgentInfo & AgentInfoGraphExt;
 type Row<T> = T & { child: boolean; count: string };
@@ -37,4 +37,18 @@ export function teamRows<T extends { agent: string }>(active: readonly T[], agen
     for (const child of group) rows.push({ ...child, child: true, count: "" });
   }
   return rows;
+}
+
+/** The current seat's published model capacity. Neither token usage nor context
+ * from an unrelated graph can be inferred from a helper's name. */
+export function contextWindow(state: ModelStudioState | undefined, agent: AgentInfo | undefined): number | undefined {
+  if (!state || !agent || agent.state !== "working") return;
+  const graph = state.effectiveGraph ?? state.graphs.find((g) => g.id === state.activeGraphId);
+  if (!graph || agent.graphId && graph.id !== agent.graphId) return;
+  const seat = agent.seatId && agent.graphId ? graph.subagents.find((s) => s.id === agent.seatId) : undefined;
+  const binding = agent.name === "lead" ? graph.orchestrator :
+    agent.tier === 2 ? seat?.subsub : seat?.binding.kind === "provider" ? seat.binding : undefined;
+  if (!binding) return;
+  const provider = state.providers.find((p) => p.id === binding.providerId);
+  return provider?.models?.find((m) => m.id === binding.model)?.window;
 }

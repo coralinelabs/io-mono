@@ -54,7 +54,7 @@ export function brand(at: 0 | 1 | 2 | 3 = 0, journey: Journey = "install"): stri
     ? [t("Io address"), t("Recovery key"), t("Install Io")]
     : [t("Io address"), t("Connect this browser"), t("Approve this browser")];
   const label = t("Step {at} of {total}", {at, total:steps.length});
-  return `<div class="g-head"><span class="mark" aria-hidden="true">${ICON.mark}</span>${
+  return `<div class="g-head"><span class="g-brand" aria-hidden="true"><span class="mark">${ICON.mark}</span>Io</span>${
     at ? `<div class="g-steps" role="img" aria-label="${label}, ${steps[at - 1]}" data-label="${label}">${
       steps.map((_, i) => `<span class="${i < at ? "done" : ""}"></span>`).join("")
     }</div>` : ""
@@ -64,6 +64,8 @@ export function brand(at: 0 | 1 | 2 | 3 = 0, journey: Journey = "install"): stri
 /** Announce each new step without moving focus to an action that signs. */
 export function focusTitle(g: HTMLElement): void {
   const title = g.querySelector("h1")!;
+  // A previous step may have scrolled to the end on a short screen.
+  g.scrollTop = 0;
   title.tabIndex = -1;
   title.focus({ preventScroll: true });
 }
@@ -107,7 +109,7 @@ export function methodTabs(journey: Journey, selected: Method, panels: Record<Me
       ${w === "agent" ? ICON.spark + t("With an AI agent") : ICON.term + t("Terminal")}
     </button>`;
   return `<div class="g-ways" role="tablist" aria-label="${journey === "install" ? t("Installation method") : t("Connection method")}">${methods.map(tab).join("")}</div>${
-    methods.map((w) => `<div class="g-panel" role="tabpanel" id="g-panel-${w}" aria-labelledby="g-tab-${w}" data-for="${w}"${selected === w ? "" : " hidden"}>${panels[w]}</div>`).join("")
+    methods.map((w) => `<div class="g-panel" role="tabpanel" tabindex="0" id="g-panel-${w}" aria-labelledby="g-tab-${w}" data-for="${w}"${selected === w ? "" : " hidden"}>${panels[w]}</div>`).join("")
   }`;
 }
 
