@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { checkOptName } from "./cloud-hypervisor.ts";
 import type { Sandbox, Started } from "../sandbox.ts";
-import { PORTABLE_FIRST as FIRST, SERVICES, USERS } from "./seed.ts";
+import { FIRST_AGENT, LAST_SUBAGENT, PORTABLE_FIRST as FIRST, SERVICES, USERS } from "./seed.ts";
 import type { Workspace, WorkspaceHealth, WorkspaceOptions } from "./index.ts";
 
 const dec = new TextDecoder();
@@ -47,6 +47,34 @@ async function verifyRootfs(path: string, pin?: string): Promise<void> {
     info.mtime?.getTime() !== now.mtime?.getTime() || hash.digest("hex") !== pin.toLowerCase()
   ) throw new Error("WSL2 rootfs does not match the pinned SHA-256 digest");
 }
+
+/**
+ * How wsl.exe is told what to run: `--exec`, which starts the words after it as they are (the first is the program,
+ * the rest are its arguments). After a bare `--`, or after nothing, wsl.exe hands everything that follows to the
+ * user's shell as one line (`$SHELL -c "<the rest>"`), and that shell reads it again: a `$(…)`, a backquote or a `;`
+ * in a path, a task or a kept value would be a command of that user's (root's, where the door has root run it), and
+ * the `"$1"` of the scripts below would be that outer shell's, which has none.
+ */
+const RUN = "--exec";
+
+/** A user's name as `wsl.exe -u` is given it: a plain account name, never a word wsl.exe could read as an option. */
+const USER_NAME = /^[a-z_][a-z0-9_-]{0,31}$/;
+/** An agent's name, which is its user's in the distro (src/exec/tasks.ts, and BareMetal.agent): none of the forms above that Io's own accounts do not have. */
+const AGENT_NAME = /^[a-z][a-z0-9-]{0,30}$/;
+/** A name in a program's environment: env(1) reads a word without `=` as the program, and one that begins with `-` as an option of its own. */
+const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,255}$/;
+
+/**
+ * What an agent's program is started through, as that agent's own user, before anything of the caller's (its
+ * environment, its program) is read: it goes on only where that user's number is one the agents have (FIRST_AGENT to
+ * LAST_SUBAGENT, src/door/workspace/seed.ts), as the guest of a machine holds to it (src/inside/guest.ts,
+ * tools/io-guest.c). The workspace itself holds to this (Workspace.agent, index.ts): a name the door let through that
+ * is some other account of the distro's (`daemon`, `sync`, `www-data`, an image's default user) starts nothing. A
+ * number that cannot be read is no agent's.
+ */
+export const AGENT_WALL = `u=$(/usr/bin/id -u 2>/dev/null || /bin/id -u) || exit 126; ` +
+  `if [ "$u" -ge ${FIRST_AGENT} ] && [ "$u" -le ${LAST_SUBAGENT} ]; then exec -- "$@"; fi; ` +
+  `echo "io: user $u is not one of the agents' users" >&2; exit 126`;
 
 /** Keep host credentials and WSLENV out of the distribution. */
 function wsl(options: Deno.CommandOptions): Deno.Command {
@@ -108,7 +136,7 @@ export class Wsl2Workspace implements Workspace {
   }
 
   async #wslExec(user: string, shCmd: string, ...args: string[]): Promise<Deno.CommandOutput> {
-    return await this.#wsl(["-d", this.distroName, "-u", user, "--", "/bin/sh", "-c", shCmd, "sh", ...args]);
+    return await this.#wsl(["-d", this.distroName, "-u", user, RUN, "/bin/sh", "-c", shCmd, "sh", ...args]);
   }
 
   /** Convert a Windows path (`C:\Users\...`) to WSL2 path (`/mnt/c/Users/...`). */
@@ -164,7 +192,7 @@ export class Wsl2Workspace implements Workspace {
     // Keep the isolated WSL2 distro warm and start static `io-guest --unix /run/io-guest.sock` inside it
     this.#guestDaemon = wsl({
       args: [
-        "-d", this.distroName, "-u", "root", "--",
+        "-d", this.distroName, "-u", "root", RUN,
         "/bin/sh", "-c",
         'rm -f /run/io-guest.sock; if [ -x /opt/io/io-guest ]; then exec /opt/io/io-guest --unix /run/io-guest.sock; else exec sleep infinity; fi',
       ],
@@ -190,11 +218,18 @@ export class Wsl2Workspace implements Workspace {
   }
 
   as(user: string): Sandbox {
+    if (typeof user !== "string" || !USER_NAME.test(user)) throw new Error("invalid workspace user");
     return { kind: this.kind, spawn: (argv, opts = {}) => this.#run(user, argv, opts) };
   }
 
+  /**
+   * An agent's programs: started only under an agent's name, and through AGENT_WALL, which the distro runs as that
+   * user before anything else and which goes on only for a user whose number the agents have. Never one of Io's own
+   * accounts or the distro's, whatever name was let through to here.
+   */
   agent(user: string): Sandbox {
-    return { kind: this.kind, spawn: (argv, opts = {}) => this.#run(user, argv, opts) };
+    if (typeof user !== "string" || !AGENT_NAME.test(user)) throw new Error(`invalid agent name: ${String(user).slice(0, 64)}`);
+    return { kind: this.kind, spawn: (argv, opts = {}) => this.#run(user, argv, opts, true) };
   }
 
   async end(user: string): Promise<number> {
@@ -203,14 +238,20 @@ export class Wsl2Workspace implements Workspace {
     return Number(dec.decode(out.stdout).trim()) || 0;
   }
 
-  #run(user: string, argv: string[], opts: { env?: Record<string, string>; cwd?: string }): Started {
+  #run(user: string, argv: string[], opts: { env?: Record<string, string>; cwd?: string }, agent = false): Started {
     // Pass env securely inside WSL2 via env(1) without exposing secrets on Windows cmdline where avoidable
-    const envPairs = Object.entries(opts.env ?? {}).map(([k, v]) => `${k}=${v}`);
+    if (!argv.length) throw new Error("empty command");
+    const env = Object.entries(opts.env ?? {});
+    for (const [k] of env) if (!ENV_NAME.test(k)) throw new Error("invalid environment name");
+    const envPairs = env.map(([k, v]) => `${k}=${v}`);
+    if (envPairs.length && argv[0].includes("=")) throw new Error("invalid command name");
     const wslArgs = [
       "-d", this.distroName,
       "-u", user,
       ...(opts.cwd ? ["--cd", opts.cwd] : []),
-      "--",
+      RUN,
+      // (the wall comes first, as the agent's user: nothing the caller gave is read before it has held)
+      ...(agent ? ["/bin/sh", "-c", AGENT_WALL, "sh"] : []),
       ...(envPairs.length ? ["/usr/bin/env", ...envPairs] : []),
       ...argv,
     ];

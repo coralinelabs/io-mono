@@ -137,6 +137,13 @@ export function isPublic6(a: number[]): boolean {
 const MODEL_KEY = /^[\x21-\x7e]{1,4096}$/;
 /** A model's pin as the door says it (SPEC §18; src/core/log.ts has the same): `public`, `unix`, or one address. */
 const MODEL_AS = /^(?:public|unix|(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}|[0-9a-f:]{2,39})$/;
+/**
+ * Whether a model's pin is one the gateway keeps to: `public`, `unix`, or one address in its one spelling. The
+ * pattern lets more through than that (`dead`, `10`, `2130706433`, `999.1.1.1`), and none of it is an address: given
+ * to the computer to call, it would be looked up as a name, or read as a number of this computer's own (`2130706433`
+ * is 127.0.0.1), and the pin would be a name again.
+ */
+const pinOf = (as: string): boolean => MODEL_AS.test(as) && (as === "public" || as === "unix" || address(as) !== undefined || address6(as) !== undefined);
 
 /** Named sockets only. A historical absolute URL may be read from a log, but cannot select a socket here. */
 export function parseNamedUnixModelUrl(url: string): { name: string; path: string } | null {
@@ -950,7 +957,7 @@ export class Gateway {
     if (!parsed ||
         (keyed !== undefined && keyed !== "door" && keyed !== "trial" && keyed !== "missing") ||
         (key !== undefined && (keyed !== "door" || typeof key !== "string" || !MODEL_KEY.test(key))) ||
-        (as !== undefined && (typeof as !== "string" || !MODEL_AS.test(as) || keyed === "trial")) ||
+        (as !== undefined && (typeof as !== "string" || !pinOf(as) || keyed === "trial")) ||
         (parsed.unix && keyed === "trial")) {
       throw new Error("invalid model choice");
     }
@@ -993,7 +1000,7 @@ export class Gateway {
         !parsed ||
         (p.keyed !== undefined && p.keyed !== "door" && p.keyed !== "trial" && p.keyed !== "missing") ||
         (p.key !== undefined && (p.keyed !== "door" || typeof p.key !== "string" || !MODEL_KEY.test(p.key))) ||
-        (p.as !== undefined && (typeof p.as !== "string" || !MODEL_AS.test(p.as) || p.keyed === "trial")) ||
+        (p.as !== undefined && (typeof p.as !== "string" || !pinOf(p.as) || p.keyed === "trial")) ||
         (parsed.unix && p.keyed === "trial")
       ) {
         throw new Error("invalid model profile entry");
@@ -1201,8 +1208,11 @@ export class Gateway {
       return (n !== undefined ? isPublic(n) : !!six && isPublic6(six)) && !this.#own.has(ip) ? "public" : ip;
     };
     let ip: string | undefined;
-    if (as !== undefined && as !== "public") ip = as;
-    else {
+    if (as !== undefined && as !== "public") {
+      // (a pin is an address, and is called as one: what is none is never handed on, where it would be a name)
+      if (address(as) === undefined && address6(as) === undefined) return undefined;
+      ip = as;
+    } else {
       // every address the name has now: itself, if it is one; else what the computer's own name service says
       const all = address(host) !== undefined || address6(host) ? [host] : await this.#named(host, gone);
       ip = as === "public" ? all.find((a) => kind(a) === "public") : all[0];
@@ -1391,7 +1401,12 @@ export class Gateway {
         } catch { /* not JSON */ }
       }
     } catch (e) {
-      if (drop) return this.#o.said?.("trial dropped 0"); // (it did not go through: that key lapses with its day)
+      // (it did not go through: that key lapses with its day at the trial. Here it is given up all the same, as
+      // the door signed for: this gateway asks the trial no more with it)
+      if (drop) {
+        if (this.#trialKey === had) this.#trialKey = undefined;
+        return this.#o.said?.("trial dropped 0");
+      }
       if (this.#lent()?.href !== at.href) return;
       return this.#o.said?.(`trial no 0 ${JSON.stringify({ error: (e as Error).message.slice(0, 200) })}`);
     } finally {
@@ -1493,12 +1508,16 @@ export class Gateway {
         }
       }
     }
-    const now = this.#now(), wait = this.#profileFull(p, now);
-    if (wait) {
-      return new Response(`provider ${p.id} reached its hourly limit (${p.hourly}): ask again in ${minutes(wait)}`, { status: 429, headers: { "retry-after": `${Math.ceil(wait / 1000)}` } });
-    }
-    // (and the box's own measure, which every provider outside this network shares with the box's model)
-    const over = p.local ? undefined : this.#over(now);
+    // The provider's own measure for an hour, and the box's, which every provider outside this network shares with
+    // the box's model.
+    const measured = (at: number): Response | undefined => {
+      const wait = this.#profileFull(p, at);
+      if (wait) {
+        return new Response(`provider ${p.id} reached its hourly limit (${p.hourly}): ask again in ${minutes(wait)}`, { status: 429, headers: { "retry-after": `${Math.ceil(wait / 1000)}` } });
+      }
+      return p.local ? undefined : this.#over(at);
+    };
+    const over = measured(this.#now());
     if (over) return over;
     if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
     if (p.missing) return new Response(`the key for provider ${p.id} is no longer kept on this computer: update it in Model settings`, { status: 503 });
@@ -1515,6 +1534,10 @@ export class Gateway {
       key = p.key;
     }
     if (!this.#isLiveTarget(p)) return new Response("the provider configuration changed just now: ask again", { status: 503, headers: { "retry-after": "1" } });
+    // (measured again as it sets out: questions that waited for the trial's key together do not pass an hour's
+    // measure together when it comes)
+    const now = this.#now(), late = measured(now);
+    if (late) return late;
     if (p.asking.now >= p.maxConcurrent) return new Response(`provider ${p.id} is busy: ask again`, { status: 503 });
     const ways = ["authorization", "x-api-key", "api-key"].filter((h) => req.headers.has(h));
     const gone = new AbortController();
@@ -1587,7 +1610,10 @@ export class Gateway {
       if (t.trial) return (this.trialAgain(), new Response("the trial model's key has not come yet (the service that lends it is not answering): ask again in a minute", { status: 503, headers: { "retry-after": "60" } }));
       return new Response("locked: the model's key is in this computer's vault, which is locked (the computer started again, and none of the person's devices has been back since)", { status: 503 });
     }
-    // Re-check concurrency after awaiting key arrival so queued requests cannot burst past LIMITS.model on unlock.
+    // Re-check the hour's measure and concurrency after awaiting key arrival, so queued requests cannot burst past
+    // LIMITS.hourly or LIMITS.model on unlock: each that waited is measured as it sets out, against those before it.
+    const set = this.#now(), late = this.#over(set);
+    if (late) return late;
     if (this.#asking >= LIMITS.model) return new Response("the model is asked a lot at once: ask again", { status: 503 });
     // The key goes the way the harness sent the word it was given in the key's place (models take their key in one
     // of three headers); if it sent none, the usual way.
@@ -1598,7 +1624,7 @@ export class Gateway {
     void answered.catch(() => gone.abort()).finally(() => this.#asking--);
     // (a question counts from the moment the gateway sets out with it, before it is sent and whatever becomes of
     // it: a model that is not reached, or an asker who has gone, was a question all the same)
-    count(this.#asked, now);
+    count(this.#asked, set);
     this.#use().asked++;
     if (!t.trial) return await this.#askOwn(t, req, path + from.search, key, ways, gone.signal);
     return await this.#askTrial(t, req, path + from.search, key, ways, gone.signal, true);
@@ -1832,15 +1858,18 @@ export class Gateway {
     this.#o.log?.(`gateway: ${network}: ${line}`);
   }
 
-  /** Whether that address and port is one of a network's places now. */
+  /**
+   * Whether that address and port is one of a network's places now: a place's own address as it was given, or one
+   * its name was answered with to this very network. A place the door pinned (the person's own relay) is reached
+   * wherever it is: on this computer, on its network. Any other (a visit's relay, which the other box named) only at
+   * a public address that is not this computer's own, and that holds for a place given as an address as it does for
+   * one given by a name: `https://127.0.0.1:…` or `https://10.0.0.5`, however a link spelled it, is no way in to here.
+   */
   #place(network: string, ip: string, port: number): boolean {
-    const n = address(ip);
+    const n = address(ip), open = n !== undefined && isPublic(n) && !this.#own.has(ip);
     return (this.#places.get(network) ?? []).some((p) =>
-      p.port === port && (
-        ip === p.hostname ||
-        (!!this.#known.get(`${network} ${p.hostname.toLowerCase()}`)?.has(ip) &&
-          (p.pinned === true || (n !== undefined && isPublic(n) && !this.#own.has(ip))))
-      )
+      p.port === port && (p.pinned === true || open) &&
+      (ip === p.hostname || !!this.#known.get(`${network} ${p.hostname.toLowerCase()}`)?.has(ip))
     );
   }
 
@@ -2232,7 +2261,7 @@ if (import.meta.main) {
           try {
             q = JSON.parse(probing[2]);
           } catch { /* below */ }
-          if (typeof q.url === "string" && parseModelTarget(q.url) && (q.key === undefined || typeof q.key === "string") && (q.as === undefined || typeof q.as === "string" && MODEL_AS.test(q.as))) {
+          if (typeof q.url === "string" && parseModelTarget(q.url) && (q.key === undefined || typeof q.key === "string") && (q.as === undefined || typeof q.as === "string" && pinOf(q.as))) {
             const asked = { url: q.url, ...(typeof q.key === "string" ? { key: q.key } : {}), ...(typeof q.name === "string" ? { name: q.name } : {}), ...(typeof q.as === "string" ? { as: q.as } : {}) };
             void gateway.probe(asked).then((a) => console.log(`probed ${probing[1]} ${JSON.stringify(a)}`));
           } else console.log(`probed ${probing[1]} ${JSON.stringify({ error: "not an address" })}`);

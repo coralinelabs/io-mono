@@ -102,7 +102,7 @@ import { hourly, INSIDE } from "./net/gateway.ts";
 import { doorClient, type DoorServices, serveDoor } from "./door/socket.ts";
 import { Tasks } from "./exec/tasks.ts";
 import { connectTokensText, Door, lastMark, type Mark, rootTrusted, stagedText } from "./exec/door.ts";
-import { forgetHistoryText, JournalKeyring } from "./exec/journal_keyring.ts";
+import { chatEncryptedSaid, forgetHistoryText, JournalKeyring } from "./exec/journal_keyring.ts";
 import { Keeper } from "./exec/secrets.ts";
 import { TrialAsker } from "./exec/trial.ts";
 import { failedStart, Model, MODEL_URL, noAgent, type Probed, probedOf } from "./exec/model.ts";
@@ -112,7 +112,7 @@ import { modelPlace, type ModelSaid, modelWords, possessive } from "./core/seal.
 import { savedChoice, Vault } from "./exec/vault.ts";
 import { forgetText } from "./core/vault.ts";
 import {
-  confirmed, HELPER_CONFIG, HELPER_DIRS, HELPER_FILES, HELPER_LOCK, helperLauncher, type HelperPin, helperVersion,
+  confirmed, HELPER_CONFIG, HELPER_DIRS, HELPER_FILES, HELPER_LOCK, helperLauncher, type HelperPin, helperSource, helperVersion, putHelperSource,
   sudoHome, sudoRule, sudoState,
 } from "./exec/sudo.ts";
 import { Relay, releaseFolder } from "./relay/relay.ts";
@@ -491,6 +491,11 @@ async function door() {
     });
     setTimeout(() => Deno.exit(code), 30_000); // (a record that will not be written, or a machine that will not stop, does not keep it)
   };
+  // Whether this computer keeps its conversation encrypted, as the door's own keyring says (door/journal.json): the
+  // door reads no plain chat.log while it does. Read here, before the door's first reading of the logs, which comes
+  // before the vault is opened; from then on the vault's keeper is asked, where it is set once and stays.
+  const chatEncryptedAtStart = await chatEncryptedSaid(`${dir()}/door/journal.json`);
+  let chatEncryptedNow: () => boolean = () => false;
   const d: Door = await Door.open({
     logs: `${dir()}/box`,
     own: `${dir()}/door`,
@@ -499,6 +504,7 @@ async function door() {
     root: pin.root,
     key,
     helper,
+    chatEncrypted: () => chatEncryptedAtStart || chatEncryptedNow(),
     // an entry of the logs was refused: the door answers nothing more, and a new one must read from the start
     broken: (why) => (console.error(`door: stopping: ${visible(why.message)}`), end(1)),
   });
@@ -546,6 +552,7 @@ async function door() {
   let handleStudio: ((device: string, q: Record<string, unknown>) => Promise<Record<string, unknown>>) | undefined;
   const keeper = await Keeper.open({ key, boxId: pin.box, store: vault, reading: () => d.reading(), authority: d.authority, model: () => modelSaid() });
   up.push({ stop: () => keeper.lock() });
+  chatEncryptedNow = () => keeper.journalEncrypted;
   const latchChatEncrypted = async () => {
     if (keeper.journalEncrypted) return;
     const hdr = await readJournalHeader(`${dir()}/box/chat.log`).catch(() => undefined);
@@ -2639,33 +2646,44 @@ async function sudoInstall() {
   for (const d of devices) if (!now.has(d.id)) await line(d, vouchedBy(roster, d));
   // (the whole of it, once more, before anything is installed: a yes to one device also let in what that device vouches for)
   if (asking && prompt("Install the helper with exactly these? Type yes:")?.trim().toLowerCase() !== "yes") throw new Error("nothing was installed");
+  // The helper's source, read once (each file the plain one at its own place: `helperSource`): what is named in
+  // the pin below is these bytes, and root's copy is written from them.
+  const source = await helperSource(src);
   // The new helper is put together beside the old one and moved into place whole.
   const stage = `${home}.new`;
   await Deno.remove(stage, { recursive: true }).catch(() => {});
-  for (const d of [...HELPER_DIRS, "/cache"]) await Deno.mkdir(`${stage}${d}`, { recursive: true });
-  await Deno.mkdir(state, { recursive: true });
-  await Deno.copyFile(Deno.execPath(), `${stage}/deno`);
-  for (const f of HELPER_FILES) await Deno.copyFile(new URL(f, src), `${stage}/src/${f}`);
-  await writeSecret(`${stage}/deno.json`, HELPER_CONFIG);
-  await writeSecret(`${stage}/deno.lock`, HELPER_LOCK);
-  const cached = await new Deno.Command(`${stage}/deno`, {
-    args: ["cache", "--config", `${stage}/deno.json`, "--frozen", `${stage}/src/exec/sudo.ts`],
-    cwd: stage,
-    clearEnv: true, env: { DENO_DIR: `${stage}/cache`, DENO_NO_UPDATE_CHECK: "1" }, stdout: "inherit", stderr: "inherit",
-  }).output();
-  if (!cached.success) throw new Error("could not cache the helper's pinned dependencies");
-  const helperPin: HelperPin = { box: pin.box, root: pin.root, logs, home: userHome, trusted, head: { seq: roster.seq, hash: roster.head }, uid, v: await helperVersion(src) };
-  await Deno.writeTextFile(`${stage}/pin.json`, JSON.stringify(helperPin, null, 1));
-  await Deno.writeTextFile(`${stage}/io-sudo`, helperLauncher(helperPin));
   const own = async (p: string, mode: number) => (await Deno.chown(p, 0, 0), await Deno.chmod(p, mode));
-  for (const d of HELPER_DIRS) await own(`${stage}${d}`, 0o755);
-  await own(`${stage}/cache`, 0o700);
-  await own(`${stage}/deno`, 0o755);
-  await own(`${stage}/io-sudo`, 0o755);
-  await own(`${stage}/pin.json`, 0o644);
-  await own(`${stage}/deno.json`, 0o644);
-  await own(`${stage}/deno.lock`, 0o644);
-  for (const f of HELPER_FILES) await own(`${stage}/src/${f}`, 0o644);
+  let helperPin: HelperPin;
+  try {
+    await Deno.mkdir(stage, { mode: 0o700 });
+    for (const d of [...HELPER_DIRS, "/cache"]) await Deno.mkdir(`${stage}${d}`, { recursive: true, mode: 0o700 });
+    await Deno.mkdir(state, { recursive: true });
+    await Deno.copyFile(Deno.execPath(), `${stage}/deno`);
+    await putHelperSource(stage, source.files);
+    await writeSecret(`${stage}/deno.json`, HELPER_CONFIG);
+    await writeSecret(`${stage}/deno.lock`, HELPER_LOCK);
+    const cached = await new Deno.Command(`${stage}/deno`, {
+      args: ["cache", "--config", `${stage}/deno.json`, "--frozen", `${stage}/src/exec/sudo.ts`],
+      cwd: stage,
+      clearEnv: true, env: { DENO_DIR: `${stage}/cache`, DENO_NO_UPDATE_CHECK: "1" }, stdout: "inherit", stderr: "inherit",
+    }).output();
+    if (!cached.success) throw new Error("could not cache the helper's pinned dependencies");
+    helperPin = { box: pin.box, root: pin.root, logs, home: userHome, trusted, head: { seq: roster.seq, hash: roster.head }, uid, v: source.v };
+    await Deno.writeTextFile(`${stage}/pin.json`, JSON.stringify(helperPin, null, 1));
+    await Deno.writeTextFile(`${stage}/io-sudo`, helperLauncher(helperPin));
+    for (const d of HELPER_DIRS) await own(`${stage}${d}`, 0o755);
+    await own(`${stage}/cache`, 0o700);
+    await own(`${stage}/deno`, 0o755);
+    await own(`${stage}/io-sudo`, 0o755);
+    await own(`${stage}/pin.json`, 0o644);
+    await own(`${stage}/deno.json`, 0o644);
+    await own(`${stage}/deno.lock`, 0o644);
+    for (const f of HELPER_FILES) await own(`${stage}/src/${f}`, 0o644);
+  } catch (e) {
+    // (nothing half made stays in root's folders)
+    await Deno.remove(stage, { recursive: true }).catch(() => {});
+    throw e;
+  }
   await own("/usr/local/libexec/io", 0o755);
   await own(state.slice(0, state.lastIndexOf("/")), 0o755);
   await own(state, 0o700);

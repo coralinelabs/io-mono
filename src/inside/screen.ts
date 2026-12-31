@@ -32,7 +32,12 @@ const PERSON_SOCK = arg("person"), AGENT_SOCK = arg("agent"), LOOK = arg("look",
 /** The desktop's own folder: its cookie, the RFB server's socket, its buses. desk's alone (the door makes it so). */
 const DIR = PERSON_SOCK.slice(0, PERSON_SOCK.lastIndexOf("/"));
 const HOME = Deno.env.get("HOME") ?? "/home/desk", PATH = Deno.env.get("PATH") ?? "/usr/local/bin:/usr/bin:/bin";
-const PERSON = Deno.env.get("IO_PERSON_TOKEN") || undefined;
+/**
+ * The person's token, as the door gave it at this start (read where it is asked for: nothing in here keeps it). A
+ * service that was given none takes nobody for the person: no call at the person's socket is answered, and the
+ * service does not start (below).
+ */
+const personToken = (): string | undefined => Deno.env.get("IO_PERSON_TOKEN") || undefined;
 const HOLD = Number(arg("hold")) || 60_000, IDLE = Number(arg("idle")) || 10 * 60_000, SWEEP = Deno.args.includes("--sweep");
 const W = 1280, H = 800;
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -788,7 +793,10 @@ async function input(d: Desktop, b: Record<string, unknown>, still: () => void, 
 }
 
 export async function serve(req: Request, person: boolean): Promise<Response> {
-  if (person && PERSON !== undefined && !sameToken(req.headers.get("authorization"), `Bearer ${PERSON}`)) return new Response("no", { status: 401 });
+  // A person's call carries the person's token. Where the service was given none, that is nobody's call: it used to
+  // be anybody's, and every caller at that socket was taken for the person.
+  const token = person ? personToken() : undefined;
+  if (person && (token === undefined || !sameToken(req.headers.get("authorization"), `Bearer ${token}`))) return new Response("no", { status: 401 });
   const url = new URL(req.url), mine = taken;
   // (asked when an agent's call comes in, before each step it takes, and before it is told anything)
   const still = () => {
@@ -877,6 +885,11 @@ export async function serve(req: Request, person: boolean): Promise<Response> {
 
 if (import.meta.main) {
   if (!PERSON_SOCK.startsWith("/") || !AGENT_SOCK.startsWith("/")) throw new Error("usage: screen.ts --person <socket> --agent <socket>");
+  // (said at its start, where the door reads it, and not by every one of the person's calls being refused later)
+  if (personToken() === undefined) {
+    console.error("io-screen: the person's token was not given (IO_PERSON_TOKEN): nobody could be told from the person, so this service does not start");
+    Deno.exit(1);
+  }
   // The desktop is ended when nobody has watched it, the agent has not called and nobody holds it, for a while.
   setInterval(() => {
     if (desktop && !ending && Date.now() >= held && Date.now() - Math.max(wanted, watched) > IDLE) void end("not wanted");

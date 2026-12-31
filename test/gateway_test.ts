@@ -804,10 +804,11 @@ Deno.test({
       await w.end();
       await model.shutdown();
     }
-    // a place given as an address (a relay on this computer): that address and port, and no name at all
+    // a place given as an address (the person's own relay on this computer, which the door pins): that address and
+    // port, and no name at all
     const here = server((got) => bytes.encode(`the relay here heard: ${text.decode(got)}`));
     const v = await world({ names: { hostname: "127.0.0.1", port: 1 } });
-    v.gateway.serve(`${v.dir}/daemon.sock`, "daemon", [{ hostname: "127.0.0.1", port: here.port }]);
+    v.gateway.serve(`${v.dir}/daemon.sock`, "daemon", [{ hostname: "127.0.0.1", port: here.port, pinned: true }]);
     const direct = async (line: string) => {
       const conn = await Deno.connect({ transport: "unix", path: `${v.dir}/daemon.sock` });
       await conn.write(bytes.encode(line));

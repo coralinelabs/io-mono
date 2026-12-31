@@ -28,6 +28,7 @@
 #include <string.h>
 #include <sys/random.h>
 #include <sys/reboot.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -590,14 +591,93 @@ static int count_user_procs(uid_t uid) {
   return count;
 }
 
+// What one removal has done. Below the folder it empties it goes RM_DEPTH folders deep in one go and no deeper (a
+// descriptor is held for every folder on the way down). What lies deeper is not left where it is: it is moved up
+// into the folder that is being emptied (`top_fd`), under a random name of its own, and goes in the next pass.
+#define RM_DEPTH 32
+// ...and a folder is gone over so many times and no more: what is still in it after that has stayed.
+#define RM_PASSES 4096
+typedef struct {
+  int top_fd;          // the folder that is being emptied (-1: none, and nothing is moved)
+  bool shared_root;    // world-writable root (/tmp, /var/tmp, /dev/shm): require atomic RENAME_NOREPLACE
+  unsigned long done;  // what was taken away, or moved up
+  unsigned long moved; // ...and of that, what was moved up
+  unsigned long names; // fallback counter if getrandom fails
+} Removal;
+
+#ifndef RENAME_NOREPLACE
+#define RENAME_NOREPLACE (1 << 0)
+#endif
+
+// Renames, to a name that nothing has yet.
+static int rename_new(int from_fd, const char *from, int to_fd, const char *to, bool shared_root) {
+#ifdef SYS_renameat2
+  if (syscall(SYS_renameat2, from_fd, from, to_fd, to, RENAME_NOREPLACE) == 0) return 0;
+  if (errno != ENOSYS && errno != EINVAL && errno != EOPNOTSUPP) return -1;
+#endif
+  // On a shared world-writable root (/tmp, /var/tmp, /dev/shm), refuse a non-atomic fstatat+renameat fallback.
+  if (shared_root) {
+    errno = ENOSYS;
+    return -1;
+  }
+  // (a kernel or a file system that cannot say so itself on a private folder: the name is looked for first)
+  struct stat st;
+  if (fstatat(to_fd, to, &st, AT_SYMLINK_NOFOLLOW) == 0) {
+    errno = EEXIST;
+    return -1;
+  }
+  if (errno != ENOENT) return -1;
+  return renameat(from_fd, from, to_fd, to);
+}
+
+// A folder that lies too deep is moved up into the folder that is being emptied under an unpredictable name.
+static void rm_hoist(Removal *r, int parent_fd, const char *name) {
+  if (r->top_fd < 0) return;
+  static const char hex[] = "0123456789abcdef";
+  for (int tries = 0; tries < 64; tries++) {
+    uint8_t rnd[12];
+    ssize_t got = getrandom(rnd, sizeof(rnd), 0);
+    if (got != (ssize_t)sizeof(rnd)) {
+      struct timespec ts = { 0, 0 };
+      clock_gettime(CLOCK_MONOTONIC, &ts);
+      uint64_t a = (uint64_t)ts.tv_nsec ^ ((uint64_t)getpid() << 32) ^ (uint64_t)(uintptr_t)pthread_self();
+      uint64_t b = (uint64_t)ts.tv_sec ^ (++r->names * 0x9e3779b97f4a7c15ULL);
+      memcpy(rnd, &a, 8);
+      memcpy(rnd + 8, &b, 4);
+    }
+    char to[64];
+    memcpy(to, ".io-gone.", 9);
+    for (size_t i = 0; i < sizeof(rnd); i++) {
+      to[9 + i * 2] = hex[rnd[i] >> 4];
+      to[9 + i * 2 + 1] = hex[rnd[i] & 0x0f];
+    }
+    to[9 + sizeof(rnd) * 2] = '\0';
+    if (rename_new(parent_fd, name, r->top_fd, to, r->shared_root) == 0) {
+      r->done++;
+      r->moved++;
+      return;
+    }
+    if (errno != EEXIST) return;
+  }
+}
+
 // Descriptor-relative recursive removal using O_NOFOLLOW + unlinkat so no worker-planted symlink can ever
 // redirect root deletions outside the target directory (A1).
-static void rm_tree_at(int parent_fd, const char *name, int depth) {
-  if (depth > 64 || !name || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return;
+static void rm_tree_at(Removal *r, int parent_fd, const char *name, int depth) {
+  if (!name || strcmp(name, ".") == 0 || strcmp(name, "..") == 0) return;
   struct stat st;
   if (fstatat(parent_fd, name, &st, AT_SYMLINK_NOFOLLOW) != 0) return;
   if (!S_ISDIR(st.st_mode)) {
-    unlinkat(parent_fd, name, 0);
+    if (unlinkat(parent_fd, name, 0) == 0) r->done++;
+    return;
+  }
+  // (an empty folder goes at once, however deep it lies)
+  if (unlinkat(parent_fd, name, AT_REMOVEDIR) == 0) {
+    r->done++;
+    return;
+  }
+  if (depth >= RM_DEPTH) {
+    rm_hoist(r, parent_fd, name);
     return;
   }
   int dfd = openat(parent_fd, name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
@@ -607,67 +687,155 @@ static void rm_tree_at(int parent_fd, const char *name, int depth) {
       struct dirent *e;
       while ((e = readdir(d)) != NULL) {
         if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
-        rm_tree_at(dfd, e->d_name, depth + 1);
+        rm_tree_at(r, dfd, e->d_name, depth + 1);
       }
       closedir(d); // also closes dfd
     } else {
       close(dfd);
     }
   }
-  unlinkat(parent_fd, name, AT_REMOVEDIR);
+  if (unlinkat(parent_fd, name, AT_REMOVEDIR) == 0) r->done++;
 }
 
-static void rm_dir_contents_fd(int dir_fd) {
-  int dup_fd = fcntl(dir_fd, F_DUPFD_CLOEXEC, 3);
-  if (dup_fd < 0) return;
-  DIR *d = fdopendir(dup_fd);
-  if (!d) { close(dup_fd); return; }
-  struct dirent *e;
-  while ((e = readdir(d)) != NULL) {
-    if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
-    rm_tree_at(dir_fd, e->d_name, 0);
+// Empties a folder: everything in it goes, however deep it lies (see `Removal`). True when nothing is left in it.
+// It ends: each pass but the last takes something away, and there are RM_PASSES at most (a folder in it that
+// another user's program keeps putting things into is one that stays, and is said to have stayed).
+static bool rm_dir_contents_fd(int dir_fd) {
+  Removal r = { .top_fd = dir_fd };
+  for (int pass = 0; pass < RM_PASSES; pass++) {
+    int dup_fd = fcntl(dir_fd, F_DUPFD_CLOEXEC, 3);
+    if (dup_fd < 0) return false;
+    DIR *d = fdopendir(dup_fd);
+    if (!d) { close(dup_fd); return false; }
+    rewinddir(d); // (the copy reads on where the pass before stopped: every pass reads from the start)
+    unsigned long before = r.done, seen = 0;
+    struct dirent *e;
+    for (;;) {
+      errno = 0;
+      e = readdir(d);
+      if (!e) break;
+      if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+      seen++;
+      rm_tree_at(&r, dir_fd, e->d_name, 0);
+    }
+    int rd_err = errno;
+    closedir(d);
+    if (rd_err != 0) return false;
+    if (!seen) return true; // nothing is in it
+    if (r.done == before) return false; // something is, and nothing could be done about it
   }
-  closedir(d);
+  return false;
 }
 
 // Recursively remove every entry owned by `uid` at any depth under `dir_fd`, descending only through O_NOFOLLOW
 // directories and staying on the same filesystem (dev) to mirror `find -P -xdev -uid <uid> -delete`.
-static void rm_owned_at(int dir_fd, dev_t root_dev, uid_t uid, int depth) {
-  if (depth > 64) return;
+static void rm_owned_at(Removal *r, int dir_fd, dev_t root_dev, uid_t uid, int depth, bool *seen_owned, bool *ok) {
+  if (depth > RM_DEPTH) return;
   int dup_fd = fcntl(dir_fd, F_DUPFD_CLOEXEC, 3);
-  if (dup_fd < 0) return;
+  if (dup_fd < 0) { *ok = false; return; }
   DIR *d = fdopendir(dup_fd);
-  if (!d) { close(dup_fd); return; }
+  if (!d) { close(dup_fd); *ok = false; return; }
+  rewinddir(d); // (see `rm_dir_contents_fd`)
   struct dirent *e;
-  while ((e = readdir(d)) != NULL) {
+  for (;;) {
+    errno = 0;
+    e = readdir(d);
+    if (!e) break;
     if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
     struct stat st;
     if (fstatat(dir_fd, e->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0) continue;
     if (st.st_dev != root_dev) continue;
     if (st.st_uid == uid) {
-      rm_tree_at(dir_fd, e->d_name, depth + 1);
+      *seen_owned = true;
+      rm_tree_at(r, dir_fd, e->d_name, depth + 1);
     } else if (S_ISDIR(st.st_mode)) {
       int child_fd = openat(dir_fd, e->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
       if (child_fd >= 0) {
         struct stat cst;
         if (fstat(child_fd, &cst) == 0 && cst.st_dev == root_dev) {
-          rm_owned_at(child_fd, root_dev, uid, depth + 1);
+          rm_owned_at(r, child_fd, root_dev, uid, depth + 1, seen_owned, ok);
         }
         close(child_fd);
       }
     }
   }
+  int rd_err = errno;
   closedir(d);
+  if (rd_err != 0) *ok = false;
 }
 
-static void rm_owned_in_root(const char *root_path, uid_t uid) {
+static bool rm_owned_in_root(const char *root_path, uid_t uid) {
   int fd = open(root_path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-  if (fd < 0) return;
+  if (fd < 0) return errno == ENOENT;
   struct stat st;
-  if (fstat(fd, &st) == 0 && S_ISDIR(st.st_mode)) {
-    rm_owned_at(fd, st.st_dev, uid, 0);
+  if (fstat(fd, &st) != 0 || !S_ISDIR(st.st_mode)) {
+    close(fd);
+    return false;
+  }
+  Removal r = { .top_fd = fd, .shared_root = true };
+  bool clean = false;
+  // (what lay too deep was moved up into this folder, the user's own still: it goes in the next pass)
+  for (int pass = 0; pass < RM_PASSES; pass++) {
+    unsigned long before = r.done;
+    bool seen_owned = false, ok = true;
+    rm_owned_at(&r, fd, st.st_dev, uid, 0, &seen_owned, &ok);
+    if (!ok) { clean = false; break; }
+    if (!seen_owned) { clean = true; break; }
+    if (r.done == before) { clean = false; break; }
   }
   close(fd);
+  return clean;
+}
+
+// What the worker of a pool slot left in the slot's own two folders goes, however deep it lies: its home
+// (<homes>/subNN), and the folder its runner keeps its records in (<slots>/subNN), which is the worker's to write
+// as well: all of it, not `runs` alone. Each is the slot's again as `io-agent ensure-pool` made it (the second: the
+// worker's, read by `readers`, the group of the person's own agent, 2750). Every removal is descriptor-relative
+// with O_NOFOLLOW + unlinkat, so a link the worker planted is taken away itself and never followed. Each folder
+// is made the slot's alone before it is emptied, not after: a worker may have opened it to every user, and one of
+// those could otherwise put something into it between its being found empty and its being closed, for the next
+// parent's worker to find. False where something stayed, a folder could not be closed to others, or one could not
+// be looked into: the slot has then not ended.
+static bool wipe_pool_slot(const char *homes, const char *slots, const UserInfo *u, gid_t readers) {
+  bool clean = true;
+  int home_root = open(homes, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (home_root < 0) return false;
+  int hfd = openat(home_root, u->name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (hfd < 0) {
+    // (no folder by its name, or a link or a file: that goes, itself, and the home is made anew)
+    Removal none = { .top_fd = -1 };
+    rm_tree_at(&none, home_root, u->name, 0);
+    if (mkdirat(home_root, u->name, 0700) != 0) clean = false;
+    hfd = openat(home_root, u->name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  }
+  if (hfd >= 0) {
+    if (fchown(hfd, u->uid, u->gid) != 0 && geteuid() == 0) clean = false;
+    if (fchmod(hfd, 0700) != 0) clean = false;
+    if (!rm_dir_contents_fd(hfd)) clean = false;
+    close(hfd);
+  } else {
+    clean = false;
+  }
+  close(home_root);
+  int slots_root = open(slots, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (slots_root < 0) return clean && errno == ENOENT; // (no pool's folders at all: nothing of a worker's is there)
+  int slot_fd = openat(slots_root, u->name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+  if (slot_fd >= 0) {
+    if (fchown(slot_fd, u->uid, readers) != 0 && geteuid() == 0) clean = false;
+    if (fchmod(slot_fd, 02750) != 0) clean = false;
+    if (!rm_dir_contents_fd(slot_fd)) clean = false;
+    if (mkdirat(slot_fd, "runs", 0750) == 0) {
+      if (fchownat(slot_fd, "runs", u->uid, readers, AT_SYMLINK_NOFOLLOW) != 0 && geteuid() == 0) clean = false;
+      if (fchmodat(slot_fd, "runs", 0750, 0) != 0) clean = false;
+    } else {
+      clean = false;
+    }
+    close(slot_fd);
+  } else if (errno != ENOENT) {
+    clean = false;
+  }
+  close(slots_root);
+  return clean;
 }
 
 static void send_json_line(int fd, const char *json) {
@@ -1236,42 +1404,18 @@ static void handle_end(int conn, const char *req) {
       send_error(conn, "invalid pool slot home directory");
       return;
     }
-    int home_root = open("/home", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-    if (home_root >= 0) {
-      int hfd = openat(home_root, u.name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-      if (hfd >= 0) {
-        rm_dir_contents_fd(hfd);
-        if (fchown(hfd, u.uid, u.gid) != 0) { /* ignore if non-root test */ }
-        fchmod(hfd, 0700);
-        close(hfd);
-      } else {
-        rm_tree_at(home_root, u.name, 0);
-        if (mkdirat(home_root, u.name, 0700) == 0) {
-          if (fchownat(home_root, u.name, u.uid, u.gid, AT_SYMLINK_NOFOLLOW) != 0) { /* ignore */ }
-          fchmodat(home_root, u.name, 0700, 0);
-        }
-      }
-      close(home_root);
+    UserInfo cora_u;
+    gid_t readers = lookup_user("cora", &cora_u) ? cora_u.gid : u.gid;
+    bool clean = wipe_pool_slot("/home", "/var/lib/io-agents", &u, readers);
+    if (!rm_owned_in_root("/tmp", u.uid)) clean = false;
+    if (!rm_owned_in_root("/var/tmp", u.uid)) clean = false;
+    if (!rm_owned_in_root("/dev/shm", u.uid)) clean = false;
+    // (something of the last worker's is still in the slot's folders: it is not said to have ended, and whoever
+    // asked gives the slot to nobody until it has)
+    if (!clean) {
+      send_error(conn, "the pool slot's folders could not be cleared");
+      return;
     }
-    int agents_root = open("/var/lib/io-agents", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-    if (agents_root >= 0) {
-      int slot_fd = openat(agents_root, u.name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-      if (slot_fd >= 0) {
-        // Worker owns /var/lib/io-agents/subNN and may have replaced `runs` with a symlink; remove entry itself!
-        rm_tree_at(slot_fd, "runs", 0);
-        if (mkdirat(slot_fd, "runs", 0750) == 0) {
-          UserInfo cora_u;
-          gid_t runs_gid = lookup_user("cora", &cora_u) ? cora_u.gid : u.gid;
-          if (fchownat(slot_fd, "runs", u.uid, runs_gid, AT_SYMLINK_NOFOLLOW) != 0) { /* ignore */ }
-          fchmodat(slot_fd, "runs", 0750, 0);
-        }
-        close(slot_fd);
-      }
-      close(agents_root);
-    }
-    rm_owned_in_root("/tmp", u.uid);
-    rm_owned_in_root("/var/tmp", u.uid);
-    rm_owned_in_root("/dev/shm", u.uid);
   }
   char resp[64];
   snprintf(resp, sizeof(resp), "{\"ended\":%d}", had);
@@ -1556,6 +1700,11 @@ static bool parse_spec(const char *s, EndpointSpec *out) {
 int main(int argc, char **argv) {
   umask(077);
   signal(SIGPIPE, SIG_IGN);
+  struct rlimit rl;
+  if (getrlimit(RLIMIT_NOFILE, &rl) == 0 && rl.rlim_cur < 16384) {
+    rl.rlim_cur = (rl.rlim_max != RLIM_INFINITY && rl.rlim_max < 16384) ? rl.rlim_max : 16384;
+    setrlimit(RLIMIT_NOFILE, &rl);
+  }
   int vsock_port = 0;
   const char *unix_path = NULL;
   bool allow_any_cid = false;

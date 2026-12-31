@@ -89,6 +89,40 @@ export type DoorServices = Record<string, Service>;
  * such a caller alone kept a daemon from answering its devices). It serves until `signal` says to stop: then the
  * socket and every connection on it are closed.
  */
+async function removeStaleSocket(sockPath: string, refuseActive = false): Promise<void> {
+  let st: Deno.FileInfo;
+  try {
+    st = await Deno.lstat(sockPath);
+  } catch (e) {
+    if (e instanceof Deno.errors.NotFound) return;
+    throw e;
+  }
+  if (st.isSymlink || !st.isSocket) {
+    throw new Error(`refusing to replace non-socket at ${sockPath}`);
+  }
+  if (refuseActive) {
+    let probe: Deno.Conn | undefined;
+    try {
+      probe = await Deno.connect({ transport: "unix", path: sockPath });
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound) return;
+      if (e instanceof Deno.errors.NotCapable) throw e;
+      // ConnectionRefused / peer error confirms no live listener is bound: safe to unlink stale socket.
+      await Deno.remove(sockPath).catch((re) => {
+        if (!(re instanceof Deno.errors.NotFound)) throw re;
+      });
+      return;
+    }
+    try {
+      probe.close();
+    } catch { /* closed */ }
+    throw new Error(`socket already in use: ${sockPath}`);
+  }
+  await Deno.remove(sockPath).catch((re) => {
+    if (!(re instanceof Deno.errors.NotFound)) throw re;
+  });
+}
+
 export async function serveLines(
   path: string,
   mode: number,
@@ -121,22 +155,25 @@ export async function serveLines(
     let listener: Deno.Listener | undefined;
     const stop = () => (shut(listener), conns.forEach(shut));
     try {
-      const atomicBind = mode === 0o600 && pathBytes + 7 <= maxSunPath;
+      const atomicBind = mode === 0o600 && pathBytes + 4 <= maxSunPath;
       if (atomicBind) {
-        const tmp = `${path}.s.${crypto.randomUUID().slice(0, 4)}`;
-        await Deno.remove(tmp).catch(() => {});
+        const tmp = `${path}.tmp`;
         try {
+          await removeStaleSocket(tmp, true);
           listener = Deno.listen({ transport: "unix", path: tmp });
           await Deno.chmod(tmp, mode);
           await Deno.rename(tmp, path);
         } catch (err) {
-          shut(listener);
-          listener = undefined;
-          await Deno.remove(tmp).catch(() => {});
-          throw err;
+          if (listener) {
+            shut(listener);
+            listener = undefined;
+            await Deno.remove(tmp).catch(() => {});
+          }
+          if (!(err instanceof Deno.errors.NotCapable)) throw err;
         }
-      } else {
-        await Deno.remove(path).catch(() => {});
+      }
+      if (!listener) {
+        await removeStaleSocket(path, false);
         listener = Deno.listen({ transport: "unix", path });
         await Deno.chmod(path, mode);
       }

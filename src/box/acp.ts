@@ -95,7 +95,7 @@ interface Talk {
   steps: Set<string>; // the tool calls of the turn under way whose end has not been said
   end?: (why: Error) => void; // ends the turn under way, on Io's side
   ending?: ReturnType<typeof setTimeout>;
-  reset?: boolean; // true if this in-flight turn was invalidated by history.reset (suppresses post-reset output)
+  resets: number; // how often `history.reset` emptied it: a turn given before the last of them is not begun, and says nothing
 }
 
 export class AcpHarness implements Harness {
@@ -110,6 +110,7 @@ export class AcpHarness implements Harness {
   #n = 0;
   #calls = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer?: ReturnType<typeof setTimeout> }>();
   #sessions = new Map<string, Promise<string>>(); // conversation -> ACP session id
+  #sessionGen = 0; // monotonic generation bumped on resetHistory() even without #kept
   #names = new Map<string, string>(); // ACP session id -> conversation
   #talks = new Map<string, Talk>(); // by conversation
   #state = "";
@@ -185,31 +186,46 @@ export class AcpHarness implements Harness {
     if (to !== "lead" && !to.startsWith("visit:")) return Promise.reject(new Error(`${to}: this harness has no workers Io can reach`));
     // (`before`: the conversation so far, for a session that has not seen it: ahead of the message, in the same prompt)
     if (before !== undefined) text = `${before}\n\n${text}`;
-    const t = this.#talks.get(to) ?? { waiting: 0, last: Promise.resolve(), text: "", heard: 0, updates: 0, steps: new Set<string>() };
+    const t = this.#talks.get(to) ?? { waiting: 0, last: Promise.resolve(), text: "", heard: 0, updates: 0, steps: new Set<string>(), resets: 0 };
     // at most a few messages wait for one conversation: more than that is not a conversation any more
     if (t.waiting >= WAITING) return Promise.reject(new Error("too many messages are waiting for this conversation"));
     t.waiting++;
     this.#talks.set(to, t);
     this.#working();
-    const turn = t.last.then(() => this.#turn(to, text, t)).finally(() => (t.waiting--, this.#working()));
+    // (a message that waits belongs to the conversation as it was when it was given: after a `history.reset` it is
+    // let go, as the turn under way is, and is never said to the session that comes after)
+    const of = t.resets;
+    const turn = t.last.then(() => this.#turn(to, text, t, of)).finally(() => (t.waiting--, this.#working()));
     t.last = turn.catch(() => {});
     return turn;
   }
 
-  /** One prompt, the protocol's turn: when it ends, what was said becomes one message. */
-  async #turn(to: string, text: string, t: Talk): Promise<void> {
-    const sid = await this.#session(to);
+  /**
+   * One prompt, the protocol's turn: when it ends, what was said becomes one message. `of`: how often the
+   * conversation had been emptied when the message was given. Emptied since, the message is of a conversation that
+   * is no more: its turn is not begun (also where the reset came while its session was being made), and one under
+   * way says nothing more.
+   */
+  async #turn(to: string, text: string, t: Talk, of: number): Promise<void> {
+    if (t.resets !== of) return;
+    let sid: string;
+    try {
+      sid = await this.#session(to);
+    } catch (e) {
+      if (t.resets !== of) return;
+      throw e;
+    }
+    if (t.resets !== of) return;
     t.text = "";
     t.updates = 0;
     t.steps.clear();
-    t.reset = false;
     t.heard = Date.now();
     // a turn has no fixed length (work takes what it takes), but an agent that gives no sign of life is not waited on
     const watch = setInterval(() => Date.now() - t.heard > patience.silent && this.#end(to, "gave no sign of life"), Math.min(patience.silent / 4, 15_000));
     try {
       const ended = new Promise<never>((_, no) => t.end = no);
       const r = await Promise.race([this.#call("session/prompt", { sessionId: sid, prompt: [{ type: "text", text }] }, 0), ended]);
-      if (t.reset) return;
+      if (t.resets !== of) return;
       this.#heard(to);
       const reason = String(r?.stopReason ?? "end_turn"), stopped = reason === "cancelled";
       if (reason === "end_turn") this.#answers(to);
@@ -221,7 +237,7 @@ export class AcpHarness implements Harness {
       // (a turn that ended short of its end, and not by a stop, is said in Io's words; the agent's own word for it beside them)
       if (!stopped && reason !== "end_turn") await this.#ev?.failed(to, SHORT[reason] ?? "The turn ended before the agent had finished.", SHORT[reason] ? undefined : reason);
     } catch (e) {
-      if (t.reset) return;
+      if (t.resets !== of) return;
       if (this.#gone) throw e; // (it never answered this message: whoever gave it is told so)
       const finalText = t.text.toWellFormed();
       if (finalText.trim()) await this.#ev?.say(to, finalText, "failed");
@@ -294,6 +310,7 @@ export class AcpHarness implements Harness {
   }
 
   resetHistory(): Promise<void> {
+    this.#sessionGen++;
     const prev = this.#sessions.get("lead");
     this.#sessions.delete("lead");
     for (const [sid, conv] of [...this.#names]) {
@@ -301,7 +318,7 @@ export class AcpHarness implements Harness {
     }
     const talk = this.#talks.get("lead");
     if (talk) {
-      talk.reset = true;
+      talk.resets++;
       talk.text = "";
       talk.steps.clear();
       talk.end?.(new Over("Conversation history was reset."));
@@ -373,9 +390,10 @@ export class AcpHarness implements Harness {
       if (this.#canResume) restoreMethods.push("session/resume");
       if (this.#canLoad) restoreMethods.push("session/load");
       const epoch = this.#kept?.currentEpoch?.() ?? "";
+      const gen = this.#sessionGen;
       const had = name === "lead" && restoreMethods.length ? this.#kept?.read() : undefined;
       const made = (r: any, loaded: boolean) => {
-        if (name === "lead" && (this.#kept?.currentEpoch?.() ?? "") !== epoch) {
+        if (name === "lead" && (this.#sessionGen !== gen || (this.#kept?.currentEpoch?.() ?? "") !== epoch)) {
           throw new Error("chat history was reset while opening session");
         }
         const sid = loaded ? had!.session : String(r?.sessionId);

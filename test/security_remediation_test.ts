@@ -30,6 +30,10 @@ import { memoryBox } from "./boxworld.ts";
 import { doorWorld } from "./doorworld.ts";
 import { computer, genesisOf, lead, newBox } from "./world.ts";
 
+// The desktop's service takes a person's call only with the person's token (src/inside/screen.ts): this process
+// stands in for a service that was given one, so that the calls below, which carry it, are the person's.
+if (!Deno.env.get("IO_PERSON_TOKEN")) Deno.env.set("IO_PERSON_TOKEN", "test");
+
 const quietShow = { delta: () => {}, agents: () => {}, void: () => {} };
 
 async function chatEntries(logs: Logs) {
@@ -585,11 +589,20 @@ Deno.test("files buildZip sanitizes backslash/control names against Windows Zip 
     assertEquals(chunkRes.status, 200);
     const { data } = await chunkRes.json() as { data: string };
     const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    const text = new TextDecoder("latin1").decode(bytes);
-    assert(!text.includes("\\"), "zip archive must never contain backslashes in entry names");
-    assert(!text.includes("/../"), "zip archive must never contain .. segments");
-    assert(text.includes("proj/.._.._evil.txt"), "legitimate sanitized entry must be present");
-    assert(text.includes("proj/.._.._evil.txt_1"), "colliding sanitized entry must be disambiguated");
+    // The entries' names, as each entry's own header and the directory give them (what an unpacker reads): not the
+    // archive's bytes as text. Among those is each file's time, and its upper byte is a backslash (0x5C) from 11:32
+    // to 11:39 UTC every day, as the date's lower byte is on each 28 February and 28 October.
+    const view = new DataView(bytes.buffer), names: string[] = [];
+    for (let i = 0; i + 46 <= bytes.length; i++) {
+      const sig = view.getUint32(i, true);
+      if (sig === 0x04034b50) names.push(new TextDecoder().decode(bytes.subarray(i + 30, i + 30 + view.getUint16(i + 26, true))));
+      else if (sig === 0x02014b50) names.push(new TextDecoder().decode(bytes.subarray(i + 46, i + 46 + view.getUint16(i + 28, true))));
+    }
+    assertEquals(names.length, 4, "two entries, each named in its own header and in the directory");
+    assert(!names.some((n) => n.includes("\\")), "zip archive must never contain backslashes in entry names");
+    assert(!names.some((n) => n.split("/").includes("..")), "zip archive must never contain .. segments");
+    assert(names.includes("proj/.._.._evil.txt"), "legitimate sanitized entry must be present");
+    assert(names.includes("proj/.._.._evil.txt_1"), "colliding sanitized entry must be disambiguated");
   });
 });
 

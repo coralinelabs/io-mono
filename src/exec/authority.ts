@@ -23,7 +23,9 @@ import { clearReplaced, inTurn, readState, replaceFile } from "./state.ts";
 
 // A console approval for a later browser is specific to one roster. Only an authorization
 // accepted while live has a receipt in the intent journal, just as for device approvals.
-type Enrollment = Admission & { door: string; by: string; owner?: { after: string; label: string; intent?: string } };
+// `running`: the running time the enrollment runs out at, and the start of the computer that time is counted in
+// (kept with it, so that a door that starts again goes by the same end: §6.2).
+type Enrollment = Admission & { door: string; by: string; owner?: { after: string; label: string; intent?: string }; running?: { boot: string; end: number } };
 type Receipt = { intent: string; signature: string; device: string };
 type Saved = { journal: string; enrollments: Enrollment[]; receipts: Receipt[]; proofs: Record<string, string> };
 /** A key the door offered for a sealed envelope (§6.8): `expires`, the time of day the device holds it to; `upUntil`, the running time the door goes by. */
@@ -42,6 +44,8 @@ export class Authority {
   #proofs: Record<string, string>;
   #turn = Promise.resolve();
   #up?: () => number;
+  /** This start of the computer, as the door's boot id names it (its first half: `doorBoot`). */
+  readonly #start: string;
   #offers = new Map<string, Offer>();
   /** By request id, the running time an enrollment runs out at: what its note's `expires` left of it when this door took it, or started (§6.2). */
   #ends = new Map<string, number>();
@@ -65,8 +69,17 @@ export class Authority {
     this.#enrollments = saved.enrollments;
     this.#receipts = saved.receipts;
     this.#proofs = saved.proofs;
-    const now = Date.now(), at = up?.();
-    if (at !== undefined) for (const e of saved.enrollments) this.#ends.set(e.requestId, at + e.expires - now);
+    this.#start = b64(boot.subarray(0, 16));
+    // The running time each enrollment has left is the one this door kept when it took it, where that was in this
+    // start of the computer. It is never worked out again from the time of day, which whoever sets the computer's
+    // clock moves (set back an hour, a note of ten minutes would hold for an hour and ten): an enrollment taken in
+    // another start of the computer, or kept without its running time by a door before this one, has run out.
+    if (up) {
+      for (const e of saved.enrollments) {
+        const kept = e.running;
+        this.#ends.set(e.requestId, kept && kept.boot === this.#start && Number.isFinite(kept.end) ? kept.end : -Infinity);
+      }
+    }
   }
 
   /** `up`: the computer's running time, in milliseconds, which the door's challenges and offers also end by (SPEC §6.2). */
@@ -377,12 +390,17 @@ export class Authority {
       if (ownerAfter !== undefined && (roster.after !== ownerAfter || !roster.devices.size || note.expires <= Date.now())) {
         throw new Error("owner approval is no longer current");
       }
-      if (previous && JSON.stringify(previous) !== JSON.stringify(row)) {
+      // (the same enrollment as was taken before, whatever running time was kept with it then)
+      const { running: _, ...taken } = previous ?? ({} as Enrollment);
+      if (previous && JSON.stringify(taken) !== JSON.stringify(row)) {
         throw new Error("enrollment slot or key already used");
       }
       if (previous && !this.#open(previous)) throw new Error("note: expired");
-      await this.#save(previous ? this.#enrollments : [...this.#enrollments, row], accepted);
-      if (!previous && this.#up) this.#ends.set(requestId, this.#up() + note.expires - now);
+      // (what its note's `expires` leaves of it now, as running time: kept with it, in the same writing)
+      const end = this.#up ? this.#up() + note.expires - now : undefined;
+      const kept: Enrollment = end === undefined ? row : { ...row, running: { boot: this.#start, end } };
+      await this.#save(previous ? this.#enrollments : [...this.#enrollments, kept], accepted);
+      if (!previous && end !== undefined) this.#ends.set(requestId, end);
       return this.#public(row);
     } finally {
       note.token.fill(0);

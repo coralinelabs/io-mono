@@ -154,6 +154,10 @@ async function desktop(more: string[] = [], o: { x?: boolean } = {}) {
 
 const HELD = { error: "the person has taken over the desktop; wait until they hand it back, then look again" };
 
+// The desktop's service takes a person's call only with the person's token (src/inside/screen.ts): this process
+// stands in for a service that was given one, so that the calls below, which carry it, are the person's.
+if (!Deno.env.get("IO_PERSON_TOKEN")) Deno.env.set("IO_PERSON_TOKEN", "test");
+
 Deno.test("screen: only an acknowledged take reaches its viewer, with the request number intact through Client", async () => {
   const world = await memoryBox();
   const replies = [{ ok: true, granted: false }, {}, { ok: true }];

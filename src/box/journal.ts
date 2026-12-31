@@ -39,6 +39,18 @@ export class JournalLocked extends Error {
   }
 }
 
+/**
+ * Thrown where a journal must be encrypted and the file in its place is a plain one that has entries: nothing of it is
+ * read. Whoever reads treats it as a journal that is locked (it is one: what it holds is not to be had), and not as
+ * the journal.
+ */
+export class JournalPlain extends JournalLocked {
+  constructor(message = "a plain journal where an encrypted one is kept") {
+    super(message);
+    this.name = "JournalPlain";
+  }
+}
+
 export type JournalVersion = 5 | 6 | 7;
 
 interface CryptoState {
@@ -349,8 +361,11 @@ export async function syncDir(dir: string): Promise<void> {
 
 const parent = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), 0)) || (path.startsWith("/") ? "/" : ".");
 
-/** Reads a journal without taking the writer's lock. */
-export async function readJournal(path: string, o: JournalKeyOptions = {}): Promise<string[]> {
+/**
+ * Reads a journal without taking the writer's lock. With `mustEncrypt`, a plain journal that has entries is refused
+ * (JournalPlain), as `Journal.open` refuses it for the writer.
+ */
+export async function readJournal(path: string, o: JournalKeyOptions & { mustEncrypt?: boolean } = {}): Promise<string[]> {
   let file: Deno.FsFile;
   try {
     file = await Deno.open(path, { read: true });
@@ -364,6 +379,7 @@ export async function readJournal(path: string, o: JournalKeyOptions = {}): Prom
     if (s.locked) throw new JournalLocked(`${path}: journal is encrypted and locked`);
     if (s.foreign) throw new Error(`${path}: not a journal of this version of Io`);
     if (s.damaged) throw new Error(`${path}: damaged at byte ${s.end}`);
+    if (o.mustEncrypt && !s.encrypted && s.records.length > 0) throw new JournalPlain(`${path}: a plain journal where an encrypted one is kept; refusing it`);
     return s.records;
   } finally {
     file.close();
@@ -396,6 +412,9 @@ export async function openOwned(path: string, owner: number): Promise<Deno.FsFil
  * writer has done so far): whoever acts on a record then acts on one that a power cut does not take back.
  * With `owner` (a user's number), the file must be that user's own plain file, not a link to something else: for a
  * reader with more rights than the writer (root's helper reads the person's logs), which opens nothing but that.
+ * With `mustEncrypt` (asked at each reading: what it answers may become true, as when the conversation is first seen
+ * encrypted), a plain journal that has entries is refused whole while it answers yes, where the reading starts and
+ * after it (JournalPlain): its writer is not the one who says whether it is encrypted.
  */
 export class Follower {
   #path: string;
@@ -406,12 +425,14 @@ export class Follower {
   #crypto?: CryptoState;
   #prefixHash?: Uint8Array;
   #broken?: Error;
+  #mustEncrypt?: () => boolean;
   readonly durable: boolean;
   readonly owner?: number;
-  constructor(path: string, o: { durable?: boolean; owner?: number } & JournalKeyOptions = {}) {
+  constructor(path: string, o: { durable?: boolean; owner?: number; mustEncrypt?: () => boolean } & JournalKeyOptions = {}) {
     this.#path = path;
     this.durable = !!o.durable;
     this.owner = o.owner;
+    this.#mustEncrypt = o.mustEncrypt;
     if (o.key) this.#key = o.key.slice();
     if (o.fileKey) this.#fileKey = o.fileKey.slice();
   }
@@ -461,6 +482,20 @@ export class Follower {
     }
     try {
       const size = (await file.stat()).size;
+      // Where the journal must be encrypted, a plain one in its place is refused before anything of it is read: at
+      // its start, and after it (a file put there once the reader's key was taken away is read from where the reader
+      // stood, as plain entries, by nothing below). One with a heading and no entry says nothing yet.
+      if (size > MAGIC.length && this.#mustEncrypt?.()) {
+        const head = new Uint8Array(MAGIC.length);
+        let got = 0;
+        while (got < head.length) {
+          const n = await file.read(head.subarray(got));
+          if (n === null) break;
+          got += n;
+        }
+        await file.seek(0, Deno.SeekMode.Start);
+        if (got === head.length && equal(head, MAGIC)) throw new JournalPlain(`${this.#path}: a plain journal where an encrypted one is kept; refusing it`);
+      }
       // Handle live atomic encryption upgrade (v5 -> v7 or legacy v6 -> v7) or file replacement after key update:
       // detect when header version/salt changed and verify every previously-seen record against our rolling digest.
       if (this.#offset > 0 && size >= MAGIC7.length) {
