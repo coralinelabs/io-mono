@@ -906,16 +906,11 @@ async function add(name: string): Promise<void> {
 async function remove(name: string): Promise<void> {
   const u = await agentOf(name);
   await endAll(u);
-  await run("/usr/sbin/userdel", ["--remove", name]).catch((e) => {
-    if (!/mail spool/.test(e.message)) throw e; // (it never had mail: that is no failure)
-  });
-  // userdel says that of the mail before it takes the home away, and a home it cannot go to the bottom of stops it
-  // there (more folders open at once than it may have) or ends it (its own stack; the user is still in the machine's
-  // files then): either reads above as no failure. So what is left is looked at, and not what userdel said. The home
-  // and the runs are the agent's own to write: they go by a means that no shape of them stops, and then the user
-  // itself, where it is still there, which its home is no longer in the way of.
+  // Remove the agent's own home and runs folders first using find-based cleanup (immune to deep-tree stack/fd
+  // exhaustion and symlinks) rather than asking `userdel --remove` to walk untrusted directories.
   const left: string[] = [];
   for (const dir of [...(u.home === `/home/${name}` ? [u.home] : []), `${RUNS}/${name}`]) if (!await gone(dir)) left.push(dir);
+  await Deno.remove(`/var/mail/${name}`).catch(() => {});
   if ((await users()).some((x) => x.name === name)) await run("/usr/sbin/userdel", [name]);
   await run("/usr/sbin/groupdel", [name]).catch(() => {}); // (userdel may have removed it already)
   await Deno.remove(`${ENTRIES}/${name}`).catch(() => {});

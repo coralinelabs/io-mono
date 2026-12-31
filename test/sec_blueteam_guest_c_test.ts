@@ -66,8 +66,7 @@ static void io_test_rewinddir(DIR *d) {
 int main(int argc, char **argv) {
   if (argc == 3 && strcmp(argv[1], "sweep") == 0) {
     if (!strstr(argv[2], "/io-blue-guest-c-")) return 2;
-    rm_owned_in_root(argv[2], getuid());
-    return 0;
+    return rm_owned_in_root(argv[2], getuid()) ? 0 : 1;
   }
   if (argc != 4 && !(argc == 5 && strcmp(argv[4], "busy") == 0)) return 2;
   UserInfo u;
@@ -164,13 +163,23 @@ Deno.test({
       assertEquals(await wipe("sub01"), 0, "the same home, no longer filling, was not cleared");
       assertEquals(await names(home), []);
 
-      // What a user left in a temporary folder goes however deep it lies, too.
+      // What a user left in a temporary folder goes however deep it lies, too, and a stuck entry reports failure.
       const swept = `${root}/swept`;
       await Deno.mkdir(`${swept}/its`, { recursive: true });
       await Deno.writeTextFile(`${swept}/its/a.txt`, "left");
       await deep(swept, 300);
       assertEquals((await new Deno.Command(bin, { args: ["sweep", swept], stdout: "null", stderr: "null" }).output()).code, 0);
       assertEquals(await names(swept), [], "something of the user's was left in the temporary folder");
+      if (Deno.uid() !== 0) {
+        await Deno.mkdir(`${swept}/stuck`);
+        await Deno.writeTextFile(`${swept}/stuck/x`, "stays");
+        await Deno.chmod(`${swept}/stuck`, 0o000);
+        try {
+          assertEquals((await new Deno.Command(bin, { args: ["sweep", swept], stdout: "null", stderr: "null" }).output()).code, 1, "sweep reported clean with stuck owned entry");
+        } finally {
+          await Deno.chmod(`${swept}/stuck`, 0o700);
+        }
+      }
 
       // What cannot be taken away is not passed over in silence: the slot is not said to be clear. (Root can take
       // anything away, so this is seen only where the test is not root.)

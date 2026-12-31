@@ -73,7 +73,7 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,255}$/;
  * number that cannot be read is no agent's.
  */
 export const AGENT_WALL = `u=$(/usr/bin/id -u 2>/dev/null || /bin/id -u) || exit 126; ` +
-  `if [ "$u" -ge ${FIRST_AGENT} ] && [ "$u" -le ${LAST_SUBAGENT} ]; then exec "$@"; fi; ` +
+  `if [ "$u" -ge ${FIRST_AGENT} ] && [ "$u" -le ${LAST_SUBAGENT} ]; then exec -- "$@"; fi; ` +
   `echo "io: user $u is not one of the agents' users" >&2; exit 126`;
 
 /** Keep host credentials and WSLENV out of the distribution. */
@@ -240,9 +240,11 @@ export class Wsl2Workspace implements Workspace {
 
   #run(user: string, argv: string[], opts: { env?: Record<string, string>; cwd?: string }, agent = false): Started {
     // Pass env securely inside WSL2 via env(1) without exposing secrets on Windows cmdline where avoidable
+    if (!argv.length) throw new Error("empty command");
     const env = Object.entries(opts.env ?? {});
     for (const [k] of env) if (!ENV_NAME.test(k)) throw new Error("invalid environment name");
     const envPairs = env.map(([k, v]) => `${k}=${v}`);
+    if (envPairs.length && argv[0].includes("=")) throw new Error("invalid command name");
     const wslArgs = [
       "-d", this.distroName,
       "-u", user,

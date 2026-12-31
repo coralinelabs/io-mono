@@ -2655,7 +2655,8 @@ async function sudoInstall() {
   const own = async (p: string, mode: number) => (await Deno.chown(p, 0, 0), await Deno.chmod(p, mode));
   let helperPin: HelperPin;
   try {
-    for (const d of [...HELPER_DIRS, "/cache"]) await Deno.mkdir(`${stage}${d}`, { recursive: true });
+    await Deno.mkdir(stage, { mode: 0o700 });
+    for (const d of [...HELPER_DIRS, "/cache"]) await Deno.mkdir(`${stage}${d}`, { recursive: true, mode: 0o700 });
     await Deno.mkdir(state, { recursive: true });
     await Deno.copyFile(Deno.execPath(), `${stage}/deno`);
     await putHelperSource(stage, source.files);

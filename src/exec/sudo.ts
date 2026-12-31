@@ -146,6 +146,7 @@ export async function helperSource(src: URL | string): Promise<{ v: string; file
     const at = new URL(f, src), no = (why: string) => new Error(`the helper's source ${f} ${why}: nothing was installed`);
     const seen = await Deno.lstat(at);
     if (!seen.isFile || await Deno.realPath(at) !== base + sep + f.replaceAll("/", sep)) throw no("is not a plain file in Io's own folder (a link, or something else, is in its place)");
+    if (seen.uid === 0 && seen.mode !== null && (seen.mode & 0o004) === 0) throw no("is a root-only file that is not world-readable");
     const file = await Deno.open(at, { read: true });
     try {
       // (the file that was looked at is the one that is read: one put in its place meanwhile is another)

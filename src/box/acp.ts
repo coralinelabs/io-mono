@@ -110,6 +110,7 @@ export class AcpHarness implements Harness {
   #n = 0;
   #calls = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void; timer?: ReturnType<typeof setTimeout> }>();
   #sessions = new Map<string, Promise<string>>(); // conversation -> ACP session id
+  #sessionGen = 0; // monotonic generation bumped on resetHistory() even without #kept
   #names = new Map<string, string>(); // ACP session id -> conversation
   #talks = new Map<string, Talk>(); // by conversation
   #state = "";
@@ -309,6 +310,7 @@ export class AcpHarness implements Harness {
   }
 
   resetHistory(): Promise<void> {
+    this.#sessionGen++;
     const prev = this.#sessions.get("lead");
     this.#sessions.delete("lead");
     for (const [sid, conv] of [...this.#names]) {
@@ -388,9 +390,10 @@ export class AcpHarness implements Harness {
       if (this.#canResume) restoreMethods.push("session/resume");
       if (this.#canLoad) restoreMethods.push("session/load");
       const epoch = this.#kept?.currentEpoch?.() ?? "";
+      const gen = this.#sessionGen;
       const had = name === "lead" && restoreMethods.length ? this.#kept?.read() : undefined;
       const made = (r: any, loaded: boolean) => {
-        if (name === "lead" && (this.#kept?.currentEpoch?.() ?? "") !== epoch) {
+        if (name === "lead" && (this.#sessionGen !== gen || (this.#kept?.currentEpoch?.() ?? "") !== epoch)) {
           throw new Error("chat history was reset while opening session");
         }
         const sid = loaded ? had!.session : String(r?.sessionId);
