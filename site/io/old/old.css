@@ -67,7 +67,7 @@ code, pre { font-family: var(--mono); }
 body { padding-top: 76px; }
 .top { display: flex; align-items: center; gap: 22px; height: 76px; font-size: 15px; font-weight: 550; white-space: nowrap; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.org-mark { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.org-mark { width: 26px; height: 26px; fill: currentColor; flex: none; }
 .brand-io { font-size: 22px; font-weight: 650; line-height: 1; letter-spacing: -0.02em; }
 
 .edition { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; margin-right: auto; }

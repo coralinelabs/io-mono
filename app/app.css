@@ -450,6 +450,7 @@ button:disabled{cursor:default}
 :is([data-theme="sky"],[data-theme="places"]) .mark{color:#fff;background:linear-gradient(150deg,#fff3,#ffffff0d)}
 :root:is([data-theme="sky"],[data-theme="places"])[data-bg="light"] .mark:not(.idle .mark){color:var(--acc);background:linear-gradient(150deg,#fff9,#9bafcd4f)}
 .mark svg{width:75%;height:75%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mark svg.org-mark,#studio .gs-mark svg.org-mark{fill:currentColor;stroke:none}
 #io-mark{background:none;box-shadow:none;color:var(--acc);width:25px;height:25px;margin-right:6px}
 #io-mark svg{width:19px;height:19px;stroke-width:1.45}
 .irow>button.rename{min-width:0;flex:0 1 auto;color:var(--t1);font:550 15px/1 var(--sans);gap:6px;padding:0 6px;border-radius:10px}

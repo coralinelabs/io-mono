@@ -30,6 +30,13 @@ async function renderLab(page) {
     .signal { font-size: 16px }
   ` });
   await page.evaluate(async () => {
+    const brandMark = document.querySelector(".brand .org-mark");
+    if (brandMark) {
+      brandMark.innerHTML =
+        '<path d="M78.602 30.309A33.5 33.5 0 1 0 78.602 69.691A1.680 1.680 0 0 0 75.883 67.716A28.350 28.350 0 1 1 75.883 32.284A1.680 1.680 0 0 0 78.602 30.309Z"/>' +
+        '<path d="M68.328 37.774A20.8 20.8 0 1 0 68.328 62.226A1.450 1.450 0 0 0 65.981 60.521A16.400 16.400 0 1 1 65.981 39.479A1.450 1.450 0 0 0 68.328 37.774Z"/>' +
+        '<circle cx="51.5" cy="50" r="7"/>';
+    }
     await document.fonts.ready;
     const title = document.querySelector("h1");
     const lines = title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight);

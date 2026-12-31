@@ -4,20 +4,20 @@
     "sha256": "e619aa5f3ebb338341455fd8853a78c344ab94d3afda0afadf87c697c050e33d"
   },
   "app/ext/icons/128.png": {
-    "bytes": 5429,
-    "sha256": "4bd17c2c4a12c45c3c56fd446ac2e3b7c009768648579f6bb3e25ffd64e0f5e5"
+    "bytes": 12238,
+    "sha256": "ecdd940bcdb12bd60d0f78ce06fcad3a8e141b53df237266df337202634c922e"
   },
   "app/ext/icons/16.png": {
-    "bytes": 630,
-    "sha256": "782ca3feaaf29e7a8e810808fc9f1b6164bb8ed43268efc6a00210cf73b2baa3"
+    "bytes": 887,
+    "sha256": "47849252641d36097f3f0c8069b58b6af26b68d212065ebda340b38140ccde27"
   },
   "app/ext/icons/32.png": {
-    "bytes": 1365,
-    "sha256": "f359d7695a8d387b206b0ddf0fd93519d0f095aec0e1f7944836387e523ae9be"
+    "bytes": 2245,
+    "sha256": "3ab5bce42bc383f9ce182bd47e05eb0b4810fdb01235645602e233438fad1f28"
   },
   "app/ext/icons/48.png": {
-    "bytes": 2051,
-    "sha256": "273c3affebe55781640b775bc2cd7c47fb34c47e93a3dffc91117c4074233de5"
+    "bytes": 3875,
+    "sha256": "e10eb4de7d76487c774d86dd5428494bb79a9b76718d1a23b563a484621caf9b"
   },
   "app/fonts/inter.woff2": {
     "bytes": 48256,

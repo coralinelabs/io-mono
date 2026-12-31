@@ -43,9 +43,8 @@
 /secrets/
 __pycache__/
 
-# External artwork, fonts, icons and map data restored from media.json
+# External artwork, fonts and map data restored from media.json
 /app/*.webp
-/app/ext/icons/*.png
 /app/fonts/*.woff2
 /app/places/
 /site/io/fonts/*.woff2

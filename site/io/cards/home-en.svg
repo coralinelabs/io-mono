@@ -54,8 +54,10 @@
   <path stroke="#ffc997" stroke-width="2" opacity=".66" d="M1007 435h39m-101 23h25m-84 25h34m-13 9h39m-55 6h34m-13 59h13m-14 6h9m-77-120h21"/>
   <path fill="url(#veil)" d="M0 0h1200v630H0z"/>
   <rect x="57" y="55" width="585" height="520" rx="39" fill="url(#glass)" stroke="#c7e4ff" stroke-opacity=".32" stroke-width="2"/>
-  <g fill="none" stroke="#b1ceff" stroke-width="2.1" stroke-linecap="round" transform="translate(102 107) scale(2)">
-    <path d="M18.8 7.6A7.6 7.6 0 1 0 18.8 16.4M15.6 9.3A4.1 4.1 0 1 0 15.6 14.7M13 11.3a1 1 0 1 0 0 1.4"/>
+  <g fill="#b1ceff" transform="translate(99.1 104.1) scale(0.5373)">
+    <path d="M78.602 30.309A33.5 33.5 0 1 0 78.602 69.691A1.680 1.680 0 0 0 75.883 67.716A28.350 28.350 0 1 1 75.883 32.284A1.680 1.680 0 0 0 78.602 30.309Z"/>
+    <path d="M68.328 37.774A20.8 20.8 0 1 0 68.328 62.226A1.450 1.450 0 0 0 65.981 60.521A16.400 16.400 0 1 1 65.981 39.479A1.450 1.450 0 0 0 68.328 37.774Z"/>
+    <circle cx="51.5" cy="50" r="7"/>
   </g>
   <text fill="#eff4ff" font-family="Inter,sans-serif" font-size="42" font-weight="650" x="160" y="146">Io</text>
   <g fill="#eff4ff" font-family="'Source Serif 4',Georgia,serif" font-size="86" letter-spacing="-3">
