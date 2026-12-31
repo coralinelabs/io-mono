@@ -22,9 +22,29 @@
       "hash": "fdb627efb86b",
       "text": "开源"
     },
+    "chrome.nav.teams": {
+      "en": "Teams",
+      "hash": "1e1a1c078af2",
+      "text": "团队"
+    },
+    "chrome.nav.docs": {
+      "en": "Docs",
+      "hash": "7af023c43013",
+      "text": "文档"
+    },
+    "chrome.nav.showcase": {
+      "en": "Showcase",
+      "hash": "9a15dc9c62db",
+      "text": "界面"
+    },
+    "chrome.nav.compare": {
+      "en": "Compare",
+      "hash": "e888155d8c7d",
+      "text": "对比"
+    },
     "chrome.nav.cyber": {
-      "en": "Cyber",
-      "hash": "f729abbf1227",
+      "en": "Security",
+      "hash": "8f6fb4eb7f42",
       "text": "安全"
     },
     "chrome.nav.language": {
@@ -251,6 +271,11 @@
       "en": "Clipboard unavailable. Copy the selected line manually.",
       "hash": "62ec628ff178",
       "text": "剪贴板不可用。请手动复制所选行。"
+    },
+    "home.scene.motion": {
+      "en": "Scene motion",
+      "hash": "fd060b4af0a3",
+      "text": "场景动画"
     },
     "home.examples.0": {
       "en": "How can I use Neon without sharing my whole project?",
@@ -508,9 +533,19 @@
       "text": "你的专属智能体。"
     },
     "pages/index.html:p.0": {
-      "en": "Cora coordinates your AI agents. Tell her what to share. <1>Reach her from anywhere at</1>",
-      "hash": "33530f04dfeb",
-      "text": "Cora 协调你的 AI 智能体。请告诉她哪些内容可以分享。<1>随时随地通过以下地址联系她</1>"
+      "en": "Cora coordinates your AI agents on a computer you control. Pick up the work from any connected browser.",
+      "hash": "9ae5a7a4b6ae",
+      "text": "Cora 在你掌控的电脑上协调 AI 智能体。打开任一已连接的浏览器，就能接着工作。"
+    },
+    "pages/index.html:a.0": {
+      "en": "Ask Cora about Io [[1]]",
+      "hash": "ee607f6cb61a",
+      "text": "向 Cora 了解 Io [[1]]"
+    },
+    "pages/index.html:h2#ask-title.0": {
+      "en": "Ask Cora about Io.",
+      "hash": "703e18c5ec36",
+      "text": "向 Cora 了解 Io。"
     },
     "pages/index.html:h2#agents-title.0": {
       "en": "Share the task. [[1]]Keep the project.",
@@ -762,7 +797,7 @@
       "hash": "9aea8568652f",
       "text": "你的项目和聊天记录保存在运行 Io 的计算机上。你安装的扩展会对消息进行端到端加密，因此我们的中继无法读取。<1>为什么需要扩展？</1>"
     },
-    "pages/index.html:a.0": {
+    "pages/index.html:a.1": {
       "en": "How Io protects your work [[1]]",
       "hash": "6d073b3551ba",
       "text": "Io 如何保护你的工作 [[1]]"
@@ -927,6 +962,616 @@
       "hash": "b012e8a5b909",
       "text": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>"
     },
+    "partials/showcase.html:attr.section.aria-label.0": {
+      "en": "Interactive demo",
+      "hash": "1bcdd7aa12db",
+      "text": "互动演示"
+    },
+    "partials/showcase.html:header.0": {
+      "en": "<1>{{mark}} Cora</1>",
+      "hash": "7f1e2b66c5bb",
+      "text": "<1>{{mark}} Cora</1>"
+    },
+    "partials/showcase.html:attr.div.aria-label.0": {
+      "en": "Choose a scenario",
+      "hash": "a21277cf7df2",
+      "text": "选择场景"
+    },
+    "partials/showcase.html:button.0": {
+      "en": "Field guide",
+      "hash": "1128b6fdb73f",
+      "text": "自然手册"
+    },
+    "partials/showcase.html:button.1": {
+      "en": "Refactor",
+      "hash": "55ed8b419d94",
+      "text": "代码重构"
+    },
+    "partials/showcase.html:button.2": {
+      "en": "Team data",
+      "hash": "622913eab60c",
+      "text": "团队数据"
+    },
+    "partials/showcase.html:attr.div.aria-label.1": {
+      "en": "Workbench",
+      "hash": "a4e733eebdd3",
+      "text": "工作台"
+    },
+    "partials/showcase.html:button#tab-preview.0": {
+      "en": "Preview",
+      "hash": "324b134f57c7",
+      "text": "预览"
+    },
+    "partials/showcase.html:button#tab-activity.0": {
+      "en": "Activity",
+      "hash": "38da1505ca83",
+      "text": "动态"
+    },
+    "partials/showcase.html:button#tab-files.0": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "文件"
+    },
+    "partials/showcase.html:button#tab-studio.0": {
+      "en": "Studio",
+      "hash": "0aa91af2ec4c",
+      "text": "工作室"
+    },
+    "partials/showcase.html:h2.0": {
+      "en": "Sunday’s field walk.",
+      "hash": "3dd95d11fb7d",
+      "text": "周日的海岸漫步。"
+    },
+    "partials/showcase.html:p.0": {
+      "en": "Make a pocket guide and a poster for Heron Island.",
+      "hash": "c9ae99d8fb6a",
+      "text": "为苍鹭岛做一本口袋指南和一张海报。"
+    },
+    "partials/showcase.html:attr.button.aria-label.0": {
+      "en": "Previous file",
+      "hash": "1db0d01fa6e5",
+      "text": "上一个文件"
+    },
+    "partials/showcase.html:attr.img.alt.0": {
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719",
+      "text": "Low Tide 海报，一只苍鹭展翅飞翔"
+    },
+    "partials/showcase.html:attr.img.alt.1": {
+      "en": "Between Tides field guide with an octopus on the cover",
+      "hash": "64756d2b604d",
+      "text": "Between Tides 自然观察指南，封面上是一只章鱼"
+    },
+    "partials/showcase.html:attr.img.alt.2": {
+      "en": "Walking map of Heron Island",
+      "hash": "44e6ee998081",
+      "text": "Heron Island 步行路线图"
+    },
+    "partials/showcase.html:attr.button.aria-label.1": {
+      "en": "Enlarge the selected print",
+      "hash": "f4ed7eec9abd",
+      "text": "放大所选作品"
+    },
+    "partials/showcase.html:attr.button.aria-label.2": {
+      "en": "Next file",
+      "hash": "96a7485b66f1",
+      "text": "下一个文件"
+    },
+    "partials/showcase.html:div.0": {
+      "en": "Iris · Low Tide",
+      "hash": "27d02fb97372",
+      "text": "Iris · 退潮"
+    },
+    "partials/showcase.html:div.1": {
+      "en": "Kit · Between Tides",
+      "hash": "ba25c6a30a33",
+      "text": "Kit · 潮汐之间"
+    },
+    "partials/showcase.html:div.2": {
+      "en": "Finn · Heron Island",
+      "hash": "a1bdc4af1a19",
+      "text": "Finn · 苍鹭岛"
+    },
+    "partials/showcase.html:h2.1": {
+      "en": "One price formatter.",
+      "hash": "38784d66aa40",
+      "text": "统一价格格式。"
+    },
+    "partials/showcase.html:p.1": {
+      "en": "Help Neon and Kit remove duplicate currency logic in checkout.",
+      "hash": "f19b7b63d299",
+      "text": "帮 Neon 和 Kit 清理结账流程中重复的货币格式化代码。"
+    },
+    "partials/showcase.html:h3.0": {
+      "en": "checkout.diff",
+      "hash": "d082191046f1",
+      "text": "checkout.diff"
+    },
+    "partials/showcase.html:h2.2": {
+      "en": "The team’s week.",
+      "hash": "3958681cd0b4",
+      "text": "团队周报。"
+    },
+    "partials/showcase.html:p.2": {
+      "en": "Compare closed tickets with last week and draft a team update.",
+      "hash": "4d34365f4605",
+      "text": "对比上周的工单完成量，起草团队周报。"
+    },
+    "partials/showcase.html:h3.1": {
+      "en": "support.csv",
+      "hash": "1274b2969f68",
+      "text": "support.csv"
+    },
+    "partials/showcase.html:th.0": {
+      "en": "Team",
+      "hash": "5985039f106d",
+      "text": "团队"
+    },
+    "partials/showcase.html:th.1": {
+      "en": "Last week",
+      "hash": "84c2e09d3390",
+      "text": "上周"
+    },
+    "partials/showcase.html:th.2": {
+      "en": "This week",
+      "hash": "8c4eef5ab253",
+      "text": "本周"
+    },
+    "partials/showcase.html:th.3": {
+      "en": "North",
+      "hash": "43f853bbb592",
+      "text": "北区"
+    },
+    "partials/showcase.html:th.4": {
+      "en": "West",
+      "hash": "41a6741e9a0f",
+      "text": "西区"
+    },
+    "partials/showcase.html:th.5": {
+      "en": "East",
+      "hash": "4e2cd851cfda",
+      "text": "东区"
+    },
+    "partials/showcase.html:th.6": {
+      "en": "Total",
+      "hash": "c9b3c38247f7",
+      "text": "总计"
+    },
+    "partials/showcase.html:h3.2": {
+      "en": "weekly.md",
+      "hash": "db49c9ac4a3e",
+      "text": "weekly.md"
+    },
+    "partials/showcase.html:h4.0": {
+      "en": "Support · Weekly update",
+      "hash": "6366c83dfa38",
+      "text": "支持团队 · 每周简报"
+    },
+    "partials/showcase.html:p.3": {
+      "en": "We closed 75 tickets, up 25% from 60 last week.",
+      "hash": "b8b5f96c4ce1",
+      "text": "本周完成 75 个工单，比上周的 60 个增长了 25%。"
+    },
+    "partials/showcase.html:p.4": {
+      "en": "North closed 12 more tickets, West closed 2 more and East closed 1 more.",
+      "hash": "06d5990c22c6",
+      "text": "北区多完成了 12 个工单，西区多完成 2 个，东区多完成 1 个。"
+    },
+    "partials/showcase.html:p.5": {
+      "en": "All three teams closed more tickets this week.",
+      "hash": "f8ca0fef853b",
+      "text": "三个团队本周完成的工单都比上周多。"
+    },
+    "partials/showcase.html:h2.3": {
+      "en": "Activity",
+      "hash": "38da1505ca83",
+      "text": "动态"
+    },
+    "partials/showcase.html:li.0": {
+      "en": "Kit drafts a guide to shore life.",
+      "hash": "b62af83b48cc",
+      "text": "Kit 正在编写海岸生物指南。"
+    },
+    "partials/showcase.html:li.1": {
+      "en": "Iris draws a heron for your poster.",
+      "hash": "79ebdc4b75c6",
+      "text": "Iris 正在为海报绘制苍鹭。"
+    },
+    "partials/showcase.html:li.2": {
+      "en": "Finn maps the path to the bluff.",
+      "hash": "eb354d29d6f8",
+      "text": "Finn 正在地图上标出通往悬崖的小路。"
+    },
+    "partials/showcase.html:li.3": {
+      "en": "Neon finds two copies of the price formatter.",
+      "hash": "6e220009348a",
+      "text": "Neon 找到了两处重复的价格格式化代码。"
+    },
+    "partials/showcase.html:li.4": {
+      "en": "Kit writes three regression tests.",
+      "hash": "dee5f70b7802",
+      "text": "Kit 正在编写三个回归测试。"
+    },
+    "partials/showcase.html:li.5": {
+      "en": "Neon extracts usd(). All three tests pass.",
+      "hash": "b6673f305808",
+      "text": "Neon 提取了 usd() 函数。三个测试均通过。"
+    },
+    "partials/showcase.html:li.6": {
+      "en": "Cora reads support.csv for three teams.",
+      "hash": "360fae0d1f65",
+      "text": "Cora 正在读取 support.csv 中三个团队的数据。"
+    },
+    "partials/showcase.html:li.7": {
+      "en": "Finn checks the totals. 60 → 75 tickets.",
+      "hash": "2966b545c8c6",
+      "text": "Finn 正在核对总数。60 → 75 个工单。"
+    },
+    "partials/showcase.html:li.8": {
+      "en": "Kit drafts a weekly update with a 25% increase.",
+      "hash": "c1bef3f92b81",
+      "text": "Kit 起草了周报，指出工单完成量增长了 25%。"
+    },
+    "partials/showcase.html:h3.3": {
+      "en": "Decision",
+      "hash": "640ae4baf960",
+      "text": "决策"
+    },
+    "partials/showcase.html:p.6": {
+      "en": "Share the map with Kit to add directions to the guide?",
+      "hash": "fab75495bd98",
+      "text": "要把地图发给 Kit，在指南中加上路线吗？"
+    },
+    "partials/showcase.html:p.7": {
+      "en": "Keep the map private and finish the guide without directions?",
+      "hash": "b70405a68a13",
+      "text": "要将地图保密，从指南中去掉路线吗？"
+    },
+    "partials/showcase.html:p.8": {
+      "en": "Merge the refactor into the main branch?",
+      "hash": "2c33d2267692",
+      "text": "要将重构代码合并到主分支吗？"
+    },
+    "partials/showcase.html:p.9": {
+      "en": "Keep the patch on a review branch and leave main unchanged?",
+      "hash": "7067fde26e7e",
+      "text": "要将补丁留在审查分支，保持 main 不变吗？"
+    },
+    "partials/showcase.html:p.10": {
+      "en": "Send the team update with the regional breakdown?",
+      "hash": "907cb020de94",
+      "text": "要发送包含各区域明细的团队周报吗？"
+    },
+    "partials/showcase.html:p.11": {
+      "en": "Remove the regional breakdown and send just the summary?",
+      "hash": "677c945909c9",
+      "text": "要去掉区域明细，仅发送摘要吗？"
+    },
+    "partials/showcase.html:button.3": {
+      "en": "Revise",
+      "hash": "f1323f09f63c",
+      "text": "修改"
+    },
+    "partials/showcase.html:button.4": {
+      "en": "Approve",
+      "hash": "6007acbe30b2",
+      "text": "批准"
+    },
+    "partials/showcase.html:h3.4": {
+      "en": "Complete",
+      "hash": "143b270a3260",
+      "text": "已完成"
+    },
+    "partials/showcase.html:p.12": {
+      "en": "Kit added directions from the map. Your notes stayed private.",
+      "hash": "ed5dd680bf4b",
+      "text": "Kit 根据地图补充了路线。你的笔记仍然保密。"
+    },
+    "partials/showcase.html:p.13": {
+      "en": "Kit finished the guide without directions. The map stayed private.",
+      "hash": "f93e89933354",
+      "text": "Kit 完成了不含路线的指南。地图仍然保密。"
+    },
+    "partials/showcase.html:p.14": {
+      "en": "Neon merged the tested patch into main.",
+      "hash": "532c025cc5c4",
+      "text": "Neon 已将测试通过的补丁合并到 main。"
+    },
+    "partials/showcase.html:p.15": {
+      "en": "Neon saved the patch for review. Main is unchanged.",
+      "hash": "43580e4bb669",
+      "text": "Neon 已保存补丁，等待审查。main 保持不变。"
+    },
+    "partials/showcase.html:p.16": {
+      "en": "The team received the full report.",
+      "hash": "5af2b23a528a",
+      "text": "团队收到了完整报告。"
+    },
+    "partials/showcase.html:p.17": {
+      "en": "The team received a summary without regional figures.",
+      "hash": "0a9bd51b4185",
+      "text": "团队收到了不含区域明细的摘要。"
+    },
+    "partials/showcase.html:h2.4": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "文件"
+    },
+    "partials/showcase.html:button.5": {
+      "en": "Low Tide <1>PNG</1>",
+      "hash": "ba495c65d109",
+      "text": "Low Tide <1>PNG</1>"
+    },
+    "partials/showcase.html:button.6": {
+      "en": "Between Tides <1>PDF</1>",
+      "hash": "e913bc0d48c7",
+      "text": "Between Tides <1>PDF</1>"
+    },
+    "partials/showcase.html:button.7": {
+      "en": "Heron Island <1>PDF</1>",
+      "hash": "857b7a8ca176",
+      "text": "Heron Island <1>PDF</1>"
+    },
+    "partials/showcase.html:button.8": {
+      "en": "checkout.diff <1>DIFF</1>",
+      "hash": "8c43eb3978a3",
+      "text": "checkout.diff <1>DIFF</1>"
+    },
+    "partials/showcase.html:button.9": {
+      "en": "money.test.ts <1>TS</1>",
+      "hash": "4480f35d9a21",
+      "text": "money.test.ts <1>TS</1>"
+    },
+    "partials/showcase.html:button.10": {
+      "en": "support.csv <1>CSV</1>",
+      "hash": "85516702a7dc",
+      "text": "support.csv <1>CSV</1>"
+    },
+    "partials/showcase.html:button.11": {
+      "en": "weekly.md <1>MD</1>",
+      "hash": "db75b1758488",
+      "text": "weekly.md <1>MD</1>"
+    },
+    "partials/showcase.html:h2.5": {
+      "en": "Choose a print",
+      "hash": "0e80fd388b67",
+      "text": "选择印刷版本"
+    },
+    "partials/showcase.html:attr.img.alt.3": {
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719",
+      "text": "Low Tide 海报，一只苍鹭展翅飞翔"
+    },
+    "partials/showcase.html:attr.div.aria-label.2": {
+      "en": "Poster palette",
+      "hash": "84f9e5370b12",
+      "text": "海报配色"
+    },
+    "partials/showcase.html:button.12": {
+      "en": "Sunset",
+      "hash": "275dbda9dedb",
+      "text": "日落"
+    },
+    "partials/showcase.html:button.13": {
+      "en": "Moonlight",
+      "hash": "79191631cbf1",
+      "text": "月光"
+    },
+    "partials/showcase.html:button.14": {
+      "en": "View poster",
+      "hash": "748a935f0efa",
+      "text": "查看海报"
+    },
+    "partials/showcase.html:h2.6": {
+      "en": "Try the formatter.",
+      "hash": "eb274b6a74c0",
+      "text": "试试价格格式化。"
+    },
+    "partials/showcase.html:label.0": {
+      "en": "Amount in cents",
+      "hash": "d251d79637ad",
+      "text": "金额（美分）"
+    },
+    "partials/showcase.html:button.15": {
+      "en": "Inspect tests",
+      "hash": "f6355d438d8d",
+      "text": "查看测试"
+    },
+    "partials/showcase.html:h2.7": {
+      "en": "Tickets closed",
+      "hash": "81cff004a22a",
+      "text": "已完成工单"
+    },
+    "partials/showcase.html:label.1": {
+      "en": "North",
+      "hash": "43f853bbb592",
+      "text": "北区"
+    },
+    "partials/showcase.html:label.2": {
+      "en": "West",
+      "hash": "41a6741e9a0f",
+      "text": "西区"
+    },
+    "partials/showcase.html:label.3": {
+      "en": "East",
+      "hash": "4e2cd851cfda",
+      "text": "东区"
+    },
+    "partials/showcase.html:button.16": {
+      "en": "Last week",
+      "hash": "84c2e09d3390",
+      "text": "上周"
+    },
+    "partials/showcase.html:button.17": {
+      "en": "This week",
+      "hash": "8c4eef5ab253",
+      "text": "本周"
+    },
+    "partials/showcase.html:button.18": {
+      "en": "Read update",
+      "hash": "3c4ab937bfe8",
+      "text": "阅读周报"
+    },
+    "partials/showcase.html:div.3": {
+      "en": "<1>Interactive demo</1>\n      <2>No files leave this page.</2>",
+      "hash": "9e6fcd48cd71",
+      "text": "<1>互动演示</1> <2>文件不会离开此页面。</2>"
+    },
+    "partials/showcase.html:attr.button.aria-label.3": {
+      "en": "Restart demo",
+      "hash": "448f4bc2530d",
+      "text": "重新开始演示"
+    },
+    "partials/showcase.html:button.19": {
+      "en": "[[1]]Play demo",
+      "hash": "a235d97cdb2d",
+      "text": "[[1]]开始演示"
+    },
+    "partials/showcase.html:button.20": {
+      "en": "Pause",
+      "hash": "858e4ba7a29f",
+      "text": "暂停"
+    },
+    "partials/showcase.html:button.21": {
+      "en": "Next step",
+      "hash": "298a9207a732",
+      "text": "下一步"
+    },
+    "partials/showcase.html:button.22": {
+      "en": "Review",
+      "hash": "aff0766a5290",
+      "text": "查看决策"
+    },
+    "partials/showcase.html:button.23": {
+      "en": "View result",
+      "hash": "fdb7eafd12ba",
+      "text": "查看结果"
+    },
+    "partials/story.html:h2#day-title.0": {
+      "en": "A day with Cora.",
+      "hash": "2afc4a530b68",
+      "text": "和 Cora 的一天。"
+    },
+    "partials/story.html:button#day-desktop.0": {
+      "en": "<1>08:15</1> <2>Shore</2>",
+      "hash": "98c0f91fe2d9",
+      "text": "<1>08:15</1> <2>Shore</2>"
+    },
+    "partials/story.html:button#day-island.0": {
+      "en": "<1>10:20</1> <2>Island</2>",
+      "hash": "32ac13339394",
+      "text": "<1>10:20</1> <2>Island</2>"
+    },
+    "partials/story.html:button#day-phone.0": {
+      "en": "<1>12:45</1> <2>Phone</2>",
+      "hash": "65f06cb2f6fe",
+      "text": "<1>12:45</1> <2>手机</2>"
+    },
+    "partials/story.html:button#day-workbench.0": {
+      "en": "<1>16:30</1> <2>Workbench</2>",
+      "hash": "e6493c3cfd9c",
+      "text": "<1>16:30</1> <2>工作台</2>"
+    },
+    "partials/story.html:h3.0": {
+      "en": "Morning return",
+      "hash": "eaeaefb11470",
+      "text": "清晨回到桌前"
+    },
+    "partials/story.html:p.0": {
+      "en": "Back at your desk, you open last night’s rehearsal notes in Shore and pick up where you left off.",
+      "hash": "145fb95e1f94",
+      "text": "你在电脑上打开 Shore，翻出昨晚的排练笔记，接着昨天的进度继续工作。"
+    },
+    "partials/story.html:div.0": {
+      "en": "{{mark}} Cora [[1]]",
+      "hash": "bf0de2af9e46",
+      "text": "{{mark}} Cora [[1]]"
+    },
+    "partials/story.html:p.1": {
+      "en": "Make a poster for our concert on the pier.",
+      "hash": "3481c79c7b73",
+      "text": "为我们在码头举办的音乐会做一张海报吧。"
+    },
+    "partials/story.html:div.1": {
+      "en": "[[1]] rehearsal.md",
+      "hash": "48386dd2f27b",
+      "text": "[[1]] rehearsal.md"
+    },
+    "partials/story.html:p.2": {
+      "en": "I’ll ask Kit to check the time and Iris to draw the pier.",
+      "hash": "090faf31d98e",
+      "text": "我会请 Kit 核对时间，让 Iris 画出码头。"
+    },
+    "partials/story.html:h3.1": {
+      "en": "Parallel helpers",
+      "hash": "d104af73a8b3",
+      "text": "两位助手同时开工"
+    },
+    "partials/story.html:p.3": {
+      "en": "You switch tabs. The floating Island shows both helpers at work.",
+      "hash": "588797181b1b",
+      "text": "切换到其他标签页，仍能通过 Island 浮窗看到两位助手的工作进度。"
+    },
+    "partials/story.html:div.2": {
+      "en": "{{mark}} Cora <1>2 helpers</1>",
+      "hash": "04f9098f5daf",
+      "text": "{{mark}} Cora <1>2 位助手</1>"
+    },
+    "partials/story.html:div.3": {
+      "en": "<1>Kit</1> Checking the schedule",
+      "hash": "7bd5f812a969",
+      "text": "<1>Kit</1> 正在核对日程"
+    },
+    "partials/story.html:div.4": {
+      "en": "<1>Iris</1> Drawing the pier",
+      "hash": "13d35b464996",
+      "text": "<1>Iris</1> 正在绘制码头"
+    },
+    "partials/story.html:h3.2": {
+      "en": "Quick mobile approval",
+      "hash": "790528fe729b",
+      "text": "在手机上一键确认"
+    },
+    "partials/story.html:p.4": {
+      "en": "Over lunch, you confirm the start time for Cora with one tap on your phone.",
+      "hash": "b45543a4c1d0",
+      "text": "午餐时，你在手机上轻点一下，就向 Cora 确认了演出时间。"
+    },
+    "partials/story.html:div.5": {
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea",
+      "text": "{{mark}} Cora"
+    },
+    "partials/story.html:p.5": {
+      "en": "Doors open at 17:30. Should the poster say the music starts at 18:00?",
+      "hash": "50234113396e",
+      "text": "17:30 开始入场。海报上写 18:00 开演，可以吗？"
+    },
+    "partials/story.html:button.0": {
+      "en": "Approve 18:00",
+      "hash": "28bf52a650b8",
+      "text": "确认 18:00"
+    },
+    "partials/story.html:h3.3": {
+      "en": "Final delivery",
+      "hash": "018fbd3f388d",
+      "text": "海报交付"
+    },
+    "partials/story.html:p.6": {
+      "en": "Back at your desk, you find the finished poster in the workbench, ready to print.",
+      "hash": "311bd24593e9",
+      "text": "回到电脑前，打开工作台，就能看到做好的海报，随时可以打印。"
+    },
+    "partials/story.html:div.6": {
+      "en": "[[1]] concert.svg\n          <2>[[3]] Ready</2>",
+      "hash": "b4c1377ce6a2",
+      "text": "[[1]] concert.svg <2>[[3]] 已完成</2>"
+    },
+    "partials/story.html:div.7": {
+      "en": "<1>Music on the pier</1>\n          <2>Saturday · 18:00</2>\n          [[3]]",
+      "hash": "12fcd65b0137",
+      "text": "<1>码头音乐会</1> <2>星期六 · 18:00</2> [[3]]"
+    },
     "partials/guide.html:div.0": {
       "en": "<1>Io Palette</1>",
       "hash": "74290bf1c3af",
@@ -1070,7 +1715,7 @@
     "partials/install.html:div.1": {
       "en": "Select the {{client}} icon in your toolbar, then <1>Open {{client}}</1>. If you chose a name on the homepage, reload the tab with your name in its address.",
       "hash": "4fafeecbb728",
-      "text": "在工具栏中选择 {{client}} 图标，然后 <1>打开 {{client}}</1>。如果你在主页上选择了名称，请在标签页地址中加入该名称后重新加载。"
+      "text": "点击浏览器工具栏中的 {{client}} 图标，再选择<1>“打开 {{client}}”</1>。如果你已在主页选好名称，请重新加载地址中带有该名称的标签页。"
     },
     "partials/install.html:div.2": {
       "en": "<1>Return to this tab after installation. Your address will be filled in.</1>\n    <2>Check that {{client}} is enabled in this browser, then try again.</2>",
@@ -1355,7 +2000,7 @@
     "pages/cyber.html:p.2": {
       "en": "After a paired browser unlocks the vault and Io upgrades the conversation log, Io encrypts that log and the pending agent message queue on disk. The <1>encrypted vault</1> protects saved secrets and provider keys, while a separate encrypted keyring holds the conversation-log key so resetting vault secrets preserves chat history.",
       "hash": "60677eea5832",
-      "text": "在已配对浏览器解锁保险库且 Io 升级对话日志后，Io 会在磁盘上加密该对话日志以及待处理的代理消息队列。<1>加密保险库</1>保护已保存的密钥和提供商密钥，而对话日志密钥保存在独立的加密密钥环中，以便重置保险库密钥时保留聊天记录。"
+      "text": "在已配对浏览器解锁保险库且 Io 升级对话日志后，Io 会在磁盘上加密该对话日志以及待处理的智能体消息队列。<1>加密保险库</1>保护已保存的密钥和提供商密钥，而对话日志密钥保存在独立的加密密钥环中，以便重置保险库密钥时保留聊天记录。"
     },
     "pages/cyber.html:p.3": {
       "en": "The device and approval record and workspace files remain readable on disk. Enable system disk encryption to protect these files and any memory written to swap.",
@@ -1540,12 +2185,12 @@
     "pages/cyber.html:li.12": {
       "en": "<1>Each agent Cora installs gets its own Linux account.</1> You can ask her to set up a tool like Neon and give it work. It runs as an unprivileged user with its own home and provider login. Cora sends a task and receives the result. The agent can use the network and the common Shared folder. Cora’s private home and projects are out of reach by default. <2>What can leave the computer</2>",
       "hash": "04607d0494b5",
-      "text": "<1>Cora 安装的每个 Agent 都有自己的 Linux 账户。</1>你可以让她配置一个像 Neon 这样的工具并为其分配工作。它以无特权用户身份运行，拥有自己的主目录和服务提供商登录信息。Cora 下发任务并接收结果。该 Agent 可以使用网络和通用的 Shared 文件夹。默认无法访问 Cora 的私有主目录和项目。<2>哪些内容可以离开电脑</2>"
+      "text": "<1>Cora 安装的每个智能体都有自己的 Linux 账户。</1>你可以让她配置一个像 Neon 这样的工具并为其分配工作。它以无特权用户身份运行，拥有自己的主目录和服务提供商登录信息。Cora 下发任务并接收结果。该智能体可以使用网络和通用的 Shared 文件夹。默认无法访问 Cora 的私有主目录和项目。<2>哪些内容可以离开电脑</2>"
     },
     "pages/cyber.html:li.13": {
       "en": "<1>Visiting agents use the conversation and the Shared folder.</1> Your own agent, when it goes into someone else's conversation, runs as a user of the workspace that is not Cora and cannot become Cora, and another person's agent that you invite is answered by one: not Cora's projects, not Cora's home, not the way to the door. What such an agent has of yours is what Cora put into the Shared folder or said in the conversation, much like the Shared folder on a Mac. They read and write that folder, which is a disk of its own, and no link in it is ever followed, by anyone: nothing they put there leads Cora to any other file. What an invited agent writes there is whole files of text, up to a measure for the folder, and each is noted in your conversation, under its name, before it is written. It is one boundary for all of them: no rule sets a guest apart.",
       "hash": "2d76a56661c6",
-      "text": "<1>访问型 Agent 使用对话和 Shared 文件夹。</1>你自己的 Agent 进入别人的对话时，会以工作区中非 Cora 的用户身份运行，且无法变成 Cora；你邀请的其他人的 Agent 也会由这样的用户回应：无法访问 Cora 的项目、Cora 的主目录，也无法找到通往入口的路径。这样的 Agent 能接触到你的内容，仅限于 Cora 放入 Shared 文件夹或在对话中说出的内容，类似于 Mac 上的 Shared 文件夹。它们读写该文件夹，该文件夹是一个独立磁盘；任何人都不会跟随其中的任何链接：它们放入其中的任何内容都不会让 Cora 定位到其他任何文件。被邀请的 Agent 写入该文件夹的内容是完整的文本文件，大小不超过文件夹的配额；每个文件在写入前，都会在你的对话中以其名称注明。对所有这些 Agent 都是同一道边界：没有任何规则将访客单独对待。"
+      "text": "<1>访问型智能体使用对话和 Shared 文件夹。</1>你自己的智能体进入别人的对话时，会以工作区中非 Cora 的用户身份运行，且无法变成 Cora；你邀请的其他人的智能体也会由这样的用户回应：无法访问 Cora 的项目、Cora 的主目录，也无法找到通往入口的路径。这样的智能体能接触到你的内容，仅限于 Cora 放入 Shared 文件夹或在对话中说出的内容，类似于 Mac 上的 Shared 文件夹。它们读写该文件夹，该文件夹是一个独立磁盘；任何人都不会跟随其中的任何链接：它们放入其中的任何内容都不会让 Cora 定位到其他任何文件。被邀请的智能体写入该文件夹的内容是完整的文本文件，大小不超过文件夹的配额；每个文件在写入前，都会在你的对话中以其名称注明。对所有这些智能体都是同一道边界：没有任何规则将访客单独对待。"
     },
     "pages/cyber.html:li.14": {
       "en": "<1>Door checks approvals.</1> This separate host process verifies signatures. The approval card identifies the script, working folder, deadline and requested privileges.",
@@ -1685,7 +2330,7 @@
     "pages/cyber.html:li.37": {
       "en": "<1>To <2>connect another browser</2>,</1> the extension signs a request and encrypts it for your computer. The request expires in ten minutes. Check that <3>io connect</3> shows your workspace and browser. The check code is the fingerprint of the new browser's key. Approve only if the whole code matches.",
       "hash": "b9ea1fe89fd0",
-      "text": "<1>要<2>连接另一个浏览器</2>，</1>扩展会对请求签名，并加密后发送给你的计算机。该请求将在十分钟后失效。检查 <3>io connect</3> 是否显示你的工作区和浏览器。校验码是新浏览器密钥的指纹。仅在完整校验码一致时才批准。"
+      "text": "<1>要<2>连接另一个浏览器</2>，</1>扩展会对请求签名，并加密后发送给你的计算机。该请求将在十分钟后失效。检查 <3>io connect</3> 是否显示你的工作区和浏览器。验证码是新浏览器密钥的指纹。仅在完整验证码一致时才批准。"
     },
     "pages/cyber.html:li.38": {
       "en": "<1>Use Terminal on the computer running Io.</1> If you choose a trusted agent running on that computer, remember it can add a browser. Keep the request out of other chats.",
@@ -2015,7 +2660,7 @@
     "pages/cyber.html:td.54": {
       "en": "An agent installed by Cora",
       "hash": "d7ed8ed2fdde",
-      "text": "由 Cora 安装的代理"
+      "text": "由 Cora 安装的智能体"
     },
     "pages/cyber.html:td.55": {
       "en": "Run programs as its own Linux user, reach its provider, use the task and files Cora gives it, and read and write the common Shared folder.",
@@ -2115,7 +2760,7 @@
     "pages/cyber.html:li.65": {
       "en": "<1>A browser you lend Cora trusts your computer's Io the same way, for as long as you lend it</1>: an hour at most, or until Cora is done. What your browser does is judged in your browser, by that grant; what asks for it is your computer's Io. Stop ends it at once, in the browser first.",
       "hash": "f4bbbf06cc11",
-      "text": "<1>你授权 Cora 使用的浏览器，在授权期间同样信任你电脑上的 Io</1>：最长一小时，或直到 Cora 完成为止。浏览器的行为由该授权在浏览器中进行判断；提出请求的是你电脑上的 Io。“停止”会立即终止授权，首先在浏览器中生效。"
+      "text": "<1>当你把浏览器借给 Cora 时，浏览器在授权期间也会信任你电脑上的 Io。</1>授权最长持续一小时，若 Cora 提前完成任务，授权会随之结束。你电脑上的 Io 发出操作请求，浏览器根据你的授权判断是否允许。点击“停止浏览器访问”即可立即结束授权，首先在浏览器中生效。"
     },
     "pages/cyber.html:li.66": {
       "en": "<1>On Chromium, Io's extension can read and change any site.</1> Browser use needs the browser's debugger, and Chromium says so when you install it. Io uses it only in the tabs Cora works in, and only while you lend your browser; a release that did otherwise would be public. On Firefox the extension asks for every site the first time you lend the browser and keeps that permission afterwards, as Chromium's keeps its own from the install: lending again asks the browser nothing. It works through the page's own events: what a site takes only from a real person, Cora hands to you. While nothing is lent, in either browser, that permission is all the extension holds of your sites (it lets an extension read and change pages, and see which are open), and Io uses none of it: the script that browser use puts into a page is registered for no site and runs in no tab.",
@@ -2190,7 +2835,7 @@
     "pages/cyber.html:p.23": {
       "en": "Found a hole? Tell us before anyone else. An address for reports will be here before Io leaves pre-alpha.",
       "hash": "e2e92c96f372",
-      "text": "发现漏洞了吗？请在其他人之前告诉我们。在 Io 退出 pre-alpha 阶段前，这里会提供报告地址。"
+      "text": "发现漏洞了吗？请在其他人之前告诉我们。在 Io 退出 Pre-Alpha 阶段前，这里会提供报告地址。"
     },
     "pages/cyber.html:attr.nav.aria-label.0": {
       "en": "On this page",
@@ -2277,20 +2922,1250 @@
       "hash": "11e16538cf66",
       "text": "<1>如何验证</1>"
     },
+    "pages/teams.html:meta.title": {
+      "en": "Io for teams · Private deployments",
+      "hash": "9de6129c26a2",
+      "text": "面向团队的 Io · 私有化部署"
+    },
+    "pages/teams.html:meta.description": {
+      "en": "Explore an example enterprise deployment of Io with an on-premises Blackwell appliance, a dedicated domain and paired devices.",
+      "hash": "497e0d3c1f05",
+      "text": "了解企业如何在本地部署 Io，使用 Blackwell 一体机、专属域名和已配对的设备。"
+    },
+    "pages/teams.html:p.0": {
+      "en": "Io for teams · Deployment concept",
+      "hash": "d35bc34f199d",
+      "text": "面向团队的 Io · 部署示例"
+    },
+    "pages/teams.html:h1.0": {
+      "en": "On your own hardware.",
+      "hash": "6aa272b06b47",
+      "text": "在自有硬件上运行 Io。"
+    },
+    "pages/teams.html:p.1": {
+      "en": "Imagine a marine lab running its own model on an NVIDIA Blackwell appliance. Follow a tide survey from a laptop in the field to a workspace at the lab.",
+      "hash": "2cbe1fcde2c7",
+      "text": "假设一家海洋实验室在本地的 NVIDIA Blackwell 一体机上运行自己的模型。一起看看潮汐观测数据如何从野外的笔记本电脑传到实验室的工作区。"
+    },
+    "pages/teams.html:h2#lab-title.0": {
+      "en": "Harbor Lab",
+      "hash": "e53b26c50277",
+      "text": "Harbor Lab"
+    },
+    "pages/teams.html:header.0": {
+      "en": "<1>io.harbor.example</1>",
+      "hash": "60689dbc1dd3",
+      "text": "<1>io.harbor.example</1>"
+    },
+    "pages/teams.html:attr.div.aria-label.0": {
+      "en": "Explore the architecture",
+      "hash": "ad03a9a23e37",
+      "text": "探索系统架构"
+    },
+    "pages/teams.html:button.0": {
+      "en": "[[1]]\n        <2>Devices</2>",
+      "hash": "d80040f2ea45",
+      "text": "[[1]]<2>设备</2>"
+    },
+    "pages/teams.html:button.1": {
+      "en": "[[1]]\n        <2>Runtime</2>",
+      "hash": "5fbf562f1edc",
+      "text": "[[1]]<2>运行环境</2>"
+    },
+    "pages/teams.html:button.2": {
+      "en": "[[1]]\n        <2>Workspace</2>",
+      "hash": "aca44511e265",
+      "text": "[[1]]<2>工作区</2>"
+    },
+    "pages/teams.html:h3.0": {
+      "en": "A paired laptop",
+      "hash": "7f0f03f6aae8",
+      "text": "已配对的笔记本电脑"
+    },
+    "pages/teams.html:p.2": {
+      "en": "After the lab approves her browser, a researcher sends Cora a day’s tide readings. The relay carries encrypted messages between the extension and the lab’s computer.",
+      "hash": "d81afba818ed",
+      "text": "实验室批准浏览器连接后，研究员就能把一天的潮汐记录发给 Cora。中继服务在扩展和实验室的电脑之间转发加密消息。"
+    },
+    "pages/teams.html:a.0": {
+      "en": "How to connect a browser",
+      "hash": "95076c5ecd81",
+      "text": "如何连接浏览器"
+    },
+    "pages/teams.html:h3.1": {
+      "en": "The local runtime",
+      "hash": "cec1af8c9c26",
+      "text": "本地运行环境"
+    },
+    "pages/teams.html:p.3": {
+      "en": "The lab’s appliance would host both Io and the model. On Linux, Io starts a KVM virtual machine for Cora and keeps the conversation log on the host.",
+      "hash": "fc80ef9d2c7a",
+      "text": "实验室的一体机将同时运行 Io 和模型。在 Linux 上，Io 为 Cora 启动 KVM 虚拟机，并将对话日志保存在宿主机上。"
+    },
+    "pages/teams.html:a.1": {
+      "en": "Where Io stores data",
+      "hash": "131fa8950300",
+      "text": "Io 在哪里存储数据"
+    },
+    "pages/teams.html:h3.2": {
+      "en": "Inside the workspace",
+      "hash": "685f84e28c67",
+      "text": "工作区内部"
+    },
+    "pages/teams.html:p.4": {
+      "en": "Cora asks a helper to plot the readings. She puts a copy in the Shared folder, where every helper can read it, and keeps the field notes in her own project.",
+      "hash": "d029973e6121",
+      "text": "Cora 请助手把观测数据绘制成图表。她把数据副本放进所有助手都能读取的 Shared 文件夹，野外笔记则留在自己的项目中。"
+    },
+    "pages/teams.html:a.2": {
+      "en": "How Io separates agents",
+      "hash": "fc2b5c53708a",
+      "text": "Io 如何隔离智能体"
+    },
+    "pages/teams.html:h2#provision.0": {
+      "en": "Setting up the lab",
+      "hash": "e4f3c42fcbcc",
+      "text": "实验室的部署方案"
+    },
+    "pages/teams.html:h3.3": {
+      "en": "Dedicated domain",
+      "hash": "f020f1d2040e",
+      "text": "专属域名"
+    },
+    "pages/teams.html:p.5": {
+      "en": "The lab would run its own names service and relay. Each researcher could choose an address like <1>aya.io.harbor.example</1>.",
+      "hash": "b9fc63280882",
+      "text": "实验室可以运行自己的名称服务和中继服务。每位研究员都能选择自己的地址，例如 <1>aya.io.harbor.example</1>。"
+    },
+    "pages/teams.html:h3.4": {
+      "en": "Team provisioning",
+      "hash": "4adfede824ec",
+      "text": "团队成员配置"
+    },
+    "pages/teams.html:p.6": {
+      "en": "IT would set up a workspace with each new researcher, verify the first device together and remove access when the researcher leaves.",
+      "hash": "4ee78d09bf21",
+      "text": "IT 人员会与新研究员一起设置工作区、核验首台设备，并在研究员离职时撤销访问权限。"
+    },
+    "pages/teams.html:h3.5": {
+      "en": "Cowork workspaces",
+      "hash": "352f68c65c93",
+      "text": "协作工作区"
+    },
+    "pages/teams.html:p.7": {
+      "en": "To compare surveys, a researcher could invite a colleague’s agent into the conversation. The visiting agent could read the chart in Shared.",
+      "hash": "e4ee7301c142",
+      "text": "为了比较不同的观测结果，研究员可以邀请同事的智能体加入对话。受邀的智能体能够查看 Shared 文件夹中的图表。"
+    },
+    "pages/teams.html:p.8": {
+      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends. <1>Compare local and browser workflows</1>",
+      "hash": "1bc99e9694d2",
+      "text": "这是一种部署设想。公开的早期预览版需要在你提供的 Linux 电脑上运行。如果使用外部模型，模型提供方能看到 Cora 发给它的内容。 <1>对比本地与浏览器工作流程</1>"
+    },
+    "pages/teams.html:footer.0": {
+      "en": "<1>Try Io</1>",
+      "hash": "75267a613ff0",
+      "text": "<1>试用 Io</1>"
+    },
+    "partials/economics.html:h2#economics-title.0": {
+      "en": "Private hardware & economics explorer",
+      "hash": "e829a849f69a",
+      "text": "自建设备与成本估算"
+    },
+    "partials/economics.html:p.0": {
+      "en": "Compare a cloud API with equipment you buy and run. This illustrative model uses fictional prices and capacity limits. Benchmark your own workload before choosing hardware.",
+      "hash": "8dd1726fdbd5",
+      "text": "比较使用云端 API 与自行购置和运行设备的成本。这里的价格和负载上限仅用于演示。选择设备前，请用自己的工作负载进行测试。"
+    },
+    "partials/economics.html:label.0": {
+      "en": "Team size",
+      "hash": "62bc7da1d31a",
+      "text": "团队人数"
+    },
+    "partials/economics.html:label.1": {
+      "en": "Daily workflows per person",
+      "hash": "30459b323da2",
+      "text": "每人每天的工作流次数"
+    },
+    "partials/economics.html:label.2": {
+      "en": "Average context (tokens)",
+      "hash": "dd934ce2c48e",
+      "text": "平均上下文长度（词元）"
+    },
+    "partials/economics.html:h3.0": {
+      "en": "Suggested hardware",
+      "hash": "46d662503d34",
+      "text": "建议设备"
+    },
+    "partials/economics.html:p.1": {
+      "en": "Purchase [[1]]",
+      "hash": "71221eafb44a",
+      "text": "购置费 [[1]]"
+    },
+    "partials/economics.html:p.2": {
+      "en": "Monthly power [[1]]",
+      "hash": "2b838db74569",
+      "text": "每月电费 [[1]]"
+    },
+    "partials/economics.html:dt.0": {
+      "en": "Cloud API / month",
+      "hash": "58a9946f50a1",
+      "text": "云端 API 月费"
+    },
+    "partials/economics.html:dt.1": {
+      "en": "Local / month",
+      "hash": "8d4690b57be5",
+      "text": "本地月均成本"
+    },
+    "partials/economics.html:dt.2": {
+      "en": "Break-even month",
+      "hash": "1adb0999e286",
+      "text": "回本月份"
+    },
+    "partials/economics.html:h3.1": {
+      "en": "Cumulative spend",
+      "hash": "129feec5f974",
+      "text": "累计支出"
+    },
+    "partials/economics.html:p.3": {
+      "en": "Cloud [[1]]",
+      "hash": "fcc58a40bda2",
+      "text": "云端 [[1]]"
+    },
+    "partials/economics.html:p.4": {
+      "en": "Local [[1]]",
+      "hash": "a635a6b18574",
+      "text": "本地 [[1]]"
+    },
+    "partials/economics.html:label.3": {
+      "en": "Month [[1]]",
+      "hash": "9eefce7d5156",
+      "text": "第 [[1]] 个月"
+    },
+    "partials/economics.html:summary.0": {
+      "en": "Model assumptions and calculations",
+      "hash": "8261e299704c",
+      "text": "模型假设与计算方法"
+    },
+    "partials/economics.html:p.5": {
+      "en": "Multiply people by daily workflows and context depth for daily input tokens. Each workflow reads the full context once and writes 2,000 tokens. We count 22 workdays per month.",
+      "hash": "513cd61dfa06",
+      "text": "每日输入词元数等于人数乘以每人每天的工作流次数，再乘以上下文长度。每次读取一次完整上下文，输出 2,000 个词元。每月按 22 个工作日计算。"
+    },
+    "partials/economics.html:th.0": {
+      "en": "Equipment",
+      "hash": "7f2465ac7cef",
+      "text": "设备"
+    },
+    "partials/economics.html:th.1": {
+      "en": "Daily input tokens",
+      "hash": "a6c2d3ba43b0",
+      "text": "每日输入词元数"
+    },
+    "partials/economics.html:th.2": {
+      "en": "Purchase (USD)",
+      "hash": "9f5706008e5d",
+      "text": "购置费（美元）"
+    },
+    "partials/economics.html:th.3": {
+      "en": "Average draw",
+      "hash": "f0f342dc80f7",
+      "text": "平均功率"
+    },
+    "partials/economics.html:th.4": {
+      "en": "Single workstation",
+      "hash": "3983be3979ff",
+      "text": "单台工作站"
+    },
+    "partials/economics.html:td.0": {
+      "en": "Up to 5 million",
+      "hash": "0d822bdace9f",
+      "text": "不超过 500 万"
+    },
+    "partials/economics.html:th.5": {
+      "en": "Multi-Blackwell appliance",
+      "hash": "e0dac07eae32",
+      "text": "多卡 Blackwell 一体机"
+    },
+    "partials/economics.html:td.1": {
+      "en": "Over 5 to 40 million",
+      "hash": "7f9f7697dcc0",
+      "text": "超过 500 万，至多 4,000 万"
+    },
+    "partials/economics.html:th.6": {
+      "en": "Spark pod",
+      "hash": "ff1ca7d85c3b",
+      "text": "Spark 集群"
+    },
+    "partials/economics.html:td.2": {
+      "en": "Over 40 million",
+      "hash": "f753288b150f",
+      "text": "超过 4,000 万"
+    },
+    "partials/economics.html:p.6": {
+      "en": "Cloud rates are $3 per million input tokens and $12 per million output tokens. Monthly local cost spreads the purchase over 36 months and adds 720 hours of power at $0.16 per kWh. We exclude staffing, cooling, taxes and resale.",
+      "hash": "fa45407abbf5",
+      "text": "云端每百万输入词元收费 3 美元，每百万输出词元收费 12 美元。本地月均成本按 36 个月分摊购置费，再加上每月 720 小时的用电费用，每千瓦时 0.16 美元。未计入人工、制冷、税费和转售收入。"
+    },
+    "partials/economics.html:p.7": {
+      "en": "The chart counts the full purchase up front, then adds power each month. Break-even is the first whole month when cloud spending reaches that total. A dash means this never happens within 36 months.",
+      "hash": "3e4f48135887",
+      "text": "图中将全部购置费计入初始支出，之后每月加上电费。回本月份为云端累计支出首次达到本地累计支出的整月。横线表示 36 个月内无法回本。"
+    },
+    "docs/index.html:meta.title": {
+      "en": "Documentation · {{client}}",
+      "hash": "56024ad347e2",
+      "text": "文档 · {{client}}"
+    },
+    "docs/index.html:meta.description": {
+      "en": "Install Io, work with Cora and her helpers, manage projects on the Island and plan a private team workspace. Search seven guides in your browser.",
+      "hash": "845507251f52",
+      "text": "安装 Io，与 Cora 及其助手协作，在 Island 上管理项目，规划团队的私有工作区。可直接在浏览器中搜索七篇指南。"
+    },
+    "docs/index.html:h1.0": {
+      "en": "Documentation",
+      "hash": "c205924de0fe",
+      "text": "文档"
+    },
+    "docs/index.html:p.0": {
+      "en": "Find a command, connect a browser or follow your first task from start to finish.",
+      "hash": "caf9a775a131",
+      "text": "查找命令、连接浏览器，或从头到尾跟着指南完成第一个任务。"
+    },
+    "docs/index.html:button.0": {
+      "en": "Guides",
+      "hash": "572cd72feb9a",
+      "text": "指南"
+    },
+    "docs/index.html:label.0": {
+      "en": "Search guides",
+      "hash": "e8106a915792",
+      "text": "搜索指南"
+    },
+    "docs/index.html:attr.input.placeholder.0": {
+      "en": "Search guides",
+      "hash": "e8106a915792",
+      "text": "搜索指南"
+    },
+    "docs/index.html:attr.nav.aria-label.0": {
+      "en": "Documentation",
+      "hash": "c205924de0fe",
+      "text": "文档"
+    },
+    "docs/index.html:li.0": {
+      "en": "<1>Quickstart & installation</1>",
+      "hash": "f20dbd11bf11",
+      "text": "<1>快速入门与安装</1>"
+    },
+    "docs/index.html:li.1": {
+      "en": "<1>Shore & Island</1>",
+      "hash": "5f71e3a630dd",
+      "text": "<1>Shore 与 Island</1>"
+    },
+    "docs/index.html:li.2": {
+      "en": "<1>Cora & helper agents</1>",
+      "hash": "08d406ae999b",
+      "text": "<1>Cora 与助手智能体</1>"
+    },
+    "docs/index.html:li.3": {
+      "en": "<1>Studio & workspaces</1>",
+      "hash": "409cd0051190",
+      "text": "<1>工作室与工作区</1>"
+    },
+    "docs/index.html:li.4": {
+      "en": "<1>Keyboard shortcuts</1>",
+      "hash": "b9c8514f2641",
+      "text": "<1>键盘快捷键</1>"
+    },
+    "docs/index.html:li.5": {
+      "en": "<1>Private team appliances</1>",
+      "hash": "d4f8148aae57",
+      "text": "<1>团队私有一体机</1>"
+    },
+    "docs/index.html:li.6": {
+      "en": "<1>Troubleshooting & FAQ</1>",
+      "hash": "c84b60c769ac",
+      "text": "<1>故障排查与常见问题</1>"
+    },
+    "docs/index.html:p.1": {
+      "en": "No matches. Try a shorter search.",
+      "hash": "052e1e344ea3",
+      "text": "没有匹配结果。请试试更短的关键词。"
+    },
+    "docs/index.html:h2.0": {
+      "en": "Quickstart & installation",
+      "hash": "dc1c5caf9384",
+      "text": "快速入门与安装"
+    },
+    "docs/index.html:p.2": {
+      "en": "You talk to Cora through a desktop browser. Her workspace runs on a Linux computer you control. One computer can do both jobs.",
+      "hash": "d9a9e2ec5e2d",
+      "text": "你可以在桌面浏览器里与 Cora 对话。她的工作区运行在由你掌控的 Linux 电脑上。一台电脑就能兼顾两项工作。"
+    },
+    "docs/index.html:h3.0": {
+      "en": "Check your Linux host",
+      "hash": "5615967727cf",
+      "text": "检查 Linux 主机"
+    },
+    "docs/index.html:p.3": {
+      "en": "Run this in a terminal. Look for kernel 6.12 or newer, an x86_64 or ARM64 processor and a KVM device at <1>/dev/kvm</1>.",
+      "hash": "9116d1bd676b",
+      "text": "在终端里运行以下命令。请确认内核版本为 6.12 或更高，处理器架构为 x86_64 或 ARM64，且 <1>/dev/kvm</1> 下有 KVM 设备。"
+    },
+    "docs/index.html:p.4": {
+      "en": "You’ll also need curl, bubblewrap, nftables and the ip command. If KVM is missing, use another Linux host.",
+      "hash": "84f9c1beffd0",
+      "text": "你还需要 curl、bubblewrap、nftables 和 ip 命令。若无法使用 KVM，请换一台 Linux 主机。"
+    },
+    "docs/index.html:h3.1": {
+      "en": "Install the browser extension",
+      "hash": "5aba3835e1d3",
+      "text": "安装浏览器扩展"
+    },
+    "docs/index.html:p.5": {
+      "en": "<1>Download the ZIP</1> and <2>check its SHA-256 checksum</2>. Stop if it differs. In Firefox, load the ZIP as a temporary add-on. In Chrome, unzip it and load the folder containing <3>manifest.json</3> in Developer mode.",
+      "hash": "4bbdb1b009f7",
+      "text": "<1>下载 ZIP 文件</1>并<2>核对 SHA-256 校验和</2>。如果不一致，请停止安装。在 Firefox 中，将 ZIP 文件作为临时附加组件加载。在 Chrome 中，先解压，再开启开发者模式，加载含有 <3>manifest.json</3> 的文件夹。"
+    },
+    "docs/index.html:h3.2": {
+      "en": "Create your workspace",
+      "hash": "632cca79ab3e",
+      "text": "创建工作区"
+    },
+    "docs/index.html:p.6": {
+      "en": "<1>Open {{client}}</1>, choose an available name and select <2>Create workspace</2>. Save your recovery key separately. Choose <3>Terminal</3> and follow the <4>setup instructions</4> on your Linux host.",
+      "hash": "d59df9a8c01d",
+      "text": "<1>打开 {{client}}</1>，选一个可用的名称，点击<2>「创建工作区」</2>。单独保存恢复密钥。选择<3>「终端」</3>，在 Linux 主机上按照<4>设置指南</4>完成操作。"
+    },
+    "docs/index.html:p.7": {
+      "en": "Once connected, <1>choose a model</1> if prompted. Try asking Cora, “Write a packing list for a morning on the beach. Save it as <2>beach.md</2> in my projects.”",
+      "hash": "fe2c337b488d",
+      "text": "连接后，如果系统提示<1>选择模型</1>，请按提示操作。试着对 Cora 说“列一份早上去海滩要带的物品清单，存到我的项目里，文件名为 <2>beach.md</2>。”"
+    },
+    "docs/index.html:h2.1": {
+      "en": "The Shore interface & Island",
+      "hash": "e8ef94bcfd68",
+      "text": "Shore 界面与 Island 浮窗"
+    },
+    "docs/index.html:p.8": {
+      "en": "On Shore, your conversation stays in the center. The floating Island shows Cora’s status and opens into a sidebar.",
+      "hash": "0a5c2a94c9e5",
+      "text": "在 Shore 界面中，对话始终位于中央。Island 浮窗会显示 Cora 的状态，还能展开为侧栏。"
+    },
+    "docs/index.html:h3.3": {
+      "en": "See who’s working",
+      "hash": "3d2ba81dc168",
+      "text": "查看谁在工作"
+    },
+    "docs/index.html:p.9": {
+      "en": "Choose the dots beside Cora’s name to see which agents are busy. When a request arrives, select <1>Review</1> to jump to it in the conversation.",
+      "hash": "c289f4f5e7bc",
+      "text": "点击 Cora 名字旁的小圆点，查看哪些智能体正在工作。收到请求后，点击<1>「查看」</1>即可跳到对话中相应的位置。"
+    },
+    "docs/index.html:h3.4": {
+      "en": "Find a finished file",
+      "hash": "dbf3909a3cda",
+      "text": "找到做好的文件"
+    },
+    "docs/index.html:p.10": {
+      "en": "Choose <1>Open sidebar</1> on the Island. Under <2>Projects</2>, open the folder Cora used and select <3>beach.md</3>. To keep a copy on this device, choose <4>Download</4>.",
+      "hash": "7d17d5ea2b70",
+      "text": "在 Island 上点击<1>「打开侧栏」</1>。进入<2>「项目」</2>，打开 Cora 使用的文件夹，选择 <3>beach.md</3>。要在当前设备上保留副本，请点击<4>「下载」</4>。"
+    },
+    "docs/index.html:h3.5": {
+      "en": "Try the result yourself",
+      "hash": "394fc8f03c20",
+      "text": "亲自试用成果"
+    },
+    "docs/index.html:p.11": {
+      "en": "Open Cora’s computer in the Island to watch her virtual desktop. Choose <1>Take control</1> to try a tool she built. Press <2>Esc</2> to give control back.",
+      "hash": "471ddb60fd32",
+      "text": "在 Island 中打开 Cora 的电脑，查看她的虚拟桌面。点击<1>「取得控制权」</1>，试用她做的工具。按 <2>Esc</2> 即可交还控制权。"
+    },
+    "docs/index.html:h2.2": {
+      "en": "Working with Cora & helper agents",
+      "hash": "d641cbd73315",
+      "text": "与 Cora 及助手智能体协作"
+    },
+    "docs/index.html:p.12": {
+      "en": "Give Cora a result to aim for and a way to check it. She can split the work between helpers and bring their results back to the same conversation.",
+      "hash": "c7ecf03903ac",
+      "text": "告诉 Cora 你想要什么结果，以及怎样检验。她可以把任务分配给不同的助手，再将结果汇总到同一段对话中。"
+    },
+    "docs/index.html:h3.6": {
+      "en": "Give a helper a specific job",
+      "hash": "bfb8a06c1766",
+      "text": "给助手分配具体任务"
+    },
+    "docs/index.html:p.13": {
+      "en": "Try this with a photo you’re comfortable sending to your model. “Pick six colors from this photo. Give a helper just the hex codes to build a color picker. Test that every swatch copies the right code.”",
+      "hash": "84bbe6d0dbc9",
+      "text": "选一张你愿意发给模型的照片，试着对 Cora 说“从这张照片里选六种颜色。只把十六进制色值交给助手，让它做个取色器。测试每个色块，确认点击后能复制正确的色值。”"
+    },
+    "docs/index.html:h3.7": {
+      "en": "Choose what to share",
+      "hash": "3607f96ef888",
+      "text": "决定分享哪些内容"
+    },
+    "docs/index.html:p.14": {
+      "en": "Keep the photo in Cora’s project. All helpers can read and write in <1>Shared</1>. If you ask Cora to check with you before sharing a file, that depends on her following your instructions. <2>What other agents can see</2>",
+      "hash": "107c2db0b8fb",
+      "text": "把照片保存在 Cora 的项目中。所有助手都可以读写<1>「共享」</1>文件夹。你可以要求 Cora 在分享文件前先征得你的同意，这取决于她是否遵循指示。<2>了解其他智能体能看到什么</2>"
+    },
+    "docs/index.html:h3.8": {
+      "en": "Review a script",
+      "hash": "679b226ae587",
+      "text": "检查脚本"
+    },
+    "docs/index.html:p.15": {
+      "en": "When Cora asks to run a script outside her virtual computer, read it first. Leave timed access off and select <1>Run once</1> to approve only that request. Decline if you’re unsure.",
+      "hash": "dd6f2b33fb08",
+      "text": "如果 Cora 请求在虚拟电脑外运行脚本，请先阅读脚本内容。要只批准这次请求，请保持限时访问关闭，选择<1>「仅运行一次」</1>。没有把握时请拒绝。"
+    },
+    "docs/index.html:h2.3": {
+      "en": "Studio & workspaces",
+      "hash": "f04da742211c",
+      "text": "工作室与工作区"
+    },
+    "docs/index.html:p.16": {
+      "en": "Your workspace holds the conversation and files. If your host supports Model Studio, you can choose which models work with that data.",
+      "hash": "e631618d3a90",
+      "text": "工作区保存着对话和文件。如果主机支持模型工作室，你可以选择让哪些模型处理这些数据。"
+    },
+    "docs/index.html:h3.9": {
+      "en": "Connect a model",
+      "hash": "87bdaaf8ac10",
+      "text": "连接模型"
+    },
+    "docs/index.html:p.17": {
+      "en": "Open <1>Settings → Cora → Model Studio</1>. Under <2>Providers</2>, choose <3>Add provider</3>. Enter the server address, choose <4>Check server</4> and review the destination. Enter API keys only in Settings.",
+      "hash": "bd2cce9a15c7",
+      "text": "打开<1>「设置 → Cora → 模型工作室」</1>。在<2>「服务商」</2>中选择<3>「添加服务商」</3>，输入服务器地址，点击<4>「检查服务器」</4>并核对数据的发送目的地。请只在设置中输入 API 密钥。"
+    },
+    "docs/index.html:p.18": {
+      "en": "If Studio isn’t available, use the model controls in Cora’s settings. An external provider can read the messages and files you send to its model.",
+      "hash": "af71bef37c09",
+      "text": "如果工作室不可用，请在 Cora 的设置中选择模型。外部服务商可以读取你发给其模型的消息和文件。"
+    },
+    "docs/index.html:h3.10": {
+      "en": "Choose a team",
+      "hash": "518a3d1bb0e7",
+      "text": "组建团队"
+    },
+    "docs/index.html:p.19": {
+      "en": "In <1>Graphs</1>, start a new graph. Pick a provider and model for Cora, then add the helpers you need. Check each destination before choosing <2>Save & use</2>.",
+      "hash": "c86b3515e66c",
+      "text": "在<1>「智能体图」</1>中创建一张新图。为 Cora 选择服务商和模型，然后添加所需的助手。逐一核对数据的发送目的地，再点击<2>「保存并使用」</2>。"
+    },
+    "docs/index.html:h3.11": {
+      "en": "Continue in another browser",
+      "hash": "53adc6237e46",
+      "text": "在另一个浏览器中继续"
+    },
+    "docs/index.html:p.20": {
+      "en": "Enter the same workspace address and choose <1>Connect this browser</1>. Follow the <2>pairing steps</2> on the computer running Io. Approve only if the workspace, browser and all 20 characters of the check code match.",
+      "hash": "6ade17ebb770",
+      "text": "输入同一工作区的地址，选择<1>「连接此浏览器」</1>。在运行 Io 的电脑上按<2>配对步骤</2>操作。请核对工作区、浏览器和验证码的全部 20 个字符，确认一致后再批准。"
+    },
+    "docs/index.html:h2.4": {
+      "en": "Keyboard shortcuts & command palette",
+      "hash": "093ec392dc18",
+      "text": "键盘快捷键与命令面板"
+    },
+    "docs/index.html:p.21": {
+      "en": "Start a message with <1>/</1> to open the command palette. Type a few more letters to narrow the list.",
+      "hash": "d122714b9ffc",
+      "text": "在消息开头输入 <1>/</1> 打开命令面板。继续输入几个字母即可缩小选择范围。"
+    },
+    "docs/index.html:h3.12": {
+      "en": "Choose a command",
+      "hash": "fe37a6110978",
+      "text": "选择命令"
+    },
+    "docs/index.html:p.22": {
+      "en": "Move with <1>↑</1> and <2>↓</2>. Press <3>Tab</3> to complete a partial command, <4>Enter</4> to choose it or <5>Esc</5> to close the list. To see every command, enter this in the message box.",
+      "hash": "0eaa1ebdb29f",
+      "text": "用 <1>↑</1> 和 <2>↓</2> 移动，按 <3>Tab</3> 补全命令，按 <4>Enter</4> 选中，按 <5>Esc</5> 关闭列表。要查看所有命令，请在消息框里输入以下内容。"
+    },
+    "docs/index.html:p.23": {
+      "en": "Use <1>/model</1> to open the model picker or <2>/settings</2> to open Settings. To ask Cora to summarize earlier messages and make room for more, send this command.",
+      "hash": "5e5c267d6fbd",
+      "text": "输入 <1>/model</1> 打开模型选择器，输入 <2>/settings</2> 打开设置。要让 Cora 总结先前的消息，为后续对话腾出空间，请发送以下命令。"
+    },
+    "docs/index.html:h3.13": {
+      "en": "Write and find messages",
+      "hash": "179200a65ec2",
+      "text": "撰写和查找消息"
+    },
+    "docs/index.html:p.24": {
+      "en": "Press <1>Shift</1> + <2>Enter</2> for a new line and <3>Enter</3> to send. In chat, use <4>Ctrl</4> + <5>K</5> or <6>Cmd</6> + <7>K</7> on Mac to search the messages loaded in this tab.",
+      "hash": "400e6bed7ebc",
+      "text": "按 <1>Shift</1> + <2>Enter</2> 换行，按 <3>Enter</3> 发送消息。在聊天中按 <4>Ctrl</4> + <5>K</5>（Mac 上按 <6>Cmd</6> + <7>K</7>），即可搜索当前标签页里已加载的消息。"
+    },
+    "docs/index.html:h2.5": {
+      "en": "Private team appliances",
+      "hash": "07dff1892ac8",
+      "text": "团队私有一体机"
+    },
+    "docs/index.html:p.25": {
+      "en": "<1>Harbor Lab</1> illustrates a possible private deployment. The public pre-alpha requires a Linux host you provide.",
+      "hash": "ef07b7f4db65",
+      "text": "<1>Harbor Lab</1> 展示了一种私有部署方案。使用当前公开的早期预览版需要自备 Linux 主机。"
+    },
+    "docs/index.html:h3.14": {
+      "en": "Map a task before buying hardware",
+      "hash": "348c447d2a3f",
+      "text": "购买硬件前先梳理任务流程"
+    },
+    "docs/index.html:p.26": {
+      "en": "Trace one survey from a paired browser to the lab’s computer. List the model and helpers that receive the readings. To keep the survey on site, check where each of them runs and what data it sends out.",
+      "hash": "9a9e957a36c2",
+      "text": "以一次测量为例，追踪数据从已配对的浏览器传到实验室电脑的过程。列出会接收读数的模型和助手。如果希望数据留在实验室，请逐一检查它们在哪里运行、会向外发送哪些数据。"
+    },
+    "docs/index.html:h3.15": {
+      "en": "Estimate the workload",
+      "hash": "9d8f780fbc3b",
+      "text": "估算工作量"
+    },
+    "docs/index.html:p.27": {
+      "en": "In the <1>hardware and economics explorer</1>, set the number of people, daily workload and average context size. Compare the monthly estimates, then check the assumptions against your own prices.",
+      "hash": "fcab724789ba",
+      "text": "在<1>硬件与成本计算器</1>中设置团队人数、每日工作量和平均上下文长度。比较每月的预估费用，再用实际价格核对计算所用的假设。"
+    },
+    "docs/index.html:p.28": {
+      "en": "Before choosing a machine, test your longest survey with several people working at once. Measure response time and peak memory use.",
+      "hash": "1451116001dc",
+      "text": "选购设备前，请让多人同时工作，测试耗时最长的测量任务，记录响应时间和内存占用峰值。"
+    },
+    "docs/index.html:h2.6": {
+      "en": "Troubleshooting & FAQ",
+      "hash": "30b6c76cfef9",
+      "text": "故障排查与常见问题"
+    },
+    "docs/index.html:p.29": {
+      "en": "Keep a working browser paired while you diagnose the problem. It may hold the key that unlocks your conversation.",
+      "hash": "15119bcb2bcc",
+      "text": "排查故障时，请让可用的浏览器保持配对状态。解锁对话所需的密钥可能就保存在这里。"
+    },
+    "docs/index.html:h3.16": {
+      "en": "Why did Io disappear from Firefox?",
+      "hash": "5c6c05568dce",
+      "text": "为什么 Firefox 里的 Io 消失了？"
+    },
+    "docs/index.html:p.30": {
+      "en": "Firefox removes temporary add-ons when you quit. Open this address in a new tab, choose <1>Load Temporary Add-on…</1> and select the original ZIP. <2>Reconnect the browser</2> if asked.",
+      "hash": "1faa2b462f3f",
+      "text": "退出 Firefox 时，浏览器会移除临时附加组件。在新标签页中打开以下地址，点击<1>「加载临时附加组件…」</1>，选择原来的 ZIP 文件。如果出现提示，请<2>重新连接浏览器</2>。"
+    },
+    "docs/index.html:h3.17": {
+      "en": "Why is Cora offline?",
+      "hash": "fde02a0ceac6",
+      "text": "为什么 Cora 离线了？"
+    },
+    "docs/index.html:p.31": {
+      "en": "Check that the Linux computer running Io is awake and online. If you just updated the extension, make sure you also <1>updated Io on the host</1>.",
+      "hash": "3c82e0711aee",
+      "text": "请检查运行 Io 的 Linux 电脑是否处于唤醒状态并已联网。如果你刚刚更新了扩展，请确认也已<1>更新主机上的 Io</1>。"
+    },
+    "docs/index.html:h3.18": {
+      "en": "Will my recovery key restore my files?",
+      "hash": "745f161e79a4",
+      "text": "恢复密钥能找回我的文件吗？"
+    },
+    "docs/index.html:p.32": {
+      "en": "No. <1>Recovering your name</1> starts a fresh workspace on a new computer. Back up your files separately. To unlock an existing vault, reconnect a previously paired browser that has its vault key.",
+      "hash": "9a8ce343b2d3",
+      "text": "不能。<1>恢复名称</1>会在新电脑上创建全新的工作区。请单独备份文件。要解锁现有的保险库，请重新连接一个以前配对过且持有相应密钥的浏览器。"
+    },
+    "docs/index.html:p.33": {
+      "en": "Previous",
+      "hash": "a57b08a480b8",
+      "text": "上一篇"
+    },
+    "docs/index.html:p.34": {
+      "en": "Next",
+      "hash": "1ff57a29d7c9",
+      "text": "下一篇"
+    },
+    "docs/index.html:p.35": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "docs/index.html:p.36": {
+      "en": "Copied",
+      "hash": "8d525e5f158b",
+      "text": "已复制"
+    },
+    "docs/index.html:p.37": {
+      "en": "Select and copy manually",
+      "hash": "a9e32d9be77c",
+      "text": "请选中内容并手动复制"
+    },
+    "docs/index.html:p.38": {
+      "en": "Matching sections",
+      "hash": "f2a0e34e69de",
+      "text": "匹配的小节"
+    },
+    "showcase/index.html:meta.title": {
+      "en": "Surface showcase · {{client}}",
+      "hash": "8e4a44d44aec",
+      "text": "界面预览 · {{client}}"
+    },
+    "showcase/index.html:meta.description": {
+      "en": "Try Shore, the floating Island, Studio Canvas and Workbench artifacts in a local preview. Switch between desktop and phone layouts in Navy or Daylight.",
+      "hash": "8bf2c86a3ccb",
+      "text": "在本地体验 Shore、Island 浮窗、工作室画布和工作台文件。切换电脑与手机布局，试试深海蓝和日光两种主题。"
+    },
+    "showcase/index.html:h1.0": {
+      "en": "Surface showcase",
+      "hash": "6d017612b68c",
+      "text": "界面预览"
+    },
+    "showcase/index.html:p.0": {
+      "en": "Explore a field guide in progress. These previews run in your browser with sample data.",
+      "hash": "48c98e5124ce",
+      "text": "看看一本野外指南是怎样做出来的。所有预览均使用示例数据，直接在浏览器中运行。"
+    },
+    "showcase/index.html:attr.div.aria-label.0": {
+      "en": "Preview theme",
+      "hash": "8bc94986dcd4",
+      "text": "预览主题"
+    },
+    "showcase/index.html:button.0": {
+      "en": "[[1]]Navy",
+      "hash": "2007de72aba6",
+      "text": "[[1]]深海蓝"
+    },
+    "showcase/index.html:button.1": {
+      "en": "[[1]]Daylight",
+      "hash": "67606421655a",
+      "text": "[[1]]日光"
+    },
+    "showcase/index.html:attr.div.aria-label.1": {
+      "en": "Preview size",
+      "hash": "2261434c7aeb",
+      "text": "预览尺寸"
+    },
+    "showcase/index.html:button.2": {
+      "en": "[[1]]Desktop",
+      "hash": "06057d6fe5ec",
+      "text": "[[1]]电脑"
+    },
+    "showcase/index.html:button.3": {
+      "en": "[[1]]Phone",
+      "hash": "e50307315dbe",
+      "text": "[[1]]手机"
+    },
+    "showcase/index.html:attr.div.aria-label.2": {
+      "en": "Io surfaces",
+      "hash": "fc1f78469000",
+      "text": "Io 界面"
+    },
+    "showcase/index.html:button#view-shore.0": {
+      "en": "[[1]]Shore",
+      "hash": "b2912ecd88a8",
+      "text": "[[1]]Shore"
+    },
+    "showcase/index.html:button#view-island.0": {
+      "en": "[[1]]Floating Island",
+      "hash": "c41814a5fe90",
+      "text": "[[1]]Island 浮窗"
+    },
+    "showcase/index.html:button#view-studio.0": {
+      "en": "[[1]]Studio Canvas",
+      "hash": "b40b7e7c81e3",
+      "text": "[[1]]工作室画布"
+    },
+    "showcase/index.html:button#view-workbench.0": {
+      "en": "[[1]]Workbench artifacts",
+      "hash": "95f67856443d",
+      "text": "[[1]]工作台文件"
+    },
+    "showcase/index.html:div.0": {
+      "en": "[[1]]Heron Island <2>09:41</2>",
+      "hash": "64de32717aba",
+      "text": "[[1]]苍鹭岛 <2>09:41</2>"
+    },
+    "showcase/index.html:h2.0": {
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea",
+      "text": "{{mark}} Cora"
+    },
+    "showcase/index.html:p.1": {
+      "en": "Turn our walk into a pocket guide.",
+      "hash": "e69fdc25b6d4",
+      "text": "把我们走过的路线做成一本口袋指南。"
+    },
+    "showcase/index.html:p.2": {
+      "en": "I’ve drafted the cover and route map. What would you like to check?",
+      "hash": "01c4394509e4",
+      "text": "我画好了封面和路线图的草稿。你想先看哪一项？"
+    },
+    "showcase/index.html:attr.div.aria-label.3": {
+      "en": "Ask Cora",
+      "hash": "baa35776dcb6",
+      "text": "询问 Cora"
+    },
+    "showcase/index.html:button.4": {
+      "en": "Show the route",
+      "hash": "95e226eebd95",
+      "text": "看看路线"
+    },
+    "showcase/index.html:button.5": {
+      "en": "Describe the cover",
+      "hash": "c71934c9e6e4",
+      "text": "描述封面"
+    },
+    "showcase/index.html:p#route-answer.0": {
+      "en": "Start at the jetty, follow the salt marsh and finish at the lighthouse.",
+      "hash": "52637232ed4a",
+      "text": "从码头出发，沿着盐沼走，一直走到灯塔。"
+    },
+    "showcase/index.html:p#cover-answer.0": {
+      "en": "The cover shows the island at low tide. I’ve left room for the title above the water.",
+      "hash": "b2a9b37db81c",
+      "text": "封面画的是退潮时的小岛。我在水面上方留了写标题的地方。"
+    },
+    "showcase/index.html:summary.0": {
+      "en": "{{mark}} Cora <1>2 helpers</1>",
+      "hash": "04f9098f5daf",
+      "text": "{{mark}} Cora <1>2 位助手</1>"
+    },
+    "showcase/index.html:p.3": {
+      "en": "Open or close the Island to check the work without leaving your tab.",
+      "hash": "805e45379ae5",
+      "text": "在当前标签页展开 Island 浮窗，就能查看工作进度。看完后可以收起。"
+    },
+    "showcase/index.html:div.1": {
+      "en": "<1>Kit</1><2>Checking place names</2>",
+      "hash": "afcf39460187",
+      "text": "<1>Kit</1><2>正在核对地名</2>"
+    },
+    "showcase/index.html:div.2": {
+      "en": "<1>Iris</1><2>Drawing the route</2>",
+      "hash": "7f9651e37a04",
+      "text": "<1>Iris</1><2>正在绘制路线</2>"
+    },
+    "showcase/index.html:h2.1": {
+      "en": "Studio Canvas",
+      "hash": "addbd8bd118e",
+      "text": "工作室画布"
+    },
+    "showcase/index.html:p.4": {
+      "en": "Select a helper to inspect its role in this example graph.",
+      "hash": "38290f7b8cad",
+      "text": "选择一位助手，查看它在这张示例图中负责的工作。"
+    },
+    "showcase/index.html:div.3": {
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea",
+      "text": "{{mark}} Cora"
+    },
+    "showcase/index.html:attr.div.aria-label.4": {
+      "en": "Helper agent",
+      "hash": "af34499b470a",
+      "text": "助手"
+    },
+    "showcase/index.html:button.6": {
+      "en": "Kit",
+      "hash": "875d60ed20f4",
+      "text": "Kit"
+    },
+    "showcase/index.html:button.7": {
+      "en": "Iris",
+      "hash": "65003c7a1864",
+      "text": "Iris"
+    },
+    "showcase/index.html:p#kit-role.0": {
+      "en": "<1>Kit · Text</1> Checks the names in Cora’s draft against a shared list of landmarks.",
+      "hash": "edda54020bad",
+      "text": "<1>Kit · 文字</1> 对照共享的地标清单，核对 Cora 草稿中的地名。"
+    },
+    "showcase/index.html:p#iris-role.0": {
+      "en": "<1>Iris · Illustration</1> Uses the shared waypoints to draw the map for Cora.",
+      "hash": "47cfab6ad55b",
+      "text": "<1>Iris · 插画</1> 根据共享的途经点，为 Cora 绘制地图。"
+    },
+    "showcase/index.html:h2.2": {
+      "en": "Workbench",
+      "hash": "a4e733eebdd3",
+      "text": "工作台"
+    },
+    "showcase/index.html:attr.div.aria-label.5": {
+      "en": "Open a file",
+      "hash": "3b31f677a9bf",
+      "text": "打开文件"
+    },
+    "showcase/index.html:button.8": {
+      "en": "Cover",
+      "hash": "fa8d84566676",
+      "text": "封面"
+    },
+    "showcase/index.html:button.9": {
+      "en": "Route map",
+      "hash": "74281aadee60",
+      "text": "路线图"
+    },
+    "showcase/index.html:attr.img.alt.0": {
+      "en": "Illustrated cover of Between Tides",
+      "hash": "613fefcd35cb",
+      "text": "《潮汐之间》的插画封面"
+    },
+    "showcase/index.html:figcaption.0": {
+      "en": "between-tides.webp",
+      "hash": "b0995829de2b",
+      "text": "between-tides.webp"
+    },
+    "showcase/index.html:attr.img.alt.1": {
+      "en": "Illustrated map of Heron Island",
+      "hash": "a825e147f01a",
+      "text": "苍鹭岛手绘地图"
+    },
+    "showcase/index.html:figcaption.1": {
+      "en": "heron-island.webp",
+      "hash": "1778a82cdce8",
+      "text": "heron-island.webp"
+    },
+    "showcase/index.html:a.0": {
+      "en": "Read the Shore guide",
+      "hash": "caf158deddc6",
+      "text": "阅读 Shore 指南"
+    },
+    "compare/index.html:meta.title": {
+      "en": "Compare local and browser workflows · {{client}}",
+      "hash": "55ef3ed03ab6",
+      "text": "本地与浏览器工作流程对比 · {{client}}"
+    },
+    "compare/index.html:meta.description": {
+      "en": "Follow a tide survey through a browser tab and Io’s Linux runtime. Compare file storage, paired devices and a proposed on-premises Blackwell deployment.",
+      "hash": "07eaf341c7b6",
+      "text": "以一次潮汐观测为例，了解浏览器标签页和 Io 的 Linux 运行环境如何处理数据。对比文件存储、设备配对和基于 Blackwell 的本地部署设想。"
+    },
+    "compare/index.html:p.0": {
+      "en": "Io · Architecture",
+      "hash": "013f1d669ce9",
+      "text": "Io · 架构"
+    },
+    "compare/index.html:h1.0": {
+      "en": "Where the work runs.",
+      "hash": "8c558c52a088",
+      "text": "任务在哪里运行？"
+    },
+    "compare/index.html:p.1": {
+      "en": "Follow a tide survey from raw readings to a chart. Compare Io’s standard Linux setup with a page that runs a script in one tab, with no background service or saved session.",
+      "hash": "b89cb328e1a2",
+      "text": "从原始读数到潮汐图，对比两种工作方式。一种是在 Linux 上按标准方式安装 Io，另一种是在单个浏览器标签页中运行脚本，不使用后台服务，也不保存会话。"
+    },
+    "compare/index.html:attr.div.aria-label.0": {
+      "en": "Choose a workflow",
+      "hash": "b900afa8e97c",
+      "text": "选择工作场景"
+    },
+    "compare/index.html:button#choose-close.0": {
+      "en": "Close the tab",
+      "hash": "820a72b24e4e",
+      "text": "关闭标签页"
+    },
+    "compare/index.html:button#choose-pair.0": {
+      "en": "Switch devices",
+      "hash": "a2d007e35851",
+      "text": "切换设备"
+    },
+    "compare/index.html:button#choose-local.0": {
+      "en": "Run on site",
+      "hash": "23625de87f1b",
+      "text": "本地部署"
+    },
+    "compare/index.html:li.0": {
+      "en": "[[1]]<2>Tab closed</2>",
+      "hash": "5894d65300a8",
+      "text": "[[1]]<2>标签页已关闭</2>"
+    },
+    "compare/index.html:li.1": {
+      "en": "[[1]]<2>Linux host</2>",
+      "hash": "14b89aec3a1e",
+      "text": "[[1]]<2>Linux 主机</2>"
+    },
+    "compare/index.html:li.2": {
+      "en": "[[1]]<2>Saved chart</2>",
+      "hash": "b9909b2c96e1",
+      "text": "[[1]]<2>图表已保存</2>"
+    },
+    "compare/index.html:h2.0": {
+      "en": "Finish the chart",
+      "hash": "6481629ec651",
+      "text": "完成绘图"
+    },
+    "compare/index.html:p.2": {
+      "en": "<1>In one tab</1> Closing the page stops the script. You keep any chart you already exported.",
+      "hash": "774b65c3e392",
+      "text": "<1>在标签页中</1> 关闭页面后，脚本会停止运行。已经导出的图表仍会保留。"
+    },
+    "compare/index.html:p.3": {
+      "en": "<1>In Shore</1> Once Cora has the readings, she can finish the chart while the host stays awake. Some steps may need your approval.",
+      "hash": "91f4d55ca7b3",
+      "text": "<1>在 Shore 中</1> Cora 收到读数后，只要主机保持唤醒，就能继续绘图。某些步骤可能需要你批准。"
+    },
+    "compare/index.html:a.0": {
+      "en": "Explore Shore and the Island",
+      "hash": "1540caa505e4",
+      "text": "体验 Shore 和 Island"
+    },
+    "compare/index.html:li.3": {
+      "en": "[[1]]<2>Paired laptop</2>",
+      "hash": "9a0f95260f0a",
+      "text": "[[1]]<2>已配对的电脑</2>"
+    },
+    "compare/index.html:li.4": {
+      "en": "[[1]]<2>Relay</2>",
+      "hash": "fcb08b256980",
+      "text": "[[1]]<2>中继服务</2>"
+    },
+    "compare/index.html:li.5": {
+      "en": "[[1]]<2>Same host</2>",
+      "hash": "399210192a84",
+      "text": "[[1]]<2>同一台主机</2>"
+    },
+    "compare/index.html:h2.1": {
+      "en": "Review from the field",
+      "hash": "35894c9a16df",
+      "text": "在野外查看结果"
+    },
+    "compare/index.html:p.4": {
+      "en": "<1>In one tab</1> Take an exported chart with you or copy the readings and run the script again.",
+      "hash": "5afd5bc0d202",
+      "text": "<1>在标签页中</1> 带上已导出的图表，或复制读数后再次运行脚本。"
+    },
+    "compare/index.html:p.5": {
+      "en": "<1>In Shore</1> Approve the laptop’s browser on the host. It connects to the same workspace. A locked vault still needs a paired browser with its vault key.",
+      "hash": "b5dc57f29df9",
+      "text": "<1>在 Shore 中</1> 在主机上批准笔记本电脑的浏览器接入同一工作区。如果保险库已锁定，仍需使用持有密钥的已配对浏览器解锁。"
+    },
+    "compare/index.html:a.1": {
+      "en": "Connect a second browser",
+      "hash": "b4fa7c41318b",
+      "text": "连接第二个浏览器"
+    },
+    "compare/index.html:li.6": {
+      "en": "[[1]]<2>Lab laptop</2>",
+      "hash": "3bf1b6185d27",
+      "text": "[[1]]<2>实验室电脑</2>"
+    },
+    "compare/index.html:li.7": {
+      "en": "[[1]]<2>Blackwell</2>",
+      "hash": "026ed1dbd9ea",
+      "text": "[[1]]<2>Blackwell</2>"
+    },
+    "compare/index.html:li.8": {
+      "en": "[[1]]<2>Local model</2>",
+      "hash": "7310095b28b0",
+      "text": "[[1]]<2>本地模型</2>"
+    },
+    "compare/index.html:h2.2": {
+      "en": "Plan a private lab",
+      "hash": "36c338b43b14",
+      "text": "规划私有实验室"
+    },
+    "compare/index.html:p.6": {
+      "en": "<1>In one tab</1> A local script can plot readings on the laptop. Calling a remote model sends data to its provider.",
+      "hash": "ebb63bf9ee1e",
+      "text": "<1>在标签页中</1> 本地脚本可以直接在笔记本电脑上绘图。调用远程模型时，数据会发给该模型的服务商。"
+    },
+    "compare/index.html:p.7": {
+      "en": "<1>In Shore</1> Harbor Lab could run Io and a model on one Blackwell appliance. This is a proposed design. The lab would manage access, capacity and backups.",
+      "hash": "c9845c55b308",
+      "text": "<1>在 Shore 中</1> 按照这一设想，Harbor Lab 可以在同一台 Blackwell 一体机上运行 Io 和模型。访问权限、算力和备份均由实验室管理。"
+    },
+    "compare/index.html:a.2": {
+      "en": "Estimate hardware and power costs",
+      "hash": "c36c469da9c9",
+      "text": "估算硬件和电力成本"
+    },
+    "compare/index.html:h2#runtime.0": {
+      "en": "What persists between sessions",
+      "hash": "92955e2f43f2",
+      "text": "会话结束后会保留什么？"
+    },
+    "compare/index.html:p.8": {
+      "en": "Shore shows the work in your browser. The Linux host runs Io and holds the workspace. The two can share a machine.",
+      "hash": "acc24027eeb1",
+      "text": "你可以在浏览器中通过 Shore 查看进展。Linux 主机负责运行 Io 和存放工作区。两者可以用同一台电脑。"
+    },
+    "compare/index.html:th.0": {
+      "en": "Component",
+      "hash": "ce54f0e22dbb",
+      "text": "组件"
+    },
+    "compare/index.html:th.1": {
+      "en": "Temporary tab",
+      "hash": "23b70027c00f",
+      "text": "临时标签页"
+    },
+    "compare/index.html:th.2": {
+      "en": "Io on Linux",
+      "hash": "0f9f5e273303",
+      "text": "Linux 上的 Io"
+    },
+    "compare/index.html:th.3": {
+      "en": "Execution",
+      "hash": "a45cd4bd0998",
+      "text": "任务执行"
+    },
+    "compare/index.html:td.0": {
+      "en": "The page runs the plotting code in the browser. The browser can suspend a background tab.",
+      "hash": "c342b537e0d8",
+      "text": "页面在浏览器中运行绘图代码。浏览器可以暂停后台标签页。"
+    },
+    "compare/index.html:td.1": {
+      "en": "A host process called Door starts a KVM virtual machine. Cora runs tools inside that guest.",
+      "hash": "443f63f9439f",
+      "text": "主机上的 Door 进程启动 KVM 虚拟机，Cora 在虚拟机内运行工具。"
+    },
+    "compare/index.html:th.4": {
+      "en": "History",
+      "hash": "0e7696009337",
+      "text": "历史记录"
+    },
+    "compare/index.html:td.2": {
+      "en": "The page keeps progress in memory until you reload or close it.",
+      "hash": "593fc9204a78",
+      "text": "页面在内存中保存进度，直到你重新加载或关闭页面。"
+    },
+    "compare/index.html:td.3": {
+      "en": "The box daemon records completed messages, steps and outcomes on the host. Streaming text is a preview.",
+      "hash": "59591a7b3550",
+      "text": "主机上的 box 守护进程记录完整消息、执行步骤及其结果。流式显示的文字是预览内容。"
+    },
+    "compare/index.html:th.5": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "文件"
+    },
+    "compare/index.html:td.4": {
+      "en": "The script reads a file you select. Save the output before leaving.",
+      "hash": "5ffdf57550f9",
+      "text": "脚本会读取你选定的文件。离开前请保存结果。"
+    },
+    "compare/index.html:td.5": {
+      "en": "Projects live in the workspace under <1>/work</1>. Back them up separately. Recovering an Io name starts a fresh workspace.",
+      "hash": "379bb5464adb",
+      "text": "项目存放在工作区的 <1>/work</1> 目录中，请单独备份。恢复 Io 名称会创建全新的工作区。"
+    },
+    "compare/index.html:th.6": {
+      "en": "Host access",
+      "hash": "73a593cf350c",
+      "text": "主机访问"
+    },
+    "compare/index.html:td.6": {
+      "en": "The script uses browser APIs with the permissions you grant the page.",
+      "hash": "300343a4b93c",
+      "text": "脚本在你授予页面的权限范围内调用浏览器 API。"
+    },
+    "compare/index.html:td.7": {
+      "en": "For host scripts, Door checks the device’s signed approval or a timed grant and signs the outcome.",
+      "hash": "1434d4d0c5ab",
+      "text": "运行主机脚本时，Door 会核验由设备签名的批准记录或限时授权，并对结果签名。"
+    },
+    "compare/index.html:a.3": {
+      "en": "Read about workspace isolation",
+      "hash": "b8d7920b6381",
+      "text": "了解工作区隔离机制"
+    },
+    "compare/index.html:h2#data.0": {
+      "en": "Who can see the readings?",
+      "hash": "0ba2398a2f4e",
+      "text": "谁能看到读数？"
+    },
+    "compare/index.html:p.9": {
+      "en": "The encrypted connection from a paired browser ends at the host. Trace each destination separately, even when Cora uses a local model.",
+      "hash": "19869094443c",
+      "text": "来自已配对浏览器的加密连接在主机处终止。即使 Cora 使用的是本地模型，也请逐一检查数据的去向。"
+    },
+    "compare/index.html:th.7": {
+      "en": "Destination",
+      "hash": "293d404a500f",
+      "text": "接收方"
+    },
+    "compare/index.html:th.8": {
+      "en": "What moves",
+      "hash": "2f00672ec761",
+      "text": "传输的内容"
+    },
+    "compare/index.html:th.9": {
+      "en": "What to check",
+      "hash": "5d4b90accf7e",
+      "text": "需要检查的事项"
+    },
+    "compare/index.html:th.10": {
+      "en": "Relay",
+      "hash": "c226b0485361",
+      "text": "中继服务"
+    },
+    "compare/index.html:td.8": {
+      "en": "The relay forwards encrypted messages. It sees connection addresses, timing and traffic volume.",
+      "hash": "4510b7b648e2",
+      "text": "中继服务转发加密消息，可以看到连接地址、时间和流量。"
+    },
+    "compare/index.html:td.9": {
+      "en": "When pairing, match the workspace, browser and full check code on the host.",
+      "hash": "8edcad2e7fc7",
+      "text": "配对时，在主机上核对工作区、浏览器和完整的验证码。"
+    },
+    "compare/index.html:th.11": {
+      "en": "Model provider",
+      "hash": "ea70384c465d",
+      "text": "模型服务商"
+    },
+    "compare/index.html:td.10": {
+      "en": "For a managed model, the gateway adds the provider key outside the VM. The model receives the prompt and any data Cora includes.",
+      "hash": "2981d3a549ab",
+      "text": "使用托管模型时，网关会在虚拟机外添加服务商密钥。模型会收到提示词和 Cora 在请求中附带的数据。"
+    },
+    "compare/index.html:td.11": {
+      "en": "Check the selected model server and its retention policy before sending the survey.",
+      "hash": "ec23f9b48525",
+      "text": "发送观测数据前，请核实所选的模型服务器及其数据保留政策。"
+    },
+    "compare/index.html:th.12": {
+      "en": "Helper agents",
+      "hash": "7aacb77b8797",
+      "text": "助手智能体"
+    },
+    "compare/index.html:td.12": {
+      "en": "Each installed helper has a separate Linux account. All helpers can read and write <1>/shared</1>.",
+      "hash": "ed73f2e3a8ad",
+      "text": "每个已安装的助手都有独立的 Linux 账户。所有助手都可以读写 <1>/shared</1> 目录。"
+    },
+    "compare/index.html:td.13": {
+      "en": "Keep private notes in Cora’s project. A helper can send anything it can read to its own provider.",
+      "hash": "9cfe84270743",
+      "text": "请将私人笔记保存在 Cora 的项目内。助手可以将自己能读取的任何数据发送给它的服务商。"
+    },
+    "compare/index.html:a.4": {
+      "en": "See what a helper can share",
+      "hash": "42b2494a91ca",
+      "text": "了解助手可以分享哪些信息"
+    },
     "pages/download.html:meta.title": {
       "en": "Download {{client}}",
       "hash": "49733464902e",
       "text": "下载 {{client}}"
     },
     "pages/download.html:meta.description": {
-      "en": "Get Io for desktop Firefox or Chrome and see what’s planned for desktop and iOS.",
-      "hash": "a8bb37020102",
-      "text": "获取适用于桌面版 Firefox 或 Chrome 的 Io，并查看桌面版和 iOS 的计划。"
+      "en": "Set up Io on macOS, Linux or Windows. Check your browser extension, create a workspace and explore release highlights.",
+      "hash": "92f81e4f144c",
+      "text": "在 macOS、Linux 或 Windows 上设置 Io。验证浏览器扩展，创建工作区并了解版本更新。"
     },
     "pages/download.html:h1.0": {
       "en": "Download {{client}}",
       "hash": "49733464902e",
       "text": "下载 {{client}}"
+    },
+    "pages/download.html:a.0": {
+      "en": "{{buildVersion}} · Release highlights [[1]]",
+      "hash": "af614cd03c71",
+      "text": "{{buildVersion}} · 版本亮点 [[1]]"
     },
     "pages/download.html:p.0": {
       "en": "Start in Firefox or Chrome on a desktop. Cora’s workspace needs a Linux computer with KVM, which can be a different machine.",
@@ -2298,26 +4173,201 @@
       "text": "在桌面设备上通过 Firefox 或 Chrome 开始使用。Cora 的工作区需要一台支持 KVM 的 Linux 计算机，该计算机可以与当前设备分开使用。"
     },
     "pages/download.html:h2.0": {
-      "en": "Browser extension",
-      "hash": "7c9350969f2e",
-      "text": "浏览器扩展"
+      "en": "Get the browser extension",
+      "hash": "05246678a86e",
+      "text": "下载浏览器扩展"
     },
     "pages/download.html:p.1": {
-      "en": "{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}} <1>Setup instructions</1>",
-      "hash": "ce7c2ae0b689",
-      "text": "{{#stable}}Pre-Alpha 阶段请手动安装。{{/stable}}{{#next}}将 Io Next 放在独立文件夹中，与稳定版 Io 分开。{{/next}} <1>设置说明</1>"
+      "en": "{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}}",
+      "hash": "746dee2a7438",
+      "text": "{{#stable}}预览阶段需要手动安装。{{/stable}}{{#next}}请将 Io Next 和稳定版 Io 分别保存在不同的文件夹中。{{/next}}"
     },
-    "pages/download.html:a.0": {
+    "pages/download.html:a.1": {
       "en": "Firefox <1>ZIP</1>",
       "hash": "793cf4a7dcbe",
       "text": "Firefox <1>ZIP</1>"
     },
-    "pages/download.html:a.1": {
+    "pages/download.html:a.2": {
       "en": "Chrome <1>ZIP</1>",
       "hash": "f36f8044f04f",
       "text": "Chrome <1>ZIP</1>"
     },
     "pages/download.html:h2.1": {
+      "en": "Check and install",
+      "hash": "d41d5f41661e",
+      "text": "验证并安装"
+    },
+    "pages/download.html:attr.div.aria-label.0": {
+      "en": "Setup instructions",
+      "hash": "a28acb2d087c",
+      "text": "安装指南"
+    },
+    "pages/download.html:button#tab-macos.0": {
+      "en": "macOS",
+      "hash": "aed6b7aa2a05",
+      "text": "macOS"
+    },
+    "pages/download.html:button#tab-linux.0": {
+      "en": "Linux",
+      "hash": "4828e60247c1",
+      "text": "Linux"
+    },
+    "pages/download.html:button#tab-windows.0": {
+      "en": "Windows",
+      "hash": "d598026a9cbc",
+      "text": "Windows"
+    },
+    "pages/download.html:button#tab-browser.0": {
+      "en": "Browser extension",
+      "hash": "7c9350969f2e",
+      "text": "浏览器扩展"
+    },
+    "pages/download.html:h3.0": {
+      "en": "macOS",
+      "hash": "aed6b7aa2a05",
+      "text": "macOS"
+    },
+    "pages/download.html:p.2": {
+      "en": "Run the command for your ZIP in Terminal from the download folder. Use a separate Linux computer to run Cora’s workspace.",
+      "hash": "0abe5e241c1b",
+      "text": "在「终端」中进入下载文件夹，运行与你的 ZIP 文件对应的命令。请在另一台 Linux 电脑上运行 Cora 的工作区。"
+    },
+    "pages/download.html:attr.button.aria-label.0": {
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d",
+      "text": "复制 Chrome 命令"
+    },
+    "pages/download.html:button.0": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "pages/download.html:attr.button.aria-label.1": {
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87",
+      "text": "复制 Firefox 命令"
+    },
+    "pages/download.html:button.1": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "pages/download.html:h3.1": {
+      "en": "Linux",
+      "hash": "4828e60247c1",
+      "text": "Linux"
+    },
+    "pages/download.html:p.3": {
+      "en": "Open a terminal in the download folder and run the command for your ZIP. One Linux computer can run both the browser and Cora’s workspace.",
+      "hash": "0b2bf5004a18",
+      "text": "在下载文件夹中打开终端，运行与你的 ZIP 文件对应的命令。浏览器和 Cora 的工作区可以在同一台 Linux 电脑上运行。"
+    },
+    "pages/download.html:attr.button.aria-label.2": {
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d",
+      "text": "复制 Chrome 命令"
+    },
+    "pages/download.html:button.2": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "pages/download.html:attr.button.aria-label.3": {
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87",
+      "text": "复制 Firefox 命令"
+    },
+    "pages/download.html:button.3": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "pages/download.html:h3.2": {
+      "en": "Windows",
+      "hash": "d598026a9cbc",
+      "text": "Windows"
+    },
+    "pages/download.html:p.4": {
+      "en": "Run the command for your ZIP in PowerShell from the download folder. WSL2 can host the workspace if it meets the Linux requirements and supports KVM through nested virtualization.",
+      "hash": "008fa086bb13",
+      "text": "在 PowerShell 中进入下载文件夹，运行与你的 ZIP 文件对应的命令。如果 WSL2 满足 Linux 系统要求，并且能通过嵌套虚拟化使用 KVM，也可以在其中运行工作区。"
+    },
+    "pages/download.html:attr.button.aria-label.4": {
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d",
+      "text": "复制 Chrome 命令"
+    },
+    "pages/download.html:button.4": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "pages/download.html:attr.button.aria-label.5": {
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87",
+      "text": "复制 Firefox 命令"
+    },
+    "pages/download.html:button.5": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "pages/download.html:p.5": {
+      "en": "{{#stable}}Compare the result with your file’s entry in <1>SHA256SUMS on GitHub</1>.{{/stable}}{{#next}}Compare the result with the <2>Io Next checksum</2>.{{/next}} If they match, <3>install the extension</3>.",
+      "hash": "6f9af8435941",
+      "text": "{{#stable}}请对照 <1>GitHub 上的 SHA256SUMS</1>，核对相应文件的校验值。{{/stable}}{{#next}}请将结果与 <2>Io Next 的校验值</2> 比较。{{/next}}如果一致，即可<3>安装扩展</3>。"
+    },
+    "pages/download.html:h3.3": {
+      "en": "Browser extension",
+      "hash": "7c9350969f2e",
+      "text": "浏览器扩展"
+    },
+    "pages/download.html:p.6": {
+      "en": "<1>Check the ZIP</1> before installation. Open the address for your browser in a new tab.",
+      "hash": "63fe0bfb980f",
+      "text": "安装前请<1>验证 ZIP 文件</1>。在新标签页中打开对应浏览器的地址。"
+    },
+    "pages/download.html:attr.button.aria-label.6": {
+      "en": "Copy Chrome address",
+      "hash": "3455236d6656",
+      "text": "复制 Chrome 地址"
+    },
+    "pages/download.html:button.6": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "pages/download.html:p.7": {
+      "en": "<1>Chrome</1> · Unzip the file, turn on <2>Developer mode</2> and choose <3>Load unpacked</3>. Select the folder containing <4>manifest.json</4>.",
+      "hash": "2ddf67e51879",
+      "text": "<1>Chrome</1> · 解压文件，启用<2>开发者模式</2>，然后选择<3>加载已解压的扩展程序</3>。选中包含 <4>manifest.json</4> 的文件夹。"
+    },
+    "pages/download.html:attr.button.aria-label.7": {
+      "en": "Copy Firefox address",
+      "hash": "fb2b7b23bae3",
+      "text": "复制 Firefox 地址"
+    },
+    "pages/download.html:button.7": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "pages/download.html:p.8": {
+      "en": "<1>Firefox</1> · Choose <2>Load Temporary Add-on…</2> and select the unopened ZIP.",
+      "hash": "30903ba3cad3",
+      "text": "<1>Firefox</1> · 选择<2>加载临时附加组件…</2>，然后选中尚未解压的 ZIP 文件。"
+    },
+    "pages/download.html:h2.2": {
+      "en": "Create a workspace",
+      "hash": "954bd1fe66b4",
+      "text": "创建工作区"
+    },
+    "pages/download.html:p.9": {
+      "en": "<1>Open {{client}}</1>, enter an available name and select <2>Create workspace</2>. Save your recovery key separately. Choose <3>Terminal</3> in the extension and follow the <4>setup instructions</4> on your Linux computer.",
+      "hash": "5bb564b91850",
+      "text": "<1>打开 {{client}}</1>，输入可用名称并选择<2>创建工作区</2>。请单独保存恢复密钥。在扩展中选择<3>终端</3>，然后在 Linux 电脑上按照<4>设置指南</4>操作。"
+    },
+    "pages/download.html:h2.3": {
       "en": "Desktop app",
       "hash": "7102842054a4",
       "text": "桌面应用"
@@ -2327,7 +4377,7 @@
       "hash": "bb055edebf2d",
       "text": "<1>计划中</1>"
     },
-    "pages/download.html:h2.2": {
+    "pages/download.html:h2.4": {
       "en": "iOS app",
       "hash": "6e0f6eca4ff1",
       "text": "iOS 应用"
@@ -2337,15 +4387,105 @@
       "hash": "bb055edebf2d",
       "text": "<1>计划中</1>"
     },
-    "pages/download.html:p.2": {
-      "en": "Already installed? <1>Open {{client}}</1>{{#next}} · <2>Update Io Next</2>{{/next}}",
-      "hash": "f4a3e185c94a",
-      "text": "已安装？<1>打开 {{client}}</1>{{#next}} · <2>更新 Io Next</2>{{/next}}"
+    "pages/download.html:h2#troubleshooting.0": {
+      "en": "Troubleshooting",
+      "hash": "c3af076f92c5",
+      "text": "常见问题"
     },
-    "pages/download.html:p.3": {
-      "en": "<1>Why an extension?</1> · {{#stable}}<2>Io {{version}} on GitHub</2> · <3>Build from source</3>{{/stable}}{{#next}}<4>Check your download</4> · <5>Stable Io</5>{{/next}}",
-      "hash": "eacd1828a4d0",
-      "text": "<1>为什么使用扩展？</1> · {{#stable}}<2>GitHub 上的 Io {{version}}</2> · <3>从源代码构建</3>{{/stable}}{{#next}}<4>检查下载内容</4> · <5>稳定版 Io</5>{{/next}}"
+    "pages/download.html:summary.0": {
+      "en": "Can this computer run Cora?",
+      "hash": "2e5da8c1c8f1",
+      "text": "这台电脑能运行 Cora 吗？"
+    },
+    "pages/download.html:p.10": {
+      "en": "Use Linux on x86_64 or ARM64 with kernel 6.12 or newer, KVM, curl, bubblewrap, nftables and the ip command. If KVM is unavailable, run Cora on another Linux machine and keep your browser here.",
+      "hash": "b443a496fbd9",
+      "text": "需要 x86_64 或 ARM64 架构的 Linux 系统，内核版本为 6.12 或更高，并具备 KVM、curl、bubblewrap、nftables 和 ip 命令。如果无法使用 KVM，可在另一台 Linux 电脑上运行 Cora，继续使用本机浏览器。"
+    },
+    "pages/download.html:p.11": {
+      "en": "Check your Linux kernel, processor architecture and KVM device in a terminal.",
+      "hash": "fd2ed57046c8",
+      "text": "在终端中查看 Linux 内核版本、处理器架构和 KVM 设备。"
+    },
+    "pages/download.html:attr.button.aria-label.8": {
+      "en": "Copy Linux check",
+      "hash": "09ef41a1244c",
+      "text": "复制 Linux 检查命令"
+    },
+    "pages/download.html:button.8": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "复制"
+    },
+    "pages/download.html:summary.1": {
+      "en": "What if the checksum differs?",
+      "hash": "10591785f8e5",
+      "text": "校验值不一致怎么办？"
+    },
+    "pages/download.html:p.12": {
+      "en": "Stop before installing. Check the version and filename, download a fresh ZIP and <1>compare again</1>.",
+      "hash": "f6590c1005cf",
+      "text": "请暂停安装。检查版本号和文件名，重新下载 ZIP 文件并<1>再次核对</1>。"
+    },
+    "pages/download.html:summary.2": {
+      "en": "Why did Io disappear from Firefox?",
+      "hash": "5c6c05568dce",
+      "text": "为什么 Firefox 里的 Io 不见了？"
+    },
+    "pages/download.html:p.13": {
+      "en": "Firefox removes temporary add-ons when you quit. <1>Load the ZIP again</1> and <2>reconnect your browser</2> if prompted.",
+      "hash": "9b7132bd8a96",
+      "text": "Firefox 在退出时会移除临时附加组件。请<1>重新加载 ZIP 文件</1>，并根据提示<2>重新连接浏览器</2>。"
+    },
+    "pages/download.html:summary.3": {
+      "en": "Chrome can’t find the extension",
+      "hash": "c650eef5078c",
+      "text": "Chrome 找不到扩展"
+    },
+    "pages/download.html:p.14": {
+      "en": "Check that Developer mode is on. When you choose Load unpacked, open the folder containing <1>manifest.json</1>, even if it’s inside another folder.",
+      "hash": "d9d4e634a038",
+      "text": "确认已启用开发者模式。选择「加载已解压的扩展程序」后，打开包含 <1>manifest.json</1> 的文件夹。它可能位于另一层文件夹内。"
+    },
+    "pages/download.html:h2#releases.0": {
+      "en": "Release highlights",
+      "hash": "f4aca1bc97f3",
+      "text": "版本亮点"
+    },
+    "pages/download.html:h3.4": {
+      "en": "<1>Io Next {{buildVersion}}</1>",
+      "hash": "73af3c67aaba",
+      "text": "<1>Io Next {{buildVersion}}</1>"
+    },
+    "pages/download.html:p.15": {
+      "en": "Set up providers in Model Studio and approve another browser from the computer running Io.",
+      "hash": "134ff45f060b",
+      "text": "可以在 Model Studio 中设置模型提供商，并在运行 Io 的电脑上批准其他浏览器的连接请求。"
+    },
+    "pages/download.html:h3.5": {
+      "en": "<1>Io 0.3.7</1>",
+      "hash": "84f573478fb1",
+      "text": "<1>Io 0.3.7</1>"
+    },
+    "pages/download.html:p.16": {
+      "en": "Io downloads a smaller dsh package and verifies the runtime each time it starts.",
+      "hash": "b80c90d21f02",
+      "text": "Io 下载的 dsh 软件包更小了，并且每次启动时都会验证运行环境。"
+    },
+    "pages/download.html:h3.6": {
+      "en": "<1>Io 0.3.6</1>",
+      "hash": "87a0de849b9f",
+      "text": "<1>Io 0.3.6</1>"
+    },
+    "pages/download.html:p.17": {
+      "en": "Firefox and Chrome extensions ship as separate ZIPs that you can inspect before installation.",
+      "hash": "053e0b1e350f",
+      "text": "Firefox 和 Chrome 扩展分别以独立的 ZIP 文件提供，安装前可以查看其内容。"
+    },
+    "pages/download.html:p.18": {
+      "en": "<1>Update {{client}}</1> · {{#stable}}<2>Build from source</2>{{/stable}}{{#next}}<3>Stable Io</3>{{/next}}",
+      "hash": "839ff69266fc",
+      "text": "<1>更新 {{client}}</1> · {{#stable}}<2>从源码构建</2>{{/stable}}{{#next}}<3>Io 稳定版</3>{{/next}}"
     },
     "pages/extension.html:meta.title": {
       "en": "Get the extension · {{client}}",
@@ -2370,7 +4510,7 @@
     "pages/extension.html:p.1": {
       "en": "During pre-alpha, install and <1>update {{client}} by hand</1>. You can <2>check the ZIP</2> before you open it.",
       "hash": "1cef28542897",
-      "text": "在 pre-alpha 阶段，安装并<1>手动更新 {{client}}</1>。打开前，你可以<2>检查 ZIP</2>。"
+      "text": "在 Pre-Alpha 阶段，安装并<1>手动更新 {{client}}</1>。打开前，你可以<2>检查 ZIP</2>。"
     },
     "pages/extension.html:h2#start.0": {
       "en": "Set up your first workspace",
@@ -2390,7 +4530,7 @@
     "pages/extension.html:li.2": {
       "en": "<1>Install Io on your computer.</1> Give the setup note to an AI agent you trust there, or choose Terminal and follow the instructions. For the standard setup, use a Linux host with KVM. If several computers answer, use the six numbers on your installer's screen to choose yours.",
       "hash": "ae26388651e9",
-      "text": "<1>在计算机上安装 Io。</1>将设置说明交给你信任的 AI 代理处理，或选择 终端 并按照说明操作。标准设置请使用带 KVM 的 Linux 主机。如果多台计算机均有响应，请使用安装程序屏幕上的六个数字选择你的计算机。"
+      "text": "<1>在计算机上安装 Io。</1>将设置说明交给这台计算机上你信任的 AI 智能体，或选择“终端”并按照说明操作。标准设置需要一台支持 KVM 的 Linux 主机。如果有多台计算机响应，请根据安装程序显示的六个数字选出你的计算机。"
     },
     "pages/extension.html:summary.0": {
       "en": "Computer requirements",
@@ -2500,7 +4640,7 @@
     "pages/extension.html:p.14": {
       "en": "<1>Io Next {{buildVersion}}</1> includes Model Studio and lets you <2>connect another browser</2> directly from the computer running Io. It builds on Io {{version}}. Previews 0.4.0.7, 0.4.0.8 and 0.4.0.9 remain withdrawn.",
       "hash": "45e98c8d31a2",
-      "text": "<1>Io Next {{buildVersion}}</1> 包含 Model Studio，并支持你直接从运行 Io 的计算机<2>连接另一个浏览器</2>。它基于 Io {{version}} 构建。预览版 0.4.0.7、0.4.0.8 和 0.4.0.9 仍已撤回。"
+      "text": "<1>Io Next {{buildVersion}}</1> 包含模型工作室，并支持你直接从运行 Io 的计算机<2>连接另一个浏览器</2>。它基于 Io {{version}} 构建。预览版 0.4.0.7、0.4.0.8 和 0.4.0.9 仍已撤回。"
     },
     "pages/extension.html:p.15": {
       "en": "<1>Download the latest ZIP</1> and keep the same browser profile. Leave Io Next installed to preserve your keys.",
@@ -2535,7 +4675,7 @@
     "pages/extension.html:p.19": {
       "en": "After both updates, open <1>Settings → Cora → Model Studio</1> to add providers and build a team.",
       "hash": "2fdad9db03a1",
-      "text": "完成两次更新后，打开 <1>设置 → Cora → Model Studio</1>，添加提供商并组建团队。"
+      "text": "完成两次更新后，打开 <1>设置 → Cora → 模型工作室</1>，添加提供商并组建团队。"
     },
     "pages/extension.html:h2#checksums.0": {
       "en": "Check your download",
@@ -2680,7 +4820,7 @@
     "pages/recover.html:li.7": {
       "en": "The old computer no longer answers for your name. Recovery doesn't erase it or revoke credentials saved there.",
       "hash": "f7d0e0ebf9b3",
-      "text": "旧电脑不再响应你的名称。恢复不会删除该名称，也不会撤销保存在那里的凭据。"
+      "text": "旧电脑不再响应你的名称。恢复不会删除旧电脑上的数据，也不会撤销保存在那里的凭据。"
     },
     "pages/recover.html:h2#needs.0": {
       "en": "What you need",
@@ -2790,7 +4930,7 @@
     "pages/app.html:p.8": {
       "en": "<1><2>Already have Io?</2> Enter your workspace name or full address.</1> Choose <3>Connect this browser</3>. Compare the check code and approve in Terminal on the computer running Io. A locked vault still needs a previously paired browser with its key.",
       "hash": "8d68466c9eae",
-      "text": "<1><2>已有 Io？</2> 请输入工作区名称或完整地址。</1>选择<3>连接此浏览器</3>。请在运行 Io 的电脑的终端中检查核对码并确认。如果保险库已锁定，仍需使用持有密钥的已配对浏览器。"
+      "text": "<1><2>已有 Io？</2> 请输入工作区名称或完整地址。</1>选择<3>连接此浏览器</3>。请在运行 Io 的电脑上打开终端，核对验证码并批准连接。如果保险库已锁定，仍需使用持有密钥的已配对浏览器。"
     },
     "pages/app.html:p.9": {
       "en": "Just recovered your name? <1>Finish setup in the recovery terminal</1>.",

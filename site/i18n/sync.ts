@@ -128,13 +128,14 @@ async function cmdCheck(): Promise<void> {
       problems.push(`${loc.code}.json is missing`);
       continue;
     }
-    const { pending } = syncLocaleCatalog(loc.code, enSegments, existing);
-    if (pending.length > 0) {
-      problems.push(`${loc.code}: ${pending.length} missing/stale segments (first: ${pending[0].key})`);
-    }
+    // Check the keys the build reads. A matching translation under a
+    // different key can be recovered by sync, but the browser cannot use it.
     for (const seg of enSegments) {
       const entry = existing.entries[seg.key];
-      if (!entry) continue;
+      if (!entry || entry.stale || entry.hash !== seg.hash) {
+        problems.push(`[${loc.code}] missing or stale segment ${seg.key}`);
+        continue;
+      }
       const err = validateTranslation(seg, entry.text);
       if (err) problems.push(`[${loc.code}] ${err}`);
     }

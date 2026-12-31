@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" lang="en" role="img" aria-labelledby="title">
+  <title id="title">Io · An agent of your own.</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0b1425"/><stop offset=".44" stop-color="#203659"/><stop offset=".8" stop-color="#516989"/><stop offset="1" stop-color="#f2b59b"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ffcdac" stop-opacity=".8"/><stop offset="1" stop-color="#f2ad96" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#567795"/><stop offset=".22" stop-color="#304968"/><stop offset="1" stop-color="#0b1425"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".85" y2="1">
+      <stop stop-color="#2d4563" stop-opacity=".73"/><stop offset="1" stop-color="#111f36" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="veil">
+      <stop stop-color="#081328"/><stop offset=".7" stop-color="#0b1425" stop-opacity="0"/>
+    </linearGradient>
+    <g id="mount">
+      <path fill="#253957" d="M570 406l92-10 30-20 25-4 13-22 41-18 11-40 27-8 16-40 22-6 18-32 36-4 18-24 26 24 26 18 16 44 26 11 24 37 37 18 10 28 18-2 28 34 75 16z"/>
+      <path fill="#172842" d="M773 320v-34l18-15 12 11v-38l25-17 22 15v-45l26-22 23 14v-28l10-16 8-53 7 52 9 12v32l18-15 36 20v47l28 16v57z"/>
+      <path fill="#36506c" d="M876 175l21 15v38l-21 2zm52 18 23-20v64l-23 4zm-90 52 25-16 22 12v36l-47 6zm78-86 14-3v26l-14 8z"/>
+      <path stroke="#122239" stroke-width="3" d="M917 110V67m-7 16h14"/>
+      <path fill="#102039" d="M660 403v-27h11v-8h22v-15l14-12 9 10 20-4v-23l18-5v-17l12-10 18 18 17-6v-16l20-12 11 8v-24l17-15 16 14v20l33-5v-43l20-13 51 18v22l17-9 21 10v38l16-3v-11l10-12 14 14v22l21 8v11l21 8v24l20 5 16 19 58 23z"/>
+      <path fill="#213554" d="M672 399l92-29v-29l66-12v-17l28-18 26 10 56-8 34-24 21 19 13 36 40 17 38 51z"/>
+      <path fill="#0b172b" d="M585 406l116-21 28-24 12 2v-14l7-8 12 6v19l53-13v-11l15-9 28 13 22-7 17-24 14 21 38-7v-10l16-14 12 13v21l75 38 45 6 69 23z"/>
+      <g fill="none" stroke="#ffd6a2" stroke-width="4">
+        <path d="M911 164v9m8-9v9m30 36v8m7-8v8m7-8v8m-90-5v8m36 32v12m9-12v12m9-12v12m9-12v12m9-12v12"/>
+        <path opacity=".8" d="M798 313v4m10-6v4m27-16v5m13-26v7m16 18v6m17 2v4m51 36v5m29-32v8m31-14v4m22-11v5m12 32v5m-133-16v9m-63 8v5m-84-1v6m37 16v4m207-21v4m60 10v5"/>
+      </g>
+    </g>
+    <filter id="soft" x="-.2" y="-.2" width="1.4" height="1.4"><feGaussianBlur stdDeviation="3 1"/></filter>
+    <path id="ripple" d="M0 0h48m18 0h77m46 0h14m114 0h118m12 0h52"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1200v406H0z"/>
+  <ellipse fill="url(#glow)" cx="905" cy="360" rx="433" ry="355"/>
+  <circle fill="#ffe6be" cx="983" cy="262" r="116"/>
+  <g fill="#ffedcc">
+    <circle cx="691" cy="104" r="1.4"/><circle cx="768" cy="157" r="2"/><circle cx="821" cy="63" r="1"/>
+    <circle cx="1073" cy="82" r="1.6"/><circle cx="1130" cy="130" r="1"/><circle cx="727" cy="217" r="1"/>
+  </g>
+  <path fill="#30455f" opacity=".8" d="M0 410V319l276-64 218 38 130 66 301 33 174-53 101-39v110z"/>
+  <path fill="#172842" d="M0 406v-48l291-30 223 15 203 51 317-6 166-31v49z"/>
+  <path fill="url(#water)" d="M0 405h1200v225H0z"/>
+  <use href="#mount" transform="translate(0 664) scale(1 -.64)" filter="url(#soft)" opacity=".82"/>
+  <use href="#mount"/>
+  <g fill="none" stroke="#a3c7e5" opacity=".32">
+    <use href="#ripple" x="688" y="411"/><use href="#ripple" x="508" y="417"/>
+    <use href="#ripple" x="820" y="426"/><use href="#ripple" x="711" y="441"/>
+    <use href="#ripple" x="394" y="465"/><use href="#ripple" x="952" y="476"/>
+    <use href="#ripple" x="770" y="516"/><use href="#ripple" x="590" y="544"/>
+    <use href="#ripple" x="884" y="574"/><use href="#ripple" x="553" y="600"/>
+  </g>
+  <path stroke="#ffc997" stroke-width="2" opacity=".66" d="M1007 435h39m-101 23h25m-84 25h34m-13 9h39m-55 6h34m-13 59h13m-14 6h9m-77-120h21"/>
+  <path fill="url(#veil)" d="M0 0h1200v630H0z"/>
+  <rect x="57" y="55" width="585" height="520" rx="39" fill="url(#glass)" stroke="#c7e4ff" stroke-opacity=".32" stroke-width="2"/>
+  <g fill="none" stroke="#b1ceff" stroke-width="2.1" stroke-linecap="round" transform="translate(102 107) scale(2)">
+    <path d="M18.8 7.6A7.6 7.6 0 1 0 18.8 16.4M15.6 9.3A4.1 4.1 0 1 0 15.6 14.7M13 11.3a1 1 0 1 0 0 1.4"/>
+  </g>
+  <text fill="#eff4ff" font-family="Inter,sans-serif" font-size="42" font-weight="650" x="160" y="146">Io</text>
+  <g fill="#eff4ff" font-family="'Source Serif 4',Georgia,serif" font-size="86" letter-spacing="-3">
+    <text x="108" y="304">An agent</text>
+    <text x="108" y="397">of your own.</text>
+  </g>
+  <path stroke="#c7e4ff" opacity=".23" d="M110 469H588"/>
+  <text fill="#c4d5ed" font-family="Inter,sans-serif" font-size="24" x="110" y="524">coralinelabs</text>
+</svg>

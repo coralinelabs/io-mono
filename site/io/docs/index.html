@@ -1,0 +1,164 @@
+<!--
+title: Documentation · {{client}}
+description: Install Io, work with Cora and her helpers, manage projects on the Island and plan a private team workspace. Search seven guides in your browser.
+-->
+<div class="docs wrap">
+  <header class="docs-intro">
+    <p>{{client}} · {{buildVersion}}</p>
+    <h1>Documentation</h1>
+    <p>Find a command, connect a browser or follow your first task from start to finish.</p>
+  </header>
+
+  <div class="docs-layout">
+    <aside class="docs-nav glass">
+      <button type="button" class="docs-toggle" hidden aria-expanded="false" aria-controls="docs-menu">Guides</button>
+      <div id="docs-menu">
+        <label for="docs-search" class="sr">Search guides</label>
+        <input type="search" id="docs-search" placeholder="Search guides" autocomplete="off" hidden>
+        <nav aria-label="Documentation">
+          <ol>
+            <li><a href="#quickstart">Quickstart &amp; installation</a></li>
+            <li><a href="#shore">Shore &amp; Island</a></li>
+            <li><a href="#cora">Cora &amp; helper agents</a></li>
+            <li><a href="#studio">Studio &amp; workspaces</a></li>
+            <li><a href="#shortcuts">Keyboard shortcuts</a></li>
+            <li><a href="#appliances">Private team appliances</a></li>
+            <li><a href="#troubleshooting">Troubleshooting &amp; FAQ</a></li>
+          </ol>
+        </nav>
+        <p class="docs-empty" hidden>No matches. Try a shorter search.</p>
+      </div>
+    </aside>
+
+    <div class="docs-reader">
+      <article id="quickstart">
+        <h2>Quickstart &amp; installation</h2>
+        <p>You talk to Cora through a desktop browser. Her workspace runs on a Linux computer you control. One computer can do both jobs.</p>
+        <section id="linux">
+          <h3>Check your Linux host</h3>
+          <p>Run this in a terminal. Look for kernel 6.12 or newer, an x86_64 or ARM64 processor and a KVM device at <code>/dev/kvm</code>.</p>
+          <pre><code>uname -rm &amp;&amp; ls -l /dev/kvm</code></pre>
+          <p>You’ll also need curl, bubblewrap, nftables and the ip command. If KVM is missing, use another Linux host.</p>
+        </section>
+        <section id="install">
+          <h3>Install the browser extension</h3>
+          <p><a href="{{root}}download/">Download the ZIP</a> and <a href="{{root}}extension/#checksums">check its SHA-256 checksum</a>. Stop if it differs. In Firefox, load the ZIP as a temporary add-on. In Chrome, unzip it and load the folder containing <code>manifest.json</code> in Developer mode.</p>
+        </section>
+        <section id="first-workspace">
+          <h3>Create your workspace</h3>
+          <p><a href="{{app}}">Open {{client}}</a>, choose an available name and select <strong>Create workspace</strong>. Save your recovery key separately. Choose <strong>Terminal</strong> and follow the <a href="{{root}}extension/#start">setup instructions</a> on your Linux host.</p>
+          <p>Once connected, <a href="#provider">choose a model</a> if prompted. Try asking Cora, “Write a packing list for a morning on the beach. Save it as <code>beach.md</code> in my projects.”</p>
+        </section>
+      </article>
+
+      <article id="shore">
+        <h2>The Shore interface &amp; Island</h2>
+        <p>On Shore, your conversation stays in the center. The floating Island shows Cora’s status and opens into a sidebar.</p>
+        <section id="activity">
+          <h3>See who’s working</h3>
+          <p>Choose the dots beside Cora’s name to see which agents are busy. When a request arrives, select <strong>Review</strong> to jump to it in the conversation.</p>
+        </section>
+        <section id="projects">
+          <h3>Find a finished file</h3>
+          <p>Choose <strong>Open sidebar</strong> on the Island. Under <strong>Projects</strong>, open the folder Cora used and select <code>beach.md</code>. To keep a copy on this device, choose <strong>Download</strong>.</p>
+        </section>
+        <section id="desktop">
+          <h3>Try the result yourself</h3>
+          <p>Open Cora’s computer in the Island to watch her virtual desktop. Choose <strong>Take control</strong> to try a tool she built. Press <kbd>Esc</kbd> to give control back.</p>
+        </section>
+      </article>
+
+      <article id="cora">
+        <h2>Working with Cora &amp; helper agents</h2>
+        <p>Give Cora a result to aim for and a way to check it. She can split the work between helpers and bring their results back to the same conversation.</p>
+        <section id="brief">
+          <h3>Give a helper a specific job</h3>
+          <p>Try this with a photo you’re comfortable sending to your model. “Pick six colors from this photo. Give a helper just the hex codes to build a color picker. Test that every swatch copies the right code.”</p>
+        </section>
+        <section id="sharing">
+          <h3>Choose what to share</h3>
+          <p>Keep the photo in Cora’s project. All helpers can read and write in <strong>Shared</strong>. If you ask Cora to check with you before sharing a file, that depends on her following your instructions. <a href="{{root}}privacy/#other-agents">What other agents can see</a></p>
+        </section>
+        <section id="approval">
+          <h3>Review a script</h3>
+          <p>When Cora asks to run a script outside her virtual computer, read it first. Leave timed access off and select <strong>Run once</strong> to approve only that request. Decline if you’re unsure.</p>
+        </section>
+      </article>
+
+      <article id="studio">
+        <h2>Studio &amp; workspaces</h2>
+        <p>Your workspace holds the conversation and files. If your host supports Model Studio, you can choose which models work with that data.</p>
+        <section id="provider">
+          <h3>Connect a model</h3>
+          <p>Open <strong>Settings → Cora → Model Studio</strong>. Under <strong>Providers</strong>, choose <strong>Add provider</strong>. Enter the server address, choose <strong>Check server</strong> and review the destination. Enter API keys only in Settings.</p>
+          <p>If Studio isn’t available, use the model controls in Cora’s settings. An external provider can read the messages and files you send to its model.</p>
+        </section>
+        <section id="graph">
+          <h3>Choose a team</h3>
+          <p>In <strong>Graphs</strong>, start a new graph. Pick a provider and model for Cora, then add the helpers you need. Check each destination before choosing <strong>Save &amp; use</strong>.</p>
+        </section>
+        <section id="pair">
+          <h3>Continue in another browser</h3>
+          <p>Enter the same workspace address and choose <strong>Connect this browser</strong>. Follow the <a href="{{root}}extension/#link">pairing steps</a> on the computer running Io. Approve only if the workspace, browser and all 20 characters of the check code match.</p>
+        </section>
+      </article>
+
+      <article id="shortcuts">
+        <h2>Keyboard shortcuts &amp; command palette</h2>
+        <p>Start a message with <kbd>/</kbd> to open the command palette. Type a few more letters to narrow the list.</p>
+        <section id="commands">
+          <h3>Choose a command</h3>
+          <p>Move with <kbd>↑</kbd> and <kbd>↓</kbd>. Press <kbd>Tab</kbd> to complete a partial command, <kbd>Enter</kbd> to choose it or <kbd>Esc</kbd> to close the list. To see every command, enter this in the message box.</p>
+          <pre><code>/help</code></pre>
+          <p>Use <code>/model</code> to open the model picker or <code>/settings</code> to open Settings. To ask Cora to summarize earlier messages and make room for more, send this command.</p>
+          <pre><code>/compact</code></pre>
+        </section>
+        <section id="messages">
+          <h3>Write and find messages</h3>
+          <p>Press <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line and <kbd>Enter</kbd> to send. In chat, use <kbd>Ctrl</kbd> + <kbd>K</kbd> or <kbd>Cmd</kbd> + <kbd>K</kbd> on Mac to search the messages loaded in this tab.</p>
+        </section>
+      </article>
+
+      <article id="appliances">
+        <h2>Private team appliances</h2>
+        <p><a href="{{root}}teams/#architecture">Harbor Lab</a> illustrates a possible private deployment. The public pre-alpha requires a Linux host you provide.</p>
+        <section id="boundary">
+          <h3>Map a task before buying hardware</h3>
+          <p>Trace one survey from a paired browser to the lab’s computer. List the model and helpers that receive the readings. To keep the survey on site, check where each of them runs and what data it sends out.</p>
+        </section>
+        <section id="sizing">
+          <h3>Estimate the workload</h3>
+          <p>In the <a href="{{root}}teams/#economics">hardware and economics explorer</a>, set the number of people, daily workload and average context size. Compare the monthly estimates, then check the assumptions against your own prices.</p>
+          <p>Before choosing a machine, test your longest survey with several people working at once. Measure response time and peak memory use.</p>
+        </section>
+      </article>
+
+      <article id="troubleshooting">
+        <h2>Troubleshooting &amp; FAQ</h2>
+        <p>Keep a working browser paired while you diagnose the problem. It may hold the key that unlocks your conversation.</p>
+        <section id="firefox">
+          <h3>Why did Io disappear from Firefox?</h3>
+          <p>Firefox removes temporary add-ons when you quit. Open this address in a new tab, choose <strong>Load Temporary Add-on…</strong> and select the original ZIP. <a href="#pair">Reconnect the browser</a> if asked.</p>
+          <pre><code>about:debugging#/runtime/this-firefox</code></pre>
+        </section>
+        <section id="offline">
+          <h3>Why is Cora offline?</h3>
+          <p>Check that the Linux computer running Io is awake and online. If you just updated the extension, make sure you also <a href="{{root}}extension/#computer">updated Io on the host</a>.</p>
+        </section>
+        <section id="recovery">
+          <h3>Will my recovery key restore my files?</h3>
+          <p>No. <a href="{{root}}recover/">Recovering your name</a> starts a fresh workspace on a new computer. Back up your files separately. To unlock an existing vault, reconnect a previously paired browser that has its vault key.</p>
+        </section>
+      </article>
+    </div>
+  </div>
+
+  <div class="docs-labels" hidden>
+    <p data-prev>Previous</p>
+    <p data-next>Next</p>
+    <p data-copy>Copy</p>
+    <p data-copied>Copied</p>
+    <p data-failed>Select and copy manually</p>
+    <p data-matches>Matching sections</p>
+  </div>
+</div>

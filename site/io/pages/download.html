@@ -1,23 +1,150 @@
 <!--
 title: Download {{client}}
-description: Get Io for desktop Firefox or Chrome and see what’s planned for desktop and iOS.
+description: Set up Io on macOS, Linux or Windows. Check your browser extension, create a workspace and explore release highlights.
 -->
-<div class="doc-page wrap"><article class="prose library">
-  <h1>Download {{client}}</h1>
+<div class="doc-page wrap"><article class="prose library get-io">
+  <div class="download-title">
+    <h1>Download {{client}}</h1>
+    <a href="#releases">{{buildVersion}} · Release highlights <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v14m-6-6 6 6 6-6"/></svg></a>
+  </div>
   <p class="lede" data-recommend>Start in Firefox or Chrome on a desktop. Cora’s workspace needs a Linux computer with KVM, which can be a different machine.</p>
   {{> setup-link}}
   <div class="downloads">
     <section data-platform="extension">
-      <h2>Browser extension</h2>
-      <p>{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}} <a href="{{root}}extension/">Setup instructions</a></p>
-      <div class="packages">
-        <a class="btn" data-browser="firefox" href="{{zipRoot}}io-firefox.zip" download{{#next}}="io-next-firefox.zip"{{/next}}>Firefox <span>ZIP</span></a>
-        <a class="btn" data-browser="chrome" href="{{zipRoot}}io-chrome.zip" download{{#next}}="io-next-chrome.zip"{{/next}}>Chrome <span>ZIP</span></a>
-      </div>
+      <ol class="setup-steps" role="list">
+        <li>
+          <div class="package-row">
+            <div>
+              <h2>Get the browser extension</h2>
+              <p>{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}}</p>
+            </div>
+            <div class="packages">
+              <a class="btn" data-browser="firefox" href="{{zipRoot}}io-firefox.zip" download{{#next}}="io-next-firefox.zip"{{/next}}>Firefox <span>ZIP</span></a>
+              <a class="btn" data-browser="chrome" href="{{zipRoot}}io-chrome.zip" download{{#next}}="io-next-chrome.zip"{{/next}}>Chrome <span>ZIP</span></a>
+            </div>
+          </div>
+        </li>
+        <li id="setup">
+          <h2>Check and install</h2>
+          <div class="platforms" role="tablist" aria-label="Setup instructions" hidden>
+            <button id="tab-macos" role="tab" aria-controls="macos">macOS</button>
+            <button id="tab-linux" role="tab" aria-controls="linux">Linux</button>
+            <button id="tab-windows" role="tab" aria-controls="windows">Windows</button>
+            <button id="tab-browser" role="tab" aria-controls="browser">Browser extension</button>
+          </div>
+          <div id="macos" class="platform-guide">
+            <h3>macOS</h3>
+            <p>Run the command for your ZIP in Terminal from the download folder. Use a separate Linux computer to run Cora’s workspace.</p>
+            <div class="verify">
+              <pre>shasum -a 256 {{zipPrefix}}-chrome.zip</pre>
+              <button class="btn" data-command aria-label="Copy Chrome command" hidden>Copy</button>
+              <span role="status"></span>
+            </div>
+            <div class="verify">
+              <pre>shasum -a 256 {{zipPrefix}}-firefox.zip</pre>
+              <button class="btn" data-command aria-label="Copy Firefox command" hidden>Copy</button>
+              <span role="status"></span>
+            </div>
+          </div>
+          <div id="linux" class="platform-guide">
+            <h3>Linux</h3>
+            <p>Open a terminal in the download folder and run the command for your ZIP. One Linux computer can run both the browser and Cora’s workspace.</p>
+            <div class="verify">
+              <pre>sha256sum {{zipPrefix}}-chrome.zip</pre>
+              <button class="btn" data-command aria-label="Copy Chrome command" hidden>Copy</button>
+              <span role="status"></span>
+            </div>
+            <div class="verify">
+              <pre>sha256sum {{zipPrefix}}-firefox.zip</pre>
+              <button class="btn" data-command aria-label="Copy Firefox command" hidden>Copy</button>
+              <span role="status"></span>
+            </div>
+          </div>
+          <div id="windows" class="platform-guide">
+            <h3>Windows</h3>
+            <p>Run the command for your ZIP in PowerShell from the download folder. WSL2 can host the workspace if it meets the Linux requirements and supports KVM through nested virtualization.</p>
+            <div class="verify">
+              <pre>Get-FileHash {{zipPrefix}}-chrome.zip <span>-Algorithm SHA256</span></pre>
+              <button class="btn" data-command aria-label="Copy Chrome command" hidden>Copy</button>
+              <span role="status"></span>
+            </div>
+            <div class="verify">
+              <pre>Get-FileHash {{zipPrefix}}-firefox.zip <span>-Algorithm SHA256</span></pre>
+              <button class="btn" data-command aria-label="Copy Firefox command" hidden>Copy</button>
+              <span role="status"></span>
+            </div>
+          </div>
+          <p class="verification">{{#stable}}Compare the result with your file’s entry in <a href="https://github.com/coralinelabs/io-mono/releases/tag/v{{version}}">SHA256SUMS on GitHub</a>.{{/stable}}{{#next}}Compare the result with the <a href="{{root}}extension/#checksums">Io Next checksum</a>.{{/next}} If they match, <a href="#browser">install the extension</a>.</p>
+          <div id="browser" class="platform-guide">
+            <h3>Browser extension</h3>
+            <p><a href="{{root}}extension/#checksums">Check the ZIP</a> before installation. Open the address for your browser in a new tab.</p>
+            <div class="verify">
+              <pre>chrome://extensions</pre>
+              <button class="btn" data-command aria-label="Copy Chrome address" hidden>Copy</button>
+              <span role="status"></span>
+            </div>
+            <p><strong>Chrome</strong> · Unzip the file, turn on <strong>Developer mode</strong> and choose <strong>Load unpacked</strong>. Select the folder containing <code>manifest.json</code>.</p>
+            <div class="verify">
+              <pre>about:debugging#/runtime/this-firefox</pre>
+              <button class="btn" data-command aria-label="Copy Firefox address" hidden>Copy</button>
+              <span role="status"></span>
+            </div>
+            <p><strong>Firefox</strong> · Choose <strong>Load Temporary Add-on…</strong> and select the unopened ZIP.</p>
+          </div>
+        </li>
+        <li>
+          <h2>Create a workspace</h2>
+          <p><a href="{{app}}">Open {{client}}</a>, enter an available name and select <strong>Create workspace</strong>. Save your recovery key separately. Choose <strong>Terminal</strong> in the extension and follow the <a href="{{root}}extension/#start">setup instructions</a> on your Linux computer.</p>
+        </li>
+      </ol>
     </section>
     <section data-platform="desktop"><h2>Desktop app</h2><span>Planned</span></section>
     <section data-platform="ios"><h2>iOS app</h2><span>Planned</span></section>
   </div>
-  <p class="small">Already installed? <a href="{{app}}">Open {{client}}</a>{{#next}} · <a href="{{root}}extension/#changes">Update Io Next</a>{{/next}}</p>
-  <p class="small"><a href="{{root}}cyber/#app">Why an extension?</a> · {{#stable}}<a href="https://github.com/coralinelabs/io-mono/releases/tag/v{{version}}">Io {{version}} on GitHub</a> · <a href="{{root}}open-source/#build">Build from source</a>{{/stable}}{{#next}}<a href="{{root}}extension/#checksums">Check your download</a> · <a href="https://{{domain}}/download/">Stable Io</a>{{/next}}</p>
+
+  <div class="setup-notes">
+    <section aria-labelledby="troubleshooting">
+      <h2 id="troubleshooting">Troubleshooting</h2>
+      <details>
+        <summary>Can this computer run Cora?</summary>
+        <p>Use Linux on x86_64 or ARM64 with kernel 6.12 or newer, KVM, curl, bubblewrap, nftables and the ip command. If KVM is unavailable, run Cora on another Linux machine and keep your browser here.</p>
+        <p>Check your Linux kernel, processor architecture and KVM device in a terminal.</p>
+        <div class="verify">
+          <pre>uname -rm &amp;&amp; ls -l /dev/kvm</pre>
+          <button class="btn" data-command aria-label="Copy Linux check" hidden>Copy</button>
+          <span role="status"></span>
+        </div>
+      </details>
+      <details>
+        <summary>What if the checksum differs?</summary>
+        <p>Stop before installing. Check the version and filename, download a fresh ZIP and <a href="{{root}}extension/#checksums">compare again</a>.</p>
+      </details>
+      <details>
+        <summary>Why did Io disappear from Firefox?</summary>
+        <p>Firefox removes temporary add-ons when you quit. <a href="{{root}}extension/#firefox">Load the ZIP again</a> and <a href="{{root}}extension/#link">reconnect your browser</a> if prompted.</p>
+      </details>
+      <details>
+        <summary>Chrome can’t find the extension</summary>
+        <p>Check that Developer mode is on. When you choose Load unpacked, open the folder containing <code>manifest.json</code>, even if it’s inside another folder.</p>
+      </details>
+    </section>
+    <section aria-labelledby="releases">
+      <h2 id="releases">Release highlights</h2>
+      <ol class="releases" role="list">
+{{#next}}        <li>
+          <h3><a href="{{root}}extension/#changes">Io Next {{buildVersion}}</a></h3>
+          <p>Set up providers in Model Studio and approve another browser from the computer running Io.</p>
+        </li>
+{{/next}}        <li>
+          <h3><a href="https://github.com/coralinelabs/io-mono/releases/tag/v0.3.7">Io 0.3.7</a></h3>
+          <p>Io downloads a smaller dsh package and verifies the runtime each time it starts.</p>
+        </li>
+        <li>
+          <h3><a href="https://github.com/coralinelabs/io-mono/releases/tag/v0.3.6">Io 0.3.6</a></h3>
+          <p>Firefox and Chrome extensions ship as separate ZIPs that you can inspect before installation.</p>
+        </li>
+      </ol>
+      <p class="small"><a href="{{root}}extension/#changes">Update {{client}}</a> · {{#stable}}<a href="{{root}}open-source/#build">Build from source</a>{{/stable}}{{#next}}<a href="https://{{domain}}/download/">Stable Io</a>{{/next}}</p>
+    </section>
+  </div>
 </article></div>

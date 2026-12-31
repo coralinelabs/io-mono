@@ -1,13 +1,15 @@
 // Builds the two websites of the deployment this repository carries into site/dist: Io's homepage (served at the
 // service's domain) in dist/home with alternate views in dist/scenes (and localized editions under dist/home/<lang>
 // and dist/scenes/<lang>), and its operator's own site in dist/org. Plain pages: each one is a fragment in io/pages
-// or org/pages, wrapped here in its site's frame. Every link inside a site is relative, so the same build serves at
-// a draft path and at the root.
+// or org/pages, or its own io/<name>/index.html, wrapped here in its site's frame. Relative links let the same
+// build serve at a draft path and at the root.
 //   deno run --allow-read --allow-write site/build.ts --extension FOLDER [--next] [--draft] [--legal-drafts] [--app URL] [--io URL]
-//       [--org URL] [--deployment FILE] [--installer FILE]
+//       [--org URL] [--deployment FILE] [--installer FILE] [--fonts FOLDER]
+import { stripTypeScriptTypes } from "node:module";
+import { type CardPage, cardPages, cardSvg } from "./cards.ts";
 import { homepageFile, type Place, places } from "./places.ts";
 import { languagePicker } from "./i18n/picker.ts";
-import { appPath, DEFAULT_LOCALE, LOCALES, localePath, type LocaleSpec } from "./i18n/locales.ts";
+import { appPath, DEFAULT_LOCALE, LOCALES, localePath } from "./i18n/locales.ts";
 import { escapeAttrValue as esc, type ExtractedSegment, type LocaleCatalog, processHtml, renderMasked, type TagSpec, validateTranslation } from "./i18n/pipeline.ts";
 import { EN_STRINGS, type StringKey } from "./i18n/strings.en.ts";
 import { NEXT_VERSION, VERSION } from "../app/ext/manifest.ts";
@@ -23,6 +25,7 @@ const flag = (name: string, otherwise: string) => {
 // An explicit installer selects a local preview, including for Next. Keep it out of the deployment directory.
 const installerPath = flag("installer", "");
 if (Deno.args.includes("--installer") && (!installerPath || installerPath.startsWith("--"))) throw new Error("--installer takes a file");
+const fonts = flag("fonts", `${here}../app/fonts`);
 const out = next && !installerPath ? new URL("../deploy/next-cf/dist", import.meta.url).pathname : `${here}dist`;
 const draft = next || !!installerPath || Deno.args.includes("--draft"), legalDrafts = draft || Deno.args.includes("--legal-drafts");
 // Deployment scripts pass the bare opener path explicitly. It still needs the page's language.
@@ -59,8 +62,22 @@ const LINES = {
 
 /** A short mark of a file's content, so a changed stylesheet or script is fetched again. */
 async function stamp(path: string): Promise<string> {
-  const hash = await crypto.subtle.digest("SHA-256", await Deno.readFile(`${here}${path}`));
-  return [...new Uint8Array(hash).slice(0, 5)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return (await sha256(await Deno.readFile(`${here}${path}`))).slice(0, 10);
+}
+
+const hash = async (text: string) => (await sha256(new TextEncoder().encode(text))).slice(0, 10);
+
+// Stamp the combined sheet so changes to shared tokens invalidate both sites.
+async function stylesheet(path: string, dest: string): Promise<string> {
+  await Deno.mkdir(dest, { recursive: true });
+  let sheet = await read("shore.css") + "\n" + await read(path);
+  if (path === "io/site.css") {
+    const art = "io/shore/contours.svg";
+    sheet = sheet.replace("contours.svg", `contours.svg?v=${await stamp(art)}`);
+    await Deno.copyFile(here + art, `${dest}/contours.svg`);
+  }
+  await Deno.writeTextFile(`${dest}/${path.split("/").pop()}`, sheet);
+  return await hash(sheet);
 }
 
 interface Page {
@@ -105,14 +122,15 @@ function makeTranslator(catalog?: LocaleCatalog) {
 
 /** A page file: a comment of `key: value` lines, then the page's own markup (localized when `lookup` is given). */
 async function page(dir: string, file: string, lookup?: (seg: ExtractedSegment) => string | undefined): Promise<Page> {
-  const raw = await read(`${dir}/pages/${file}`);
-  const text = lookup ? (await processHtml(`pages/${file}`, raw, lookup)).html : raw;
+  const source = file.endsWith("/index.html") ? file : `pages/${file}`;
+  const raw = await read(`${dir}/${source}`);
+  const text = lookup ? (await processHtml(source, raw, lookup)).html : raw;
   const head = text.match(/^<!--\n([\s\S]*?)\n-->\n/);
-  if (!head) throw new Error(`${dir}/pages/${file} has no heading comment`);
-  const meta = new Map(head[1].replaceAll("{{domain}}", DOMAIN).split("\n").map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]));
+  if (!head) throw new Error(`${dir}/${source} has no heading comment`);
+  const meta = new Map(head[1].replaceAll("{{domain}}", DOMAIN).replaceAll("{{client}}", CLIENT).split("\n").map((l) => [l.slice(0, l.indexOf(":")).trim(), l.slice(l.indexOf(":") + 1).trim()]));
   return {
-    name: file.replace(/\.html$/, ""),
-    title: (meta.get("title") ?? "").replaceAll("{{client}}", CLIENT),
+    name: file.replace(/(?:\/index)?\.html$/, ""),
+    title: meta.get("title") ?? "",
     description: meta.get("description") ?? "",
     flags: new Set((meta.get("flags") ?? "").split(/\s+/).filter(Boolean)),
     body: text.slice(head[0].length),
@@ -150,7 +168,7 @@ async function fill(
   for (const m of text.matchAll(/\{\{> ([\w-]+)\}\}/g)) {
     const partialRaw = await read(`${dir}/partials/${m[1]}.html`);
     const partial = lookup ? (await processHtml(`partials/${m[1]}.html`, partialRaw, lookup)).html : partialRaw;
-    outText = outText.replace(m[0], partial);
+    outText = outText.replace(m[0], () => partial);
   }
   // Select the channel's install instructions before substituting values. Blocks never nest.
   outText = outText.replace(/\{\{#(next|stable)\}\}([\s\S]*?)\{\{\/\1\}\}/g, (_, channel, copy) => (channel === "next") === next ? copy : "");
@@ -170,14 +188,27 @@ const MARK =
 const ICON = (fill: string) =>
   `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23${fill}'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' transform='translate(1.6 1.6) scale(1.2)'%3E%3Cpath d='M18.8 7.6A7.6 7.6 0 1 0 18.8 16.4'/%3E%3Cpath d='M15.6 9.3A4.1 4.1 0 1 0 15.6 14.7'/%3E%3C/g%3E%3C/svg%3E`;
 
-// One stable link preview for all daily views. Link fetchers read the initial HTML.
-function preview(p: Page, image: string, loc: LocaleSpec, alt: string): string {
-  const url = `https://${SITE}${localePath(loc.code, "/")}`;
-  const imgUrl = `https://${SITE}/${image}`;
+// Ship Io's committed 1200 × 630 raster beside the vector master.
+// Building the site never requires a browser.
+async function publishCard(dest: string, page: CardPage, code: string) {
+  const key = `${page}-${code}`;
+  const png = `io/cards/${key}.png`;
+  const path = `img/io-${key}-${await stamp(png)}`;
+  await Deno.copyFile(here + png, `${dest}/${path}.png`);
+  await Deno.writeTextFile(`${dest}/${path}.svg`, cardSvg(page, code));
+  return path + ".png";
+}
+
+const ogLocales: Record<string, string> = { en: "en_US", ru: "ru_RU", zh: "zh_CN" };
+
+function preview(p: Pick<Page, "title" | "description">, url: string, image: string, alt: string, code = DEFAULT_LOCALE): string {
+  const imgUrl = esc(new URL("/" + image, url).href);
   return `
+<link rel="canonical" href="${esc(url)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="coralinelabs">
-<meta property="og:url" content="${url}">
+<meta property="og:locale" content="${ogLocales[code]}">
+<meta property="og:url" content="${esc(url)}">
 <meta property="og:title" content="${esc(p.title)}">
 <meta property="og:description" content="${esc(p.description)}">
 <meta property="og:image" content="${imgUrl}">
@@ -186,8 +217,19 @@ function preview(p: Page, image: string, loc: LocaleSpec, alt: string): string {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(alt)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(p.title)}">
+<meta name="twitter:description" content="${esc(p.description)}">
 <meta name="twitter:image" content="${imgUrl}">
 <meta name="twitter:image:alt" content="${esc(alt)}">`;
+}
+
+async function sitemap(dest: string, urls: Set<string>) {
+  const entries = [...urls].sort().map((url) => `  <url><loc>${esc(url)}</loc></url>`);
+  await Deno.writeTextFile(`${dest}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${entries.join("\n")}
+</urlset>
+`);
 }
 
 function head(
@@ -195,12 +237,16 @@ function head(
   assetRoot: string,
   css: string,
   cssStamp: string,
-  theme: string,
   icon: string,
   extra = "",
   lang = DEFAULT_LOCALE,
+  themeColor?: string,
 ): string {
   const subset = lang === "ru" ? "-cyrillic" : "";
+  const theme = themeColor
+    ? `<meta name="theme-color" content="${themeColor}">`
+    : `<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f5">
+<meta name="theme-color" content="#0b1425">`;
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -209,7 +255,7 @@ function head(
 <title>${esc(p.title)}</title>
 <meta name="description" content="${esc(p.description)}">
 ${draft || p.flags.has("noindex") ? '<meta name="robots" content="noindex">\n' : ""}<meta name="referrer" content="no-referrer">
-${css === "site.css" && theme === "#27406a" ? '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf6f1">\n' : ""}<meta name="theme-color" content="${theme}">
+${theme}
 <link rel="icon" href="${icon}">
 <link rel="preload" href="${assetRoot}fonts/inter${subset}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${assetRoot}fonts/serif${subset}.woff2" as="font" type="font/woff2" crossorigin>
@@ -250,12 +296,15 @@ function localizedCredits(place: Place, assetRoot: string, str: (k: StringKey, v
   return "";
 }
 
+const withSlash = (value: string) => value.endsWith("/") ? value : value + "/";
+
 // ---- Io's homepage, and what stands behind it ----
 async function io(): Promise<void> {
-  const dir = "io", dest = `${out}/home`, org = flag("org", next && operator.org ? `https://${operator.org}/` : "../org/");
-  const css = await stamp("io/site.css"), js = await stamp("io/site.js");
-  let coastStyle = await read("io/home.css");
-  let film = await read("io/film.js");
+  const dir = "io", dest = `${out}/home`, org = withSlash(flag("org", (!draft || next) && operator.org ? `https://${operator.org}/` : "../org/"));
+  const css = await stylesheet("io/site.css", dest), js = await stamp("io/site.js");
+  let coastStyle = await read("io/home.css") + "\n" + await read("io/showcase.css") + "\n" + await read("io/story.css");
+  const clock = `./ambience.js?v=${await stamp("io/ambience.js")}`;
+  let film = (await read("io/film.js")).replace("./ambience.js", clock);
   const coastAssets: string[] = [];
   for (const hour of ["day", "night"]) {
     for (const ext of [".webp", ".webm", ".mp4", "-phone.webp", "-phone.webm", "-phone.mp4"]) {
@@ -266,10 +315,14 @@ async function io(): Promise<void> {
       else film = film.replaceAll(file, url);
     }
   }
-  const hash = async (text: string) => (await sha256(new TextEncoder().encode(text))).slice(0, 10);
   const homeStyleHash = await hash(coastStyle);
   // Ship the same sensitive-text guard as the app, before enabling the public composer.
-  const homeJs = (await read("../app/src/sensitive.js")) + "\n;\n" + (await read("io/home.js"));
+  const homeJs = [
+    await read("../app/src/sensitive.js"),
+    await read("io/home.js"),
+    stripTypeScriptTypes(await read("io/showcase.ts")),
+    stripTypeScriptTypes(await read("io/story.ts")),
+  ].join("\n;\n");
   const homeJsHash = await hash(homeJs);
   const filmJsHash = await hash(film);
 
@@ -279,8 +332,14 @@ async function io(): Promise<void> {
   await Deno.mkdir(dest, { recursive: true });
   await Deno.mkdir(`${out}/scenes`, { recursive: true });
   await Deno.mkdir(`${dest}/places`, { recursive: true });
+  await Deno.mkdir(`${dest}/img`, { recursive: true });
+  const prints: Record<string, string> = {};
+  for (const [key, file] of Object.entries({ tide: "low-tide-day", moon: "low-tide-moon", guide: "between-tides", map: "heron-island" })) {
+    const original = `io/shore/${file}.webp`;
+    prints[key] = `img/${file}-${await stamp(original)}.webp`;
+    await Deno.copyFile(here + original, `${dest}/${prints[key]}`);
+  }
   const sceneHashes = new Map<string, string>();
-  const clock = `./ambience.js?v=${await stamp("io/ambience.js")}`;
   for (const place of places) {
     if (place.slug === "crossing") continue;
     const { slug, map } = place;
@@ -304,7 +363,6 @@ async function io(): Promise<void> {
       views += (phone ? `@media(max-aspect-ratio:2/3){${rule}}` : rule) + "\n";
     }
   }
-  const image = `img/io-${await stamp("io/io-share.png")}.png`;
   const placeStyleHash = await hash(views);
 
   async function poster(slug: string, light: string, assetRoot: string) {
@@ -312,14 +370,46 @@ async function io(): Promise<void> {
     return `${assetRoot}${file}?v=${await stamp("io/" + file)}`;
   }
 
-  const files = ["open-source.html", "download.html", "cyber.html", "privacy.html", "terms.html", "recover.html", "extension.html", "app.html", "404.html"];
+  // Load each inner page’s interactive tools only on that page.
+  const features = new Map<string, { style: string; script: string }>();
+  const sections = ["docs", "showcase", "compare"];
+  for (const name of ["teams", "download", ...sections]) {
+    const source = sections.includes(name) ? `io/${name}/${name}` : `io/${name}`;
+    await Deno.copyFile(here + `${source}.css`, `${dest}/${name}.css`);
+    let script = sections.includes(name) ? stripTypeScriptTypes(await read(`${source}.ts`)) : await read(`${source}.js`);
+    if (name === "teams") {
+      const model = stripTypeScriptTypes(await read("io/economics.ts"));
+      await Deno.writeTextFile(`${dest}/economics.js`, model);
+      const explorer = stripTypeScriptTypes(await read("io/explorer.ts"));
+      script += "\n" + explorer.replace("./economics.ts", `./economics.js?v=${await hash(model)}`);
+    }
+    await Deno.writeTextFile(`${dest}/${name}.js`, script);
+    features.set(name, { style: await stamp(`${source}.css`), script: await hash(script) });
+  }
+
+  const files = ["teams.html", ...sections.map((name) => `${name}/index.html`), "open-source.html", "download.html", "cyber.html", "privacy.html", "terms.html", "recover.html", "extension.html", "app.html", "404.html"];
   const pages: { file: string; place?: Place }[] = files.map((file) => ({ file }));
   for (const place of places) pages.push({ file: "index.html", place });
 
+  const urls = new Set<string>();
   for (const loc of LOCALES) {
     const isDefault = loc.code === DEFAULT_LOCALE;
     const catalog = await loadCatalog(loc.code);
     const { lookup, str } = makeTranslator(catalog);
+
+    const images = new Map<string, string>();
+    for (const page of cardPages) images.set(page, await publishCard(dest, page, loc.code));
+    const cover = images.get("index")!;
+    if (isDefault) {
+      // Keep the archive script-free and retain its original noindex policy.
+      const archive = await read("io/old/index.html");
+      const title = archive.match(/<title>(.+)<\/title>/)![1];
+      const description = "An archived view of Io’s start screen, projects and chats from October 18, 2026.";
+      const social = preview({ title, description }, `https://${SITE}/old/`, cover, str("chrome.ogAlt"));
+      await Deno.mkdir(`${dest}/old`, { recursive: true });
+      await Deno.copyFile(here + "io/old/old.css", `${dest}/old/old.css`);
+      await Deno.writeTextFile(`${dest}/old/index.html`, archive.replace("</head>", () => `<meta name="description" content="${esc(description)}">${social}\n</head>`));
+    }
 
     // Emit external static JS dictionary for non-English locales (zero inline scripts -> strict CSP)
     let dictTag = "";
@@ -350,7 +440,7 @@ async function io(): Promise<void> {
       const opener = p.name === "app";
       const root = lost || opener ? `${loc.prefix}/` : home ? "./" : "../";
       const assetRoot = lost ? "/" : isDefault ? (home ? "./" : "../") : (home ? "../" : "../../");
-      const orgHref = /^(https?:)?\/\//.test(org) || org.startsWith("/") ? org : `${assetRoot}${org}`;
+      const orgHref = /^(https?:)?\/\//.test(org) || org.startsWith("/") ? org : lost ? org : `${assetRoot}${org}`;
       const zipRoot = isDefault && p.name === "extension" ? "" : `${assetRoot}extension/`;
       const downloadRoot = p.name === "extension" ? "" : `${root}extension/`;
       const vars = {
@@ -369,6 +459,7 @@ async function io(): Promise<void> {
         installer: INSTALLER,
         ...LINES,
         ...SUMS,
+        ...Object.fromEntries(Object.entries(prints).map(([key, file]) => [key, assetRoot + file])),
         draft: legalDrafts ? `<p class="draft">${esc(str("chrome.draft"))}</p>` : "",
       };
       const landscape = place && place.slug !== "crossing" ? place : undefined;
@@ -378,10 +469,14 @@ async function io(): Promise<void> {
         : "";
       const view: Record<string, string> = place ? {
         view: place.slug,
+        sceneName: esc(localizedPlaceName),
+        motionLabel: esc(str("home.scene.motion")),
         viewName: esc(viewName),
         studyTitle: esc(localizedPlaceName).replace("Mont-Saint-Michel", "Mont-<br>Saint-Michel"),
         paletteDay: await poster(landscape?.slug ?? "golden-gate", "day", assetRoot),
         paletteNight: await poster(landscape?.slug ?? "golden-gate", "night", assetRoot),
+        paletteDayPhone: await poster(landscape?.slug ?? "golden-gate", "day-phone", assetRoot),
+        paletteNightPhone: await poster(landscape?.slug ?? "golden-gate", "night-phone", assetRoot),
         players: landscape ? "" : players,
         creditType: landscape ? "scene" : "film",
         closeCredits: esc(str(landscape ? "chrome.closeCredits.scene" : "chrome.closeCredits.film")),
@@ -401,10 +496,19 @@ async function io(): Promise<void> {
         return `${assetRoot}${prefix}${suffix}`;
       });
 
+      const url = `https://${SITE}${opener ? appPath(loc.code, next) : localePath(loc.code, canonicalPath)}`;
+      // Draft previews also emit the production route inventory for inspection.
+      // Daily scene files share their locale's single public homepage.
+      if (!p.flags.has("noindex")) urls.add(url);
+      const image = images.get(p.name) ?? cover;
+      const social = preview(p, url, image, image === cover ? str("chrome.ogAlt") : p.title, loc.code);
+      const feature = features.get(p.name);
+      const featureStyle = feature ? `<link rel="stylesheet" href="${assetRoot}${p.name}.css?v=${feature.style}">` : "";
+      const featureScript = feature ? `<script type="module" src="${assetRoot}${p.name}.js?v=${feature.script}" defer></script>` : "";
       const homeStyle = `<link rel="stylesheet" href="${assetRoot}home.css?v=${homeStyleHash}">`;
       const placeStyle = `<link rel="stylesheet" href="${assetRoot}places.css?v=${placeStyleHash}">`;
-      const homeScript = `<script src="${assetRoot}home.js?v=${homeJsHash}" defer></script>\n<script src="${assetRoot}film.js?v=${filmJsHash}" defer></script>`;
-      const sceneScript = landscape ? `<script type="module" src="${assetRoot}${landscape.slug}.js?v=${sceneHashes.get(landscape.slug)}"></script>` : "";
+      const homeScript = `<script src="${assetRoot}home.js?v=${homeJsHash}" defer></script>`;
+      const sceneScript = landscape ? `<script type="module" src="${assetRoot}${landscape.slug}.js?v=${sceneHashes.get(landscape.slug)}"></script>` : `<script type="module" src="${assetRoot}film.js?v=${filmJsHash}"></script>`;
       const i18nScript = dictTag ? `<script src="${assetRoot}${dictTag}" defer></script>\n` : "";
 
       const html = `${
@@ -413,30 +517,38 @@ async function io(): Promise<void> {
           assetRoot,
           "site.css",
           css,
-          home ? "#0d1931" : "#27406a",
           ICON("3c5a94"),
-          alternates + (home ? homeStyle + (landscape ? placeStyle : "") + preview(p, image, loc, str("chrome.ogAlt")) : ""),
+          alternates + featureStyle + (home ? homeStyle + (landscape ? placeStyle : "") : "") + social,
           loc.lang ?? loc.code,
         )
       }
 <body class="${home ? "home" : "inner"}">
-${home ? "" : '<div class="backdrop" aria-hidden="true"><div class="sky"></div><div class="clouds"></div><div class="night"></div><div class="dawn"></div><div class="grain"></div></div>'}
 <div class="page">
 <a class="skip" href="#main">${esc(str("chrome.skip"))}</a>
 <header class="top wrap">
   <a class="brand" href="${root}" aria-label="${esc(str("chrome.brandAria", { client: CLIENT }))}">${MARK}<span>${CLIENT}</span></a>
   <nav class="top-nav" aria-label="${esc(str("chrome.navAria"))}">
-    <a href="${root}open-source/"${p.name === "open-source" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.openSource"))}</a>
-    <a href="${root}cyber/"${p.name === "cyber" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.cyber"))}</a>
+    <a class="nav-teams" href="${root}teams/"${p.name === "teams" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.teams"))}</a>
+    <a href="${root}docs/"${p.name === "docs" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.docs"))}</a>
+    <a href="${root}showcase/"${p.name === "showcase" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.showcase"))}</a>
+    <a class="nav-source" href="${root}open-source/"${p.name === "open-source" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.openSource"))}</a>
+    <a class="nav-cyber" href="${root}cyber/"${p.name === "cyber" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.cyber"))}</a>
     ${langLinks}
+    ${home || p.name === "download" ? "" : `<a class="nav-download" href="${root}download/">${esc(str("chrome.footer.download", { client: CLIENT }))}</a>`}
   </nav>
 </header>
-<main id="main">
+<main id="main" tabindex="-1">
 ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
 </main>
 <footer class="foot wrap">
   <span>© 2026 <a href="${esc(orgHref)}">coralinelabs</a></span>
   <nav aria-label="${esc(str(home ? "chrome.footerAria.home" : "chrome.footerAria.inner"))}">
+    <a href="${root}teams/">${esc(str("chrome.nav.teams"))}</a>
+    <a href="${root}docs/">${esc(str("chrome.nav.docs"))}</a>
+    <a href="${root}showcase/">${esc(str("chrome.nav.showcase"))}</a>
+    <a href="${root}compare/"${p.name === "compare" ? ' aria-current="page"' : ""}>${esc(str("chrome.nav.compare"))}</a>
+    <a class="nav-cyber" href="${root}cyber/">${esc(str("chrome.nav.cyber"))}</a>
+    <a class="nav-source" href="${root}open-source/">${esc(str("chrome.nav.openSource"))}</a>
     <a href="${root}privacy/">${esc(str("chrome.footer.privacy"))}</a>
     <a href="${root}terms/">${esc(str("chrome.footer.terms"))}</a>
     <a href="${root}recover/">${esc(str("chrome.footer.recover"))}</a>
@@ -447,7 +559,7 @@ ${await fill(dir, p.body, { ...vars, ...view }, isDefault ? undefined : lookup)}
 </footer>
 </div>
 ${i18nScript}<script src="${assetRoot}site.js?v=${js}" defer></script>
-${home ? homeScript : ""}${sceneScript}
+${home ? homeScript + sceneScript : featureScript}
 </body>
 </html>
 `;
@@ -462,18 +574,15 @@ ${home ? homeScript : ""}${sceneScript}
   await Deno.writeTextFile(`${dest}/home.css`, coastStyle);
   await Deno.writeTextFile(`${dest}/film.js`, film);
   await Deno.writeTextFile(`${dest}/home.js`, homeJs);
-  for (const f of ["site.css", "site.js", "ambience.js"]) await Deno.copyFile(`${here}io/${f}`, `${dest}/${f}`);
-  await Deno.mkdir(`${dest}/old`, { recursive: true });
-  for (const file of ["index.html", "old.css"]) await Deno.copyFile(`${here}io/old/${file}`, `${dest}/old/${file}`);
+  for (const f of ["site.js", "ambience.js"]) await Deno.copyFile(`${here}io/${f}`, `${dest}/${f}`);
+  await sitemap(dest, urls);
   for (const pkg of Object.values(PACKAGES)) await Deno.copyFile(`${EXTENSION}/${pkg}`, `${dest}/extension/${pkg}`);
   await Deno.writeTextFile(`${dest}/favicon.svg`, decodeURIComponent(ICON("3c5a94").slice("data:image/svg+xml,".length)));
-  const robots = (await read("io/agents.txt")).replaceAll("{{domain}}", DOMAIN);
+  const robots = (await read("io/agents.txt")).replaceAll("{{domain}}", DOMAIN) + `\nSitemap: https://${SITE}/sitemap.xml\n`;
   await Deno.writeTextFile(`${dest}/agents.txt`, robots);
   await Deno.writeTextFile(`${dest}/robots.txt`, robots);
-  await copyDir(`${here}../app/fonts`, `${dest}/fonts`);
+  await copyDir(fonts, `${dest}/fonts`);
   await copyDir(`${here}io/fonts`, `${dest}/fonts`);
-  await Deno.mkdir(`${dest}/img`, { recursive: true });
-  await Deno.copyFile(`${here}io/io-share.png`, `${dest}/${image}`);
   for (const view of ["hero", "io-window"]) {
     for (const mode of ["light", "dark"]) {
       const file = `img/old-${view}-${mode}.webp`;
@@ -485,37 +594,70 @@ ${home ? homeScript : ""}${sceneScript}
 
 // ---- the operator's own site: the lab ----
 async function org(): Promise<void> {
-  const dir = "org", dest = `${out}/org`, ioHref = esc(flag("io", "../home/"));
-  const css = await stamp("org/org.css");
+  const dir = "org", dest = `${out}/org`, ioHref = esc(withSlash(flag("io", !draft ? `https://${DOMAIN}/` : "../home/")));
+  const css = await stylesheet("org/org.css", dest);
+  await Deno.copyFile(here + "org/org.js", dest + "/org.js");
   const p = await page(dir, "index.html");
-  const html = `${head(p, "./", "org.css", css, "#1b1918", ICON("2b2826"))}
+  const url = `https://${operator.org ?? DOMAIN}/`;
+  await Deno.mkdir(`${dest}/img`, { recursive: true });
+  const image = `img/lab-${await stamp("org/lab.png")}.png`;
+  await Deno.copyFile(here + "org/lab.png", dest + "/" + image);
+  const alt = "Five principles orbit a star above the water beside the coralinelabs mission statement.";
+  const profiles = ["https://github.com/coralinelabs", "https://huggingface.co/coralinelabs"];
+  // JSON-LD is data. Escape markup delimiters without introducing HTML entities into the JSON.
+  const organization = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "ResearchOrganization",
+    name: "coralinelabs",
+    url,
+    description: p.description,
+    image: new URL(image, url).href,
+    sameAs: profiles,
+  }).replaceAll("<", "\\u003c");
+  const social = `${preview(p, url, image, alt)}
+<script type="application/ld+json">${organization}</script>`;
+  const html = `${head(p, "./", "org.css", css, ICON("182c47"), social, DEFAULT_LOCALE, "#091427")}
 <body>
-<div class="backdrop" aria-hidden="true"><div class="canvas"></div><div class="grain"></div></div>
 <div class="page">
 <a class="skip" href="#main">Skip to content</a>
-<header class="top wrap">
+<header class="top wrap glass">
   <a class="brand" href="./" aria-label="coralinelabs, home">${MARK}<span>coralinelabs</span></a>
-  <nav class="top-nav" aria-label="Main"><a class="pill" href="${ioHref}">Io</a></nav>
+  <nav class="top-nav" aria-label="Main">
+    <div id="sections">
+      <a href="#work">Work</a>
+      <a href="#principles">Principles</a>
+      <a href="#research">Research</a>
+    </div>
+    <a class="visit" href="${ioHref}">Io<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+    <button id="theme" type="button" aria-label="Daylight" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11 1.5 1.5M5 19l1.5-1.5m11-11L19 5"/></svg>
+      <span>Daylight</span>
+    </button>
+    <button id="menu" type="button" aria-expanded="false" aria-controls="sections" aria-label="Sections" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+    </button>
+  </nav>
 </header>
-<main id="main">
+<main id="main" tabindex="-1">
 ${await fill(dir, p.body, { io: ioHref, app: esc(APP), mark: MARK, domain: DOMAIN })}
 </main>
 <footer class="foot wrap">
-  <span>© 2026 coralinelabs</span>
+  <span>${MARK} © 2026 coralinelabs</span>
   <nav aria-label="Elsewhere">
-    <a href="${ioHref}">Io</a>
-    <a href="https://github.com/coralinelabs" rel="noopener">GitHub</a>
-    <a href="https://huggingface.co/coralinelabs" rel="noopener">Hugging Face</a>
+    <a href="${profiles[0]}" rel="noopener">GitHub</a>
+    <a href="${profiles[1]}" rel="noopener">Hugging Face</a>
+    <a href="${ioHref}">Io <span aria-hidden="true">↗</span></a>
   </nav>
 </footer>
 </div>
+<script src="./org.js?v=${await stamp("org/org.js")}" defer></script>
 </body>
 </html>
 `;
-  await Deno.mkdir(dest, { recursive: true });
+  await sitemap(dest, new Set([url]));
+  await Deno.writeTextFile(`${dest}/robots.txt`, `Sitemap: ${url}sitemap.xml\n`);
   await Deno.writeTextFile(`${dest}/index.html`, html);
-  await Deno.copyFile(`${here}org/org.css`, `${dest}/org.css`);
-  await copyDir(`${here}../app/fonts`, `${dest}/fonts`);
+  await copyDir(fonts, `${dest}/fonts`);
 }
 
 await Deno.remove(out, { recursive: true }).catch(() => {});

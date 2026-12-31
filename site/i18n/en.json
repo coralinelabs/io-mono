@@ -1,7 +1,7 @@
 {
   "version": 1,
   "locale": "en",
-  "count": 660,
+  "count": 1088,
   "segments": {
     "chrome.skip": {
       "source": "strings.en.ts",
@@ -23,10 +23,30 @@
       "en": "Open Source",
       "hash": "fdb627efb86b"
     },
+    "chrome.nav.teams": {
+      "source": "strings.en.ts",
+      "en": "Teams",
+      "hash": "1e1a1c078af2"
+    },
+    "chrome.nav.docs": {
+      "source": "strings.en.ts",
+      "en": "Docs",
+      "hash": "7af023c43013"
+    },
+    "chrome.nav.showcase": {
+      "source": "strings.en.ts",
+      "en": "Showcase",
+      "hash": "9a15dc9c62db"
+    },
+    "chrome.nav.compare": {
+      "source": "strings.en.ts",
+      "en": "Compare",
+      "hash": "e888155d8c7d"
+    },
     "chrome.nav.cyber": {
       "source": "strings.en.ts",
-      "en": "Cyber",
-      "hash": "f729abbf1227"
+      "en": "Security",
+      "hash": "8f6fb4eb7f42"
     },
     "chrome.nav.language": {
       "source": "strings.en.ts",
@@ -252,6 +272,11 @@
       "source": "strings.en.ts",
       "en": "Clipboard unavailable. Copy the selected line manually.",
       "hash": "62ec628ff178"
+    },
+    "home.scene.motion": {
+      "source": "strings.en.ts",
+      "en": "Scene motion",
+      "hash": "fd060b4af0a3"
     },
     "home.examples.0": {
       "source": "strings.en.ts",
@@ -510,8 +535,18 @@
     },
     "pages/index.html:p.0": {
       "source": "pages/index.html",
-      "en": "Cora coordinates your AI agents. Tell her what to share. <1>Reach her from anywhere at</1>",
-      "hash": "33530f04dfeb"
+      "en": "Cora coordinates your AI agents on a computer you control. Pick up the work from any connected browser.",
+      "hash": "9ae5a7a4b6ae"
+    },
+    "pages/index.html:a.0": {
+      "source": "pages/index.html",
+      "en": "Ask Cora about Io [[1]]",
+      "hash": "ee607f6cb61a"
+    },
+    "pages/index.html:h2#ask-title.0": {
+      "source": "pages/index.html",
+      "en": "Ask Cora about Io.",
+      "hash": "703e18c5ec36"
     },
     "pages/index.html:h2#agents-title.0": {
       "source": "pages/index.html",
@@ -763,7 +798,7 @@
       "en": "Your projects and chat history live on the computer running Io. The extension you install encrypts messages end to end, so our relay can’t read them. <1>Why an extension?</1>",
       "hash": "9aea8568652f"
     },
-    "pages/index.html:a.0": {
+    "pages/index.html:a.1": {
       "source": "pages/index.html",
       "en": "How Io protects your work [[1]]",
       "hash": "6d073b3551ba"
@@ -927,6 +962,616 @@
       "source": "partials/workspace.html",
       "en": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>",
       "hash": "b012e8a5b909"
+    },
+    "partials/showcase.html:attr.section.aria-label.0": {
+      "source": "partials/showcase.html",
+      "en": "Interactive demo",
+      "hash": "1bcdd7aa12db"
+    },
+    "partials/showcase.html:header.0": {
+      "source": "partials/showcase.html",
+      "en": "<1>{{mark}} Cora</1>",
+      "hash": "7f1e2b66c5bb"
+    },
+    "partials/showcase.html:attr.div.aria-label.0": {
+      "source": "partials/showcase.html",
+      "en": "Choose a scenario",
+      "hash": "a21277cf7df2"
+    },
+    "partials/showcase.html:button.0": {
+      "source": "partials/showcase.html",
+      "en": "Field guide",
+      "hash": "1128b6fdb73f"
+    },
+    "partials/showcase.html:button.1": {
+      "source": "partials/showcase.html",
+      "en": "Refactor",
+      "hash": "55ed8b419d94"
+    },
+    "partials/showcase.html:button.2": {
+      "source": "partials/showcase.html",
+      "en": "Team data",
+      "hash": "622913eab60c"
+    },
+    "partials/showcase.html:attr.div.aria-label.1": {
+      "source": "partials/showcase.html",
+      "en": "Workbench",
+      "hash": "a4e733eebdd3"
+    },
+    "partials/showcase.html:button#tab-preview.0": {
+      "source": "partials/showcase.html",
+      "en": "Preview",
+      "hash": "324b134f57c7"
+    },
+    "partials/showcase.html:button#tab-activity.0": {
+      "source": "partials/showcase.html",
+      "en": "Activity",
+      "hash": "38da1505ca83"
+    },
+    "partials/showcase.html:button#tab-files.0": {
+      "source": "partials/showcase.html",
+      "en": "Files",
+      "hash": "abc7e9892806"
+    },
+    "partials/showcase.html:button#tab-studio.0": {
+      "source": "partials/showcase.html",
+      "en": "Studio",
+      "hash": "0aa91af2ec4c"
+    },
+    "partials/showcase.html:h2.0": {
+      "source": "partials/showcase.html",
+      "en": "Sunday’s field walk.",
+      "hash": "3dd95d11fb7d"
+    },
+    "partials/showcase.html:p.0": {
+      "source": "partials/showcase.html",
+      "en": "Make a pocket guide and a poster for Heron Island.",
+      "hash": "c9ae99d8fb6a"
+    },
+    "partials/showcase.html:attr.button.aria-label.0": {
+      "source": "partials/showcase.html",
+      "en": "Previous file",
+      "hash": "1db0d01fa6e5"
+    },
+    "partials/showcase.html:attr.img.alt.0": {
+      "source": "partials/showcase.html",
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719"
+    },
+    "partials/showcase.html:attr.img.alt.1": {
+      "source": "partials/showcase.html",
+      "en": "Between Tides field guide with an octopus on the cover",
+      "hash": "64756d2b604d"
+    },
+    "partials/showcase.html:attr.img.alt.2": {
+      "source": "partials/showcase.html",
+      "en": "Walking map of Heron Island",
+      "hash": "44e6ee998081"
+    },
+    "partials/showcase.html:attr.button.aria-label.1": {
+      "source": "partials/showcase.html",
+      "en": "Enlarge the selected print",
+      "hash": "f4ed7eec9abd"
+    },
+    "partials/showcase.html:attr.button.aria-label.2": {
+      "source": "partials/showcase.html",
+      "en": "Next file",
+      "hash": "96a7485b66f1"
+    },
+    "partials/showcase.html:div.0": {
+      "source": "partials/showcase.html",
+      "en": "Iris · Low Tide",
+      "hash": "27d02fb97372"
+    },
+    "partials/showcase.html:div.1": {
+      "source": "partials/showcase.html",
+      "en": "Kit · Between Tides",
+      "hash": "ba25c6a30a33"
+    },
+    "partials/showcase.html:div.2": {
+      "source": "partials/showcase.html",
+      "en": "Finn · Heron Island",
+      "hash": "a1bdc4af1a19"
+    },
+    "partials/showcase.html:h2.1": {
+      "source": "partials/showcase.html",
+      "en": "One price formatter.",
+      "hash": "38784d66aa40"
+    },
+    "partials/showcase.html:p.1": {
+      "source": "partials/showcase.html",
+      "en": "Help Neon and Kit remove duplicate currency logic in checkout.",
+      "hash": "f19b7b63d299"
+    },
+    "partials/showcase.html:h3.0": {
+      "source": "partials/showcase.html",
+      "en": "checkout.diff",
+      "hash": "d082191046f1"
+    },
+    "partials/showcase.html:h2.2": {
+      "source": "partials/showcase.html",
+      "en": "The team’s week.",
+      "hash": "3958681cd0b4"
+    },
+    "partials/showcase.html:p.2": {
+      "source": "partials/showcase.html",
+      "en": "Compare closed tickets with last week and draft a team update.",
+      "hash": "4d34365f4605"
+    },
+    "partials/showcase.html:h3.1": {
+      "source": "partials/showcase.html",
+      "en": "support.csv",
+      "hash": "1274b2969f68"
+    },
+    "partials/showcase.html:th.0": {
+      "source": "partials/showcase.html",
+      "en": "Team",
+      "hash": "5985039f106d"
+    },
+    "partials/showcase.html:th.1": {
+      "source": "partials/showcase.html",
+      "en": "Last week",
+      "hash": "84c2e09d3390"
+    },
+    "partials/showcase.html:th.2": {
+      "source": "partials/showcase.html",
+      "en": "This week",
+      "hash": "8c4eef5ab253"
+    },
+    "partials/showcase.html:th.3": {
+      "source": "partials/showcase.html",
+      "en": "North",
+      "hash": "43f853bbb592"
+    },
+    "partials/showcase.html:th.4": {
+      "source": "partials/showcase.html",
+      "en": "West",
+      "hash": "41a6741e9a0f"
+    },
+    "partials/showcase.html:th.5": {
+      "source": "partials/showcase.html",
+      "en": "East",
+      "hash": "4e2cd851cfda"
+    },
+    "partials/showcase.html:th.6": {
+      "source": "partials/showcase.html",
+      "en": "Total",
+      "hash": "c9b3c38247f7"
+    },
+    "partials/showcase.html:h3.2": {
+      "source": "partials/showcase.html",
+      "en": "weekly.md",
+      "hash": "db49c9ac4a3e"
+    },
+    "partials/showcase.html:h4.0": {
+      "source": "partials/showcase.html",
+      "en": "Support · Weekly update",
+      "hash": "6366c83dfa38"
+    },
+    "partials/showcase.html:p.3": {
+      "source": "partials/showcase.html",
+      "en": "We closed 75 tickets, up 25% from 60 last week.",
+      "hash": "b8b5f96c4ce1"
+    },
+    "partials/showcase.html:p.4": {
+      "source": "partials/showcase.html",
+      "en": "North closed 12 more tickets, West closed 2 more and East closed 1 more.",
+      "hash": "06d5990c22c6"
+    },
+    "partials/showcase.html:p.5": {
+      "source": "partials/showcase.html",
+      "en": "All three teams closed more tickets this week.",
+      "hash": "f8ca0fef853b"
+    },
+    "partials/showcase.html:h2.3": {
+      "source": "partials/showcase.html",
+      "en": "Activity",
+      "hash": "38da1505ca83"
+    },
+    "partials/showcase.html:li.0": {
+      "source": "partials/showcase.html",
+      "en": "Kit drafts a guide to shore life.",
+      "hash": "b62af83b48cc"
+    },
+    "partials/showcase.html:li.1": {
+      "source": "partials/showcase.html",
+      "en": "Iris draws a heron for your poster.",
+      "hash": "79ebdc4b75c6"
+    },
+    "partials/showcase.html:li.2": {
+      "source": "partials/showcase.html",
+      "en": "Finn maps the path to the bluff.",
+      "hash": "eb354d29d6f8"
+    },
+    "partials/showcase.html:li.3": {
+      "source": "partials/showcase.html",
+      "en": "Neon finds two copies of the price formatter.",
+      "hash": "6e220009348a"
+    },
+    "partials/showcase.html:li.4": {
+      "source": "partials/showcase.html",
+      "en": "Kit writes three regression tests.",
+      "hash": "dee5f70b7802"
+    },
+    "partials/showcase.html:li.5": {
+      "source": "partials/showcase.html",
+      "en": "Neon extracts usd(). All three tests pass.",
+      "hash": "b6673f305808"
+    },
+    "partials/showcase.html:li.6": {
+      "source": "partials/showcase.html",
+      "en": "Cora reads support.csv for three teams.",
+      "hash": "360fae0d1f65"
+    },
+    "partials/showcase.html:li.7": {
+      "source": "partials/showcase.html",
+      "en": "Finn checks the totals. 60 → 75 tickets.",
+      "hash": "2966b545c8c6"
+    },
+    "partials/showcase.html:li.8": {
+      "source": "partials/showcase.html",
+      "en": "Kit drafts a weekly update with a 25% increase.",
+      "hash": "c1bef3f92b81"
+    },
+    "partials/showcase.html:h3.3": {
+      "source": "partials/showcase.html",
+      "en": "Decision",
+      "hash": "640ae4baf960"
+    },
+    "partials/showcase.html:p.6": {
+      "source": "partials/showcase.html",
+      "en": "Share the map with Kit to add directions to the guide?",
+      "hash": "fab75495bd98"
+    },
+    "partials/showcase.html:p.7": {
+      "source": "partials/showcase.html",
+      "en": "Keep the map private and finish the guide without directions?",
+      "hash": "b70405a68a13"
+    },
+    "partials/showcase.html:p.8": {
+      "source": "partials/showcase.html",
+      "en": "Merge the refactor into the main branch?",
+      "hash": "2c33d2267692"
+    },
+    "partials/showcase.html:p.9": {
+      "source": "partials/showcase.html",
+      "en": "Keep the patch on a review branch and leave main unchanged?",
+      "hash": "7067fde26e7e"
+    },
+    "partials/showcase.html:p.10": {
+      "source": "partials/showcase.html",
+      "en": "Send the team update with the regional breakdown?",
+      "hash": "907cb020de94"
+    },
+    "partials/showcase.html:p.11": {
+      "source": "partials/showcase.html",
+      "en": "Remove the regional breakdown and send just the summary?",
+      "hash": "677c945909c9"
+    },
+    "partials/showcase.html:button.3": {
+      "source": "partials/showcase.html",
+      "en": "Revise",
+      "hash": "f1323f09f63c"
+    },
+    "partials/showcase.html:button.4": {
+      "source": "partials/showcase.html",
+      "en": "Approve",
+      "hash": "6007acbe30b2"
+    },
+    "partials/showcase.html:h3.4": {
+      "source": "partials/showcase.html",
+      "en": "Complete",
+      "hash": "143b270a3260"
+    },
+    "partials/showcase.html:p.12": {
+      "source": "partials/showcase.html",
+      "en": "Kit added directions from the map. Your notes stayed private.",
+      "hash": "ed5dd680bf4b"
+    },
+    "partials/showcase.html:p.13": {
+      "source": "partials/showcase.html",
+      "en": "Kit finished the guide without directions. The map stayed private.",
+      "hash": "f93e89933354"
+    },
+    "partials/showcase.html:p.14": {
+      "source": "partials/showcase.html",
+      "en": "Neon merged the tested patch into main.",
+      "hash": "532c025cc5c4"
+    },
+    "partials/showcase.html:p.15": {
+      "source": "partials/showcase.html",
+      "en": "Neon saved the patch for review. Main is unchanged.",
+      "hash": "43580e4bb669"
+    },
+    "partials/showcase.html:p.16": {
+      "source": "partials/showcase.html",
+      "en": "The team received the full report.",
+      "hash": "5af2b23a528a"
+    },
+    "partials/showcase.html:p.17": {
+      "source": "partials/showcase.html",
+      "en": "The team received a summary without regional figures.",
+      "hash": "0a9bd51b4185"
+    },
+    "partials/showcase.html:h2.4": {
+      "source": "partials/showcase.html",
+      "en": "Files",
+      "hash": "abc7e9892806"
+    },
+    "partials/showcase.html:button.5": {
+      "source": "partials/showcase.html",
+      "en": "Low Tide <1>PNG</1>",
+      "hash": "ba495c65d109"
+    },
+    "partials/showcase.html:button.6": {
+      "source": "partials/showcase.html",
+      "en": "Between Tides <1>PDF</1>",
+      "hash": "e913bc0d48c7"
+    },
+    "partials/showcase.html:button.7": {
+      "source": "partials/showcase.html",
+      "en": "Heron Island <1>PDF</1>",
+      "hash": "857b7a8ca176"
+    },
+    "partials/showcase.html:button.8": {
+      "source": "partials/showcase.html",
+      "en": "checkout.diff <1>DIFF</1>",
+      "hash": "8c43eb3978a3"
+    },
+    "partials/showcase.html:button.9": {
+      "source": "partials/showcase.html",
+      "en": "money.test.ts <1>TS</1>",
+      "hash": "4480f35d9a21"
+    },
+    "partials/showcase.html:button.10": {
+      "source": "partials/showcase.html",
+      "en": "support.csv <1>CSV</1>",
+      "hash": "85516702a7dc"
+    },
+    "partials/showcase.html:button.11": {
+      "source": "partials/showcase.html",
+      "en": "weekly.md <1>MD</1>",
+      "hash": "db75b1758488"
+    },
+    "partials/showcase.html:h2.5": {
+      "source": "partials/showcase.html",
+      "en": "Choose a print",
+      "hash": "0e80fd388b67"
+    },
+    "partials/showcase.html:attr.img.alt.3": {
+      "source": "partials/showcase.html",
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719"
+    },
+    "partials/showcase.html:attr.div.aria-label.2": {
+      "source": "partials/showcase.html",
+      "en": "Poster palette",
+      "hash": "84f9e5370b12"
+    },
+    "partials/showcase.html:button.12": {
+      "source": "partials/showcase.html",
+      "en": "Sunset",
+      "hash": "275dbda9dedb"
+    },
+    "partials/showcase.html:button.13": {
+      "source": "partials/showcase.html",
+      "en": "Moonlight",
+      "hash": "79191631cbf1"
+    },
+    "partials/showcase.html:button.14": {
+      "source": "partials/showcase.html",
+      "en": "View poster",
+      "hash": "748a935f0efa"
+    },
+    "partials/showcase.html:h2.6": {
+      "source": "partials/showcase.html",
+      "en": "Try the formatter.",
+      "hash": "eb274b6a74c0"
+    },
+    "partials/showcase.html:label.0": {
+      "source": "partials/showcase.html",
+      "en": "Amount in cents",
+      "hash": "d251d79637ad"
+    },
+    "partials/showcase.html:button.15": {
+      "source": "partials/showcase.html",
+      "en": "Inspect tests",
+      "hash": "f6355d438d8d"
+    },
+    "partials/showcase.html:h2.7": {
+      "source": "partials/showcase.html",
+      "en": "Tickets closed",
+      "hash": "81cff004a22a"
+    },
+    "partials/showcase.html:label.1": {
+      "source": "partials/showcase.html",
+      "en": "North",
+      "hash": "43f853bbb592"
+    },
+    "partials/showcase.html:label.2": {
+      "source": "partials/showcase.html",
+      "en": "West",
+      "hash": "41a6741e9a0f"
+    },
+    "partials/showcase.html:label.3": {
+      "source": "partials/showcase.html",
+      "en": "East",
+      "hash": "4e2cd851cfda"
+    },
+    "partials/showcase.html:button.16": {
+      "source": "partials/showcase.html",
+      "en": "Last week",
+      "hash": "84c2e09d3390"
+    },
+    "partials/showcase.html:button.17": {
+      "source": "partials/showcase.html",
+      "en": "This week",
+      "hash": "8c4eef5ab253"
+    },
+    "partials/showcase.html:button.18": {
+      "source": "partials/showcase.html",
+      "en": "Read update",
+      "hash": "3c4ab937bfe8"
+    },
+    "partials/showcase.html:div.3": {
+      "source": "partials/showcase.html",
+      "en": "<1>Interactive demo</1>\n      <2>No files leave this page.</2>",
+      "hash": "9e6fcd48cd71"
+    },
+    "partials/showcase.html:attr.button.aria-label.3": {
+      "source": "partials/showcase.html",
+      "en": "Restart demo",
+      "hash": "448f4bc2530d"
+    },
+    "partials/showcase.html:button.19": {
+      "source": "partials/showcase.html",
+      "en": "[[1]]Play demo",
+      "hash": "a235d97cdb2d"
+    },
+    "partials/showcase.html:button.20": {
+      "source": "partials/showcase.html",
+      "en": "Pause",
+      "hash": "858e4ba7a29f"
+    },
+    "partials/showcase.html:button.21": {
+      "source": "partials/showcase.html",
+      "en": "Next step",
+      "hash": "298a9207a732"
+    },
+    "partials/showcase.html:button.22": {
+      "source": "partials/showcase.html",
+      "en": "Review",
+      "hash": "aff0766a5290"
+    },
+    "partials/showcase.html:button.23": {
+      "source": "partials/showcase.html",
+      "en": "View result",
+      "hash": "fdb7eafd12ba"
+    },
+    "partials/story.html:h2#day-title.0": {
+      "source": "partials/story.html",
+      "en": "A day with Cora.",
+      "hash": "2afc4a530b68"
+    },
+    "partials/story.html:button#day-desktop.0": {
+      "source": "partials/story.html",
+      "en": "<1>08:15</1> <2>Shore</2>",
+      "hash": "98c0f91fe2d9"
+    },
+    "partials/story.html:button#day-island.0": {
+      "source": "partials/story.html",
+      "en": "<1>10:20</1> <2>Island</2>",
+      "hash": "32ac13339394"
+    },
+    "partials/story.html:button#day-phone.0": {
+      "source": "partials/story.html",
+      "en": "<1>12:45</1> <2>Phone</2>",
+      "hash": "65f06cb2f6fe"
+    },
+    "partials/story.html:button#day-workbench.0": {
+      "source": "partials/story.html",
+      "en": "<1>16:30</1> <2>Workbench</2>",
+      "hash": "e6493c3cfd9c"
+    },
+    "partials/story.html:h3.0": {
+      "source": "partials/story.html",
+      "en": "Morning return",
+      "hash": "eaeaefb11470"
+    },
+    "partials/story.html:p.0": {
+      "source": "partials/story.html",
+      "en": "Back at your desk, you open last night’s rehearsal notes in Shore and pick up where you left off.",
+      "hash": "145fb95e1f94"
+    },
+    "partials/story.html:div.0": {
+      "source": "partials/story.html",
+      "en": "{{mark}} Cora [[1]]",
+      "hash": "bf0de2af9e46"
+    },
+    "partials/story.html:p.1": {
+      "source": "partials/story.html",
+      "en": "Make a poster for our concert on the pier.",
+      "hash": "3481c79c7b73"
+    },
+    "partials/story.html:div.1": {
+      "source": "partials/story.html",
+      "en": "[[1]] rehearsal.md",
+      "hash": "48386dd2f27b"
+    },
+    "partials/story.html:p.2": {
+      "source": "partials/story.html",
+      "en": "I’ll ask Kit to check the time and Iris to draw the pier.",
+      "hash": "090faf31d98e"
+    },
+    "partials/story.html:h3.1": {
+      "source": "partials/story.html",
+      "en": "Parallel helpers",
+      "hash": "d104af73a8b3"
+    },
+    "partials/story.html:p.3": {
+      "source": "partials/story.html",
+      "en": "You switch tabs. The floating Island shows both helpers at work.",
+      "hash": "588797181b1b"
+    },
+    "partials/story.html:div.2": {
+      "source": "partials/story.html",
+      "en": "{{mark}} Cora <1>2 helpers</1>",
+      "hash": "04f9098f5daf"
+    },
+    "partials/story.html:div.3": {
+      "source": "partials/story.html",
+      "en": "<1>Kit</1> Checking the schedule",
+      "hash": "7bd5f812a969"
+    },
+    "partials/story.html:div.4": {
+      "source": "partials/story.html",
+      "en": "<1>Iris</1> Drawing the pier",
+      "hash": "13d35b464996"
+    },
+    "partials/story.html:h3.2": {
+      "source": "partials/story.html",
+      "en": "Quick mobile approval",
+      "hash": "790528fe729b"
+    },
+    "partials/story.html:p.4": {
+      "source": "partials/story.html",
+      "en": "Over lunch, you confirm the start time for Cora with one tap on your phone.",
+      "hash": "b45543a4c1d0"
+    },
+    "partials/story.html:div.5": {
+      "source": "partials/story.html",
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea"
+    },
+    "partials/story.html:p.5": {
+      "source": "partials/story.html",
+      "en": "Doors open at 17:30. Should the poster say the music starts at 18:00?",
+      "hash": "50234113396e"
+    },
+    "partials/story.html:button.0": {
+      "source": "partials/story.html",
+      "en": "Approve 18:00",
+      "hash": "28bf52a650b8"
+    },
+    "partials/story.html:h3.3": {
+      "source": "partials/story.html",
+      "en": "Final delivery",
+      "hash": "018fbd3f388d"
+    },
+    "partials/story.html:p.6": {
+      "source": "partials/story.html",
+      "en": "Back at your desk, you find the finished poster in the workbench, ready to print.",
+      "hash": "311bd24593e9"
+    },
+    "partials/story.html:div.6": {
+      "source": "partials/story.html",
+      "en": "[[1]] concert.svg\n          <2>[[3]] Ready</2>",
+      "hash": "b4c1377ce6a2"
+    },
+    "partials/story.html:div.7": {
+      "source": "partials/story.html",
+      "en": "<1>Music on the pier</1>\n          <2>Saturday · 18:00</2>\n          [[3]]",
+      "hash": "12fcd65b0137"
     },
     "partials/guide.html:div.0": {
       "source": "partials/guide.html",
@@ -2278,6 +2923,1231 @@
       "en": "<1>How it's checked</1>",
       "hash": "11e16538cf66"
     },
+    "pages/teams.html:meta.title": {
+      "source": "pages/teams.html",
+      "en": "Io for teams · Private deployments",
+      "hash": "9de6129c26a2"
+    },
+    "pages/teams.html:meta.description": {
+      "source": "pages/teams.html",
+      "en": "Explore an example enterprise deployment of Io with an on-premises Blackwell appliance, a dedicated domain and paired devices.",
+      "hash": "497e0d3c1f05"
+    },
+    "pages/teams.html:p.0": {
+      "source": "pages/teams.html",
+      "en": "Io for teams · Deployment concept",
+      "hash": "d35bc34f199d"
+    },
+    "pages/teams.html:h1.0": {
+      "source": "pages/teams.html",
+      "en": "On your own hardware.",
+      "hash": "6aa272b06b47"
+    },
+    "pages/teams.html:p.1": {
+      "source": "pages/teams.html",
+      "en": "Imagine a marine lab running its own model on an NVIDIA Blackwell appliance. Follow a tide survey from a laptop in the field to a workspace at the lab.",
+      "hash": "2cbe1fcde2c7"
+    },
+    "pages/teams.html:h2#lab-title.0": {
+      "source": "pages/teams.html",
+      "en": "Harbor Lab",
+      "hash": "e53b26c50277"
+    },
+    "pages/teams.html:header.0": {
+      "source": "pages/teams.html",
+      "en": "<1>io.harbor.example</1>",
+      "hash": "60689dbc1dd3"
+    },
+    "pages/teams.html:attr.div.aria-label.0": {
+      "source": "pages/teams.html",
+      "en": "Explore the architecture",
+      "hash": "ad03a9a23e37"
+    },
+    "pages/teams.html:button.0": {
+      "source": "pages/teams.html",
+      "en": "[[1]]\n        <2>Devices</2>",
+      "hash": "d80040f2ea45"
+    },
+    "pages/teams.html:button.1": {
+      "source": "pages/teams.html",
+      "en": "[[1]]\n        <2>Runtime</2>",
+      "hash": "5fbf562f1edc"
+    },
+    "pages/teams.html:button.2": {
+      "source": "pages/teams.html",
+      "en": "[[1]]\n        <2>Workspace</2>",
+      "hash": "aca44511e265"
+    },
+    "pages/teams.html:h3.0": {
+      "source": "pages/teams.html",
+      "en": "A paired laptop",
+      "hash": "7f0f03f6aae8"
+    },
+    "pages/teams.html:p.2": {
+      "source": "pages/teams.html",
+      "en": "After the lab approves her browser, a researcher sends Cora a day’s tide readings. The relay carries encrypted messages between the extension and the lab’s computer.",
+      "hash": "d81afba818ed"
+    },
+    "pages/teams.html:a.0": {
+      "source": "pages/teams.html",
+      "en": "How to connect a browser",
+      "hash": "95076c5ecd81"
+    },
+    "pages/teams.html:h3.1": {
+      "source": "pages/teams.html",
+      "en": "The local runtime",
+      "hash": "cec1af8c9c26"
+    },
+    "pages/teams.html:p.3": {
+      "source": "pages/teams.html",
+      "en": "The lab’s appliance would host both Io and the model. On Linux, Io starts a KVM virtual machine for Cora and keeps the conversation log on the host.",
+      "hash": "fc80ef9d2c7a"
+    },
+    "pages/teams.html:a.1": {
+      "source": "pages/teams.html",
+      "en": "Where Io stores data",
+      "hash": "131fa8950300"
+    },
+    "pages/teams.html:h3.2": {
+      "source": "pages/teams.html",
+      "en": "Inside the workspace",
+      "hash": "685f84e28c67"
+    },
+    "pages/teams.html:p.4": {
+      "source": "pages/teams.html",
+      "en": "Cora asks a helper to plot the readings. She puts a copy in the Shared folder, where every helper can read it, and keeps the field notes in her own project.",
+      "hash": "d029973e6121"
+    },
+    "pages/teams.html:a.2": {
+      "source": "pages/teams.html",
+      "en": "How Io separates agents",
+      "hash": "fc2b5c53708a"
+    },
+    "pages/teams.html:h2#provision.0": {
+      "source": "pages/teams.html",
+      "en": "Setting up the lab",
+      "hash": "e4f3c42fcbcc"
+    },
+    "pages/teams.html:h3.3": {
+      "source": "pages/teams.html",
+      "en": "Dedicated domain",
+      "hash": "f020f1d2040e"
+    },
+    "pages/teams.html:p.5": {
+      "source": "pages/teams.html",
+      "en": "The lab would run its own names service and relay. Each researcher could choose an address like <1>aya.io.harbor.example</1>.",
+      "hash": "b9fc63280882"
+    },
+    "pages/teams.html:h3.4": {
+      "source": "pages/teams.html",
+      "en": "Team provisioning",
+      "hash": "4adfede824ec"
+    },
+    "pages/teams.html:p.6": {
+      "source": "pages/teams.html",
+      "en": "IT would set up a workspace with each new researcher, verify the first device together and remove access when the researcher leaves.",
+      "hash": "4ee78d09bf21"
+    },
+    "pages/teams.html:h3.5": {
+      "source": "pages/teams.html",
+      "en": "Cowork workspaces",
+      "hash": "352f68c65c93"
+    },
+    "pages/teams.html:p.7": {
+      "source": "pages/teams.html",
+      "en": "To compare surveys, a researcher could invite a colleague’s agent into the conversation. The visiting agent could read the chart in Shared.",
+      "hash": "e4ee7301c142"
+    },
+    "pages/teams.html:p.8": {
+      "source": "pages/teams.html",
+      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends. <1>Compare local and browser workflows</1>",
+      "hash": "1bc99e9694d2"
+    },
+    "pages/teams.html:footer.0": {
+      "source": "pages/teams.html",
+      "en": "<1>Try Io</1>",
+      "hash": "75267a613ff0"
+    },
+    "partials/economics.html:h2#economics-title.0": {
+      "source": "partials/economics.html",
+      "en": "Private hardware & economics explorer",
+      "hash": "e829a849f69a"
+    },
+    "partials/economics.html:p.0": {
+      "source": "partials/economics.html",
+      "en": "Compare a cloud API with equipment you buy and run. This illustrative model uses fictional prices and capacity limits. Benchmark your own workload before choosing hardware.",
+      "hash": "8dd1726fdbd5"
+    },
+    "partials/economics.html:label.0": {
+      "source": "partials/economics.html",
+      "en": "Team size",
+      "hash": "62bc7da1d31a"
+    },
+    "partials/economics.html:label.1": {
+      "source": "partials/economics.html",
+      "en": "Daily workflows per person",
+      "hash": "30459b323da2"
+    },
+    "partials/economics.html:label.2": {
+      "source": "partials/economics.html",
+      "en": "Average context (tokens)",
+      "hash": "dd934ce2c48e"
+    },
+    "partials/economics.html:h3.0": {
+      "source": "partials/economics.html",
+      "en": "Suggested hardware",
+      "hash": "46d662503d34"
+    },
+    "partials/economics.html:p.1": {
+      "source": "partials/economics.html",
+      "en": "Purchase [[1]]",
+      "hash": "71221eafb44a"
+    },
+    "partials/economics.html:p.2": {
+      "source": "partials/economics.html",
+      "en": "Monthly power [[1]]",
+      "hash": "2b838db74569"
+    },
+    "partials/economics.html:dt.0": {
+      "source": "partials/economics.html",
+      "en": "Cloud API / month",
+      "hash": "58a9946f50a1"
+    },
+    "partials/economics.html:dt.1": {
+      "source": "partials/economics.html",
+      "en": "Local / month",
+      "hash": "8d4690b57be5"
+    },
+    "partials/economics.html:dt.2": {
+      "source": "partials/economics.html",
+      "en": "Break-even month",
+      "hash": "1adb0999e286"
+    },
+    "partials/economics.html:h3.1": {
+      "source": "partials/economics.html",
+      "en": "Cumulative spend",
+      "hash": "129feec5f974"
+    },
+    "partials/economics.html:p.3": {
+      "source": "partials/economics.html",
+      "en": "Cloud [[1]]",
+      "hash": "fcc58a40bda2"
+    },
+    "partials/economics.html:p.4": {
+      "source": "partials/economics.html",
+      "en": "Local [[1]]",
+      "hash": "a635a6b18574"
+    },
+    "partials/economics.html:label.3": {
+      "source": "partials/economics.html",
+      "en": "Month [[1]]",
+      "hash": "9eefce7d5156"
+    },
+    "partials/economics.html:summary.0": {
+      "source": "partials/economics.html",
+      "en": "Model assumptions and calculations",
+      "hash": "8261e299704c"
+    },
+    "partials/economics.html:p.5": {
+      "source": "partials/economics.html",
+      "en": "Multiply people by daily workflows and context depth for daily input tokens. Each workflow reads the full context once and writes 2,000 tokens. We count 22 workdays per month.",
+      "hash": "513cd61dfa06"
+    },
+    "partials/economics.html:th.0": {
+      "source": "partials/economics.html",
+      "en": "Equipment",
+      "hash": "7f2465ac7cef"
+    },
+    "partials/economics.html:th.1": {
+      "source": "partials/economics.html",
+      "en": "Daily input tokens",
+      "hash": "a6c2d3ba43b0"
+    },
+    "partials/economics.html:th.2": {
+      "source": "partials/economics.html",
+      "en": "Purchase (USD)",
+      "hash": "9f5706008e5d"
+    },
+    "partials/economics.html:th.3": {
+      "source": "partials/economics.html",
+      "en": "Average draw",
+      "hash": "f0f342dc80f7"
+    },
+    "partials/economics.html:th.4": {
+      "source": "partials/economics.html",
+      "en": "Single workstation",
+      "hash": "3983be3979ff"
+    },
+    "partials/economics.html:td.0": {
+      "source": "partials/economics.html",
+      "en": "Up to 5 million",
+      "hash": "0d822bdace9f"
+    },
+    "partials/economics.html:th.5": {
+      "source": "partials/economics.html",
+      "en": "Multi-Blackwell appliance",
+      "hash": "e0dac07eae32"
+    },
+    "partials/economics.html:td.1": {
+      "source": "partials/economics.html",
+      "en": "Over 5 to 40 million",
+      "hash": "7f9f7697dcc0"
+    },
+    "partials/economics.html:th.6": {
+      "source": "partials/economics.html",
+      "en": "Spark pod",
+      "hash": "ff1ca7d85c3b"
+    },
+    "partials/economics.html:td.2": {
+      "source": "partials/economics.html",
+      "en": "Over 40 million",
+      "hash": "f753288b150f"
+    },
+    "partials/economics.html:p.6": {
+      "source": "partials/economics.html",
+      "en": "Cloud rates are $3 per million input tokens and $12 per million output tokens. Monthly local cost spreads the purchase over 36 months and adds 720 hours of power at $0.16 per kWh. We exclude staffing, cooling, taxes and resale.",
+      "hash": "fa45407abbf5"
+    },
+    "partials/economics.html:p.7": {
+      "source": "partials/economics.html",
+      "en": "The chart counts the full purchase up front, then adds power each month. Break-even is the first whole month when cloud spending reaches that total. A dash means this never happens within 36 months.",
+      "hash": "3e4f48135887"
+    },
+    "docs/index.html:meta.title": {
+      "source": "docs/index.html",
+      "en": "Documentation · {{client}}",
+      "hash": "56024ad347e2"
+    },
+    "docs/index.html:meta.description": {
+      "source": "docs/index.html",
+      "en": "Install Io, work with Cora and her helpers, manage projects on the Island and plan a private team workspace. Search seven guides in your browser.",
+      "hash": "845507251f52"
+    },
+    "docs/index.html:h1.0": {
+      "source": "docs/index.html",
+      "en": "Documentation",
+      "hash": "c205924de0fe"
+    },
+    "docs/index.html:p.0": {
+      "source": "docs/index.html",
+      "en": "Find a command, connect a browser or follow your first task from start to finish.",
+      "hash": "caf9a775a131"
+    },
+    "docs/index.html:button.0": {
+      "source": "docs/index.html",
+      "en": "Guides",
+      "hash": "572cd72feb9a"
+    },
+    "docs/index.html:label.0": {
+      "source": "docs/index.html",
+      "en": "Search guides",
+      "hash": "e8106a915792"
+    },
+    "docs/index.html:attr.input.placeholder.0": {
+      "source": "docs/index.html",
+      "en": "Search guides",
+      "hash": "e8106a915792"
+    },
+    "docs/index.html:attr.nav.aria-label.0": {
+      "source": "docs/index.html",
+      "en": "Documentation",
+      "hash": "c205924de0fe"
+    },
+    "docs/index.html:li.0": {
+      "source": "docs/index.html",
+      "en": "<1>Quickstart & installation</1>",
+      "hash": "f20dbd11bf11"
+    },
+    "docs/index.html:li.1": {
+      "source": "docs/index.html",
+      "en": "<1>Shore & Island</1>",
+      "hash": "5f71e3a630dd"
+    },
+    "docs/index.html:li.2": {
+      "source": "docs/index.html",
+      "en": "<1>Cora & helper agents</1>",
+      "hash": "08d406ae999b"
+    },
+    "docs/index.html:li.3": {
+      "source": "docs/index.html",
+      "en": "<1>Studio & workspaces</1>",
+      "hash": "409cd0051190"
+    },
+    "docs/index.html:li.4": {
+      "source": "docs/index.html",
+      "en": "<1>Keyboard shortcuts</1>",
+      "hash": "b9c8514f2641"
+    },
+    "docs/index.html:li.5": {
+      "source": "docs/index.html",
+      "en": "<1>Private team appliances</1>",
+      "hash": "d4f8148aae57"
+    },
+    "docs/index.html:li.6": {
+      "source": "docs/index.html",
+      "en": "<1>Troubleshooting & FAQ</1>",
+      "hash": "c84b60c769ac"
+    },
+    "docs/index.html:p.1": {
+      "source": "docs/index.html",
+      "en": "No matches. Try a shorter search.",
+      "hash": "052e1e344ea3"
+    },
+    "docs/index.html:h2.0": {
+      "source": "docs/index.html",
+      "en": "Quickstart & installation",
+      "hash": "dc1c5caf9384"
+    },
+    "docs/index.html:p.2": {
+      "source": "docs/index.html",
+      "en": "You talk to Cora through a desktop browser. Her workspace runs on a Linux computer you control. One computer can do both jobs.",
+      "hash": "d9a9e2ec5e2d"
+    },
+    "docs/index.html:h3.0": {
+      "source": "docs/index.html",
+      "en": "Check your Linux host",
+      "hash": "5615967727cf"
+    },
+    "docs/index.html:p.3": {
+      "source": "docs/index.html",
+      "en": "Run this in a terminal. Look for kernel 6.12 or newer, an x86_64 or ARM64 processor and a KVM device at <1>/dev/kvm</1>.",
+      "hash": "9116d1bd676b"
+    },
+    "docs/index.html:p.4": {
+      "source": "docs/index.html",
+      "en": "You’ll also need curl, bubblewrap, nftables and the ip command. If KVM is missing, use another Linux host.",
+      "hash": "84f9c1beffd0"
+    },
+    "docs/index.html:h3.1": {
+      "source": "docs/index.html",
+      "en": "Install the browser extension",
+      "hash": "5aba3835e1d3"
+    },
+    "docs/index.html:p.5": {
+      "source": "docs/index.html",
+      "en": "<1>Download the ZIP</1> and <2>check its SHA-256 checksum</2>. Stop if it differs. In Firefox, load the ZIP as a temporary add-on. In Chrome, unzip it and load the folder containing <3>manifest.json</3> in Developer mode.",
+      "hash": "4bbdb1b009f7"
+    },
+    "docs/index.html:h3.2": {
+      "source": "docs/index.html",
+      "en": "Create your workspace",
+      "hash": "632cca79ab3e"
+    },
+    "docs/index.html:p.6": {
+      "source": "docs/index.html",
+      "en": "<1>Open {{client}}</1>, choose an available name and select <2>Create workspace</2>. Save your recovery key separately. Choose <3>Terminal</3> and follow the <4>setup instructions</4> on your Linux host.",
+      "hash": "d59df9a8c01d"
+    },
+    "docs/index.html:p.7": {
+      "source": "docs/index.html",
+      "en": "Once connected, <1>choose a model</1> if prompted. Try asking Cora, “Write a packing list for a morning on the beach. Save it as <2>beach.md</2> in my projects.”",
+      "hash": "fe2c337b488d"
+    },
+    "docs/index.html:h2.1": {
+      "source": "docs/index.html",
+      "en": "The Shore interface & Island",
+      "hash": "e8ef94bcfd68"
+    },
+    "docs/index.html:p.8": {
+      "source": "docs/index.html",
+      "en": "On Shore, your conversation stays in the center. The floating Island shows Cora’s status and opens into a sidebar.",
+      "hash": "0a5c2a94c9e5"
+    },
+    "docs/index.html:h3.3": {
+      "source": "docs/index.html",
+      "en": "See who’s working",
+      "hash": "3d2ba81dc168"
+    },
+    "docs/index.html:p.9": {
+      "source": "docs/index.html",
+      "en": "Choose the dots beside Cora’s name to see which agents are busy. When a request arrives, select <1>Review</1> to jump to it in the conversation.",
+      "hash": "c289f4f5e7bc"
+    },
+    "docs/index.html:h3.4": {
+      "source": "docs/index.html",
+      "en": "Find a finished file",
+      "hash": "dbf3909a3cda"
+    },
+    "docs/index.html:p.10": {
+      "source": "docs/index.html",
+      "en": "Choose <1>Open sidebar</1> on the Island. Under <2>Projects</2>, open the folder Cora used and select <3>beach.md</3>. To keep a copy on this device, choose <4>Download</4>.",
+      "hash": "7d17d5ea2b70"
+    },
+    "docs/index.html:h3.5": {
+      "source": "docs/index.html",
+      "en": "Try the result yourself",
+      "hash": "394fc8f03c20"
+    },
+    "docs/index.html:p.11": {
+      "source": "docs/index.html",
+      "en": "Open Cora’s computer in the Island to watch her virtual desktop. Choose <1>Take control</1> to try a tool she built. Press <2>Esc</2> to give control back.",
+      "hash": "471ddb60fd32"
+    },
+    "docs/index.html:h2.2": {
+      "source": "docs/index.html",
+      "en": "Working with Cora & helper agents",
+      "hash": "d641cbd73315"
+    },
+    "docs/index.html:p.12": {
+      "source": "docs/index.html",
+      "en": "Give Cora a result to aim for and a way to check it. She can split the work between helpers and bring their results back to the same conversation.",
+      "hash": "c7ecf03903ac"
+    },
+    "docs/index.html:h3.6": {
+      "source": "docs/index.html",
+      "en": "Give a helper a specific job",
+      "hash": "bfb8a06c1766"
+    },
+    "docs/index.html:p.13": {
+      "source": "docs/index.html",
+      "en": "Try this with a photo you’re comfortable sending to your model. “Pick six colors from this photo. Give a helper just the hex codes to build a color picker. Test that every swatch copies the right code.”",
+      "hash": "84bbe6d0dbc9"
+    },
+    "docs/index.html:h3.7": {
+      "source": "docs/index.html",
+      "en": "Choose what to share",
+      "hash": "3607f96ef888"
+    },
+    "docs/index.html:p.14": {
+      "source": "docs/index.html",
+      "en": "Keep the photo in Cora’s project. All helpers can read and write in <1>Shared</1>. If you ask Cora to check with you before sharing a file, that depends on her following your instructions. <2>What other agents can see</2>",
+      "hash": "107c2db0b8fb"
+    },
+    "docs/index.html:h3.8": {
+      "source": "docs/index.html",
+      "en": "Review a script",
+      "hash": "679b226ae587"
+    },
+    "docs/index.html:p.15": {
+      "source": "docs/index.html",
+      "en": "When Cora asks to run a script outside her virtual computer, read it first. Leave timed access off and select <1>Run once</1> to approve only that request. Decline if you’re unsure.",
+      "hash": "dd6f2b33fb08"
+    },
+    "docs/index.html:h2.3": {
+      "source": "docs/index.html",
+      "en": "Studio & workspaces",
+      "hash": "f04da742211c"
+    },
+    "docs/index.html:p.16": {
+      "source": "docs/index.html",
+      "en": "Your workspace holds the conversation and files. If your host supports Model Studio, you can choose which models work with that data.",
+      "hash": "e631618d3a90"
+    },
+    "docs/index.html:h3.9": {
+      "source": "docs/index.html",
+      "en": "Connect a model",
+      "hash": "87bdaaf8ac10"
+    },
+    "docs/index.html:p.17": {
+      "source": "docs/index.html",
+      "en": "Open <1>Settings → Cora → Model Studio</1>. Under <2>Providers</2>, choose <3>Add provider</3>. Enter the server address, choose <4>Check server</4> and review the destination. Enter API keys only in Settings.",
+      "hash": "bd2cce9a15c7"
+    },
+    "docs/index.html:p.18": {
+      "source": "docs/index.html",
+      "en": "If Studio isn’t available, use the model controls in Cora’s settings. An external provider can read the messages and files you send to its model.",
+      "hash": "af71bef37c09"
+    },
+    "docs/index.html:h3.10": {
+      "source": "docs/index.html",
+      "en": "Choose a team",
+      "hash": "518a3d1bb0e7"
+    },
+    "docs/index.html:p.19": {
+      "source": "docs/index.html",
+      "en": "In <1>Graphs</1>, start a new graph. Pick a provider and model for Cora, then add the helpers you need. Check each destination before choosing <2>Save & use</2>.",
+      "hash": "c86b3515e66c"
+    },
+    "docs/index.html:h3.11": {
+      "source": "docs/index.html",
+      "en": "Continue in another browser",
+      "hash": "53adc6237e46"
+    },
+    "docs/index.html:p.20": {
+      "source": "docs/index.html",
+      "en": "Enter the same workspace address and choose <1>Connect this browser</1>. Follow the <2>pairing steps</2> on the computer running Io. Approve only if the workspace, browser and all 20 characters of the check code match.",
+      "hash": "6ade17ebb770"
+    },
+    "docs/index.html:h2.4": {
+      "source": "docs/index.html",
+      "en": "Keyboard shortcuts & command palette",
+      "hash": "093ec392dc18"
+    },
+    "docs/index.html:p.21": {
+      "source": "docs/index.html",
+      "en": "Start a message with <1>/</1> to open the command palette. Type a few more letters to narrow the list.",
+      "hash": "d122714b9ffc"
+    },
+    "docs/index.html:h3.12": {
+      "source": "docs/index.html",
+      "en": "Choose a command",
+      "hash": "fe37a6110978"
+    },
+    "docs/index.html:p.22": {
+      "source": "docs/index.html",
+      "en": "Move with <1>↑</1> and <2>↓</2>. Press <3>Tab</3> to complete a partial command, <4>Enter</4> to choose it or <5>Esc</5> to close the list. To see every command, enter this in the message box.",
+      "hash": "0eaa1ebdb29f"
+    },
+    "docs/index.html:p.23": {
+      "source": "docs/index.html",
+      "en": "Use <1>/model</1> to open the model picker or <2>/settings</2> to open Settings. To ask Cora to summarize earlier messages and make room for more, send this command.",
+      "hash": "5e5c267d6fbd"
+    },
+    "docs/index.html:h3.13": {
+      "source": "docs/index.html",
+      "en": "Write and find messages",
+      "hash": "179200a65ec2"
+    },
+    "docs/index.html:p.24": {
+      "source": "docs/index.html",
+      "en": "Press <1>Shift</1> + <2>Enter</2> for a new line and <3>Enter</3> to send. In chat, use <4>Ctrl</4> + <5>K</5> or <6>Cmd</6> + <7>K</7> on Mac to search the messages loaded in this tab.",
+      "hash": "400e6bed7ebc"
+    },
+    "docs/index.html:h2.5": {
+      "source": "docs/index.html",
+      "en": "Private team appliances",
+      "hash": "07dff1892ac8"
+    },
+    "docs/index.html:p.25": {
+      "source": "docs/index.html",
+      "en": "<1>Harbor Lab</1> illustrates a possible private deployment. The public pre-alpha requires a Linux host you provide.",
+      "hash": "ef07b7f4db65"
+    },
+    "docs/index.html:h3.14": {
+      "source": "docs/index.html",
+      "en": "Map a task before buying hardware",
+      "hash": "348c447d2a3f"
+    },
+    "docs/index.html:p.26": {
+      "source": "docs/index.html",
+      "en": "Trace one survey from a paired browser to the lab’s computer. List the model and helpers that receive the readings. To keep the survey on site, check where each of them runs and what data it sends out.",
+      "hash": "9a9e957a36c2"
+    },
+    "docs/index.html:h3.15": {
+      "source": "docs/index.html",
+      "en": "Estimate the workload",
+      "hash": "9d8f780fbc3b"
+    },
+    "docs/index.html:p.27": {
+      "source": "docs/index.html",
+      "en": "In the <1>hardware and economics explorer</1>, set the number of people, daily workload and average context size. Compare the monthly estimates, then check the assumptions against your own prices.",
+      "hash": "fcab724789ba"
+    },
+    "docs/index.html:p.28": {
+      "source": "docs/index.html",
+      "en": "Before choosing a machine, test your longest survey with several people working at once. Measure response time and peak memory use.",
+      "hash": "1451116001dc"
+    },
+    "docs/index.html:h2.6": {
+      "source": "docs/index.html",
+      "en": "Troubleshooting & FAQ",
+      "hash": "30b6c76cfef9"
+    },
+    "docs/index.html:p.29": {
+      "source": "docs/index.html",
+      "en": "Keep a working browser paired while you diagnose the problem. It may hold the key that unlocks your conversation.",
+      "hash": "15119bcb2bcc"
+    },
+    "docs/index.html:h3.16": {
+      "source": "docs/index.html",
+      "en": "Why did Io disappear from Firefox?",
+      "hash": "5c6c05568dce"
+    },
+    "docs/index.html:p.30": {
+      "source": "docs/index.html",
+      "en": "Firefox removes temporary add-ons when you quit. Open this address in a new tab, choose <1>Load Temporary Add-on…</1> and select the original ZIP. <2>Reconnect the browser</2> if asked.",
+      "hash": "1faa2b462f3f"
+    },
+    "docs/index.html:h3.17": {
+      "source": "docs/index.html",
+      "en": "Why is Cora offline?",
+      "hash": "fde02a0ceac6"
+    },
+    "docs/index.html:p.31": {
+      "source": "docs/index.html",
+      "en": "Check that the Linux computer running Io is awake and online. If you just updated the extension, make sure you also <1>updated Io on the host</1>.",
+      "hash": "3c82e0711aee"
+    },
+    "docs/index.html:h3.18": {
+      "source": "docs/index.html",
+      "en": "Will my recovery key restore my files?",
+      "hash": "745f161e79a4"
+    },
+    "docs/index.html:p.32": {
+      "source": "docs/index.html",
+      "en": "No. <1>Recovering your name</1> starts a fresh workspace on a new computer. Back up your files separately. To unlock an existing vault, reconnect a previously paired browser that has its vault key.",
+      "hash": "9a8ce343b2d3"
+    },
+    "docs/index.html:p.33": {
+      "source": "docs/index.html",
+      "en": "Previous",
+      "hash": "a57b08a480b8"
+    },
+    "docs/index.html:p.34": {
+      "source": "docs/index.html",
+      "en": "Next",
+      "hash": "1ff57a29d7c9"
+    },
+    "docs/index.html:p.35": {
+      "source": "docs/index.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "docs/index.html:p.36": {
+      "source": "docs/index.html",
+      "en": "Copied",
+      "hash": "8d525e5f158b"
+    },
+    "docs/index.html:p.37": {
+      "source": "docs/index.html",
+      "en": "Select and copy manually",
+      "hash": "a9e32d9be77c"
+    },
+    "docs/index.html:p.38": {
+      "source": "docs/index.html",
+      "en": "Matching sections",
+      "hash": "f2a0e34e69de"
+    },
+    "showcase/index.html:meta.title": {
+      "source": "showcase/index.html",
+      "en": "Surface showcase · {{client}}",
+      "hash": "8e4a44d44aec"
+    },
+    "showcase/index.html:meta.description": {
+      "source": "showcase/index.html",
+      "en": "Try Shore, the floating Island, Studio Canvas and Workbench artifacts in a local preview. Switch between desktop and phone layouts in Navy or Daylight.",
+      "hash": "8bf2c86a3ccb"
+    },
+    "showcase/index.html:h1.0": {
+      "source": "showcase/index.html",
+      "en": "Surface showcase",
+      "hash": "6d017612b68c"
+    },
+    "showcase/index.html:p.0": {
+      "source": "showcase/index.html",
+      "en": "Explore a field guide in progress. These previews run in your browser with sample data.",
+      "hash": "48c98e5124ce"
+    },
+    "showcase/index.html:attr.div.aria-label.0": {
+      "source": "showcase/index.html",
+      "en": "Preview theme",
+      "hash": "8bc94986dcd4"
+    },
+    "showcase/index.html:button.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Navy",
+      "hash": "2007de72aba6"
+    },
+    "showcase/index.html:button.1": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Daylight",
+      "hash": "67606421655a"
+    },
+    "showcase/index.html:attr.div.aria-label.1": {
+      "source": "showcase/index.html",
+      "en": "Preview size",
+      "hash": "2261434c7aeb"
+    },
+    "showcase/index.html:button.2": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Desktop",
+      "hash": "06057d6fe5ec"
+    },
+    "showcase/index.html:button.3": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Phone",
+      "hash": "e50307315dbe"
+    },
+    "showcase/index.html:attr.div.aria-label.2": {
+      "source": "showcase/index.html",
+      "en": "Io surfaces",
+      "hash": "fc1f78469000"
+    },
+    "showcase/index.html:button#view-shore.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Shore",
+      "hash": "b2912ecd88a8"
+    },
+    "showcase/index.html:button#view-island.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Floating Island",
+      "hash": "c41814a5fe90"
+    },
+    "showcase/index.html:button#view-studio.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Studio Canvas",
+      "hash": "b40b7e7c81e3"
+    },
+    "showcase/index.html:button#view-workbench.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Workbench artifacts",
+      "hash": "95f67856443d"
+    },
+    "showcase/index.html:div.0": {
+      "source": "showcase/index.html",
+      "en": "[[1]]Heron Island <2>09:41</2>",
+      "hash": "64de32717aba"
+    },
+    "showcase/index.html:h2.0": {
+      "source": "showcase/index.html",
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea"
+    },
+    "showcase/index.html:p.1": {
+      "source": "showcase/index.html",
+      "en": "Turn our walk into a pocket guide.",
+      "hash": "e69fdc25b6d4"
+    },
+    "showcase/index.html:p.2": {
+      "source": "showcase/index.html",
+      "en": "I’ve drafted the cover and route map. What would you like to check?",
+      "hash": "01c4394509e4"
+    },
+    "showcase/index.html:attr.div.aria-label.3": {
+      "source": "showcase/index.html",
+      "en": "Ask Cora",
+      "hash": "baa35776dcb6"
+    },
+    "showcase/index.html:button.4": {
+      "source": "showcase/index.html",
+      "en": "Show the route",
+      "hash": "95e226eebd95"
+    },
+    "showcase/index.html:button.5": {
+      "source": "showcase/index.html",
+      "en": "Describe the cover",
+      "hash": "c71934c9e6e4"
+    },
+    "showcase/index.html:p#route-answer.0": {
+      "source": "showcase/index.html",
+      "en": "Start at the jetty, follow the salt marsh and finish at the lighthouse.",
+      "hash": "52637232ed4a"
+    },
+    "showcase/index.html:p#cover-answer.0": {
+      "source": "showcase/index.html",
+      "en": "The cover shows the island at low tide. I’ve left room for the title above the water.",
+      "hash": "b2a9b37db81c"
+    },
+    "showcase/index.html:summary.0": {
+      "source": "showcase/index.html",
+      "en": "{{mark}} Cora <1>2 helpers</1>",
+      "hash": "04f9098f5daf"
+    },
+    "showcase/index.html:p.3": {
+      "source": "showcase/index.html",
+      "en": "Open or close the Island to check the work without leaving your tab.",
+      "hash": "805e45379ae5"
+    },
+    "showcase/index.html:div.1": {
+      "source": "showcase/index.html",
+      "en": "<1>Kit</1><2>Checking place names</2>",
+      "hash": "afcf39460187"
+    },
+    "showcase/index.html:div.2": {
+      "source": "showcase/index.html",
+      "en": "<1>Iris</1><2>Drawing the route</2>",
+      "hash": "7f9651e37a04"
+    },
+    "showcase/index.html:h2.1": {
+      "source": "showcase/index.html",
+      "en": "Studio Canvas",
+      "hash": "addbd8bd118e"
+    },
+    "showcase/index.html:p.4": {
+      "source": "showcase/index.html",
+      "en": "Select a helper to inspect its role in this example graph.",
+      "hash": "38290f7b8cad"
+    },
+    "showcase/index.html:div.3": {
+      "source": "showcase/index.html",
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea"
+    },
+    "showcase/index.html:attr.div.aria-label.4": {
+      "source": "showcase/index.html",
+      "en": "Helper agent",
+      "hash": "af34499b470a"
+    },
+    "showcase/index.html:button.6": {
+      "source": "showcase/index.html",
+      "en": "Kit",
+      "hash": "875d60ed20f4"
+    },
+    "showcase/index.html:button.7": {
+      "source": "showcase/index.html",
+      "en": "Iris",
+      "hash": "65003c7a1864"
+    },
+    "showcase/index.html:p#kit-role.0": {
+      "source": "showcase/index.html",
+      "en": "<1>Kit · Text</1> Checks the names in Cora’s draft against a shared list of landmarks.",
+      "hash": "edda54020bad"
+    },
+    "showcase/index.html:p#iris-role.0": {
+      "source": "showcase/index.html",
+      "en": "<1>Iris · Illustration</1> Uses the shared waypoints to draw the map for Cora.",
+      "hash": "47cfab6ad55b"
+    },
+    "showcase/index.html:h2.2": {
+      "source": "showcase/index.html",
+      "en": "Workbench",
+      "hash": "a4e733eebdd3"
+    },
+    "showcase/index.html:attr.div.aria-label.5": {
+      "source": "showcase/index.html",
+      "en": "Open a file",
+      "hash": "3b31f677a9bf"
+    },
+    "showcase/index.html:button.8": {
+      "source": "showcase/index.html",
+      "en": "Cover",
+      "hash": "fa8d84566676"
+    },
+    "showcase/index.html:button.9": {
+      "source": "showcase/index.html",
+      "en": "Route map",
+      "hash": "74281aadee60"
+    },
+    "showcase/index.html:attr.img.alt.0": {
+      "source": "showcase/index.html",
+      "en": "Illustrated cover of Between Tides",
+      "hash": "613fefcd35cb"
+    },
+    "showcase/index.html:figcaption.0": {
+      "source": "showcase/index.html",
+      "en": "between-tides.webp",
+      "hash": "b0995829de2b"
+    },
+    "showcase/index.html:attr.img.alt.1": {
+      "source": "showcase/index.html",
+      "en": "Illustrated map of Heron Island",
+      "hash": "a825e147f01a"
+    },
+    "showcase/index.html:figcaption.1": {
+      "source": "showcase/index.html",
+      "en": "heron-island.webp",
+      "hash": "1778a82cdce8"
+    },
+    "showcase/index.html:a.0": {
+      "source": "showcase/index.html",
+      "en": "Read the Shore guide",
+      "hash": "caf158deddc6"
+    },
+    "compare/index.html:meta.title": {
+      "source": "compare/index.html",
+      "en": "Compare local and browser workflows · {{client}}",
+      "hash": "55ef3ed03ab6"
+    },
+    "compare/index.html:meta.description": {
+      "source": "compare/index.html",
+      "en": "Follow a tide survey through a browser tab and Io’s Linux runtime. Compare file storage, paired devices and a proposed on-premises Blackwell deployment.",
+      "hash": "07eaf341c7b6"
+    },
+    "compare/index.html:p.0": {
+      "source": "compare/index.html",
+      "en": "Io · Architecture",
+      "hash": "013f1d669ce9"
+    },
+    "compare/index.html:h1.0": {
+      "source": "compare/index.html",
+      "en": "Where the work runs.",
+      "hash": "8c558c52a088"
+    },
+    "compare/index.html:p.1": {
+      "source": "compare/index.html",
+      "en": "Follow a tide survey from raw readings to a chart. Compare Io’s standard Linux setup with a page that runs a script in one tab, with no background service or saved session.",
+      "hash": "b89cb328e1a2"
+    },
+    "compare/index.html:attr.div.aria-label.0": {
+      "source": "compare/index.html",
+      "en": "Choose a workflow",
+      "hash": "b900afa8e97c"
+    },
+    "compare/index.html:button#choose-close.0": {
+      "source": "compare/index.html",
+      "en": "Close the tab",
+      "hash": "820a72b24e4e"
+    },
+    "compare/index.html:button#choose-pair.0": {
+      "source": "compare/index.html",
+      "en": "Switch devices",
+      "hash": "a2d007e35851"
+    },
+    "compare/index.html:button#choose-local.0": {
+      "source": "compare/index.html",
+      "en": "Run on site",
+      "hash": "23625de87f1b"
+    },
+    "compare/index.html:li.0": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Tab closed</2>",
+      "hash": "5894d65300a8"
+    },
+    "compare/index.html:li.1": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Linux host</2>",
+      "hash": "14b89aec3a1e"
+    },
+    "compare/index.html:li.2": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Saved chart</2>",
+      "hash": "b9909b2c96e1"
+    },
+    "compare/index.html:h2.0": {
+      "source": "compare/index.html",
+      "en": "Finish the chart",
+      "hash": "6481629ec651"
+    },
+    "compare/index.html:p.2": {
+      "source": "compare/index.html",
+      "en": "<1>In one tab</1> Closing the page stops the script. You keep any chart you already exported.",
+      "hash": "774b65c3e392"
+    },
+    "compare/index.html:p.3": {
+      "source": "compare/index.html",
+      "en": "<1>In Shore</1> Once Cora has the readings, she can finish the chart while the host stays awake. Some steps may need your approval.",
+      "hash": "91f4d55ca7b3"
+    },
+    "compare/index.html:a.0": {
+      "source": "compare/index.html",
+      "en": "Explore Shore and the Island",
+      "hash": "1540caa505e4"
+    },
+    "compare/index.html:li.3": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Paired laptop</2>",
+      "hash": "9a0f95260f0a"
+    },
+    "compare/index.html:li.4": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Relay</2>",
+      "hash": "fcb08b256980"
+    },
+    "compare/index.html:li.5": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Same host</2>",
+      "hash": "399210192a84"
+    },
+    "compare/index.html:h2.1": {
+      "source": "compare/index.html",
+      "en": "Review from the field",
+      "hash": "35894c9a16df"
+    },
+    "compare/index.html:p.4": {
+      "source": "compare/index.html",
+      "en": "<1>In one tab</1> Take an exported chart with you or copy the readings and run the script again.",
+      "hash": "5afd5bc0d202"
+    },
+    "compare/index.html:p.5": {
+      "source": "compare/index.html",
+      "en": "<1>In Shore</1> Approve the laptop’s browser on the host. It connects to the same workspace. A locked vault still needs a paired browser with its vault key.",
+      "hash": "b5dc57f29df9"
+    },
+    "compare/index.html:a.1": {
+      "source": "compare/index.html",
+      "en": "Connect a second browser",
+      "hash": "b4fa7c41318b"
+    },
+    "compare/index.html:li.6": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Lab laptop</2>",
+      "hash": "3bf1b6185d27"
+    },
+    "compare/index.html:li.7": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Blackwell</2>",
+      "hash": "026ed1dbd9ea"
+    },
+    "compare/index.html:li.8": {
+      "source": "compare/index.html",
+      "en": "[[1]]<2>Local model</2>",
+      "hash": "7310095b28b0"
+    },
+    "compare/index.html:h2.2": {
+      "source": "compare/index.html",
+      "en": "Plan a private lab",
+      "hash": "36c338b43b14"
+    },
+    "compare/index.html:p.6": {
+      "source": "compare/index.html",
+      "en": "<1>In one tab</1> A local script can plot readings on the laptop. Calling a remote model sends data to its provider.",
+      "hash": "ebb63bf9ee1e"
+    },
+    "compare/index.html:p.7": {
+      "source": "compare/index.html",
+      "en": "<1>In Shore</1> Harbor Lab could run Io and a model on one Blackwell appliance. This is a proposed design. The lab would manage access, capacity and backups.",
+      "hash": "c9845c55b308"
+    },
+    "compare/index.html:a.2": {
+      "source": "compare/index.html",
+      "en": "Estimate hardware and power costs",
+      "hash": "c36c469da9c9"
+    },
+    "compare/index.html:h2#runtime.0": {
+      "source": "compare/index.html",
+      "en": "What persists between sessions",
+      "hash": "92955e2f43f2"
+    },
+    "compare/index.html:p.8": {
+      "source": "compare/index.html",
+      "en": "Shore shows the work in your browser. The Linux host runs Io and holds the workspace. The two can share a machine.",
+      "hash": "acc24027eeb1"
+    },
+    "compare/index.html:th.0": {
+      "source": "compare/index.html",
+      "en": "Component",
+      "hash": "ce54f0e22dbb"
+    },
+    "compare/index.html:th.1": {
+      "source": "compare/index.html",
+      "en": "Temporary tab",
+      "hash": "23b70027c00f"
+    },
+    "compare/index.html:th.2": {
+      "source": "compare/index.html",
+      "en": "Io on Linux",
+      "hash": "0f9f5e273303"
+    },
+    "compare/index.html:th.3": {
+      "source": "compare/index.html",
+      "en": "Execution",
+      "hash": "a45cd4bd0998"
+    },
+    "compare/index.html:td.0": {
+      "source": "compare/index.html",
+      "en": "The page runs the plotting code in the browser. The browser can suspend a background tab.",
+      "hash": "c342b537e0d8"
+    },
+    "compare/index.html:td.1": {
+      "source": "compare/index.html",
+      "en": "A host process called Door starts a KVM virtual machine. Cora runs tools inside that guest.",
+      "hash": "443f63f9439f"
+    },
+    "compare/index.html:th.4": {
+      "source": "compare/index.html",
+      "en": "History",
+      "hash": "0e7696009337"
+    },
+    "compare/index.html:td.2": {
+      "source": "compare/index.html",
+      "en": "The page keeps progress in memory until you reload or close it.",
+      "hash": "593fc9204a78"
+    },
+    "compare/index.html:td.3": {
+      "source": "compare/index.html",
+      "en": "The box daemon records completed messages, steps and outcomes on the host. Streaming text is a preview.",
+      "hash": "59591a7b3550"
+    },
+    "compare/index.html:th.5": {
+      "source": "compare/index.html",
+      "en": "Files",
+      "hash": "abc7e9892806"
+    },
+    "compare/index.html:td.4": {
+      "source": "compare/index.html",
+      "en": "The script reads a file you select. Save the output before leaving.",
+      "hash": "5ffdf57550f9"
+    },
+    "compare/index.html:td.5": {
+      "source": "compare/index.html",
+      "en": "Projects live in the workspace under <1>/work</1>. Back them up separately. Recovering an Io name starts a fresh workspace.",
+      "hash": "379bb5464adb"
+    },
+    "compare/index.html:th.6": {
+      "source": "compare/index.html",
+      "en": "Host access",
+      "hash": "73a593cf350c"
+    },
+    "compare/index.html:td.6": {
+      "source": "compare/index.html",
+      "en": "The script uses browser APIs with the permissions you grant the page.",
+      "hash": "300343a4b93c"
+    },
+    "compare/index.html:td.7": {
+      "source": "compare/index.html",
+      "en": "For host scripts, Door checks the device’s signed approval or a timed grant and signs the outcome.",
+      "hash": "1434d4d0c5ab"
+    },
+    "compare/index.html:a.3": {
+      "source": "compare/index.html",
+      "en": "Read about workspace isolation",
+      "hash": "b8d7920b6381"
+    },
+    "compare/index.html:h2#data.0": {
+      "source": "compare/index.html",
+      "en": "Who can see the readings?",
+      "hash": "0ba2398a2f4e"
+    },
+    "compare/index.html:p.9": {
+      "source": "compare/index.html",
+      "en": "The encrypted connection from a paired browser ends at the host. Trace each destination separately, even when Cora uses a local model.",
+      "hash": "19869094443c"
+    },
+    "compare/index.html:th.7": {
+      "source": "compare/index.html",
+      "en": "Destination",
+      "hash": "293d404a500f"
+    },
+    "compare/index.html:th.8": {
+      "source": "compare/index.html",
+      "en": "What moves",
+      "hash": "2f00672ec761"
+    },
+    "compare/index.html:th.9": {
+      "source": "compare/index.html",
+      "en": "What to check",
+      "hash": "5d4b90accf7e"
+    },
+    "compare/index.html:th.10": {
+      "source": "compare/index.html",
+      "en": "Relay",
+      "hash": "c226b0485361"
+    },
+    "compare/index.html:td.8": {
+      "source": "compare/index.html",
+      "en": "The relay forwards encrypted messages. It sees connection addresses, timing and traffic volume.",
+      "hash": "4510b7b648e2"
+    },
+    "compare/index.html:td.9": {
+      "source": "compare/index.html",
+      "en": "When pairing, match the workspace, browser and full check code on the host.",
+      "hash": "8edcad2e7fc7"
+    },
+    "compare/index.html:th.11": {
+      "source": "compare/index.html",
+      "en": "Model provider",
+      "hash": "ea70384c465d"
+    },
+    "compare/index.html:td.10": {
+      "source": "compare/index.html",
+      "en": "For a managed model, the gateway adds the provider key outside the VM. The model receives the prompt and any data Cora includes.",
+      "hash": "2981d3a549ab"
+    },
+    "compare/index.html:td.11": {
+      "source": "compare/index.html",
+      "en": "Check the selected model server and its retention policy before sending the survey.",
+      "hash": "ec23f9b48525"
+    },
+    "compare/index.html:th.12": {
+      "source": "compare/index.html",
+      "en": "Helper agents",
+      "hash": "7aacb77b8797"
+    },
+    "compare/index.html:td.12": {
+      "source": "compare/index.html",
+      "en": "Each installed helper has a separate Linux account. All helpers can read and write <1>/shared</1>.",
+      "hash": "ed73f2e3a8ad"
+    },
+    "compare/index.html:td.13": {
+      "source": "compare/index.html",
+      "en": "Keep private notes in Cora’s project. A helper can send anything it can read to its own provider.",
+      "hash": "9cfe84270743"
+    },
+    "compare/index.html:a.4": {
+      "source": "compare/index.html",
+      "en": "See what a helper can share",
+      "hash": "42b2494a91ca"
+    },
     "pages/download.html:meta.title": {
       "source": "pages/download.html",
       "en": "Download {{client}}",
@@ -2285,13 +4155,18 @@
     },
     "pages/download.html:meta.description": {
       "source": "pages/download.html",
-      "en": "Get Io for desktop Firefox or Chrome and see what’s planned for desktop and iOS.",
-      "hash": "a8bb37020102"
+      "en": "Set up Io on macOS, Linux or Windows. Check your browser extension, create a workspace and explore release highlights.",
+      "hash": "92f81e4f144c"
     },
     "pages/download.html:h1.0": {
       "source": "pages/download.html",
       "en": "Download {{client}}",
       "hash": "49733464902e"
+    },
+    "pages/download.html:a.0": {
+      "source": "pages/download.html",
+      "en": "{{buildVersion}} · Release highlights [[1]]",
+      "hash": "af614cd03c71"
     },
     "pages/download.html:p.0": {
       "source": "pages/download.html",
@@ -2300,25 +4175,200 @@
     },
     "pages/download.html:h2.0": {
       "source": "pages/download.html",
-      "en": "Browser extension",
-      "hash": "7c9350969f2e"
+      "en": "Get the browser extension",
+      "hash": "05246678a86e"
     },
     "pages/download.html:p.1": {
       "source": "pages/download.html",
-      "en": "{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}} <1>Setup instructions</1>",
-      "hash": "ce7c2ae0b689"
+      "en": "{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}}",
+      "hash": "746dee2a7438"
     },
-    "pages/download.html:a.0": {
+    "pages/download.html:a.1": {
       "source": "pages/download.html",
       "en": "Firefox <1>ZIP</1>",
       "hash": "793cf4a7dcbe"
     },
-    "pages/download.html:a.1": {
+    "pages/download.html:a.2": {
       "source": "pages/download.html",
       "en": "Chrome <1>ZIP</1>",
       "hash": "f36f8044f04f"
     },
     "pages/download.html:h2.1": {
+      "source": "pages/download.html",
+      "en": "Check and install",
+      "hash": "d41d5f41661e"
+    },
+    "pages/download.html:attr.div.aria-label.0": {
+      "source": "pages/download.html",
+      "en": "Setup instructions",
+      "hash": "a28acb2d087c"
+    },
+    "pages/download.html:button#tab-macos.0": {
+      "source": "pages/download.html",
+      "en": "macOS",
+      "hash": "aed6b7aa2a05"
+    },
+    "pages/download.html:button#tab-linux.0": {
+      "source": "pages/download.html",
+      "en": "Linux",
+      "hash": "4828e60247c1"
+    },
+    "pages/download.html:button#tab-windows.0": {
+      "source": "pages/download.html",
+      "en": "Windows",
+      "hash": "d598026a9cbc"
+    },
+    "pages/download.html:button#tab-browser.0": {
+      "source": "pages/download.html",
+      "en": "Browser extension",
+      "hash": "7c9350969f2e"
+    },
+    "pages/download.html:h3.0": {
+      "source": "pages/download.html",
+      "en": "macOS",
+      "hash": "aed6b7aa2a05"
+    },
+    "pages/download.html:p.2": {
+      "source": "pages/download.html",
+      "en": "Run the command for your ZIP in Terminal from the download folder. Use a separate Linux computer to run Cora’s workspace.",
+      "hash": "0abe5e241c1b"
+    },
+    "pages/download.html:attr.button.aria-label.0": {
+      "source": "pages/download.html",
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d"
+    },
+    "pages/download.html:button.0": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:attr.button.aria-label.1": {
+      "source": "pages/download.html",
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87"
+    },
+    "pages/download.html:button.1": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:h3.1": {
+      "source": "pages/download.html",
+      "en": "Linux",
+      "hash": "4828e60247c1"
+    },
+    "pages/download.html:p.3": {
+      "source": "pages/download.html",
+      "en": "Open a terminal in the download folder and run the command for your ZIP. One Linux computer can run both the browser and Cora’s workspace.",
+      "hash": "0b2bf5004a18"
+    },
+    "pages/download.html:attr.button.aria-label.2": {
+      "source": "pages/download.html",
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d"
+    },
+    "pages/download.html:button.2": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:attr.button.aria-label.3": {
+      "source": "pages/download.html",
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87"
+    },
+    "pages/download.html:button.3": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:h3.2": {
+      "source": "pages/download.html",
+      "en": "Windows",
+      "hash": "d598026a9cbc"
+    },
+    "pages/download.html:p.4": {
+      "source": "pages/download.html",
+      "en": "Run the command for your ZIP in PowerShell from the download folder. WSL2 can host the workspace if it meets the Linux requirements and supports KVM through nested virtualization.",
+      "hash": "008fa086bb13"
+    },
+    "pages/download.html:attr.button.aria-label.4": {
+      "source": "pages/download.html",
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d"
+    },
+    "pages/download.html:button.4": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:attr.button.aria-label.5": {
+      "source": "pages/download.html",
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87"
+    },
+    "pages/download.html:button.5": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:p.5": {
+      "source": "pages/download.html",
+      "en": "{{#stable}}Compare the result with your file’s entry in <1>SHA256SUMS on GitHub</1>.{{/stable}}{{#next}}Compare the result with the <2>Io Next checksum</2>.{{/next}} If they match, <3>install the extension</3>.",
+      "hash": "6f9af8435941"
+    },
+    "pages/download.html:h3.3": {
+      "source": "pages/download.html",
+      "en": "Browser extension",
+      "hash": "7c9350969f2e"
+    },
+    "pages/download.html:p.6": {
+      "source": "pages/download.html",
+      "en": "<1>Check the ZIP</1> before installation. Open the address for your browser in a new tab.",
+      "hash": "63fe0bfb980f"
+    },
+    "pages/download.html:attr.button.aria-label.6": {
+      "source": "pages/download.html",
+      "en": "Copy Chrome address",
+      "hash": "3455236d6656"
+    },
+    "pages/download.html:button.6": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:p.7": {
+      "source": "pages/download.html",
+      "en": "<1>Chrome</1> · Unzip the file, turn on <2>Developer mode</2> and choose <3>Load unpacked</3>. Select the folder containing <4>manifest.json</4>.",
+      "hash": "2ddf67e51879"
+    },
+    "pages/download.html:attr.button.aria-label.7": {
+      "source": "pages/download.html",
+      "en": "Copy Firefox address",
+      "hash": "fb2b7b23bae3"
+    },
+    "pages/download.html:button.7": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:p.8": {
+      "source": "pages/download.html",
+      "en": "<1>Firefox</1> · Choose <2>Load Temporary Add-on…</2> and select the unopened ZIP.",
+      "hash": "30903ba3cad3"
+    },
+    "pages/download.html:h2.2": {
+      "source": "pages/download.html",
+      "en": "Create a workspace",
+      "hash": "954bd1fe66b4"
+    },
+    "pages/download.html:p.9": {
+      "source": "pages/download.html",
+      "en": "<1>Open {{client}}</1>, enter an available name and select <2>Create workspace</2>. Save your recovery key separately. Choose <3>Terminal</3> in the extension and follow the <4>setup instructions</4> on your Linux computer.",
+      "hash": "5bb564b91850"
+    },
+    "pages/download.html:h2.3": {
       "source": "pages/download.html",
       "en": "Desktop app",
       "hash": "7102842054a4"
@@ -2328,7 +4378,7 @@
       "en": "<1>Planned</1>",
       "hash": "bb055edebf2d"
     },
-    "pages/download.html:h2.2": {
+    "pages/download.html:h2.4": {
       "source": "pages/download.html",
       "en": "iOS app",
       "hash": "6e0f6eca4ff1"
@@ -2338,15 +4388,105 @@
       "en": "<1>Planned</1>",
       "hash": "bb055edebf2d"
     },
-    "pages/download.html:p.2": {
+    "pages/download.html:h2#troubleshooting.0": {
       "source": "pages/download.html",
-      "en": "Already installed? <1>Open {{client}}</1>{{#next}} · <2>Update Io Next</2>{{/next}}",
-      "hash": "f4a3e185c94a"
+      "en": "Troubleshooting",
+      "hash": "c3af076f92c5"
     },
-    "pages/download.html:p.3": {
+    "pages/download.html:summary.0": {
       "source": "pages/download.html",
-      "en": "<1>Why an extension?</1> · {{#stable}}<2>Io {{version}} on GitHub</2> · <3>Build from source</3>{{/stable}}{{#next}}<4>Check your download</4> · <5>Stable Io</5>{{/next}}",
-      "hash": "eacd1828a4d0"
+      "en": "Can this computer run Cora?",
+      "hash": "2e5da8c1c8f1"
+    },
+    "pages/download.html:p.10": {
+      "source": "pages/download.html",
+      "en": "Use Linux on x86_64 or ARM64 with kernel 6.12 or newer, KVM, curl, bubblewrap, nftables and the ip command. If KVM is unavailable, run Cora on another Linux machine and keep your browser here.",
+      "hash": "b443a496fbd9"
+    },
+    "pages/download.html:p.11": {
+      "source": "pages/download.html",
+      "en": "Check your Linux kernel, processor architecture and KVM device in a terminal.",
+      "hash": "fd2ed57046c8"
+    },
+    "pages/download.html:attr.button.aria-label.8": {
+      "source": "pages/download.html",
+      "en": "Copy Linux check",
+      "hash": "09ef41a1244c"
+    },
+    "pages/download.html:button.8": {
+      "source": "pages/download.html",
+      "en": "Copy",
+      "hash": "e21f935f11d7"
+    },
+    "pages/download.html:summary.1": {
+      "source": "pages/download.html",
+      "en": "What if the checksum differs?",
+      "hash": "10591785f8e5"
+    },
+    "pages/download.html:p.12": {
+      "source": "pages/download.html",
+      "en": "Stop before installing. Check the version and filename, download a fresh ZIP and <1>compare again</1>.",
+      "hash": "f6590c1005cf"
+    },
+    "pages/download.html:summary.2": {
+      "source": "pages/download.html",
+      "en": "Why did Io disappear from Firefox?",
+      "hash": "5c6c05568dce"
+    },
+    "pages/download.html:p.13": {
+      "source": "pages/download.html",
+      "en": "Firefox removes temporary add-ons when you quit. <1>Load the ZIP again</1> and <2>reconnect your browser</2> if prompted.",
+      "hash": "9b7132bd8a96"
+    },
+    "pages/download.html:summary.3": {
+      "source": "pages/download.html",
+      "en": "Chrome can’t find the extension",
+      "hash": "c650eef5078c"
+    },
+    "pages/download.html:p.14": {
+      "source": "pages/download.html",
+      "en": "Check that Developer mode is on. When you choose Load unpacked, open the folder containing <1>manifest.json</1>, even if it’s inside another folder.",
+      "hash": "d9d4e634a038"
+    },
+    "pages/download.html:h2#releases.0": {
+      "source": "pages/download.html",
+      "en": "Release highlights",
+      "hash": "f4aca1bc97f3"
+    },
+    "pages/download.html:h3.4": {
+      "source": "pages/download.html",
+      "en": "<1>Io Next {{buildVersion}}</1>",
+      "hash": "73af3c67aaba"
+    },
+    "pages/download.html:p.15": {
+      "source": "pages/download.html",
+      "en": "Set up providers in Model Studio and approve another browser from the computer running Io.",
+      "hash": "134ff45f060b"
+    },
+    "pages/download.html:h3.5": {
+      "source": "pages/download.html",
+      "en": "<1>Io 0.3.7</1>",
+      "hash": "84f573478fb1"
+    },
+    "pages/download.html:p.16": {
+      "source": "pages/download.html",
+      "en": "Io downloads a smaller dsh package and verifies the runtime each time it starts.",
+      "hash": "b80c90d21f02"
+    },
+    "pages/download.html:h3.6": {
+      "source": "pages/download.html",
+      "en": "<1>Io 0.3.6</1>",
+      "hash": "87a0de849b9f"
+    },
+    "pages/download.html:p.17": {
+      "source": "pages/download.html",
+      "en": "Firefox and Chrome extensions ship as separate ZIPs that you can inspect before installation.",
+      "hash": "053e0b1e350f"
+    },
+    "pages/download.html:p.18": {
+      "source": "pages/download.html",
+      "en": "<1>Update {{client}}</1> · {{#stable}}<2>Build from source</2>{{/stable}}{{#next}}<3>Stable Io</3>{{/next}}",
+      "hash": "839ff69266fc"
     },
     "pages/extension.html:meta.title": {
       "source": "pages/extension.html",

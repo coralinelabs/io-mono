@@ -1,0 +1,210 @@
+/* A playable, local workbench over the daily scene. */
+.showcase {
+  --pad: clamp(20px, 2.2vw, 32px);
+  --art-height: clamp(250px, 34svh, 360px);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: calc(min(var(--art-height), 28vw) + 360px);
+  padding-inline: var(--pad);
+  border-radius: var(--r-l);
+  background: linear-gradient(135deg, var(--fill), transparent 62%), var(--glass);
+  box-shadow: var(--edge), var(--lift-far);
+}
+.showcase :where(header, .switch, .cora, .deck-foot, .choice, .work-tabs, .transport, button) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.showcase button {
+  justify-content: center;
+  min-height: 44px;
+  padding: 9px 15px;
+  font: 550 14px/1.3 var(--sans);
+  border-radius: var(--r-s);
+  transition: background var(--press), scale var(--press) var(--ease), box-shadow var(--press);
+}
+.showcase button:active { scale: .97 }
+.showcase button:hover { background: var(--fill) }
+.showcase button[aria-pressed=true], .showcase .quiet, .showcase .step { background: var(--fill); box-shadow: inset 0 0 0 1px var(--line) }
+.showcase :is(button[aria-pressed=true], .step, .quiet):hover { background: var(--line) }
+.showcase .action { background: var(--solid); color: var(--inverse) }
+.showcase .action:hover { background: color-mix(in srgb, var(--solid) 88%, var(--inverse)); box-shadow: var(--lift) }
+.home .showcase .action:focus-visible { outline-color: var(--t1) }
+.showcase .action .glyph { width: 16px; fill: currentColor }
+.deck-head, .deck-foot { justify-content: space-between; flex-wrap: wrap; padding-block: 12px }
+.deck-head { border-bottom: 1px solid var(--line) }
+.cora { font-weight: 600; font-size: 16px; letter-spacing: -.025em }
+.cora .org-mark { width: 21px; height: 21px }
+.showcase .switch { gap: 2px }
+.switch button, .work-tabs button { color: var(--t2); padding-inline: 13px }
+.switch button[aria-pressed=true], .work-tabs button[aria-pressed=true] { color: var(--t1) }
+.showcase h2, .showcase h3 { font: 450 clamp(29px, 2.65vw, 41px)/1.1 var(--serif); letter-spacing: -.035em }
+.showcase p { font-size: 15px; color: var(--t2); margin-top: 8px; text-wrap: pretty }
+
+.prints {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  place-items: center;
+  padding-block: 24px;
+}
+.step { width: 44px; height: 44px; z-index: 1 }
+.showcase .step { border-radius: 50% }
+.back .glyph { rotate: 180deg }
+.stack {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: min(var(--art-height), 28vw);
+  place-items: center;
+  isolation: isolate;
+  container-type: inline-size;
+}
+.stack img, .inspect-print {
+  grid-area: 1/1;
+  position: absolute;
+  height: min(100%, 74cqw);
+  aspect-ratio: 3/4;
+  width: auto;
+  max-width: 100%;
+  border-radius: 5px;
+  box-shadow: 0 2px 4px #04101f35, 0 16px 26px -8px #0511276b;
+}
+.stack img {
+  transition: transform var(--expand) var(--ease), opacity var(--expand);
+  transform-origin: 50% 80%;
+}
+.stack [data-print="map"] { object-fit: cover; object-position: 32% }
+.stack [data-position="front"] { z-index: 1; transform: rotate(-3deg) }
+.stack [data-position="left"] { transform: translate(-26%, 1%) rotate(-14deg) scale(.88) }
+.stack [data-position="right"] { transform: translate(25%, 1%) rotate(13deg) scale(.88) }
+.showcase .stack .inspect-print { z-index: 2; border-radius: 6px; rotate: -3deg; box-shadow: none }
+.showcase .stack .inspect-print:is(:hover,[aria-pressed]) { background: transparent }
+@media (hover:hover) {
+  .stack:has(.inspect-print[aria-pressed=false]:hover) [data-position=front] { transform: translateY(-5px) rotate(-1deg) scale(1.035) }
+  .stack:has(.inspect-print[aria-pressed=false]:hover) [data-position=left] { transform: translateX(-31%) rotate(-17deg) scale(.88) }
+  .stack:has(.inspect-print[aria-pressed=false]:hover) [data-position=right] { transform: translateX(30%) rotate(16deg) scale(.88) }
+}
+.showcase .work-tabs { gap: 22px; border-bottom: 1px solid var(--line) }
+.work-tabs button { border-radius: 0; padding: 4px 2px; min-height: 48px }
+.work-tabs [aria-selected=true] { color: var(--t1); box-shadow: inset 0 -2px var(--acc) }
+.deck-body { flex: 1; padding-block: 22px; min-width: 0 }
+.deck-body:focus-visible { outline-offset: 0; border-radius: 8px }
+.stack:has([aria-pressed=true]) [data-position=front] { transform: none; height: 100%; object-fit: contain; aspect-ratio: auto }
+.stack:has([aria-pressed=true]) [data-print=map] { height: auto; max-height: 100% }
+.stack:has([aria-pressed=true]) [aria-hidden=true] { opacity: 0 }
+.stack:has([aria-pressed=true]) .inspect-print { width: 100%; height: 100%; rotate: 0; cursor: zoom-out }
+.stack .inspect-print { cursor: zoom-in }
+.print-label { text-align: center; color: var(--t2); font-size: 13px }
+.artifact {
+  background: var(--paper); border-radius: var(--r-m); box-shadow: var(--edge);
+  margin-top: 22px; padding: 20px; font-size: 15px;
+}
+.showcase .artifact h3 {
+  font: 560 14px/1.5 var(--mono); color: var(--acc); letter-spacing: 0;
+  border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 14px;
+}
+.showcase .artifact h4 { font: 500 25px/1.2 var(--serif); margin: 16px 0 }
+.showcase pre { font: 13px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0 }
+.showcase del, .showcase ins { display: block; padding-inline: 6px; text-decoration: none }
+.showcase del { color: var(--warn); background: color-mix(in srgb, currentColor 8%, transparent) }
+.showcase ins { color: var(--ok); background: color-mix(in srgb, currentColor 8%, transparent) }
+.showcase table { width: 100%; text-align: right; border-collapse: collapse; font-variant-numeric: tabular-nums }
+.showcase :is(td,th) { padding: 10px 4px; font-weight: 460 }
+.showcase thead { font-size: 13px; color: var(--t3) }
+.showcase th:first-child { text-align: left }
+.showcase tfoot { border-top: 1px solid var(--line); color: var(--ok) }
+
+.deck-body :is(li, [data-file], [data-open]) {
+  border-top: 1px solid var(--line); font-size: 15px; padding-block: 14px; display: flex;
+  gap: 14px; align-items: center;
+}
+#demo-files h2 { margin-bottom: 20px }
+#demo-files button { width: 100%; justify-content: start; font-size: 17px; border-radius: 0; text-align: left }
+[data-file] img { width: 56px; height: 74px; object-fit: cover; border-radius: 3px; box-shadow: var(--lift) }
+#demo-files span { margin-left: auto; font: 13px var(--mono); color: var(--t3) }
+.deck-body ol { list-style: none; padding: 0; counter-reset: entry }
+.deck-body li { animation: appear var(--expand) var(--ease) }
+.deck-body li::before { counter-increment: entry; content: counter(entry, decimal-leading-zero); font: 13px var(--mono); color: var(--t3) }
+.deck-body [data-current]::before, .outcome p { color: var(--ok) }
+.showcase .choice { flex-wrap: wrap; margin-top: 18px }
+.showcase .choice [data-choice][aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ok); color: var(--ok) }
+.choice button { flex: 1 1 auto }
+.studio img { display: block; height: min(var(--art-height), 55vw); margin: 20px auto; box-shadow: var(--lift); border-radius: 5px }
+[data-tone-choice]::before { content: ""; width: 13px; height: 13px; border-radius: 50%; background: #ed7745 }
+[data-tone-choice=night]::before { background: #82b5cb }
+.studio label { display: block; margin-top: 28px }
+.studio input { display: block; width: 100%; margin: 0; min-height: 44px; accent-color: var(--acc) }
+.studio pre { margin: 20px 0; font-size: 18px; color: light-dark(#124d3e, var(--ok)) }
+.studio .bars label { display: grid; grid-template-columns: 6ch 1fr 3ch; gap: 16px; align-items: center }
+.bars meter { width: 100%; height: 26px }
+.bars meter::-webkit-meter-optimum-value { background: var(--ok) }
+.bars meter::-webkit-meter-bar { background: var(--line) }
+
+.deck-foot { border-top: 1px solid var(--line); padding-block: 16px 19px }
+.demo-status { flex: 1 1 165px; font-size: 14px }
+.demo-status strong, [data-progress] { font-weight: 540 }
+.demo-status small { display: block; color: var(--t3); margin-top: 3px; font-size: 13px }
+.showcase[data-playing] :is([role=status],[data-progress])::before {
+  display: inline-block; content: ""; background: var(--ok); width: 8px; height: 8px;
+  margin-inline-end: 8px; border-radius: 50%; animation: breathe 1.1s ease-in-out infinite alternate;
+}
+@keyframes appear { from { opacity: 0; transform: translateY(6px) } }
+@keyframes breathe { to { opacity: .4; transform: scale(.84) } }
+.showcase [data-restart] { width: 44px }
+.showcase .transport { flex-wrap: wrap }
+html:not(.js) .showcase :is(button, .switch, .work-tabs, .deck-foot) { display: none }
+@media (max-width: 1100px) {
+  .showcase { --pad: 20px }
+  .showcase button { font-size: 14px; padding-inline: 10px }
+  .showcase .work-tabs { gap: 4px }
+  .deck-head { padding-block: 10px }
+}
+@media (max-width: 900px) {
+  .showcase { min-height: 640px }
+  .stack { height: min(72vw, 315px) }
+}
+@media (max-width: 600px), (min-width:901px) and (max-width:1030px) {
+  .showcase { --pad: 16px; --art-height: 58vw; min-height: calc(52vw + 314px) }
+  .showcase .deck-head, .showcase .work-tabs { gap: 2px }
+  .showcase .cora { font-size: 0; gap: 0 }
+  .showcase .switch button, .work-tabs button { padding-inline: 6px; font-size: 13px }
+  .showcase p { font-size: 14px }
+  .prints { padding-block: 18px; margin-inline: -6px }
+  .stack { height: min(52vw, 290px) }
+  .deck-foot { padding-block: 14px 16px }
+  .deck-body { padding-block: 16px }
+  .deck-body li { font-size: 14px; gap: 10px }
+  #demo-files button { font-size: 16px; gap: 10px; padding-inline: 2px }
+  .showcase .artifact { padding: 15px }
+  .showcase pre { font-size: 12px }
+  .showcase .choice { gap: 6px }
+  .showcase .transport { gap: 6px }
+}
+@media (min-width:901px) and (max-width:1030px) {
+  .showcase { --art-height: 290px; min-height: 620px }
+}
+@media (max-width: 390px) {
+  .showcase .cora { display: none }
+  .showcase .switch, .showcase .work-tabs { justify-content: space-between; width: 100% }
+  .showcase .switch button, .work-tabs button { padding-inline: 4px; font-size: 12px }
+  .demo-status { flex-basis: 126px }
+  .demo-status small { font-size: 12px }
+  .showcase .artifact { font-size: 14px }
+}
+@media (forced-colors: active) {
+  .home .showcase button[aria-pressed=true]:focus-visible { outline-offset: 3px }
+  .home .work-tabs button[aria-selected=true] { border-bottom: 3px solid Highlight }
+}
+/* At desktop sizes a live blur over moving water can cost more than one
+   frame. Use tinted glass while working, keeping the full frost at rest. */
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .showcase:is(:focus-within, [data-playing]) {
+    --frost: none;
+    background:
+      linear-gradient(145deg, light-dark(#ffffff5e, #c6ddff1a), transparent 75%),
+      linear-gradient(transparent, light-dark(#f8fbf54a, #13223a91)),
+      var(--glass);
+  }
+}

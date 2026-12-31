@@ -1,9 +1,44 @@
+// Offscreen scenes pause on the same frame. A film needs an explicit
+// start so opening a page never downloads a multi-megabyte video.
+export function motion(autoplay, update) {
+  const button = document.querySelector(".scene-switch");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let running = autoplay, visible = false;
+  function refresh() {
+    button.hidden = reduced.matches || !!navigator.connection?.saveData;
+    button.setAttribute("aria-pressed", String(running && !button.hidden));
+  }
+  button.onclick = () => {
+    running = !running;
+    refresh();
+    update();
+  };
+  for (const preference of [reduced, navigator.connection]) {
+    preference?.addEventListener("change", () => {
+      refresh();
+      update();
+    });
+  }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    update();
+  }).observe(document.querySelector(".opening"));
+  refresh();
+  return {
+    get enabled() { return visible && running && !button.hidden; },
+    finish() {
+      running = false;
+      refresh();
+    },
+  };
+}
+
 // Give each landscape one quiet take. Keep a single clock across lighting
 // changes, bfcache restores and the switch to a portrait camera.
 export function play(prepare, { start = 0, end = 48, fps = 24, camera } = {}) {
   const film = document.querySelector(".coast-film");
   const dark = matchMedia("(prefers-color-scheme: dark)");
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const scene = motion(true, update);
   let active, frame, timer, time = 0, since, previous = -1;
   let visible = document.readyState === "complete";
 
@@ -21,7 +56,12 @@ export function play(prepare, { start = 0, end = 48, fps = 24, camera } = {}) {
   }
   function tick() {
     const t = time + (performance.now() - since) / 1000;
-    if (t >= end) return release();
+    if (t >= end) {
+      release();
+      time = 0;
+      previous = -1;
+      return scene.finish();
+    }
     if (t >= start && t - previous >= .995 / fps) {
       previous = t;
       active.draw(t, Math.max(0, Math.min(1, t / 2.5, (end - t) / 3)));
@@ -30,19 +70,18 @@ export function play(prepare, { start = 0, end = 48, fps = 24, camera } = {}) {
     else frame = requestAnimationFrame(tick);
   }
   function resume() {
-    if (!visible || document.hidden || since != null || !active?.draw) return;
+    if (!scene.enabled || !visible || document.hidden || since != null || !active?.draw) return;
     since = performance.now();
     tick();
   }
   async function update() {
-    if (reduce.matches || navigator.connection?.saveData || time >= end) return release();
-    if (!visible || document.hidden) return pause();
+    if (!scene.enabled || !visible || document.hidden) return pause();
     const mode = document.body.dataset.mode;
     const night = mode === "dark" || (mode !== "light" && dark.matches);
     const portrait = camera?.matches;
     if (active?.night === night && active.portrait === portrait) return resume();
     release();
-    if (time >= end) return;
+
     const controller = new AbortController(), host = document.createElement("div");
     host.className = "scene-layer";
     active = { controller, host, night, portrait };
@@ -54,11 +93,14 @@ export function play(prepare, { start = 0, end = 48, fps = 24, camera } = {}) {
       resume();
     } catch {
       // An unavailable pass leaves the complete still intact.
-      if (!controller.signal.aborted) release();
+      if (!controller.signal.aborted) {
+        release();
+        scene.finish();
+      }
     }
   }
   new MutationObserver(update).observe(document.body, { attributes: true, attributeFilter: ["data-mode"] });
-  for (const source of [dark, reduce, camera, navigator.connection]) source?.addEventListener?.("change", update);
+  for (const source of [dark, camera]) source?.addEventListener?.("change", update);
   document.addEventListener("visibilitychange", update);
   addEventListener("pagehide", () => { visible = false; pause(); });
   addEventListener("pageshow", () => { visible = true; update(); });
@@ -90,7 +132,7 @@ export function placeHorizon() {
   const opening = document.querySelector(".opening");
   const film = opening.querySelector(".coast-film");
   const hero = opening.querySelector(".hero");
-  const preview = opening.querySelector(".workspace");
+  const preview = opening.querySelector(".showcase");
   function position() {
     const middle = opening.offsetTop + (hero.offsetTop + hero.offsetHeight + preview.offsetTop) / 2;
     film.style.setProperty("--reveal", `clamp(27vh, ${middle}px, 44vh)`);

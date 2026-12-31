@@ -1,0 +1,19 @@
+<svg viewBox="0 0 900 520" fill="none" stroke="black" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <path id="shore" d="M-10 535C134 498 206 401 373 392S553 268 641 242C797 196 725 121 930 75"/>
+    <g id="shelf">
+      <use href="#shore"/>
+      <use href="#shore" transform="translate(-9 -14)"/>
+      <use href="#shore" transform="translate(-19 -27)"/>
+      <use href="#shore" transform="translate(-27 -39)"/>
+      <use href="#shore" transform="translate(-34 -50)"/>
+    </g>
+  </defs>
+  <use href="#shelf" transform="translate(-44 -67)"/>
+  <use href="#shelf"/>
+  <use href="#shelf" transform="translate(32 62)"/>
+  <use href="#shelf" transform="translate(62 117)"/>
+  <use href="#shelf" transform="translate(98 169)"/>
+  <use href="#shelf" transform="translate(140 222)"/>
+  <use href="#shelf" transform="translate(179 274)"/>
+</svg>

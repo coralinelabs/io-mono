@@ -1,0 +1,143 @@
+.compare { overflow-wrap: anywhere }
+.compare :is(h1,h2,p) { margin: 0; text-wrap: pretty }
+.compare :is(h1,h2) { font: 450 clamp(32px,3.4vw,44px)/1.12 var(--serif); letter-spacing: -.033em; text-wrap: balance }
+.compare p { color: var(--t2); line-height: 1.6 }
+.compare-intro { display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 6% }
+.compare-intro div p { color: var(--ok); font-size: 14px; font-weight: 560; margin-bottom: 14px }
+.compare h1 { font-size: clamp(48px,5.2vw,72px); line-height: 1.03; letter-spacing: -.045em; max-width: 13ch }
+.compare-intro > p { font-size: clamp(17px,1.48vw,20px); padding-bottom: 3px }
+.compare:lang(zh) :is(h1,h2) { letter-spacing: 0; line-height: 1.24 }
+
+.compare-explorer {
+  --pad: clamp(24px,3vw,38px);
+  margin-top: clamp(26px,3.5vw,48px);
+  border-radius: var(--r-l);
+  box-shadow: var(--edge), var(--lift-far);
+}
+.compare-tabs { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 8px; gap: 4px }
+.compare-tabs button {
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: transparent;
+  color: var(--t2);
+  font: 550 16px/1.4 var(--sans);
+  padding: 8px 10px;
+  transition: background var(--press), color var(--press);
+}
+.compare-tabs button:hover { background: var(--fill) }
+.compare-tabs button[aria-selected=true] { background: var(--solid); color: var(--inverse) }
+.trace { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(370px,1fr); border-top: 1px solid var(--line) }
+.trace:focus-visible { outline-offset: -3px; border-radius: 0 0 var(--r-l) var(--r-l) }
+.trace-notes { padding: var(--pad) var(--pad) calc(var(--pad) - 10px); border-left: 1px solid var(--line) }
+.trace-notes h2 { font-size: clamp(28px,2.6vw,34px) }
+.trace-notes p { margin-top: 16px }
+.trace-notes strong { display: block; margin-bottom: 3px; font-size: 15px; font-weight: 600; color: var(--t1) }
+.trace-notes p + p strong { color: var(--ok) }
+.compare a { display: inline-flex; align-items: center; min-height: 44px; color: var(--acc); font-size: 15px; margin-top: 9px }
+
+.trace-symbols { position: absolute; width: 0; height: 0 }
+.trace-map {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-content: center;
+  margin: 0;
+  padding: var(--pad) 4%;
+  list-style: none;
+  background: radial-gradient(ellipse at center, color-mix(in srgb,var(--ok) 10%,transparent), transparent 72%),
+    radial-gradient(circle at center,var(--line) .8px,transparent 1px) center/18px 18px;
+  border-radius: 0 0 0 var(--r-l);
+}
+.trace-map li {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto 1fr;
+  position: relative;
+  text-align: center;
+  justify-items: center;
+  gap: 16px;
+  font: 540 15px/1.35 var(--sans);
+}
+.trace-map li + li::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 100%;
+  width: 26%;
+  height: 0;
+  margin: min(34%,63px) -13% 0;
+  border-top: 2px dotted var(--ok);
+}
+#trace-close li:nth-child(2)::before { border-color: var(--t3); opacity: .55 }
+.trace-map span { padding: 0 4px; max-width: 100%; text-wrap: balance }
+.trace-map svg {
+  width: min(78%,144px);
+  aspect-ratio: 128/112;
+  fill: none;
+  stroke: light-dark(#426679,#b1ceff);
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 8px 8px #06153520);
+}
+.trace-side { fill: light-dark(#c2d7df,#264869) }
+.trace-face { fill: light-dark(#f6fcfb,#152e49) }
+.trace-lid { fill: light-dark(#d6e8ec,#406385) }
+.trace-fine { opacity: .6; stroke-width: 1.3 }
+.trace-signal { stroke: var(--ok); stroke-width: 3 }
+.trace-dot { fill: var(--ok); stroke: none }
+.trace-stop { stroke: var(--warn); stroke-width: 3 }
+@media (prefers-reduced-motion: no-preference) {
+  .trace-map svg { animation: trace-in var(--expand) var(--ease) }
+  @keyframes trace-in { from { transform: translateY(6px); opacity: .45 } }
+}
+
+.compare > section { margin-top: clamp(48px,5.2vw,78px) }
+.compare > section > p { margin-top: 14px; max-width: 72ch; font-size: 17px }
+.compare code { color: var(--t1); font: 480 .92em var(--mono) }
+.compare .table table { font-size: 15px; line-height: 1.62 }
+.compare .table thead th { font-size: 14px; font-weight: 580; color: var(--t1) }
+.compare .table thead th:last-child { color: var(--ok) }
+@media (min-width: 721px) {
+  .compare .table :is(th,td) { padding: 18px clamp(16px,2vw,26px) }
+  .compare .table :is(th,td):first-child { width: 20% }
+  .compare .table th:nth-child(2) { width: 40% }
+}
+@media (min-width: 721px) and (max-width: 850px) {
+  .compare .table :is(th,td):first-child { width: 22% }
+}
+@media (max-width: 940px) {
+  .trace { grid-template-columns: minmax(0,1fr) }
+  .trace-map { border-radius: 0; padding-inline: 6% }
+  .trace-map svg { width: min(78%,118px) }
+  .trace-map li + li::before { margin-top: min(34%,52px) }
+  .trace-notes { border-left: 0; border-top: 1px solid var(--line) }
+}
+@media (max-width: 760px) {
+  .compare-intro { grid-template-columns: minmax(0,1fr); gap: 20px }
+  .compare h1 { max-width: 17ch; font-size: clamp(38px,10vw,52px) }
+  .compare-tabs button { font-size: 14px; padding: 8px 6px }
+  .compare > section > p { font-size: 16px }
+}
+@media (max-width: 560px) {
+  .compare-explorer { --pad: 19px }
+  .compare-tabs { padding: 6px; gap: 2px }
+  .compare-tabs button { font-size: 13px; padding-inline: 4px }
+  .compare-tabs:lang(ru) button { font-size: 12px }
+  .trace-map { padding-inline: 2% }
+  .trace-map li { font-size: 13px; gap: 9px }
+  .trace-notes p { font-size: 15px; margin-top: 12px }
+}
+@media (max-width: 350px) {
+  .trace-map span { font-size: 12px; padding-inline: 2px }
+}
+@media (forced-colors: active) {
+  .compare-tabs button[aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px }
+  .compare-explorer, .compare .table { border: 1px solid CanvasText }
+  .trace-map svg * { stroke: CanvasText }
+}
+@media print {
+  .compare-tabs { display: none }
+  .compare .trace[hidden] { display: grid !important }
+  .compare .trace, .compare tr { break-inside: avoid }
+}

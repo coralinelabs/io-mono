@@ -213,7 +213,10 @@ function enablePreviewChat(readPage) {
   const hour = $("[data-hour]");
   const guide = $(".guide-slot");
   // The miniature and the interactive example sample the same local render.
-  // Keep the larger landscape download off the phone's critical path.
+  // Share the hero's portrait still instead of fetching a second, wide image
+  // for the picker. Use the camera breakpoints in home.css and places.css.
+  const bridge = document.querySelector(".opening").dataset.view === "crossing";
+  const portrait = matchMedia(bridge ? "(max-aspect-ratio: 3/2)" : "(max-aspect-ratio: 2/3)").matches;
   const palette = $(".palette");
   const image = $(".palette-image canvas"), pin = $(".sample-point");
   const swatches = $("[data-swatches]"), output = $("output"), copy = $("[data-copy-color]");
@@ -249,18 +252,24 @@ function enablePreviewChat(readPage) {
   const system = matchMedia("(prefers-color-scheme: dark)");
   const light = () => system.matches ? "night" : "day";
   const ctx = image.getContext("2d", { willReadFrequently: true });
-  // Percentages on the uncropped renders, ordered left to right across the fan.
+  // Percentages in the sampler, ordered left to right across the fan.
   // Pick each exposure separately so small details like torchlight survive at night.
   const scenes = {
     crossing: {
+      dayPhone: [[85.47,38.61],[73.07,21.02],[14.11,36.76],[9.01,9.72],[51.41,86.02],[24.11,78.06]],
+      nightPhone: [[84.53,23.43],[71.82,73.24],[22.66,62.5],[8.18,36.2],[55.89,71.2],[9.32,89.17]],
       day: [[87,32],[83,55],[38,49],[27,13],[48,86],[20.26,93.24]],
       night: [[87,32],[88.34,77.04],[81.57,82.23],[38,49],[95.78,27.13],[48,86]],
     },
     landwasser: {
+      dayPhone: [[90.99,32.5],[66.61,70.46],[12.76,12.5],[70.05,10.83],[29.84,60.83],[53.28,18.8]],
+      nightPhone: [[45.68,46.2],[65.68,63.98],[32.86,40.46],[8.49,50.83],[87.55,79.91],[47.86,23.06]],
       day: [[50.32,87.41],[84.28,27.04],[83,52],[93.13,50.56],[51.41,74.91],[38,46]],
       night: [[51.61,93.06],[10.47,37.31],[84.48,27.97],[83,52],[62.97,84.72],[18,68]],
     },
     "mont-saint-michel": {
+      dayPhone: [[30.68,68.24],[46.09,67.69],[35.99,39.35],[72.97,9.72],[53.39,43.43],[18.91,85.65]],
+      nightPhone: [[31.09,80.65],[56.2,90.28],[74.53,8.43],[71.51,89.91],[6.41,86.57],[39.01,42.87]],
       day: [[11,63],[18,47],[28.13,60.75],[32,22],[59.01,6.76],[4.22,55.65]],
       night: [[35.94,62.78],[9.22,43.98],[32,22],[58,80],[74,56],[11,63]],
     },
@@ -314,12 +323,13 @@ function enablePreviewChat(readPage) {
   }
   async function loadPalette(hour) {
     requested = hour;
-    const points = samples[hour];
+    const shot = portrait ? hour + "Phone" : hour;
+    const points = samples[shot];
     for (const b of all("[data-hour-view]")) b.setAttribute("aria-pressed", String(b.dataset.hourView === hour));
     $("[data-error]").hidden = true;
     if (loaded !== hour) {
       const source = new Image();
-      source.src = palette.dataset[hour];
+      source.src = palette.dataset[shot];
       palette.setAttribute("aria-busy", "true");
       try {
         await source.decode();
@@ -331,7 +341,11 @@ function enablePreviewChat(readPage) {
         return;
       }
       if (requested !== hour) return;
-      ctx.drawImage(source, 0, 0, w, h);
+      // Fit a 16:9 window over the landmark without stretching portrait art.
+      // On wide sources the window is the full frame.
+      const cropHeight = source.naturalWidth * h / w;
+      const top = (source.naturalHeight - cropHeight) * (bridge ? .4 : .28);
+      ctx.drawImage(source, 0, top, source.naturalWidth, cropHeight, 0, 0, w, h);
       loaded = hour;
       const buttons = points.map(([u, v]) => {
         const px = Math.floor(w * u / 100), py = Math.floor(h * v / 100);

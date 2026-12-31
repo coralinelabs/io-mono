@@ -1,0 +1,176 @@
+<!--
+title: Compare local and browser workflows · {{client}}
+description: Follow a tide survey through a browser tab and Io’s Linux runtime. Compare file storage, paired devices and a proposed on-premises Blackwell deployment.
+-->
+<article class="compare doc-page wrap">
+  <header class="compare-intro">
+    <div>
+      <p>Io · Architecture</p>
+      <h1>Where the work runs.</h1>
+    </div>
+    <p>Follow a tide survey from raw readings to a chart. Compare Io’s standard Linux setup with a page that runs a script in one tab, with no background service or saved session.</p>
+  </header>
+
+  <svg class="trace-symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="trace-window" viewBox="0 0 128 112">
+      <rect class="trace-face" x="14" y="19" width="100" height="74" rx="9"/>
+      <path d="M14 36h100M24 28h1m6 0h1m6 0h1"/>
+      <path class="trace-fine" d="M26 48h36M26 57h26M26 66h41M26 75h11"/>
+      <circle class="trace-face" cx="97" cy="78" r="19"/>
+      <path class="trace-stop" d="m91 72 12 12m0-12-12 12"/>
+    </symbol>
+    <symbol id="trace-host" viewBox="0 0 128 112">
+      <path class="trace-side" d="M25 27 74 8l29 15v60L54 105 25 89Z"/>
+      <path class="trace-lid" d="M25 27 74 8l29 15-49 20Z"/>
+      <path class="trace-face" d="m54 43 49-20v60l-49 22Z"/>
+      <path class="trace-fine" d="m25 47 29 16 49-20M25 68l29 16 49-21M33 57l12 7m-12 2 12 7m-12 2 12 7"/>
+      <path class="trace-signal" d="m63 49 6-2m-6 23 6-2m-6 23 6-2"/>
+      <path d="m83 41 12-5M83 62l12-5M83 83l12-5"/>
+    </symbol>
+    <symbol id="trace-chart" viewBox="0 0 128 112">
+      <path class="trace-side" d="M24 21h57l17 16v66H24Z"/>
+      <path class="trace-face" d="M31 11h56l17 17v67H31Z"/>
+      <path class="trace-lid" d="M87 11v17h17Z"/>
+      <path d="M42 25h27M42 33h16"/>
+      <path class="trace-fine" d="M43 47v36h49M43 57h49M43 70h49M59 47v36m16-36v36"/>
+      <path class="trace-signal" d="M43 67q9-25 18-1t17-2q8-25 14-13"/>
+      <circle class="trace-dot" cx="92" cy="51" r="3"/>
+    </symbol>
+    <symbol id="trace-laptop" viewBox="0 0 128 112">
+      <rect class="trace-face" x="20" y="19" width="88" height="65" rx="7"/>
+      <rect class="trace-side" x="27" y="26" width="74" height="51" rx="2"/>
+      <path class="trace-lid" d="M7 84h114l-6 8H13Z"/>
+      <path d="M51 84v3h26v-3"/>
+      <circle cx="64" cy="51" r="16"/>
+      <path class="trace-signal" d="m56 51 5 6 11-12"/>
+    </symbol>
+    <symbol id="trace-relay" viewBox="0 0 128 112">
+      <circle class="trace-fine" cx="64" cy="56" r="46" stroke-dasharray="2 5"/>
+      <circle class="trace-side" cx="64" cy="56" r="33"/>
+      <path d="M35 23q11-9 26-10m32 76q-11 9-26 10M53 53V43a11 11 0 0 1 22 0v10"/>
+      <rect class="trace-face" x="47" y="50" width="34" height="26" rx="4"/>
+      <path class="trace-signal" d="M64 60v6"/>
+      <circle class="trace-dot" cx="22" cy="75" r="4"/>
+      <circle class="trace-dot" cx="106" cy="37" r="4"/>
+    </symbol>
+    <symbol id="trace-chip" viewBox="0 0 128 112">
+      <path d="M40 10v92M52 10v92M64 10v92M76 10v92M88 10v92M18 32h92M18 44h92M18 56h92M18 68h92M18 80h92"/>
+      <rect class="trace-side" x="28" y="20" width="72" height="72" rx="9"/>
+      <rect class="trace-face" x="38" y="30" width="52" height="52" rx="5"/>
+      <path class="trace-fine" d="M49 42h30v28H49Z"/>
+      <path class="trace-signal" d="M52 57h7l5-8 4 15 5-7h4"/>
+    </symbol>
+  </svg>
+
+  <div class="compare-explorer glass">
+    <div class="compare-tabs" role="tablist" aria-label="Choose a workflow" hidden>
+      <button type="button" role="tab" id="choose-close" aria-controls="trace-close" aria-selected="true">Close the tab</button>
+      <button type="button" role="tab" id="choose-pair" aria-controls="trace-pair" aria-selected="false" tabindex="-1">Switch devices</button>
+      <button type="button" role="tab" id="choose-local" aria-controls="trace-local" aria-selected="false" tabindex="-1">Run on site</button>
+    </div>
+    <div class="trace" role="tabpanel" id="trace-close" aria-labelledby="choose-close">
+      <ol class="trace-map" role="list">
+        <li><svg viewBox="0 0 128 112" aria-hidden="true"><use href="#trace-window"/></svg><span>Tab closed</span></li>
+        <li><svg viewBox="0 0 128 112" aria-hidden="true"><use href="#trace-host"/></svg><span>Linux host</span></li>
+        <li><svg viewBox="0 0 128 112" aria-hidden="true"><use href="#trace-chart"/></svg><span>Saved chart</span></li>
+      </ol>
+      <div class="trace-notes">
+        <h2>Finish the chart</h2>
+        <p><strong>In one tab</strong> Closing the page stops the script. You keep any chart you already exported.</p>
+        <p><strong>In Shore</strong> Once Cora has the readings, she can finish the chart while the host stays awake. Some steps may need your approval.</p>
+        <a href="{{root}}showcase/">Explore Shore and the Island</a>
+      </div>
+    </div>
+    <div class="trace" role="tabpanel" id="trace-pair" aria-labelledby="choose-pair">
+      <ol class="trace-map" role="list">
+        <li><svg viewBox="0 0 128 112" aria-hidden="true"><use href="#trace-laptop"/></svg><span>Paired laptop</span></li>
+        <li><svg viewBox="0 0 128 112" aria-hidden="true"><use href="#trace-relay"/></svg><span>Relay</span></li>
+        <li><svg viewBox="0 0 128 112" aria-hidden="true"><use href="#trace-host"/></svg><span>Same host</span></li>
+      </ol>
+      <div class="trace-notes">
+        <h2>Review from the field</h2>
+        <p><strong>In one tab</strong> Take an exported chart with you or copy the readings and run the script again.</p>
+        <p><strong>In Shore</strong> Approve the laptop’s browser on the host. It connects to the same workspace. A locked vault still needs a paired browser with its vault key.</p>
+        <a href="{{root}}docs/#pair">Connect a second browser</a>
+      </div>
+    </div>
+    <div class="trace" role="tabpanel" id="trace-local" aria-labelledby="choose-local">
+      <ol class="trace-map" role="list">
+        <li><svg viewBox="0 0 128 112" aria-hidden="true"><use href="#trace-laptop"/></svg><span>Lab laptop</span></li>
+        <li><svg viewBox="0 0 128 112" aria-hidden="true"><use href="#trace-host"/></svg><span>Blackwell</span></li>
+        <li><svg viewBox="0 0 128 112" aria-hidden="true"><use href="#trace-chip"/></svg><span>Local model</span></li>
+      </ol>
+      <div class="trace-notes">
+        <h2>Plan a private lab</h2>
+        <p><strong>In one tab</strong> A local script can plot readings on the laptop. Calling a remote model sends data to its provider.</p>
+        <p><strong>In Shore</strong> Harbor Lab could run Io and a model on one Blackwell appliance. This is a proposed design. The lab would manage access, capacity and backups.</p>
+        <a href="{{root}}teams/#economics">Estimate hardware and power costs</a>
+      </div>
+    </div>
+  </div>
+
+  <section aria-labelledby="runtime">
+    <h2 id="runtime">What persists between sessions</h2>
+    <p>Shore shows the work in your browser. The Linux host runs Io and holds the workspace. The two can share a machine.</p>
+    <div class="table glass">
+      <table aria-labelledby="runtime">
+        <thead>
+          <tr><th scope="col">Component</th><th scope="col">Temporary tab</th><th scope="col">Io on Linux</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Execution</th>
+            <td>The page runs the plotting code in the browser. The browser can suspend a background tab.</td>
+            <td>A host process called Door starts a KVM virtual machine. Cora runs tools inside that guest.</td>
+          </tr>
+          <tr>
+            <th scope="row">History</th>
+            <td>The page keeps progress in memory until you reload or close it.</td>
+            <td>The box daemon records completed messages, steps and outcomes on the host. Streaming text is a preview.</td>
+          </tr>
+          <tr>
+            <th scope="row">Files</th>
+            <td>The script reads a file you select. Save the output before leaving.</td>
+            <td>Projects live in the workspace under <code>/work</code>. Back them up separately. Recovering an Io name starts a fresh workspace.</td>
+          </tr>
+          <tr>
+            <th scope="row">Host access</th>
+            <td>The script uses browser APIs with the permissions you grant the page.</td>
+            <td>For host scripts, Door checks the device’s signed approval or a timed grant and signs the outcome.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <a href="{{root}}cyber/#wall">Read about workspace isolation</a>
+  </section>
+
+  <section aria-labelledby="data">
+    <h2 id="data">Who can see the readings?</h2>
+    <p>The encrypted connection from a paired browser ends at the host. Trace each destination separately, even when Cora uses a local model.</p>
+    <div class="table glass">
+      <table aria-labelledby="data">
+        <thead>
+          <tr><th scope="col">Destination</th><th scope="col">What moves</th><th scope="col">What to check</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Relay</th>
+            <td>The relay forwards encrypted messages. It sees connection addresses, timing and traffic volume.</td>
+            <td>When pairing, match the workspace, browser and full check code on the host.</td>
+          </tr>
+          <tr>
+            <th scope="row">Model provider</th>
+            <td>For a managed model, the gateway adds the provider key outside the VM. The model receives the prompt and any data Cora includes.</td>
+            <td>Check the selected model server and its retention policy before sending the survey.</td>
+          </tr>
+          <tr>
+            <th scope="row">Helper agents</th>
+            <td>Each installed helper has a separate Linux account. All helpers can read and write <code>/shared</code>.</td>
+            <td>Keep private notes in Cora’s project. A helper can send anything it can read to its own provider.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <a href="{{root}}privacy/#other-agents">See what a helper can share</a>
+  </section>
+</article>

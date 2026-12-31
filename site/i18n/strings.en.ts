@@ -7,7 +7,11 @@ export const EN_STRINGS = {
   "chrome.brandAria": "{{client}}, home",
   "chrome.navAria": "Main",
   "chrome.nav.openSource": "Open Source",
-  "chrome.nav.cyber": "Cyber",
+  "chrome.nav.teams": "Teams",
+  "chrome.nav.docs": "Docs",
+  "chrome.nav.showcase": "Showcase",
+  "chrome.nav.compare": "Compare",
+  "chrome.nav.cyber": "Security",
   "chrome.nav.language": "Language",
   "chrome.footerAria.home": "Footer",
   "chrome.footerAria.inner": "Policies",
@@ -64,6 +68,7 @@ export const EN_STRINGS = {
   "site.recover.manualHint": "Clipboard unavailable. Copy the selected line manually.",
 
   // home.js preview chat & interactive demos
+  "home.scene.motion": "Scene motion",
   "home.examples.0": "How can I use Neon without sharing my whole project?",
   "home.examples.1": "Can I run a local model?",
   "home.examples.2": "Will Cora keep working if I close the tab?",

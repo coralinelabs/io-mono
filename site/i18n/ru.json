@@ -22,9 +22,29 @@
       "hash": "fdb627efb86b",
       "text": "Открытый код"
     },
+    "chrome.nav.teams": {
+      "en": "Teams",
+      "hash": "1e1a1c078af2",
+      "text": "Командам"
+    },
+    "chrome.nav.docs": {
+      "en": "Docs",
+      "hash": "7af023c43013",
+      "text": "Справка"
+    },
+    "chrome.nav.showcase": {
+      "en": "Showcase",
+      "hash": "9a15dc9c62db",
+      "text": "Галерея"
+    },
+    "chrome.nav.compare": {
+      "en": "Compare",
+      "hash": "e888155d8c7d",
+      "text": "Сравнение"
+    },
     "chrome.nav.cyber": {
-      "en": "Cyber",
-      "hash": "f729abbf1227",
+      "en": "Security",
+      "hash": "8f6fb4eb7f42",
       "text": "Безопасность"
     },
     "chrome.nav.language": {
@@ -251,6 +271,11 @@
       "en": "Clipboard unavailable. Copy the selected line manually.",
       "hash": "62ec628ff178",
       "text": "Буфер обмена недоступен. Скопируйте выделенную команду вручную."
+    },
+    "home.scene.motion": {
+      "en": "Scene motion",
+      "hash": "fd060b4af0a3",
+      "text": "Анимация сцены"
     },
     "home.examples.0": {
       "en": "How can I use Neon without sharing my whole project?",
@@ -508,9 +533,19 @@
       "text": "Ваш личный агент."
     },
     "pages/index.html:p.0": {
-      "en": "Cora coordinates your AI agents. Tell her what to share. <1>Reach her from anywhere at</1>",
-      "hash": "33530f04dfeb",
-      "text": "Cora координирует работу ваших ИИ-агентов. Скажите ей, чем можно делиться. <1>Обращайтесь к ней из любой точки мира по адресу</1>"
+      "en": "Cora coordinates your AI agents on a computer you control. Pick up the work from any connected browser.",
+      "hash": "9ae5a7a4b6ae",
+      "text": "Cora координирует ИИ-агентов на вашем компьютере. Продолжайте работу в любом подключённом браузере."
+    },
+    "pages/index.html:a.0": {
+      "en": "Ask Cora about Io [[1]]",
+      "hash": "ee607f6cb61a",
+      "text": "Спросить Cora об Io [[1]]"
+    },
+    "pages/index.html:h2#ask-title.0": {
+      "en": "Ask Cora about Io.",
+      "hash": "703e18c5ec36",
+      "text": "Спросите Cora об Io."
     },
     "pages/index.html:h2#agents-title.0": {
       "en": "Share the task. [[1]]Keep the project.",
@@ -762,7 +797,7 @@
       "hash": "9aea8568652f",
       "text": "Проекты и переписка хранятся на компьютере с Io. Расширение использует сквозное шифрование, поэтому наш ретранслятор не может прочитать сообщения. <1>Зачем нужно расширение?</1>"
     },
-    "pages/index.html:a.0": {
+    "pages/index.html:a.1": {
       "en": "How Io protects your work [[1]]",
       "hash": "6d073b3551ba",
       "text": "Как Io защищает ваши данные [[1]]"
@@ -785,7 +820,7 @@
     "partials/access.html:label.0": {
       "en": "<1>Your Io address</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>",
       "hash": "bd696f817897",
-      "text": "<1>Ваш адрес в Io</1>\n      <2><3>вы</3>[[4]]</2><5>.{{domain}}</5>"
+      "text": "<1>Ваш адрес в Io</1>\n      <2><3>you</3>[[4]]</2><5>.{{domain}}</5>"
     },
     "partials/access.html:button.0": {
       "en": "Claim",
@@ -926,6 +961,616 @@
       "en": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>",
       "hash": "b012e8a5b909",
       "text": "<1>[[2]]io-palette</1>\n        <3>[[4]]kiln-and-clay</3>\n        <5>[[6]]lisbon-trip</5>\n        <7>[[8]]taxes-2026</7>"
+    },
+    "partials/showcase.html:attr.section.aria-label.0": {
+      "en": "Interactive demo",
+      "hash": "1bcdd7aa12db",
+      "text": "Интерактивный пример"
+    },
+    "partials/showcase.html:header.0": {
+      "en": "<1>{{mark}} Cora</1>",
+      "hash": "7f1e2b66c5bb",
+      "text": "<1>{{mark}} Cora</1>"
+    },
+    "partials/showcase.html:attr.div.aria-label.0": {
+      "en": "Choose a scenario",
+      "hash": "a21277cf7df2",
+      "text": "Выберите сценарий"
+    },
+    "partials/showcase.html:button.0": {
+      "en": "Field guide",
+      "hash": "1128b6fdb73f",
+      "text": "Путеводитель"
+    },
+    "partials/showcase.html:button.1": {
+      "en": "Refactor",
+      "hash": "55ed8b419d94",
+      "text": "Рефакторинг"
+    },
+    "partials/showcase.html:button.2": {
+      "en": "Team data",
+      "hash": "622913eab60c",
+      "text": "Данные"
+    },
+    "partials/showcase.html:attr.div.aria-label.1": {
+      "en": "Workbench",
+      "hash": "a4e733eebdd3",
+      "text": "Рабочая область"
+    },
+    "partials/showcase.html:button#tab-preview.0": {
+      "en": "Preview",
+      "hash": "324b134f57c7",
+      "text": "Просмотр"
+    },
+    "partials/showcase.html:button#tab-activity.0": {
+      "en": "Activity",
+      "hash": "38da1505ca83",
+      "text": "Действия"
+    },
+    "partials/showcase.html:button#tab-files.0": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "Файлы"
+    },
+    "partials/showcase.html:button#tab-studio.0": {
+      "en": "Studio",
+      "hash": "0aa91af2ec4c",
+      "text": "Студия"
+    },
+    "partials/showcase.html:h2.0": {
+      "en": "Sunday’s field walk.",
+      "hash": "3dd95d11fb7d",
+      "text": "Воскресная прогулка."
+    },
+    "partials/showcase.html:p.0": {
+      "en": "Make a pocket guide and a poster for Heron Island.",
+      "hash": "c9ae99d8fb6a",
+      "text": "Подготовь карманный путеводитель и афишу для острова Херон."
+    },
+    "partials/showcase.html:attr.button.aria-label.0": {
+      "en": "Previous file",
+      "hash": "1db0d01fa6e5",
+      "text": "Предыдущий файл"
+    },
+    "partials/showcase.html:attr.img.alt.0": {
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719",
+      "text": "Афиша Low Tide с летящей цаплей"
+    },
+    "partials/showcase.html:attr.img.alt.1": {
+      "en": "Between Tides field guide with an octopus on the cover",
+      "hash": "64756d2b604d",
+      "text": "Путеводитель Between Tides с осьминогом на обложке"
+    },
+    "partials/showcase.html:attr.img.alt.2": {
+      "en": "Walking map of Heron Island",
+      "hash": "44e6ee998081",
+      "text": "Карта пешего маршрута по Heron Island"
+    },
+    "partials/showcase.html:attr.button.aria-label.1": {
+      "en": "Enlarge the selected print",
+      "hash": "f4ed7eec9abd",
+      "text": "Увеличить выбранную работу"
+    },
+    "partials/showcase.html:attr.button.aria-label.2": {
+      "en": "Next file",
+      "hash": "96a7485b66f1",
+      "text": "Следующий файл"
+    },
+    "partials/showcase.html:div.0": {
+      "en": "Iris · Low Tide",
+      "hash": "27d02fb97372",
+      "text": "Iris · Отлив"
+    },
+    "partials/showcase.html:div.1": {
+      "en": "Kit · Between Tides",
+      "hash": "ba25c6a30a33",
+      "text": "Kit · Между приливами"
+    },
+    "partials/showcase.html:div.2": {
+      "en": "Finn · Heron Island",
+      "hash": "a1bdc4af1a19",
+      "text": "Finn · Остров Херон"
+    },
+    "partials/showcase.html:h2.1": {
+      "en": "One price formatter.",
+      "hash": "38784d66aa40",
+      "text": "Единый формат цен."
+    },
+    "partials/showcase.html:p.1": {
+      "en": "Help Neon and Kit remove duplicate currency logic in checkout.",
+      "hash": "f19b7b63d299",
+      "text": "Помоги Neon и Kit убрать дублирование кода для вывода цен при оформлении заказа."
+    },
+    "partials/showcase.html:h3.0": {
+      "en": "checkout.diff",
+      "hash": "d082191046f1",
+      "text": "checkout.diff"
+    },
+    "partials/showcase.html:h2.2": {
+      "en": "The team’s week.",
+      "hash": "3958681cd0b4",
+      "text": "Итоги недели."
+    },
+    "partials/showcase.html:p.2": {
+      "en": "Compare closed tickets with last week and draft a team update.",
+      "hash": "4d34365f4605",
+      "text": "Сравни число закрытых заявок с прошлой неделей и составь отчёт для команды."
+    },
+    "partials/showcase.html:h3.1": {
+      "en": "support.csv",
+      "hash": "1274b2969f68",
+      "text": "support.csv"
+    },
+    "partials/showcase.html:th.0": {
+      "en": "Team",
+      "hash": "5985039f106d",
+      "text": "Команда"
+    },
+    "partials/showcase.html:th.1": {
+      "en": "Last week",
+      "hash": "84c2e09d3390",
+      "text": "Прошлая неделя"
+    },
+    "partials/showcase.html:th.2": {
+      "en": "This week",
+      "hash": "8c4eef5ab253",
+      "text": "Эта неделя"
+    },
+    "partials/showcase.html:th.3": {
+      "en": "North",
+      "hash": "43f853bbb592",
+      "text": "Север"
+    },
+    "partials/showcase.html:th.4": {
+      "en": "West",
+      "hash": "41a6741e9a0f",
+      "text": "Запад"
+    },
+    "partials/showcase.html:th.5": {
+      "en": "East",
+      "hash": "4e2cd851cfda",
+      "text": "Восток"
+    },
+    "partials/showcase.html:th.6": {
+      "en": "Total",
+      "hash": "c9b3c38247f7",
+      "text": "Всего"
+    },
+    "partials/showcase.html:h3.2": {
+      "en": "weekly.md",
+      "hash": "db49c9ac4a3e",
+      "text": "weekly.md"
+    },
+    "partials/showcase.html:h4.0": {
+      "en": "Support · Weekly update",
+      "hash": "6366c83dfa38",
+      "text": "Поддержка · Итоги недели"
+    },
+    "partials/showcase.html:p.3": {
+      "en": "We closed 75 tickets, up 25% from 60 last week.",
+      "hash": "b8b5f96c4ce1",
+      "text": "Закрыли 75 заявок, на 25% больше, чем на прошлой неделе (60)."
+    },
+    "partials/showcase.html:p.4": {
+      "en": "North closed 12 more tickets, West closed 2 more and East closed 1 more.",
+      "hash": "06d5990c22c6",
+      "text": "Север закрыл на 12 заявок больше, Запад — на 2, Восток — на 1."
+    },
+    "partials/showcase.html:p.5": {
+      "en": "All three teams closed more tickets this week.",
+      "hash": "f8ca0fef853b",
+      "text": "Все три команды закрыли больше заявок, чем на прошлой неделе."
+    },
+    "partials/showcase.html:h2.3": {
+      "en": "Activity",
+      "hash": "38da1505ca83",
+      "text": "Действия"
+    },
+    "partials/showcase.html:li.0": {
+      "en": "Kit drafts a guide to shore life.",
+      "hash": "b62af83b48cc",
+      "text": "Kit готовит путеводитель по обитателям побережья."
+    },
+    "partials/showcase.html:li.1": {
+      "en": "Iris draws a heron for your poster.",
+      "hash": "79ebdc4b75c6",
+      "text": "Iris рисует цаплю для афиши."
+    },
+    "partials/showcase.html:li.2": {
+      "en": "Finn maps the path to the bluff.",
+      "hash": "eb354d29d6f8",
+      "text": "Finn наносит на карту тропу к утёсу."
+    },
+    "partials/showcase.html:li.3": {
+      "en": "Neon finds two copies of the price formatter.",
+      "hash": "6e220009348a",
+      "text": "Neon находит две копии кода для вывода цен."
+    },
+    "partials/showcase.html:li.4": {
+      "en": "Kit writes three regression tests.",
+      "hash": "dee5f70b7802",
+      "text": "Kit пишет три регрессионных теста."
+    },
+    "partials/showcase.html:li.5": {
+      "en": "Neon extracts usd(). All three tests pass.",
+      "hash": "b6673f305808",
+      "text": "Neon выделяет функцию usd(). Все три теста пройдены."
+    },
+    "partials/showcase.html:li.6": {
+      "en": "Cora reads support.csv for three teams.",
+      "hash": "360fae0d1f65",
+      "text": "Cora читает данные трёх команд из support.csv."
+    },
+    "partials/showcase.html:li.7": {
+      "en": "Finn checks the totals. 60 → 75 tickets.",
+      "hash": "2966b545c8c6",
+      "text": "Finn сверяет итоговые цифры. 60 → 75 заявок."
+    },
+    "partials/showcase.html:li.8": {
+      "en": "Kit drafts a weekly update with a 25% increase.",
+      "hash": "c1bef3f92b81",
+      "text": "Kit готовит отчёт за неделю и отмечает рост на 25%."
+    },
+    "partials/showcase.html:h3.3": {
+      "en": "Decision",
+      "hash": "640ae4baf960",
+      "text": "Решение"
+    },
+    "partials/showcase.html:p.6": {
+      "en": "Share the map with Kit to add directions to the guide?",
+      "hash": "fab75495bd98",
+      "text": "Передать карту Kit, чтобы добавить маршрут в путеводитель?"
+    },
+    "partials/showcase.html:p.7": {
+      "en": "Keep the map private and finish the guide without directions?",
+      "hash": "b70405a68a13",
+      "text": "Оставить карту у себя и закончить путеводитель без маршрута?"
+    },
+    "partials/showcase.html:p.8": {
+      "en": "Merge the refactor into the main branch?",
+      "hash": "2c33d2267692",
+      "text": "Влить изменения в основную ветку?"
+    },
+    "partials/showcase.html:p.9": {
+      "en": "Keep the patch on a review branch and leave main unchanged?",
+      "hash": "7067fde26e7e",
+      "text": "Оставить изменения в отдельной ветке для проверки, не меняя main?"
+    },
+    "partials/showcase.html:p.10": {
+      "en": "Send the team update with the regional breakdown?",
+      "hash": "907cb020de94",
+      "text": "Отправить команде отчёт с разбивкой по регионам?"
+    },
+    "partials/showcase.html:p.11": {
+      "en": "Remove the regional breakdown and send just the summary?",
+      "hash": "677c945909c9",
+      "text": "Убрать разбивку по регионам и отправить только сводку?"
+    },
+    "partials/showcase.html:button.3": {
+      "en": "Revise",
+      "hash": "f1323f09f63c",
+      "text": "Изменить"
+    },
+    "partials/showcase.html:button.4": {
+      "en": "Approve",
+      "hash": "6007acbe30b2",
+      "text": "Одобрить"
+    },
+    "partials/showcase.html:h3.4": {
+      "en": "Complete",
+      "hash": "143b270a3260",
+      "text": "Готово"
+    },
+    "partials/showcase.html:p.12": {
+      "en": "Kit added directions from the map. Your notes stayed private.",
+      "hash": "ed5dd680bf4b",
+      "text": "Kit добавил маршрут по карте. Заметки остались у вас."
+    },
+    "partials/showcase.html:p.13": {
+      "en": "Kit finished the guide without directions. The map stayed private.",
+      "hash": "f93e89933354",
+      "text": "Kit закончил путеводитель без маршрута. Карта осталась у вас."
+    },
+    "partials/showcase.html:p.14": {
+      "en": "Neon merged the tested patch into main.",
+      "hash": "532c025cc5c4",
+      "text": "Neon перенёс проверенные изменения в main."
+    },
+    "partials/showcase.html:p.15": {
+      "en": "Neon saved the patch for review. Main is unchanged.",
+      "hash": "43580e4bb669",
+      "text": "Neon сохранил изменения для проверки. Ветка main не изменилась."
+    },
+    "partials/showcase.html:p.16": {
+      "en": "The team received the full report.",
+      "hash": "5af2b23a528a",
+      "text": "Команда получила полный отчёт."
+    },
+    "partials/showcase.html:p.17": {
+      "en": "The team received a summary without regional figures.",
+      "hash": "0a9bd51b4185",
+      "text": "Команда получила сводку без разбивки по регионам."
+    },
+    "partials/showcase.html:h2.4": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "Файлы"
+    },
+    "partials/showcase.html:button.5": {
+      "en": "Low Tide <1>PNG</1>",
+      "hash": "ba495c65d109",
+      "text": "Low Tide <1>PNG</1>"
+    },
+    "partials/showcase.html:button.6": {
+      "en": "Between Tides <1>PDF</1>",
+      "hash": "e913bc0d48c7",
+      "text": "Between Tides <1>PDF</1>"
+    },
+    "partials/showcase.html:button.7": {
+      "en": "Heron Island <1>PDF</1>",
+      "hash": "857b7a8ca176",
+      "text": "Heron Island <1>PDF</1>"
+    },
+    "partials/showcase.html:button.8": {
+      "en": "checkout.diff <1>DIFF</1>",
+      "hash": "8c43eb3978a3",
+      "text": "checkout.diff <1>DIFF</1>"
+    },
+    "partials/showcase.html:button.9": {
+      "en": "money.test.ts <1>TS</1>",
+      "hash": "4480f35d9a21",
+      "text": "money.test.ts <1>TS</1>"
+    },
+    "partials/showcase.html:button.10": {
+      "en": "support.csv <1>CSV</1>",
+      "hash": "85516702a7dc",
+      "text": "support.csv <1>CSV</1>"
+    },
+    "partials/showcase.html:button.11": {
+      "en": "weekly.md <1>MD</1>",
+      "hash": "db75b1758488",
+      "text": "weekly.md <1>MD</1>"
+    },
+    "partials/showcase.html:h2.5": {
+      "en": "Choose a print",
+      "hash": "0e80fd388b67",
+      "text": "Выберите вариант"
+    },
+    "partials/showcase.html:attr.img.alt.3": {
+      "en": "Low Tide poster with a heron in flight",
+      "hash": "6e3efa9f9719",
+      "text": "Афиша Low Tide с летящей цаплей"
+    },
+    "partials/showcase.html:attr.div.aria-label.2": {
+      "en": "Poster palette",
+      "hash": "84f9e5370b12",
+      "text": "Палитра афиши"
+    },
+    "partials/showcase.html:button.12": {
+      "en": "Sunset",
+      "hash": "275dbda9dedb",
+      "text": "Закат"
+    },
+    "partials/showcase.html:button.13": {
+      "en": "Moonlight",
+      "hash": "79191631cbf1",
+      "text": "Лунный свет"
+    },
+    "partials/showcase.html:button.14": {
+      "en": "View poster",
+      "hash": "748a935f0efa",
+      "text": "Открыть афишу"
+    },
+    "partials/showcase.html:h2.6": {
+      "en": "Try the formatter.",
+      "hash": "eb274b6a74c0",
+      "text": "Попробуйте форматирование."
+    },
+    "partials/showcase.html:label.0": {
+      "en": "Amount in cents",
+      "hash": "d251d79637ad",
+      "text": "Сумма в центах"
+    },
+    "partials/showcase.html:button.15": {
+      "en": "Inspect tests",
+      "hash": "f6355d438d8d",
+      "text": "Посмотреть тесты"
+    },
+    "partials/showcase.html:h2.7": {
+      "en": "Tickets closed",
+      "hash": "81cff004a22a",
+      "text": "Закрытые заявки"
+    },
+    "partials/showcase.html:label.1": {
+      "en": "North",
+      "hash": "43f853bbb592",
+      "text": "Север"
+    },
+    "partials/showcase.html:label.2": {
+      "en": "West",
+      "hash": "41a6741e9a0f",
+      "text": "Запад"
+    },
+    "partials/showcase.html:label.3": {
+      "en": "East",
+      "hash": "4e2cd851cfda",
+      "text": "Восток"
+    },
+    "partials/showcase.html:button.16": {
+      "en": "Last week",
+      "hash": "84c2e09d3390",
+      "text": "Прошлая неделя"
+    },
+    "partials/showcase.html:button.17": {
+      "en": "This week",
+      "hash": "8c4eef5ab253",
+      "text": "Эта неделя"
+    },
+    "partials/showcase.html:button.18": {
+      "en": "Read update",
+      "hash": "3c4ab937bfe8",
+      "text": "Читать отчёт"
+    },
+    "partials/showcase.html:div.3": {
+      "en": "<1>Interactive demo</1>\n      <2>No files leave this page.</2>",
+      "hash": "9e6fcd48cd71",
+      "text": "<1>Демонстрация</1> <2>Файлы остаются на странице.</2>"
+    },
+    "partials/showcase.html:attr.button.aria-label.3": {
+      "en": "Restart demo",
+      "hash": "448f4bc2530d",
+      "text": "Начать заново"
+    },
+    "partials/showcase.html:button.19": {
+      "en": "[[1]]Play demo",
+      "hash": "a235d97cdb2d",
+      "text": "[[1]]Запустить"
+    },
+    "partials/showcase.html:button.20": {
+      "en": "Pause",
+      "hash": "858e4ba7a29f",
+      "text": "Пауза"
+    },
+    "partials/showcase.html:button.21": {
+      "en": "Next step",
+      "hash": "298a9207a732",
+      "text": "Далее"
+    },
+    "partials/showcase.html:button.22": {
+      "en": "Review",
+      "hash": "aff0766a5290",
+      "text": "Решить"
+    },
+    "partials/showcase.html:button.23": {
+      "en": "View result",
+      "hash": "fdb7eafd12ba",
+      "text": "Результат"
+    },
+    "partials/story.html:h2#day-title.0": {
+      "en": "A day with Cora.",
+      "hash": "2afc4a530b68",
+      "text": "Один день с Cora."
+    },
+    "partials/story.html:button#day-desktop.0": {
+      "en": "<1>08:15</1> <2>Shore</2>",
+      "hash": "98c0f91fe2d9",
+      "text": "<1>08:15</1> <2>Shore</2>"
+    },
+    "partials/story.html:button#day-island.0": {
+      "en": "<1>10:20</1> <2>Island</2>",
+      "hash": "32ac13339394",
+      "text": "<1>10:20</1> <2>Island</2>"
+    },
+    "partials/story.html:button#day-phone.0": {
+      "en": "<1>12:45</1> <2>Phone</2>",
+      "hash": "65f06cb2f6fe",
+      "text": "<1>12:45</1> <2>Телефон</2>"
+    },
+    "partials/story.html:button#day-workbench.0": {
+      "en": "<1>16:30</1> <2>Workbench</2>",
+      "hash": "e6493c3cfd9c",
+      "text": "<1>16:30</1> <2>Рабочая область</2>"
+    },
+    "partials/story.html:h3.0": {
+      "en": "Morning return",
+      "hash": "eaeaefb11470",
+      "text": "Снова за работой"
+    },
+    "partials/story.html:p.0": {
+      "en": "Back at your desk, you open last night’s rehearsal notes in Shore and pick up where you left off.",
+      "hash": "145fb95e1f94",
+      "text": "Утром за компьютером вы открываете в Shore заметки со вчерашней репетиции и продолжаете работу."
+    },
+    "partials/story.html:div.0": {
+      "en": "{{mark}} Cora [[1]]",
+      "hash": "bf0de2af9e46",
+      "text": "{{mark}} Cora [[1]]"
+    },
+    "partials/story.html:p.1": {
+      "en": "Make a poster for our concert on the pier.",
+      "hash": "3481c79c7b73",
+      "text": "Сделай афишу нашего концерта на пирсе."
+    },
+    "partials/story.html:div.1": {
+      "en": "[[1]] rehearsal.md",
+      "hash": "48386dd2f27b",
+      "text": "[[1]] rehearsal.md"
+    },
+    "partials/story.html:p.2": {
+      "en": "I’ll ask Kit to check the time and Iris to draw the pier.",
+      "hash": "090faf31d98e",
+      "text": "Попрошу Kit сверить время, а Iris нарисовать пирс."
+    },
+    "partials/story.html:h3.1": {
+      "en": "Parallel helpers",
+      "hash": "d104af73a8b3",
+      "text": "Два помощника"
+    },
+    "partials/story.html:p.3": {
+      "en": "You switch tabs. The floating Island shows both helpers at work.",
+      "hash": "588797181b1b",
+      "text": "Вы переходите на другую вкладку. На плавающей панели Island видно, как оба помощника работают одновременно."
+    },
+    "partials/story.html:div.2": {
+      "en": "{{mark}} Cora <1>2 helpers</1>",
+      "hash": "04f9098f5daf",
+      "text": "{{mark}} Cora <1>2 помощника</1>"
+    },
+    "partials/story.html:div.3": {
+      "en": "<1>Kit</1> Checking the schedule",
+      "hash": "7bd5f812a969",
+      "text": "<1>Kit</1> Сверяет расписание"
+    },
+    "partials/story.html:div.4": {
+      "en": "<1>Iris</1> Drawing the pier",
+      "hash": "13d35b464996",
+      "text": "<1>Iris</1> Рисует пирс"
+    },
+    "partials/story.html:h3.2": {
+      "en": "Quick mobile approval",
+      "hash": "790528fe729b",
+      "text": "Ответ с телефона"
+    },
+    "partials/story.html:p.4": {
+      "en": "Over lunch, you confirm the start time for Cora with one tap on your phone.",
+      "hash": "b45543a4c1d0",
+      "text": "За обедом вы одним касанием подтверждаете на телефоне время начала концерта."
+    },
+    "partials/story.html:div.5": {
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea",
+      "text": "{{mark}} Cora"
+    },
+    "partials/story.html:p.5": {
+      "en": "Doors open at 17:30. Should the poster say the music starts at 18:00?",
+      "hash": "50234113396e",
+      "text": "Вход с 17:30. Написать на афише, что концерт начнётся в 18:00?"
+    },
+    "partials/story.html:button.0": {
+      "en": "Approve 18:00",
+      "hash": "28bf52a650b8",
+      "text": "Подтвердить 18:00"
+    },
+    "partials/story.html:h3.3": {
+      "en": "Final delivery",
+      "hash": "018fbd3f388d",
+      "text": "Афиша готова"
+    },
+    "partials/story.html:p.6": {
+      "en": "Back at your desk, you find the finished poster in the workbench, ready to print.",
+      "hash": "311bd24593e9",
+      "text": "Вы возвращаетесь за компьютер. В рабочей области вас ждёт готовая афиша. Её уже можно печатать."
+    },
+    "partials/story.html:div.6": {
+      "en": "[[1]] concert.svg\n          <2>[[3]] Ready</2>",
+      "hash": "b4c1377ce6a2",
+      "text": "[[1]] concert.svg <2>[[3]] Готово</2>"
+    },
+    "partials/story.html:div.7": {
+      "en": "<1>Music on the pier</1>\n          <2>Saturday · 18:00</2>\n          [[3]]",
+      "hash": "12fcd65b0137",
+      "text": "<1>Музыка на пирсе</1> <2>Суббота · 18:00</2> [[3]]"
     },
     "partials/guide.html:div.0": {
       "en": "<1>Io Palette</1>",
@@ -1070,7 +1715,7 @@
     "partials/install.html:div.1": {
       "en": "Select the {{client}} icon in your toolbar, then <1>Open {{client}}</1>. If you chose a name on the homepage, reload the tab with your name in its address.",
       "hash": "4fafeecbb728",
-      "text": "Нажмите на значок {{client}} на панели браузера, затем на <1>Open {{client}}</1>. Если вы уже выбрали имя на главной странице, обновите вкладку с этим именем в адресе."
+      "text": "Нажмите на значок {{client}} на панели браузера, затем выберите <1>«Открыть {{client}}»</1>. Если вы уже выбрали имя на главной странице, обновите вкладку с этим именем в адресе."
     },
     "partials/install.html:div.2": {
       "en": "<1>Return to this tab after installation. Your address will be filled in.</1>\n    <2>Check that {{client}} is enabled in this browser, then try again.</2>",
@@ -1125,7 +1770,7 @@
     "pages/open-source.html:p.2": {
       "en": "<1>View on GitHub</1>\n    <2>Download main branch ZIP</2>\n    <3>Stable source ZIP · {{version}}</3>",
       "hash": "1a898ade12f3",
-      "text": "<1>Открыть на GitHub</1> <2>Скачать ZIP ветки main</2> <3>Исходный код стабильной версии {{version}} в ZIP</3>"
+      "text": "<1>Открыть на GitHub</1> <2>Скачать ZIP ветки main</2> <3>Код стабильной версии {{version}} · ZIP</3>"
     },
     "pages/open-source.html:h2.0": {
       "en": "Why an extension?",
@@ -1670,7 +2315,7 @@
     "pages/cyber.html:li.35": {
       "en": "<1>Check the computer.</1> The installer shows six numbers. If more than one computer answers, select the matching numbers in Io. You can also check them in Settings after setup.",
       "hash": "09bc021d08b0",
-      "text": "<1>Убедитесь, что подключаетесь к нужному компьютеру.</1> Установщик покажет шесть чисел. Если ответят несколько компьютеров, выберите в Io совпадающий набор чисел. После настройки их также можно сверить в разделе «Settings»."
+      "text": "<1>Убедитесь, что подключаетесь к нужному компьютеру.</1> Установщик покажет шесть чисел. Если ответят несколько компьютеров, выберите в Io совпадающий набор чисел. После настройки их также можно сверить в разделе «Настройки»."
     },
     "pages/cyber.html:li.36": {
       "en": "<1>Your browser signs the entry.</1> Once connected, the claiming browser signs the link between your name, your computer's keys, the relay address and the public part of the recovery key.",
@@ -2115,7 +2760,7 @@
     "pages/cyber.html:li.65": {
       "en": "<1>A browser you lend Cora trusts your computer's Io the same way, for as long as you lend it</1>: an hour at most, or until Cora is done. What your browser does is judged in your browser, by that grant; what asks for it is your computer's Io. Stop ends it at once, in the browser first.",
       "hash": "f4bbbf06cc11",
-      "text": "<1>Открывая Cora доступ к браузеру, вы так же доверяете Io на компьютере до конца сеанса.</1> Доступ действует не больше часа и прекращается раньше, если Cora завершит работу. Запросы на действия поступают от Io на вашем компьютере. Браузер сам проверяет, разрешены ли эти действия. Кнопка «Stop access» немедленно прекращает доступ, в первую очередь в самом браузере."
+      "text": "<1>Открывая Cora доступ к браузеру, вы так же доверяете Io на компьютере до конца сеанса.</1> Доступ действует не больше часа и прекращается раньше, если Cora завершит работу. Запросы на действия поступают от Io на вашем компьютере. Браузер сам проверяет, разрешены ли эти действия. Кнопка «Закрыть доступ к браузеру» немедленно прекращает доступ, в первую очередь в самом браузере."
     },
     "pages/cyber.html:li.66": {
       "en": "<1>On Chromium, Io's extension can read and change any site.</1> Browser use needs the browser's debugger, and Chromium says so when you install it. Io uses it only in the tabs Cora works in, and only while you lend your browser; a release that did otherwise would be public. On Firefox the extension asks for every site the first time you lend the browser and keeps that permission afterwards, as Chromium's keeps its own from the install: lending again asks the browser nothing. It works through the page's own events: what a site takes only from a real person, Cora hands to you. While nothing is lent, in either browser, that permission is all the extension holds of your sites (it lets an extension read and change pages, and see which are open), and Io uses none of it: the script that browser use puts into a page is registered for no site and runs in no tab.",
@@ -2277,20 +2922,1250 @@
       "hash": "11e16538cf66",
       "text": "<1>Как мы это проверяем</1>"
     },
+    "pages/teams.html:meta.title": {
+      "en": "Io for teams · Private deployments",
+      "hash": "9de6129c26a2",
+      "text": "Io для команд · Частное развёртывание"
+    },
+    "pages/teams.html:meta.description": {
+      "en": "Explore an example enterprise deployment of Io with an on-premises Blackwell appliance, a dedicated domain and paired devices.",
+      "hash": "497e0d3c1f05",
+      "text": "Пример развёртывания Io в организации со своим доменом, локальным сервером на базе Blackwell и подключёнными устройствами."
+    },
+    "pages/teams.html:p.0": {
+      "en": "Io for teams · Deployment concept",
+      "hash": "d35bc34f199d",
+      "text": "Io для команд · Пример развёртывания"
+    },
+    "pages/teams.html:h1.0": {
+      "en": "On your own hardware.",
+      "hash": "6aa272b06b47",
+      "text": "На своём оборудовании."
+    },
+    "pages/teams.html:p.1": {
+      "en": "Imagine a marine lab running its own model on an NVIDIA Blackwell appliance. Follow a tide survey from a laptop in the field to a workspace at the lab.",
+      "hash": "2cbe1fcde2c7",
+      "text": "Представьте морскую лабораторию, где собственная модель работает на сервере с NVIDIA Blackwell. Проследите путь данных о приливах от ноутбука в экспедиции до рабочего пространства в лаборатории."
+    },
+    "pages/teams.html:h2#lab-title.0": {
+      "en": "Harbor Lab",
+      "hash": "e53b26c50277",
+      "text": "Harbor Lab"
+    },
+    "pages/teams.html:header.0": {
+      "en": "<1>io.harbor.example</1>",
+      "hash": "60689dbc1dd3",
+      "text": "<1>io.harbor.example</1>"
+    },
+    "pages/teams.html:attr.div.aria-label.0": {
+      "en": "Explore the architecture",
+      "hash": "ad03a9a23e37",
+      "text": "Изучить архитектуру"
+    },
+    "pages/teams.html:button.0": {
+      "en": "[[1]]\n        <2>Devices</2>",
+      "hash": "d80040f2ea45",
+      "text": "[[1]]<2>Устройства</2>"
+    },
+    "pages/teams.html:button.1": {
+      "en": "[[1]]\n        <2>Runtime</2>",
+      "hash": "5fbf562f1edc",
+      "text": "[[1]]<2>Сервер</2>"
+    },
+    "pages/teams.html:button.2": {
+      "en": "[[1]]\n        <2>Workspace</2>",
+      "hash": "aca44511e265",
+      "text": "[[1]]<2>Проект</2>"
+    },
+    "pages/teams.html:h3.0": {
+      "en": "A paired laptop",
+      "hash": "7f0f03f6aae8",
+      "text": "Подключённый ноутбук"
+    },
+    "pages/teams.html:p.2": {
+      "en": "After the lab approves her browser, a researcher sends Cora a day’s tide readings. The relay carries encrypted messages between the extension and the lab’s computer.",
+      "hash": "d81afba818ed",
+      "text": "Когда в лаборатории одобрят подключение браузера, исследовательница отправит Cora данные о приливах за день. Ретранслятор передаст зашифрованные сообщения между расширением и сервером лаборатории."
+    },
+    "pages/teams.html:a.0": {
+      "en": "How to connect a browser",
+      "hash": "95076c5ecd81",
+      "text": "Как подключить браузер"
+    },
+    "pages/teams.html:h3.1": {
+      "en": "The local runtime",
+      "hash": "cec1af8c9c26",
+      "text": "Локальная среда"
+    },
+    "pages/teams.html:p.3": {
+      "en": "The lab’s appliance would host both Io and the model. On Linux, Io starts a KVM virtual machine for Cora and keeps the conversation log on the host.",
+      "hash": "fc80ef9d2c7a",
+      "text": "На сервере лаборатории работали бы Io и сама модель. В Linux Io запускает для Cora виртуальную машину KVM, а журнал беседы хранит на основном компьютере."
+    },
+    "pages/teams.html:a.1": {
+      "en": "Where Io stores data",
+      "hash": "131fa8950300",
+      "text": "Где Io хранит данные"
+    },
+    "pages/teams.html:h3.2": {
+      "en": "Inside the workspace",
+      "hash": "685f84e28c67",
+      "text": "Рабочее пространство"
+    },
+    "pages/teams.html:p.4": {
+      "en": "Cora asks a helper to plot the readings. She puts a copy in the Shared folder, where every helper can read it, and keeps the field notes in her own project.",
+      "hash": "d029973e6121",
+      "text": "Cora просит помощника построить график. Копию данных она кладёт в папку Shared, доступную всем помощникам, а полевые заметки оставляет в своём проекте."
+    },
+    "pages/teams.html:a.2": {
+      "en": "How Io separates agents",
+      "hash": "fc2b5c53708a",
+      "text": "Как Io изолирует агентов"
+    },
+    "pages/teams.html:h2#provision.0": {
+      "en": "Setting up the lab",
+      "hash": "e4f3c42fcbcc",
+      "text": "Как организовать работу"
+    },
+    "pages/teams.html:h3.3": {
+      "en": "Dedicated domain",
+      "hash": "f020f1d2040e",
+      "text": "Свой домен"
+    },
+    "pages/teams.html:p.5": {
+      "en": "The lab would run its own names service and relay. Each researcher could choose an address like <1>aya.io.harbor.example</1>.",
+      "hash": "b9fc63280882",
+      "text": "Лаборатория могла бы запустить свою службу имён и ретранслятор. Каждый сотрудник выбрал бы себе адрес, например <1>aya.io.harbor.example</1>."
+    },
+    "pages/teams.html:h3.4": {
+      "en": "Team provisioning",
+      "hash": "4adfede824ec",
+      "text": "Доступ для команды"
+    },
+    "pages/teams.html:p.6": {
+      "en": "IT would set up a workspace with each new researcher, verify the first device together and remove access when the researcher leaves.",
+      "hash": "4ee78d09bf21",
+      "text": "ИТ-отдел помогал бы каждому новому сотруднику настроить рабочее пространство и проверить первое устройство, а при увольнении закрывал бы доступ."
+    },
+    "pages/teams.html:h3.5": {
+      "en": "Cowork workspaces",
+      "hash": "352f68c65c93",
+      "text": "Совместная работа"
+    },
+    "pages/teams.html:p.7": {
+      "en": "To compare surveys, a researcher could invite a colleague’s agent into the conversation. The visiting agent could read the chart in Shared.",
+      "hash": "e4ee7301c142",
+      "text": "Чтобы сравнить наблюдения, исследовательница могла бы пригласить в беседу агента коллеги. Он увидел бы график в папке Shared."
+    },
+    "pages/teams.html:p.8": {
+      "en": "This is an example design. The public pre-alpha runs on a Linux computer you provide. If you use an external model, its provider sees what Cora sends. <1>Compare local and browser workflows</1>",
+      "hash": "1bc99e9694d2",
+      "text": "Это пример развёртывания. Публичная пре-альфа работает на вашем компьютере с Linux. Если вы выберете внешнюю модель, её провайдер увидит всё, что ей отправит Cora. <1>Сравнить локальную работу и работу в браузере</1>"
+    },
+    "pages/teams.html:footer.0": {
+      "en": "<1>Try Io</1>",
+      "hash": "75267a613ff0",
+      "text": "<1>Попробовать Io</1>"
+    },
+    "partials/economics.html:h2#economics-title.0": {
+      "en": "Private hardware & economics explorer",
+      "hash": "e829a849f69a",
+      "text": "Своё оборудование и затраты"
+    },
+    "partials/economics.html:p.0": {
+      "en": "Compare a cloud API with equipment you buy and run. This illustrative model uses fictional prices and capacity limits. Benchmark your own workload before choosing hardware.",
+      "hash": "8dd1726fdbd5",
+      "text": "Сравните облачный API с покупкой и эксплуатацией своего оборудования. Цены и пределы нагрузки в этом примере условны. Перед покупкой проведите испытания на своих задачах."
+    },
+    "partials/economics.html:label.0": {
+      "en": "Team size",
+      "hash": "62bc7da1d31a",
+      "text": "Человек в команде"
+    },
+    "partials/economics.html:label.1": {
+      "en": "Daily workflows per person",
+      "hash": "30459b323da2",
+      "text": "Задач на человека в день"
+    },
+    "partials/economics.html:label.2": {
+      "en": "Average context (tokens)",
+      "hash": "dd934ce2c48e",
+      "text": "Средний контекст в токенах"
+    },
+    "partials/economics.html:h3.0": {
+      "en": "Suggested hardware",
+      "hash": "46d662503d34",
+      "text": "Подходящее оборудование"
+    },
+    "partials/economics.html:p.1": {
+      "en": "Purchase [[1]]",
+      "hash": "71221eafb44a",
+      "text": "Покупка [[1]]"
+    },
+    "partials/economics.html:p.2": {
+      "en": "Monthly power [[1]]",
+      "hash": "2b838db74569",
+      "text": "Энергия за месяц [[1]]"
+    },
+    "partials/economics.html:dt.0": {
+      "en": "Cloud API / month",
+      "hash": "58a9946f50a1",
+      "text": "Облако в месяц"
+    },
+    "partials/economics.html:dt.1": {
+      "en": "Local / month",
+      "hash": "8d4690b57be5",
+      "text": "Локально в месяц"
+    },
+    "partials/economics.html:dt.2": {
+      "en": "Break-even month",
+      "hash": "1adb0999e286",
+      "text": "Месяц окупаемости"
+    },
+    "partials/economics.html:h3.1": {
+      "en": "Cumulative spend",
+      "hash": "129feec5f974",
+      "text": "Суммарные расходы"
+    },
+    "partials/economics.html:p.3": {
+      "en": "Cloud [[1]]",
+      "hash": "fcc58a40bda2",
+      "text": "Облако [[1]]"
+    },
+    "partials/economics.html:p.4": {
+      "en": "Local [[1]]",
+      "hash": "a635a6b18574",
+      "text": "У себя [[1]]"
+    },
+    "partials/economics.html:label.3": {
+      "en": "Month [[1]]",
+      "hash": "9eefce7d5156",
+      "text": "Месяц [[1]]"
+    },
+    "partials/economics.html:summary.0": {
+      "en": "Model assumptions and calculations",
+      "hash": "8261e299704c",
+      "text": "Допущения и расчёты"
+    },
+    "partials/economics.html:p.5": {
+      "en": "Multiply people by daily workflows and context depth for daily input tokens. Each workflow reads the full context once and writes 2,000 tokens. We count 22 workdays per month.",
+      "hash": "513cd61dfa06",
+      "text": "Чтобы получить число входных токенов в день, умножьте размер команды на число задач в день на человека и длину контекста. Каждая задача один раз читает весь контекст и выдаёт 2 000 токенов. В месяце 22 рабочих дня."
+    },
+    "partials/economics.html:th.0": {
+      "en": "Equipment",
+      "hash": "7f2465ac7cef",
+      "text": "Оборудование"
+    },
+    "partials/economics.html:th.1": {
+      "en": "Daily input tokens",
+      "hash": "a6c2d3ba43b0",
+      "text": "Входных токенов в день"
+    },
+    "partials/economics.html:th.2": {
+      "en": "Purchase (USD)",
+      "hash": "9f5706008e5d",
+      "text": "Покупка (долл. США)"
+    },
+    "partials/economics.html:th.3": {
+      "en": "Average draw",
+      "hash": "f0f342dc80f7",
+      "text": "Средняя мощность"
+    },
+    "partials/economics.html:th.4": {
+      "en": "Single workstation",
+      "hash": "3983be3979ff",
+      "text": "Одна рабочая станция"
+    },
+    "partials/economics.html:td.0": {
+      "en": "Up to 5 million",
+      "hash": "0d822bdace9f",
+      "text": "До 5 млн"
+    },
+    "partials/economics.html:th.5": {
+      "en": "Multi-Blackwell appliance",
+      "hash": "e0dac07eae32",
+      "text": "Сервер с несколькими Blackwell"
+    },
+    "partials/economics.html:td.1": {
+      "en": "Over 5 to 40 million",
+      "hash": "7f9f7697dcc0",
+      "text": "Свыше 5 до 40 млн"
+    },
+    "partials/economics.html:th.6": {
+      "en": "Spark pod",
+      "hash": "ff1ca7d85c3b",
+      "text": "Кластер Spark"
+    },
+    "partials/economics.html:td.2": {
+      "en": "Over 40 million",
+      "hash": "f753288b150f",
+      "text": "Свыше 40 млн"
+    },
+    "partials/economics.html:p.6": {
+      "en": "Cloud rates are $3 per million input tokens and $12 per million output tokens. Monthly local cost spreads the purchase over 36 months and adds 720 hours of power at $0.16 per kWh. We exclude staffing, cooling, taxes and resale.",
+      "hash": "fa45407abbf5",
+      "text": "Облако стоит 3 доллара за миллион входных токенов и 12 за миллион выходных. Для локального запуска делим цену покупки на 36 месяцев и прибавляем электричество за 720 часов по 0,16 доллара за кВт·ч. Зарплаты, охлаждение, налоги и перепродажу не учитываем."
+    },
+    "partials/economics.html:p.7": {
+      "en": "The chart counts the full purchase up front, then adds power each month. Break-even is the first whole month when cloud spending reaches that total. A dash means this never happens within 36 months.",
+      "hash": "3e4f48135887",
+      "text": "График учитывает всю покупку сразу, а затем каждый месяц добавляет расходы на электричество. Срок окупаемости — первый полный месяц, когда расходы на облако достигают этой суммы. Прочерк означает, что за 36 месяцев оборудование не окупится."
+    },
+    "docs/index.html:meta.title": {
+      "en": "Documentation · {{client}}",
+      "hash": "56024ad347e2",
+      "text": "Документация · {{client}}"
+    },
+    "docs/index.html:meta.description": {
+      "en": "Install Io, work with Cora and her helpers, manage projects on the Island and plan a private team workspace. Search seven guides in your browser.",
+      "hash": "845507251f52",
+      "text": "Установите Io, научитесь работать с Cora и её помощниками, управлять проектами через Island и планировать локальное развёртывание для команды. Поиск по семи руководствам работает прямо в браузере."
+    },
+    "docs/index.html:h1.0": {
+      "en": "Documentation",
+      "hash": "c205924de0fe",
+      "text": "Документация"
+    },
+    "docs/index.html:p.0": {
+      "en": "Find a command, connect a browser or follow your first task from start to finish.",
+      "hash": "caf9a775a131",
+      "text": "Найдите нужную команду, подключите браузер или пройдите весь путь от первой задачи до результата."
+    },
+    "docs/index.html:button.0": {
+      "en": "Guides",
+      "hash": "572cd72feb9a",
+      "text": "Руководства"
+    },
+    "docs/index.html:label.0": {
+      "en": "Search guides",
+      "hash": "e8106a915792",
+      "text": "Поиск по руководствам"
+    },
+    "docs/index.html:attr.input.placeholder.0": {
+      "en": "Search guides",
+      "hash": "e8106a915792",
+      "text": "Поиск по руководствам"
+    },
+    "docs/index.html:attr.nav.aria-label.0": {
+      "en": "Documentation",
+      "hash": "c205924de0fe",
+      "text": "Документация"
+    },
+    "docs/index.html:li.0": {
+      "en": "<1>Quickstart & installation</1>",
+      "hash": "f20dbd11bf11",
+      "text": "<1>Установка и запуск</1>"
+    },
+    "docs/index.html:li.1": {
+      "en": "<1>Shore & Island</1>",
+      "hash": "5f71e3a630dd",
+      "text": "<1>Shore и Island</1>"
+    },
+    "docs/index.html:li.2": {
+      "en": "<1>Cora & helper agents</1>",
+      "hash": "08d406ae999b",
+      "text": "<1>Cora и её помощники</1>"
+    },
+    "docs/index.html:li.3": {
+      "en": "<1>Studio & workspaces</1>",
+      "hash": "409cd0051190",
+      "text": "<1>Студия и пространства</1>"
+    },
+    "docs/index.html:li.4": {
+      "en": "<1>Keyboard shortcuts</1>",
+      "hash": "b9c8514f2641",
+      "text": "<1>Сочетания клавиш</1>"
+    },
+    "docs/index.html:li.5": {
+      "en": "<1>Private team appliances</1>",
+      "hash": "d4f8148aae57",
+      "text": "<1>Сервер для команды</1>"
+    },
+    "docs/index.html:li.6": {
+      "en": "<1>Troubleshooting & FAQ</1>",
+      "hash": "c84b60c769ac",
+      "text": "<1>Вопросы и решения</1>"
+    },
+    "docs/index.html:p.1": {
+      "en": "No matches. Try a shorter search.",
+      "hash": "052e1e344ea3",
+      "text": "Ничего не найдено. Попробуйте сократить запрос."
+    },
+    "docs/index.html:h2.0": {
+      "en": "Quickstart & installation",
+      "hash": "dc1c5caf9384",
+      "text": "Установка и запуск"
+    },
+    "docs/index.html:p.2": {
+      "en": "You talk to Cora through a desktop browser. Her workspace runs on a Linux computer you control. One computer can do both jobs.",
+      "hash": "d9a9e2ec5e2d",
+      "text": "Вы общаетесь с Cora в браузере на компьютере. Её рабочее пространство находится на компьютере с Linux под вашим управлением. Можно использовать одну машину для обеих задач."
+    },
+    "docs/index.html:h3.0": {
+      "en": "Check your Linux host",
+      "hash": "5615967727cf",
+      "text": "Проверьте компьютер с Linux"
+    },
+    "docs/index.html:p.3": {
+      "en": "Run this in a terminal. Look for kernel 6.12 or newer, an x86_64 or ARM64 processor and a KVM device at <1>/dev/kvm</1>.",
+      "hash": "9116d1bd676b",
+      "text": "Выполните команду в терминале. Убедитесь, что у вас ядро версии 6.12 или новее, процессор x86_64 или ARM64 и устройство KVM по пути <1>/dev/kvm</1>."
+    },
+    "docs/index.html:p.4": {
+      "en": "You’ll also need curl, bubblewrap, nftables and the ip command. If KVM is missing, use another Linux host.",
+      "hash": "84f9c1beffd0",
+      "text": "Также понадобятся curl, bubblewrap, nftables и команда ip. Если нет KVM, используйте другой компьютер с Linux."
+    },
+    "docs/index.html:h3.1": {
+      "en": "Install the browser extension",
+      "hash": "5aba3835e1d3",
+      "text": "Установите расширение для браузера"
+    },
+    "docs/index.html:p.5": {
+      "en": "<1>Download the ZIP</1> and <2>check its SHA-256 checksum</2>. Stop if it differs. In Firefox, load the ZIP as a temporary add-on. In Chrome, unzip it and load the folder containing <3>manifest.json</3> in Developer mode.",
+      "hash": "4bbdb1b009f7",
+      "text": "<1>Скачайте ZIP-архив</1> и <2>проверьте его контрольную сумму SHA-256</2>. Если она не совпадает, остановитесь. В Firefox загрузите архив как временное дополнение. В Chrome распакуйте его и в режиме разработчика загрузите папку с файлом <3>manifest.json</3>."
+    },
+    "docs/index.html:h3.2": {
+      "en": "Create your workspace",
+      "hash": "632cca79ab3e",
+      "text": "Создайте рабочее пространство"
+    },
+    "docs/index.html:p.6": {
+      "en": "<1>Open {{client}}</1>, choose an available name and select <2>Create workspace</2>. Save your recovery key separately. Choose <3>Terminal</3> and follow the <4>setup instructions</4> on your Linux host.",
+      "hash": "d59df9a8c01d",
+      "text": "<1>Откройте {{client}}</1>, выберите свободное имя и нажмите <2>«Создать пространство»</2>. Сохраните ключ восстановления отдельно. Выберите <3>«Терминал»</3> и выполните <4>инструкции по настройке</4> на компьютере с Linux."
+    },
+    "docs/index.html:p.7": {
+      "en": "Once connected, <1>choose a model</1> if prompted. Try asking Cora, “Write a packing list for a morning on the beach. Save it as <2>beach.md</2> in my projects.”",
+      "hash": "fe2c337b488d",
+      "text": "Если после подключения Io предложит <1>выбрать модель</1>, сделайте это. Затем отправьте Cora сообщение «Составь список вещей для утренней прогулки по пляжу. Сохрани его в моих проектах в файле <2>beach.md</2>»."
+    },
+    "docs/index.html:h2.1": {
+      "en": "The Shore interface & Island",
+      "hash": "e8ef94bcfd68",
+      "text": "Интерфейс Shore и панель Island"
+    },
+    "docs/index.html:p.8": {
+      "en": "On Shore, your conversation stays in the center. The floating Island shows Cora’s status and opens into a sidebar.",
+      "hash": "0a5c2a94c9e5",
+      "text": "В Shore разговор остаётся в центре экрана. На плавающей панели Island виден статус Cora. Панель можно развернуть в боковую."
+    },
+    "docs/index.html:h3.3": {
+      "en": "See who’s working",
+      "hash": "3d2ba81dc168",
+      "text": "Узнайте, кто сейчас работает"
+    },
+    "docs/index.html:p.9": {
+      "en": "Choose the dots beside Cora’s name to see which agents are busy. When a request arrives, select <1>Review</1> to jump to it in the conversation.",
+      "hash": "c289f4f5e7bc",
+      "text": "Нажмите на точки рядом с именем Cora, чтобы увидеть занятых агентов. Когда появится запрос, нажмите <1>«Проверить»</1>, чтобы перейти к нему в разговоре."
+    },
+    "docs/index.html:h3.4": {
+      "en": "Find a finished file",
+      "hash": "dbf3909a3cda",
+      "text": "Найдите готовый файл"
+    },
+    "docs/index.html:p.10": {
+      "en": "Choose <1>Open sidebar</1> on the Island. Under <2>Projects</2>, open the folder Cora used and select <3>beach.md</3>. To keep a copy on this device, choose <4>Download</4>.",
+      "hash": "7d17d5ea2b70",
+      "text": "На панели Island нажмите <1>«Открыть боковую панель»</1>. В разделе <2>«Проекты»</2> откройте папку, в которой работала Cora, и выберите <3>beach.md</3>. Чтобы сохранить копию на этом устройстве, нажмите <4>«Скачать»</4>."
+    },
+    "docs/index.html:h3.5": {
+      "en": "Try the result yourself",
+      "hash": "394fc8f03c20",
+      "text": "Опробуйте результат"
+    },
+    "docs/index.html:p.11": {
+      "en": "Open Cora’s computer in the Island to watch her virtual desktop. Choose <1>Take control</1> to try a tool she built. Press <2>Esc</2> to give control back.",
+      "hash": "471ddb60fd32",
+      "text": "Откройте компьютер Cora на панели Island, чтобы увидеть виртуальный рабочий стол. Нажмите <1>«Взять управление»</1>, чтобы попробовать созданный ею инструмент. Вернуть управление можно клавишей <2>Esc</2>."
+    },
+    "docs/index.html:h2.2": {
+      "en": "Working with Cora & helper agents",
+      "hash": "d641cbd73315",
+      "text": "Как работать с Cora и её помощниками"
+    },
+    "docs/index.html:p.12": {
+      "en": "Give Cora a result to aim for and a way to check it. She can split the work between helpers and bring their results back to the same conversation.",
+      "hash": "c7ecf03903ac",
+      "text": "Расскажите Cora, что хотите получить и как проверить результат. Она может разделить задачу между помощниками и собрать их ответы в том же разговоре."
+    },
+    "docs/index.html:h3.6": {
+      "en": "Give a helper a specific job",
+      "hash": "bfb8a06c1766",
+      "text": "Поручите помощнику конкретную задачу"
+    },
+    "docs/index.html:p.13": {
+      "en": "Try this with a photo you’re comfortable sending to your model. “Pick six colors from this photo. Give a helper just the hex codes to build a color picker. Test that every swatch copies the right code.”",
+      "hash": "84bbe6d0dbc9",
+      "text": "Выберите фотографию, которую готовы отправить своей модели. Отправьте Cora сообщение «Выбери шесть цветов на этом фото. Передай помощнику только их HEX-коды и попроси его сделать палитру. Проверь, что при нажатии на каждый цвет копируется верный код»."
+    },
+    "docs/index.html:h3.7": {
+      "en": "Choose what to share",
+      "hash": "3607f96ef888",
+      "text": "Решите, чем делиться"
+    },
+    "docs/index.html:p.14": {
+      "en": "Keep the photo in Cora’s project. All helpers can read and write in <1>Shared</1>. If you ask Cora to check with you before sharing a file, that depends on her following your instructions. <2>What other agents can see</2>",
+      "hash": "107c2db0b8fb",
+      "text": "Оставьте фото в проекте Cora. В папке <1>«Общие»</1> все помощники могут читать и записывать файлы. Можно попросить Cora получать ваше согласие перед передачей файла, но это зависит от того, последует ли она инструкции. <2>Что видят другие агенты</2>"
+    },
+    "docs/index.html:h3.8": {
+      "en": "Review a script",
+      "hash": "679b226ae587",
+      "text": "Проверьте скрипт"
+    },
+    "docs/index.html:p.15": {
+      "en": "When Cora asks to run a script outside her virtual computer, read it first. Leave timed access off and select <1>Run once</1> to approve only that request. Decline if you’re unsure.",
+      "hash": "dd6f2b33fb08",
+      "text": "Если Cora просит запустить скрипт за пределами её виртуального компьютера, сначала прочитайте его. Чтобы одобрить только этот запрос, оставьте временный доступ выключенным и нажмите <1>«Запустить один раз»</1>. Если сомневаетесь, отклоните запрос."
+    },
+    "docs/index.html:h2.3": {
+      "en": "Studio & workspaces",
+      "hash": "f04da742211c",
+      "text": "Студия и рабочие пространства"
+    },
+    "docs/index.html:p.16": {
+      "en": "Your workspace holds the conversation and files. If your host supports Model Studio, you can choose which models work with that data.",
+      "hash": "e631618d3a90",
+      "text": "В рабочем пространстве хранятся разговор и файлы. Если ваша версия Io поддерживает Студию моделей, вы можете выбрать модели, которые будут работать с этими данными."
+    },
+    "docs/index.html:h3.9": {
+      "en": "Connect a model",
+      "hash": "87bdaaf8ac10",
+      "text": "Подключите модель"
+    },
+    "docs/index.html:p.17": {
+      "en": "Open <1>Settings → Cora → Model Studio</1>. Under <2>Providers</2>, choose <3>Add provider</3>. Enter the server address, choose <4>Check server</4> and review the destination. Enter API keys only in Settings.",
+      "hash": "bd2cce9a15c7",
+      "text": "Откройте <1>«Настройки → Cora → Студия моделей»</1>. В разделе <2>«Провайдеры»</2> нажмите <3>«Добавить провайдера»</3>. Введите адрес сервера, нажмите <4>«Проверить сервер»</4> и проверьте, куда будут уходить данные. Вводите ключи API только в настройках."
+    },
+    "docs/index.html:p.18": {
+      "en": "If Studio isn’t available, use the model controls in Cora’s settings. An external provider can read the messages and files you send to its model.",
+      "hash": "af71bef37c09",
+      "text": "Если Студия недоступна, выберите модель в настройках Cora. Внешний провайдер может читать сообщения и файлы, которые вы отправляете его модели."
+    },
+    "docs/index.html:h3.10": {
+      "en": "Choose a team",
+      "hash": "518a3d1bb0e7",
+      "text": "Соберите команду"
+    },
+    "docs/index.html:p.19": {
+      "en": "In <1>Graphs</1>, start a new graph. Pick a provider and model for Cora, then add the helpers you need. Check each destination before choosing <2>Save & use</2>.",
+      "hash": "c86b3515e66c",
+      "text": "В разделе <1>«Графы»</1> создайте новый граф. Выберите провайдера и модель для Cora, затем добавьте нужных помощников. Проверьте, куда каждый из них отправляет данные, и нажмите <2>«Сохранить и включить»</2>."
+    },
+    "docs/index.html:h3.11": {
+      "en": "Continue in another browser",
+      "hash": "53adc6237e46",
+      "text": "Продолжите в другом браузере"
+    },
+    "docs/index.html:p.20": {
+      "en": "Enter the same workspace address and choose <1>Connect this browser</1>. Follow the <2>pairing steps</2> on the computer running Io. Approve only if the workspace, browser and all 20 characters of the check code match.",
+      "hash": "6ade17ebb770",
+      "text": "Введите тот же адрес рабочего пространства и нажмите <1>«Подключить этот браузер»</1>. Выполните <2>инструкции по подключению</2> на компьютере с Io. Подтвердите подключение, только если совпадают рабочее пространство, браузер и все 20 символов кода проверки."
+    },
+    "docs/index.html:h2.4": {
+      "en": "Keyboard shortcuts & command palette",
+      "hash": "093ec392dc18",
+      "text": "Сочетания клавиш и палитра команд"
+    },
+    "docs/index.html:p.21": {
+      "en": "Start a message with <1>/</1> to open the command palette. Type a few more letters to narrow the list.",
+      "hash": "d122714b9ffc",
+      "text": "Начните сообщение с <1>/</1>, чтобы открыть палитру команд. Введите ещё несколько букв, чтобы сузить список."
+    },
+    "docs/index.html:h3.12": {
+      "en": "Choose a command",
+      "hash": "fe37a6110978",
+      "text": "Выберите команду"
+    },
+    "docs/index.html:p.22": {
+      "en": "Move with <1>↑</1> and <2>↓</2>. Press <3>Tab</3> to complete a partial command, <4>Enter</4> to choose it or <5>Esc</5> to close the list. To see every command, enter this in the message box.",
+      "hash": "0eaa1ebdb29f",
+      "text": "Перемещайтесь клавишами <1>↑</1> и <2>↓</2>. Нажмите <3>Tab</3>, чтобы дополнить команду, <4>Enter</4>, чтобы выбрать её, или <5>Esc</5>, чтобы закрыть список. Для просмотра всех команд введите в поле сообщения следующую строку."
+    },
+    "docs/index.html:p.23": {
+      "en": "Use <1>/model</1> to open the model picker or <2>/settings</2> to open Settings. To ask Cora to summarize earlier messages and make room for more, send this command.",
+      "hash": "5e5c267d6fbd",
+      "text": "Команда <1>/model</1> открывает список моделей, а <2>/settings</2> открывает настройки. Чтобы Cora кратко пересказала предыдущие сообщения и освободила место для новых, отправьте эту команду."
+    },
+    "docs/index.html:h3.13": {
+      "en": "Write and find messages",
+      "hash": "179200a65ec2",
+      "text": "Пишите и находите сообщения"
+    },
+    "docs/index.html:p.24": {
+      "en": "Press <1>Shift</1> + <2>Enter</2> for a new line and <3>Enter</3> to send. In chat, use <4>Ctrl</4> + <5>K</5> or <6>Cmd</6> + <7>K</7> on Mac to search the messages loaded in this tab.",
+      "hash": "400e6bed7ebc",
+      "text": "Нажмите <1>Shift</1> + <2>Enter</2>, чтобы начать новую строку, и <3>Enter</3>, чтобы отправить сообщение. Для поиска по загруженным в этой вкладке сообщениям нажмите в чате <4>Ctrl</4> + <5>K</5> или <6>Cmd</6> + <7>K</7> на Mac."
+    },
+    "docs/index.html:h2.5": {
+      "en": "Private team appliances",
+      "hash": "07dff1892ac8",
+      "text": "Собственный сервер для команды"
+    },
+    "docs/index.html:p.25": {
+      "en": "<1>Harbor Lab</1> illustrates a possible private deployment. The public pre-alpha requires a Linux host you provide.",
+      "hash": "ef07b7f4db65",
+      "text": "<1>Harbor Lab</1> показывает один из вариантов локального развёртывания. Для общедоступной предварительной версии нужен ваш компьютер с Linux."
+    },
+    "docs/index.html:h3.14": {
+      "en": "Map a task before buying hardware",
+      "hash": "348c447d2a3f",
+      "text": "Проследите путь данных до покупки оборудования"
+    },
+    "docs/index.html:p.26": {
+      "en": "Trace one survey from a paired browser to the lab’s computer. List the model and helpers that receive the readings. To keep the survey on site, check where each of them runs and what data it sends out.",
+      "hash": "9a9e957a36c2",
+      "text": "Проследите, как результаты одного замера попадают из подключённого браузера на компьютер лаборатории. Перечислите модель и помощников, которые получают показания. Чтобы данные оставались в лаборатории, проверьте, где они работают и что отправляют наружу."
+    },
+    "docs/index.html:h3.15": {
+      "en": "Estimate the workload",
+      "hash": "9d8f780fbc3b",
+      "text": "Оцените нагрузку"
+    },
+    "docs/index.html:p.27": {
+      "en": "In the <1>hardware and economics explorer</1>, set the number of people, daily workload and average context size. Compare the monthly estimates, then check the assumptions against your own prices.",
+      "hash": "fcab724789ba",
+      "text": "В <1>калькуляторе оборудования и затрат</1> укажите число сотрудников, ежедневную нагрузку и средний объём контекста. Сравните ежемесячные расходы и сверьте исходные данные с вашими ценами."
+    },
+    "docs/index.html:p.28": {
+      "en": "Before choosing a machine, test your longest survey with several people working at once. Measure response time and peak memory use.",
+      "hash": "1451116001dc",
+      "text": "Перед покупкой запустите самое длительное исследование, пока несколько человек работают одновременно. Замерьте время отклика и пиковое потребление памяти."
+    },
+    "docs/index.html:h2.6": {
+      "en": "Troubleshooting & FAQ",
+      "hash": "30b6c76cfef9",
+      "text": "Частые вопросы и решение проблем"
+    },
+    "docs/index.html:p.29": {
+      "en": "Keep a working browser paired while you diagnose the problem. It may hold the key that unlocks your conversation.",
+      "hash": "15119bcb2bcc",
+      "text": "Пока ищете причину неполадки, оставьте работающий браузер подключённым. В нём может храниться ключ для разблокировки вашего разговора."
+    },
+    "docs/index.html:h3.16": {
+      "en": "Why did Io disappear from Firefox?",
+      "hash": "5c6c05568dce",
+      "text": "Почему Io исчез из Firefox?"
+    },
+    "docs/index.html:p.30": {
+      "en": "Firefox removes temporary add-ons when you quit. Open this address in a new tab, choose <1>Load Temporary Add-on…</1> and select the original ZIP. <2>Reconnect the browser</2> if asked.",
+      "hash": "1faa2b462f3f",
+      "text": "Firefox удаляет временные дополнения при выходе. Откройте этот адрес в новой вкладке, нажмите <1>«Загрузить временное дополнение…»</1> и укажите исходный ZIP-архив. Если потребуется, <2>подключите браузер заново</2>."
+    },
+    "docs/index.html:h3.17": {
+      "en": "Why is Cora offline?",
+      "hash": "fde02a0ceac6",
+      "text": "Почему Cora не в сети?"
+    },
+    "docs/index.html:p.31": {
+      "en": "Check that the Linux computer running Io is awake and online. If you just updated the extension, make sure you also <1>updated Io on the host</1>.",
+      "hash": "3c82e0711aee",
+      "text": "Убедитесь, что компьютер с Linux, на котором работает Io, не спит и подключён к сети. Если вы недавно обновили расширение, проверьте, что вы также <1>обновили Io на компьютере</1>."
+    },
+    "docs/index.html:h3.18": {
+      "en": "Will my recovery key restore my files?",
+      "hash": "745f161e79a4",
+      "text": "Вернёт ли ключ восстановления мои файлы?"
+    },
+    "docs/index.html:p.32": {
+      "en": "No. <1>Recovering your name</1> starts a fresh workspace on a new computer. Back up your files separately. To unlock an existing vault, reconnect a previously paired browser that has its vault key.",
+      "hash": "9a8ce343b2d3",
+      "text": "Нет. При <1>восстановлении имени</1> на новом компьютере создаётся пустое рабочее пространство. Делайте резервные копии файлов отдельно. Чтобы разблокировать существующее хранилище, снова подключите ранее привязанный браузер, в котором хранится ключ от него."
+    },
+    "docs/index.html:p.33": {
+      "en": "Previous",
+      "hash": "a57b08a480b8",
+      "text": "Назад"
+    },
+    "docs/index.html:p.34": {
+      "en": "Next",
+      "hash": "1ff57a29d7c9",
+      "text": "Далее"
+    },
+    "docs/index.html:p.35": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "docs/index.html:p.36": {
+      "en": "Copied",
+      "hash": "8d525e5f158b",
+      "text": "Скопировано"
+    },
+    "docs/index.html:p.37": {
+      "en": "Select and copy manually",
+      "hash": "a9e32d9be77c",
+      "text": "Выделите и скопируйте вручную"
+    },
+    "docs/index.html:p.38": {
+      "en": "Matching sections",
+      "hash": "f2a0e34e69de",
+      "text": "Найдено разделов"
+    },
+    "showcase/index.html:meta.title": {
+      "en": "Surface showcase · {{client}}",
+      "hash": "8e4a44d44aec",
+      "text": "Галерея интерфейсов · {{client}}"
+    },
+    "showcase/index.html:meta.description": {
+      "en": "Try Shore, the floating Island, Studio Canvas and Workbench artifacts in a local preview. Switch between desktop and phone layouts in Navy or Daylight.",
+      "hash": "8bf2c86a3ccb",
+      "text": "Попробуйте Shore, панель Island, холст Студии и файлы рабочей области прямо в браузере. Сравните вид на компьютере и телефоне в тёмно-синей и светлой темах."
+    },
+    "showcase/index.html:h1.0": {
+      "en": "Surface showcase",
+      "hash": "6d017612b68c",
+      "text": "Галерея интерфейсов"
+    },
+    "showcase/index.html:p.0": {
+      "en": "Explore a field guide in progress. These previews run in your browser with sample data.",
+      "hash": "48c98e5124ce",
+      "text": "Посмотрите, как создаётся путеводитель. Все примеры работают в вашем браузере на демонстрационных данных."
+    },
+    "showcase/index.html:attr.div.aria-label.0": {
+      "en": "Preview theme",
+      "hash": "8bc94986dcd4",
+      "text": "Тема предпросмотра"
+    },
+    "showcase/index.html:button.0": {
+      "en": "[[1]]Navy",
+      "hash": "2007de72aba6",
+      "text": "[[1]]Тёмно-синяя"
+    },
+    "showcase/index.html:button.1": {
+      "en": "[[1]]Daylight",
+      "hash": "67606421655a",
+      "text": "[[1]]Дневной свет"
+    },
+    "showcase/index.html:attr.div.aria-label.1": {
+      "en": "Preview size",
+      "hash": "2261434c7aeb",
+      "text": "Размер предпросмотра"
+    },
+    "showcase/index.html:button.2": {
+      "en": "[[1]]Desktop",
+      "hash": "06057d6fe5ec",
+      "text": "[[1]]Компьютер"
+    },
+    "showcase/index.html:button.3": {
+      "en": "[[1]]Phone",
+      "hash": "e50307315dbe",
+      "text": "[[1]]Телефон"
+    },
+    "showcase/index.html:attr.div.aria-label.2": {
+      "en": "Io surfaces",
+      "hash": "fc1f78469000",
+      "text": "Интерфейсы Io"
+    },
+    "showcase/index.html:button#view-shore.0": {
+      "en": "[[1]]Shore",
+      "hash": "b2912ecd88a8",
+      "text": "[[1]]Shore"
+    },
+    "showcase/index.html:button#view-island.0": {
+      "en": "[[1]]Floating Island",
+      "hash": "c41814a5fe90",
+      "text": "[[1]]Панель Island"
+    },
+    "showcase/index.html:button#view-studio.0": {
+      "en": "[[1]]Studio Canvas",
+      "hash": "b40b7e7c81e3",
+      "text": "[[1]]Холст Студии"
+    },
+    "showcase/index.html:button#view-workbench.0": {
+      "en": "[[1]]Workbench artifacts",
+      "hash": "95f67856443d",
+      "text": "[[1]]Файлы рабочей области"
+    },
+    "showcase/index.html:div.0": {
+      "en": "[[1]]Heron Island <2>09:41</2>",
+      "hash": "64de32717aba",
+      "text": "[[1]]Остров Херон <2>09:41</2>"
+    },
+    "showcase/index.html:h2.0": {
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea",
+      "text": "{{mark}} Cora"
+    },
+    "showcase/index.html:p.1": {
+      "en": "Turn our walk into a pocket guide.",
+      "hash": "e69fdc25b6d4",
+      "text": "Сделай карманный путеводитель по нашему маршруту."
+    },
+    "showcase/index.html:p.2": {
+      "en": "I’ve drafted the cover and route map. What would you like to check?",
+      "hash": "01c4394509e4",
+      "text": "Я подготовила эскиз обложки и карту маршрута. Что хотите проверить?"
+    },
+    "showcase/index.html:attr.div.aria-label.3": {
+      "en": "Ask Cora",
+      "hash": "baa35776dcb6",
+      "text": "Спросить Cora"
+    },
+    "showcase/index.html:button.4": {
+      "en": "Show the route",
+      "hash": "95e226eebd95",
+      "text": "Покажи маршрут"
+    },
+    "showcase/index.html:button.5": {
+      "en": "Describe the cover",
+      "hash": "c71934c9e6e4",
+      "text": "Опиши обложку"
+    },
+    "showcase/index.html:p#route-answer.0": {
+      "en": "Start at the jetty, follow the salt marsh and finish at the lighthouse.",
+      "hash": "52637232ed4a",
+      "text": "От причала пройдите вдоль солончака до маяка."
+    },
+    "showcase/index.html:p#cover-answer.0": {
+      "en": "The cover shows the island at low tide. I’ve left room for the title above the water.",
+      "hash": "b2a9b37db81c",
+      "text": "На обложке остров во время отлива. Над водой я оставила место для названия."
+    },
+    "showcase/index.html:summary.0": {
+      "en": "{{mark}} Cora <1>2 helpers</1>",
+      "hash": "04f9098f5daf",
+      "text": "{{mark}} Cora <1>2 помощника</1>"
+    },
+    "showcase/index.html:p.3": {
+      "en": "Open or close the Island to check the work without leaving your tab.",
+      "hash": "805e45379ae5",
+      "text": "Разверните панель Island, чтобы проверить ход работы прямо в этой вкладке. Затем её можно свернуть."
+    },
+    "showcase/index.html:div.1": {
+      "en": "<1>Kit</1><2>Checking place names</2>",
+      "hash": "afcf39460187",
+      "text": "<1>Kit</1><2>Проверяет названия мест</2>"
+    },
+    "showcase/index.html:div.2": {
+      "en": "<1>Iris</1><2>Drawing the route</2>",
+      "hash": "7f9651e37a04",
+      "text": "<1>Iris</1><2>Рисует маршрут</2>"
+    },
+    "showcase/index.html:h2.1": {
+      "en": "Studio Canvas",
+      "hash": "addbd8bd118e",
+      "text": "Холст Студии"
+    },
+    "showcase/index.html:p.4": {
+      "en": "Select a helper to inspect its role in this example graph.",
+      "hash": "38290f7b8cad",
+      "text": "Выберите помощника, чтобы узнать его роль в этом примере графа."
+    },
+    "showcase/index.html:div.3": {
+      "en": "{{mark}} Cora",
+      "hash": "b864dc9a74ea",
+      "text": "{{mark}} Cora"
+    },
+    "showcase/index.html:attr.div.aria-label.4": {
+      "en": "Helper agent",
+      "hash": "af34499b470a",
+      "text": "Помощник"
+    },
+    "showcase/index.html:button.6": {
+      "en": "Kit",
+      "hash": "875d60ed20f4",
+      "text": "Kit"
+    },
+    "showcase/index.html:button.7": {
+      "en": "Iris",
+      "hash": "65003c7a1864",
+      "text": "Iris"
+    },
+    "showcase/index.html:p#kit-role.0": {
+      "en": "<1>Kit · Text</1> Checks the names in Cora’s draft against a shared list of landmarks.",
+      "hash": "edda54020bad",
+      "text": "<1>Kit · Текст</1> Сверяет названия в черновике Cora с общим списком ориентиров."
+    },
+    "showcase/index.html:p#iris-role.0": {
+      "en": "<1>Iris · Illustration</1> Uses the shared waypoints to draw the map for Cora.",
+      "hash": "47cfab6ad55b",
+      "text": "<1>Iris · Иллюстрация</1> Рисует карту для Cora по точкам из общего маршрута."
+    },
+    "showcase/index.html:h2.2": {
+      "en": "Workbench",
+      "hash": "a4e733eebdd3",
+      "text": "Рабочая область"
+    },
+    "showcase/index.html:attr.div.aria-label.5": {
+      "en": "Open a file",
+      "hash": "3b31f677a9bf",
+      "text": "Открыть файл"
+    },
+    "showcase/index.html:button.8": {
+      "en": "Cover",
+      "hash": "fa8d84566676",
+      "text": "Обложка"
+    },
+    "showcase/index.html:button.9": {
+      "en": "Route map",
+      "hash": "74281aadee60",
+      "text": "Карта маршрута"
+    },
+    "showcase/index.html:attr.img.alt.0": {
+      "en": "Illustrated cover of Between Tides",
+      "hash": "613fefcd35cb",
+      "text": "Иллюстрированная обложка путеводителя Between Tides"
+    },
+    "showcase/index.html:figcaption.0": {
+      "en": "between-tides.webp",
+      "hash": "b0995829de2b",
+      "text": "between-tides.webp"
+    },
+    "showcase/index.html:attr.img.alt.1": {
+      "en": "Illustrated map of Heron Island",
+      "hash": "a825e147f01a",
+      "text": "Рисованная карта острова Херон"
+    },
+    "showcase/index.html:figcaption.1": {
+      "en": "heron-island.webp",
+      "hash": "1778a82cdce8",
+      "text": "heron-island.webp"
+    },
+    "showcase/index.html:a.0": {
+      "en": "Read the Shore guide",
+      "hash": "caf158deddc6",
+      "text": "Читать руководство по Shore"
+    },
+    "compare/index.html:meta.title": {
+      "en": "Compare local and browser workflows · {{client}}",
+      "hash": "55ef3ed03ab6",
+      "text": "Сравнение локальной работы и работы в браузере · {{client}}"
+    },
+    "compare/index.html:meta.description": {
+      "en": "Follow a tide survey through a browser tab and Io’s Linux runtime. Compare file storage, paired devices and a proposed on-premises Blackwell deployment.",
+      "hash": "07eaf341c7b6",
+      "text": "Проследите путь данных о приливах во вкладке браузера и в Io на Linux. Сравните хранение файлов, подключение устройств и вариант развёртывания на Blackwell."
+    },
+    "compare/index.html:p.0": {
+      "en": "Io · Architecture",
+      "hash": "013f1d669ce9",
+      "text": "Io · Архитектура"
+    },
+    "compare/index.html:h1.0": {
+      "en": "Where the work runs.",
+      "hash": "8c558c52a088",
+      "text": "Где идёт работа"
+    },
+    "compare/index.html:p.1": {
+      "en": "Follow a tide survey from raw readings to a chart. Compare Io’s standard Linux setup with a page that runs a script in one tab, with no background service or saved session.",
+      "hash": "b89cb328e1a2",
+      "text": "Проследите, как показания уровня воды превращаются в график. Сравните стандартную установку Io на Linux со скриптом в одной вкладке без фоновой службы и сохранения сеанса."
+    },
+    "compare/index.html:attr.div.aria-label.0": {
+      "en": "Choose a workflow",
+      "hash": "b900afa8e97c",
+      "text": "Выберите сценарий"
+    },
+    "compare/index.html:button#choose-close.0": {
+      "en": "Close the tab",
+      "hash": "820a72b24e4e",
+      "text": "Закрыть вкладку"
+    },
+    "compare/index.html:button#choose-pair.0": {
+      "en": "Switch devices",
+      "hash": "a2d007e35851",
+      "text": "Сменить устройство"
+    },
+    "compare/index.html:button#choose-local.0": {
+      "en": "Run on site",
+      "hash": "23625de87f1b",
+      "text": "Запустить локально"
+    },
+    "compare/index.html:li.0": {
+      "en": "[[1]]<2>Tab closed</2>",
+      "hash": "5894d65300a8",
+      "text": "[[1]]<2>Вкладка закрыта</2>"
+    },
+    "compare/index.html:li.1": {
+      "en": "[[1]]<2>Linux host</2>",
+      "hash": "14b89aec3a1e",
+      "text": "[[1]]<2>Хост Linux</2>"
+    },
+    "compare/index.html:li.2": {
+      "en": "[[1]]<2>Saved chart</2>",
+      "hash": "b9909b2c96e1",
+      "text": "[[1]]<2>График сохранён</2>"
+    },
+    "compare/index.html:h2.0": {
+      "en": "Finish the chart",
+      "hash": "6481629ec651",
+      "text": "Завершить график"
+    },
+    "compare/index.html:p.2": {
+      "en": "<1>In one tab</1> Closing the page stops the script. You keep any chart you already exported.",
+      "hash": "774b65c3e392",
+      "text": "<1>Во вкладке</1> Закрытие страницы останавливает скрипт. У вас остаётся график, который вы успели экспортировать."
+    },
+    "compare/index.html:p.3": {
+      "en": "<1>In Shore</1> Once Cora has the readings, she can finish the chart while the host stays awake. Some steps may need your approval.",
+      "hash": "91f4d55ca7b3",
+      "text": "<1>В Shore</1> Получив данные, Cora может закончить график, пока компьютер не спит. Для некоторых действий может понадобиться ваше согласие."
+    },
+    "compare/index.html:a.0": {
+      "en": "Explore Shore and the Island",
+      "hash": "1540caa505e4",
+      "text": "Посмотреть на Shore и Island"
+    },
+    "compare/index.html:li.3": {
+      "en": "[[1]]<2>Paired laptop</2>",
+      "hash": "9a0f95260f0a",
+      "text": "[[1]]<2>Связанный ноутбук</2>"
+    },
+    "compare/index.html:li.4": {
+      "en": "[[1]]<2>Relay</2>",
+      "hash": "fcb08b256980",
+      "text": "[[1]]<2>Ретранслятор</2>"
+    },
+    "compare/index.html:li.5": {
+      "en": "[[1]]<2>Same host</2>",
+      "hash": "399210192a84",
+      "text": "[[1]]<2>Тот же хост</2>"
+    },
+    "compare/index.html:h2.1": {
+      "en": "Review from the field",
+      "hash": "35894c9a16df",
+      "text": "Проверить в полевых условиях"
+    },
+    "compare/index.html:p.4": {
+      "en": "<1>In one tab</1> Take an exported chart with you or copy the readings and run the script again.",
+      "hash": "5afd5bc0d202",
+      "text": "<1>Во вкладке</1> Возьмите с собой экспортированный график или скопируйте показания и снова запустите скрипт."
+    },
+    "compare/index.html:p.5": {
+      "en": "<1>In Shore</1> Approve the laptop’s browser on the host. It connects to the same workspace. A locked vault still needs a paired browser with its vault key.",
+      "hash": "b5dc57f29df9",
+      "text": "<1>В Shore</1> Разрешите подключение браузера ноутбука на компьютере с Io. Откроется то же рабочее пространство. Если хранилище заблокировано, нужен уже подключённый браузер с ключом от него."
+    },
+    "compare/index.html:a.1": {
+      "en": "Connect a second browser",
+      "hash": "b4fa7c41318b",
+      "text": "Подключить второй браузер"
+    },
+    "compare/index.html:li.6": {
+      "en": "[[1]]<2>Lab laptop</2>",
+      "hash": "3bf1b6185d27",
+      "text": "[[1]]<2>Ноутбук</2>"
+    },
+    "compare/index.html:li.7": {
+      "en": "[[1]]<2>Blackwell</2>",
+      "hash": "026ed1dbd9ea",
+      "text": "[[1]]<2>Blackwell</2>"
+    },
+    "compare/index.html:li.8": {
+      "en": "[[1]]<2>Local model</2>",
+      "hash": "7310095b28b0",
+      "text": "[[1]]<2>Своя модель</2>"
+    },
+    "compare/index.html:h2.2": {
+      "en": "Plan a private lab",
+      "hash": "36c338b43b14",
+      "text": "Оснастить лабораторию"
+    },
+    "compare/index.html:p.6": {
+      "en": "<1>In one tab</1> A local script can plot readings on the laptop. Calling a remote model sends data to its provider.",
+      "hash": "ebb63bf9ee1e",
+      "text": "<1>Во вкладке</1> Скрипт может построить график прямо на ноутбуке. При вызове удалённой модели данные уходят её провайдеру."
+    },
+    "compare/index.html:p.7": {
+      "en": "<1>In Shore</1> Harbor Lab could run Io and a model on one Blackwell appliance. This is a proposed design. The lab would manage access, capacity and backups.",
+      "hash": "c9845c55b308",
+      "text": "<1>В Shore</1> В этом примере Harbor Lab могла бы запустить Io и модель на одном сервере Blackwell. За доступ, вычислительные ресурсы и резервные копии отвечала бы лаборатория."
+    },
+    "compare/index.html:a.2": {
+      "en": "Estimate hardware and power costs",
+      "hash": "c36c469da9c9",
+      "text": "Оценить затраты на оборудование и электричество"
+    },
+    "compare/index.html:h2#runtime.0": {
+      "en": "What persists between sessions",
+      "hash": "92955e2f43f2",
+      "text": "Что сохраняется между сеансами"
+    },
+    "compare/index.html:p.8": {
+      "en": "Shore shows the work in your browser. The Linux host runs Io and holds the workspace. The two can share a machine.",
+      "hash": "acc24027eeb1",
+      "text": "В браузере вы следите за работой через Shore. Io и рабочее пространство находятся на компьютере с Linux. Это может быть тот же компьютер."
+    },
+    "compare/index.html:th.0": {
+      "en": "Component",
+      "hash": "ce54f0e22dbb",
+      "text": "Компонент"
+    },
+    "compare/index.html:th.1": {
+      "en": "Temporary tab",
+      "hash": "23b70027c00f",
+      "text": "Временная вкладка"
+    },
+    "compare/index.html:th.2": {
+      "en": "Io on Linux",
+      "hash": "0f9f5e273303",
+      "text": "Io на Linux"
+    },
+    "compare/index.html:th.3": {
+      "en": "Execution",
+      "hash": "a45cd4bd0998",
+      "text": "Выполнение"
+    },
+    "compare/index.html:td.0": {
+      "en": "The page runs the plotting code in the browser. The browser can suspend a background tab.",
+      "hash": "c342b537e0d8",
+      "text": "Страница строит график в браузере. Браузер может приостановить работу фоновой вкладки."
+    },
+    "compare/index.html:td.1": {
+      "en": "A host process called Door starts a KVM virtual machine. Cora runs tools inside that guest.",
+      "hash": "443f63f9439f",
+      "text": "На хосте процесс Door запускает виртуальную машину KVM. В ней Cora работает с инструментами."
+    },
+    "compare/index.html:th.4": {
+      "en": "History",
+      "hash": "0e7696009337",
+      "text": "История"
+    },
+    "compare/index.html:td.2": {
+      "en": "The page keeps progress in memory until you reload or close it.",
+      "hash": "593fc9204a78",
+      "text": "Страница хранит промежуточные результаты в памяти до перезагрузки или закрытия."
+    },
+    "compare/index.html:td.3": {
+      "en": "The box daemon records completed messages, steps and outcomes on the host. Streaming text is a preview.",
+      "hash": "59591a7b3550",
+      "text": "Демон box записывает на хосте готовые сообщения, шаги и результаты. Во время генерации текст виден в предварительном просмотре."
+    },
+    "compare/index.html:th.5": {
+      "en": "Files",
+      "hash": "abc7e9892806",
+      "text": "Файлы"
+    },
+    "compare/index.html:td.4": {
+      "en": "The script reads a file you select. Save the output before leaving.",
+      "hash": "5ffdf57550f9",
+      "text": "Скрипт читает выбранный вами файл. Сохраните результат перед выходом."
+    },
+    "compare/index.html:td.5": {
+      "en": "Projects live in the workspace under <1>/work</1>. Back them up separately. Recovering an Io name starts a fresh workspace.",
+      "hash": "379bb5464adb",
+      "text": "Проекты хранятся в папке <1>/work</1> рабочего пространства. Делайте резервные копии отдельно. При восстановлении имени Io создаётся новое пространство."
+    },
+    "compare/index.html:th.6": {
+      "en": "Host access",
+      "hash": "73a593cf350c",
+      "text": "Доступ к хосту"
+    },
+    "compare/index.html:td.6": {
+      "en": "The script uses browser APIs with the permissions you grant the page.",
+      "hash": "300343a4b93c",
+      "text": "Скрипт использует API браузера с разрешениями, которые вы дали странице."
+    },
+    "compare/index.html:td.7": {
+      "en": "For host scripts, Door checks the device’s signed approval or a timed grant and signs the outcome.",
+      "hash": "1434d4d0c5ab",
+      "text": "Для скриптов на хосте Door проверяет подписанное устройством разрешение или временный доступ и подписывает результат."
+    },
+    "compare/index.html:a.3": {
+      "en": "Read about workspace isolation",
+      "hash": "b8d7920b6381",
+      "text": "Как устроена изоляция рабочего пространства"
+    },
+    "compare/index.html:h2#data.0": {
+      "en": "Who can see the readings?",
+      "hash": "0ba2398a2f4e",
+      "text": "Кто видит показания?"
+    },
+    "compare/index.html:p.9": {
+      "en": "The encrypted connection from a paired browser ends at the host. Trace each destination separately, even when Cora uses a local model.",
+      "hash": "19869094443c",
+      "text": "Шифрованное соединение с подключённым браузером заканчивается на хосте. Проверяйте каждого получателя отдельно, даже если Cora работает с локальной моделью."
+    },
+    "compare/index.html:th.7": {
+      "en": "Destination",
+      "hash": "293d404a500f",
+      "text": "Получатель"
+    },
+    "compare/index.html:th.8": {
+      "en": "What moves",
+      "hash": "2f00672ec761",
+      "text": "Что передаётся"
+    },
+    "compare/index.html:th.9": {
+      "en": "What to check",
+      "hash": "5d4b90accf7e",
+      "text": "Что проверить"
+    },
+    "compare/index.html:th.10": {
+      "en": "Relay",
+      "hash": "c226b0485361",
+      "text": "Ретранслятор"
+    },
+    "compare/index.html:td.8": {
+      "en": "The relay forwards encrypted messages. It sees connection addresses, timing and traffic volume.",
+      "hash": "4510b7b648e2",
+      "text": "Ретранслятор пересылает зашифрованные сообщения. Он видит адреса, время соединения и объём трафика."
+    },
+    "compare/index.html:td.9": {
+      "en": "When pairing, match the workspace, browser and full check code on the host.",
+      "hash": "8edcad2e7fc7",
+      "text": "При подключении сверьте рабочее пространство, браузер и весь код проверки на хосте."
+    },
+    "compare/index.html:th.11": {
+      "en": "Model provider",
+      "hash": "ea70384c465d",
+      "text": "Провайдер модели"
+    },
+    "compare/index.html:td.10": {
+      "en": "For a managed model, the gateway adds the provider key outside the VM. The model receives the prompt and any data Cora includes.",
+      "hash": "2981d3a549ab",
+      "text": "При работе с управляемой моделью шлюз добавляет ключ провайдера за пределами виртуальной машины. Модель получает запрос и данные, которые в него включила Cora."
+    },
+    "compare/index.html:td.11": {
+      "en": "Check the selected model server and its retention policy before sending the survey.",
+      "hash": "ec23f9b48525",
+      "text": "Прежде чем отправлять показания, проверьте выбранный сервер модели и правила хранения данных."
+    },
+    "compare/index.html:th.12": {
+      "en": "Helper agents",
+      "hash": "7aacb77b8797",
+      "text": "Агенты-помощники"
+    },
+    "compare/index.html:td.12": {
+      "en": "Each installed helper has a separate Linux account. All helpers can read and write <1>/shared</1>.",
+      "hash": "ed73f2e3a8ad",
+      "text": "У каждого установленного помощника своя учётная запись Linux. Все помощники могут читать и записывать файлы в <1>/shared</1>."
+    },
+    "compare/index.html:td.13": {
+      "en": "Keep private notes in Cora’s project. A helper can send anything it can read to its own provider.",
+      "hash": "9cfe84270743",
+      "text": "Храните личные заметки в проекте Cora. Помощник может отправить своему провайдеру всё, что может прочитать."
+    },
+    "compare/index.html:a.4": {
+      "en": "See what a helper can share",
+      "hash": "42b2494a91ca",
+      "text": "Чем может поделиться помощник"
+    },
     "pages/download.html:meta.title": {
       "en": "Download {{client}}",
       "hash": "49733464902e",
       "text": "Скачать {{client}}"
     },
     "pages/download.html:meta.description": {
-      "en": "Get Io for desktop Firefox or Chrome and see what’s planned for desktop and iOS.",
-      "hash": "a8bb37020102",
-      "text": "Скачайте Io для Firefox или Chrome на компьютере и узнайте о планах по выпуску приложений для компьютера и iOS."
+      "en": "Set up Io on macOS, Linux or Windows. Check your browser extension, create a workspace and explore release highlights.",
+      "hash": "92f81e4f144c",
+      "text": "Настройте Io в macOS, Linux или Windows. Проверьте расширение, создайте рабочее пространство и узнайте, что изменилось в последних версиях."
     },
     "pages/download.html:h1.0": {
       "en": "Download {{client}}",
       "hash": "49733464902e",
       "text": "Скачать {{client}}"
+    },
+    "pages/download.html:a.0": {
+      "en": "{{buildVersion}} · Release highlights [[1]]",
+      "hash": "af614cd03c71",
+      "text": "{{buildVersion}} · Что нового [[1]]"
     },
     "pages/download.html:p.0": {
       "en": "Start in Firefox or Chrome on a desktop. Cora’s workspace needs a Linux computer with KVM, which can be a different machine.",
@@ -2298,26 +4173,201 @@
       "text": "Для начала откройте Firefox или Chrome на компьютере. Для рабочего пространства Cora нужен компьютер с Linux и KVM. Браузер может работать на другом компьютере."
     },
     "pages/download.html:h2.0": {
-      "en": "Browser extension",
-      "hash": "7c9350969f2e",
-      "text": "Расширение для браузера"
+      "en": "Get the browser extension",
+      "hash": "05246678a86e",
+      "text": "Скачайте расширение"
     },
     "pages/download.html:p.1": {
-      "en": "{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}} <1>Setup instructions</1>",
-      "hash": "ce7c2ae0b689",
-      "text": "{{#stable}}На этапе пре-альфы расширение устанавливается вручную.{{/stable}}{{#next}}Выделите для Io Next отдельную папку, чтобы не затронуть стабильную версию Io.{{/next}} <1>Как установить расширение</1>"
+      "en": "{{#stable}}Install by hand during pre-alpha.{{/stable}}{{#next}}Keep Io Next in its own folder, separate from stable Io.{{/next}}",
+      "hash": "746dee2a7438",
+      "text": "{{#stable}}На этапе преальфы установка ручная.{{/stable}}{{#next}}Для Io Next нужна отдельная папка. Храните стабильную версию Io в другой папке.{{/next}}"
     },
-    "pages/download.html:a.0": {
+    "pages/download.html:a.1": {
       "en": "Firefox <1>ZIP</1>",
       "hash": "793cf4a7dcbe",
       "text": "Firefox <1>ZIP</1>"
     },
-    "pages/download.html:a.1": {
+    "pages/download.html:a.2": {
       "en": "Chrome <1>ZIP</1>",
       "hash": "f36f8044f04f",
       "text": "Chrome <1>ZIP</1>"
     },
     "pages/download.html:h2.1": {
+      "en": "Check and install",
+      "hash": "d41d5f41661e",
+      "text": "Проверьте и установите"
+    },
+    "pages/download.html:attr.div.aria-label.0": {
+      "en": "Setup instructions",
+      "hash": "a28acb2d087c",
+      "text": "Инструкции по установке"
+    },
+    "pages/download.html:button#tab-macos.0": {
+      "en": "macOS",
+      "hash": "aed6b7aa2a05",
+      "text": "macOS"
+    },
+    "pages/download.html:button#tab-linux.0": {
+      "en": "Linux",
+      "hash": "4828e60247c1",
+      "text": "Linux"
+    },
+    "pages/download.html:button#tab-windows.0": {
+      "en": "Windows",
+      "hash": "d598026a9cbc",
+      "text": "Windows"
+    },
+    "pages/download.html:button#tab-browser.0": {
+      "en": "Browser extension",
+      "hash": "7c9350969f2e",
+      "text": "Расширение для браузера"
+    },
+    "pages/download.html:h3.0": {
+      "en": "macOS",
+      "hash": "aed6b7aa2a05",
+      "text": "macOS"
+    },
+    "pages/download.html:p.2": {
+      "en": "Run the command for your ZIP in Terminal from the download folder. Use a separate Linux computer to run Cora’s workspace.",
+      "hash": "0abe5e241c1b",
+      "text": "Откройте папку загрузок в Терминале и выполните команду для своего ZIP-архива. Для рабочего пространства Cora нужен отдельный компьютер с Linux."
+    },
+    "pages/download.html:attr.button.aria-label.0": {
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d",
+      "text": "Копировать команду для Chrome"
+    },
+    "pages/download.html:button.0": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "pages/download.html:attr.button.aria-label.1": {
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87",
+      "text": "Копировать команду для Firefox"
+    },
+    "pages/download.html:button.1": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "pages/download.html:h3.1": {
+      "en": "Linux",
+      "hash": "4828e60247c1",
+      "text": "Linux"
+    },
+    "pages/download.html:p.3": {
+      "en": "Open a terminal in the download folder and run the command for your ZIP. One Linux computer can run both the browser and Cora’s workspace.",
+      "hash": "0b2bf5004a18",
+      "text": "Откройте терминал в папке загрузок и выполните команду для своего ZIP-архива. Браузер и рабочее пространство Cora могут работать на одном компьютере с Linux."
+    },
+    "pages/download.html:attr.button.aria-label.2": {
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d",
+      "text": "Копировать команду для Chrome"
+    },
+    "pages/download.html:button.2": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "pages/download.html:attr.button.aria-label.3": {
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87",
+      "text": "Копировать команду для Firefox"
+    },
+    "pages/download.html:button.3": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "pages/download.html:h3.2": {
+      "en": "Windows",
+      "hash": "d598026a9cbc",
+      "text": "Windows"
+    },
+    "pages/download.html:p.4": {
+      "en": "Run the command for your ZIP in PowerShell from the download folder. WSL2 can host the workspace if it meets the Linux requirements and supports KVM through nested virtualization.",
+      "hash": "008fa086bb13",
+      "text": "Откройте папку загрузок в PowerShell и выполните команду для своего ZIP-архива. Пространство можно запустить в WSL2, если система отвечает требованиям к Linux и поддерживает KVM через вложенную виртуализацию."
+    },
+    "pages/download.html:attr.button.aria-label.4": {
+      "en": "Copy Chrome command",
+      "hash": "2ef40579ac6d",
+      "text": "Копировать команду для Chrome"
+    },
+    "pages/download.html:button.4": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "pages/download.html:attr.button.aria-label.5": {
+      "en": "Copy Firefox command",
+      "hash": "d2d53b4e5f87",
+      "text": "Копировать команду для Firefox"
+    },
+    "pages/download.html:button.5": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "pages/download.html:p.5": {
+      "en": "{{#stable}}Compare the result with your file’s entry in <1>SHA256SUMS on GitHub</1>.{{/stable}}{{#next}}Compare the result with the <2>Io Next checksum</2>.{{/next}} If they match, <3>install the extension</3>.",
+      "hash": "6f9af8435941",
+      "text": "{{#stable}}Сравните результат со значением для своего файла в <1>SHA256SUMS на GitHub</1>.{{/stable}}{{#next}}Сравните результат с <2>контрольной суммой Io Next</2>.{{/next}} Если значения совпадают, <3>установите расширение</3>."
+    },
+    "pages/download.html:h3.3": {
+      "en": "Browser extension",
+      "hash": "7c9350969f2e",
+      "text": "Расширение для браузера"
+    },
+    "pages/download.html:p.6": {
+      "en": "<1>Check the ZIP</1> before installation. Open the address for your browser in a new tab.",
+      "hash": "63fe0bfb980f",
+      "text": "Перед установкой <1>проверьте ZIP-архив</1>. Откройте адрес для своего браузера в новой вкладке."
+    },
+    "pages/download.html:attr.button.aria-label.6": {
+      "en": "Copy Chrome address",
+      "hash": "3455236d6656",
+      "text": "Копировать адрес для Chrome"
+    },
+    "pages/download.html:button.6": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "pages/download.html:p.7": {
+      "en": "<1>Chrome</1> · Unzip the file, turn on <2>Developer mode</2> and choose <3>Load unpacked</3>. Select the folder containing <4>manifest.json</4>.",
+      "hash": "2ddf67e51879",
+      "text": "<1>Chrome</1> · Распакуйте архив, включите <2>«Режим разработчика»</2> и нажмите <3>«Загрузить распакованное расширение»</3>. Выберите папку с файлом <4>manifest.json</4>."
+    },
+    "pages/download.html:attr.button.aria-label.7": {
+      "en": "Copy Firefox address",
+      "hash": "fb2b7b23bae3",
+      "text": "Копировать адрес для Firefox"
+    },
+    "pages/download.html:button.7": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "pages/download.html:p.8": {
+      "en": "<1>Firefox</1> · Choose <2>Load Temporary Add-on…</2> and select the unopened ZIP.",
+      "hash": "30903ba3cad3",
+      "text": "<1>Firefox</1> · Нажмите <2>«Загрузить временное дополнение…»</2> и выберите ZIP-архив, не распаковывая его."
+    },
+    "pages/download.html:h2.2": {
+      "en": "Create a workspace",
+      "hash": "954bd1fe66b4",
+      "text": "Создайте рабочее пространство"
+    },
+    "pages/download.html:p.9": {
+      "en": "<1>Open {{client}}</1>, enter an available name and select <2>Create workspace</2>. Save your recovery key separately. Choose <3>Terminal</3> in the extension and follow the <4>setup instructions</4> on your Linux computer.",
+      "hash": "5bb564b91850",
+      "text": "<1>Откройте {{client}}</1>, введите свободное имя и нажмите <2>«Создать пространство»</2>. Сохраните ключ восстановления отдельно. Выберите <3>«Терминал»</3> в расширении и следуйте <4>инструкции по настройке</4> на компьютере с Linux."
+    },
+    "pages/download.html:h2.3": {
       "en": "Desktop app",
       "hash": "7102842054a4",
       "text": "Приложение для компьютера"
@@ -2327,7 +4377,7 @@
       "hash": "bb055edebf2d",
       "text": "<1>В планах</1>"
     },
-    "pages/download.html:h2.2": {
+    "pages/download.html:h2.4": {
       "en": "iOS app",
       "hash": "6e0f6eca4ff1",
       "text": "Приложение для iOS"
@@ -2337,15 +4387,105 @@
       "hash": "bb055edebf2d",
       "text": "<1>В планах</1>"
     },
-    "pages/download.html:p.2": {
-      "en": "Already installed? <1>Open {{client}}</1>{{#next}} · <2>Update Io Next</2>{{/next}}",
-      "hash": "f4a3e185c94a",
-      "text": "Уже установили? <1>Открыть {{client}}</1>{{#next}} · <2>Обновить Io Next</2>{{/next}}"
+    "pages/download.html:h2#troubleshooting.0": {
+      "en": "Troubleshooting",
+      "hash": "c3af076f92c5",
+      "text": "Решение проблем"
     },
-    "pages/download.html:p.3": {
-      "en": "<1>Why an extension?</1> · {{#stable}}<2>Io {{version}} on GitHub</2> · <3>Build from source</3>{{/stable}}{{#next}}<4>Check your download</4> · <5>Stable Io</5>{{/next}}",
-      "hash": "eacd1828a4d0",
-      "text": "<1>Зачем нужно расширение?</1> · {{#stable}}<2>Io {{version}} на GitHub</2> · <3>Собрать из исходников</3>{{/stable}}{{#next}}<4>Проверить архив</4> · <5>Стабильная версия Io</5>{{/next}}"
+    "pages/download.html:summary.0": {
+      "en": "Can this computer run Cora?",
+      "hash": "2e5da8c1c8f1",
+      "text": "Подойдёт ли мой компьютер для Cora?"
+    },
+    "pages/download.html:p.10": {
+      "en": "Use Linux on x86_64 or ARM64 with kernel 6.12 or newer, KVM, curl, bubblewrap, nftables and the ip command. If KVM is unavailable, run Cora on another Linux machine and keep your browser here.",
+      "hash": "b443a496fbd9",
+      "text": "Нужна система Linux на x86_64 или ARM64 с ядром 6.12 или новее, KVM, curl, bubblewrap, nftables и командой ip. Если KVM недоступен, запустите Cora на другом компьютере с Linux. Браузер можно оставить на этом компьютере."
+    },
+    "pages/download.html:p.11": {
+      "en": "Check your Linux kernel, processor architecture and KVM device in a terminal.",
+      "hash": "fd2ed57046c8",
+      "text": "Проверьте версию ядра Linux, архитектуру процессора и наличие устройства KVM в терминале."
+    },
+    "pages/download.html:attr.button.aria-label.8": {
+      "en": "Copy Linux check",
+      "hash": "09ef41a1244c",
+      "text": "Копировать команду проверки Linux"
+    },
+    "pages/download.html:button.8": {
+      "en": "Copy",
+      "hash": "e21f935f11d7",
+      "text": "Копировать"
+    },
+    "pages/download.html:summary.1": {
+      "en": "What if the checksum differs?",
+      "hash": "10591785f8e5",
+      "text": "Что делать, если контрольные суммы не совпадают?"
+    },
+    "pages/download.html:p.12": {
+      "en": "Stop before installing. Check the version and filename, download a fresh ZIP and <1>compare again</1>.",
+      "hash": "f6590c1005cf",
+      "text": "Отложите установку. Проверьте версию и имя файла, заново скачайте ZIP-архив и <1>сравните суммы ещё раз</1>."
+    },
+    "pages/download.html:summary.2": {
+      "en": "Why did Io disappear from Firefox?",
+      "hash": "5c6c05568dce",
+      "text": "Почему Io пропал из Firefox?"
+    },
+    "pages/download.html:p.13": {
+      "en": "Firefox removes temporary add-ons when you quit. <1>Load the ZIP again</1> and <2>reconnect your browser</2> if prompted.",
+      "hash": "9b7132bd8a96",
+      "text": "При выходе Firefox удаляет временные дополнения. <1>Загрузите ZIP-архив снова</1> и при необходимости <2>заново подключите браузер</2>."
+    },
+    "pages/download.html:summary.3": {
+      "en": "Chrome can’t find the extension",
+      "hash": "c650eef5078c",
+      "text": "Chrome не находит расширение"
+    },
+    "pages/download.html:p.14": {
+      "en": "Check that Developer mode is on. When you choose Load unpacked, open the folder containing <1>manifest.json</1>, even if it’s inside another folder.",
+      "hash": "d9d4e634a038",
+      "text": "Включите режим разработчика. Нажмите «Загрузить распакованное расширение» и выберите папку с файлом <1>manifest.json</1>. Она может находиться внутри другой папки."
+    },
+    "pages/download.html:h2#releases.0": {
+      "en": "Release highlights",
+      "hash": "f4aca1bc97f3",
+      "text": "Что нового"
+    },
+    "pages/download.html:h3.4": {
+      "en": "<1>Io Next {{buildVersion}}</1>",
+      "hash": "73af3c67aaba",
+      "text": "<1>Io Next {{buildVersion}}</1>"
+    },
+    "pages/download.html:p.15": {
+      "en": "Set up providers in Model Studio and approve another browser from the computer running Io.",
+      "hash": "134ff45f060b",
+      "text": "Теперь можно настраивать провайдеров в Model Studio и подтверждать подключение другого браузера на компьютере с Io."
+    },
+    "pages/download.html:h3.5": {
+      "en": "<1>Io 0.3.7</1>",
+      "hash": "84f573478fb1",
+      "text": "<1>Io 0.3.7</1>"
+    },
+    "pages/download.html:p.16": {
+      "en": "Io downloads a smaller dsh package and verifies the runtime each time it starts.",
+      "hash": "b80c90d21f02",
+      "text": "Io скачивает уменьшенный пакет dsh и проверяет среду выполнения при каждом запуске."
+    },
+    "pages/download.html:h3.6": {
+      "en": "<1>Io 0.3.6</1>",
+      "hash": "87a0de849b9f",
+      "text": "<1>Io 0.3.6</1>"
+    },
+    "pages/download.html:p.17": {
+      "en": "Firefox and Chrome extensions ship as separate ZIPs that you can inspect before installation.",
+      "hash": "053e0b1e350f",
+      "text": "Расширения для Firefox и Chrome доступны в отдельных ZIP-архивах. Перед установкой можно проверить их содержимое."
+    },
+    "pages/download.html:p.18": {
+      "en": "<1>Update {{client}}</1> · {{#stable}}<2>Build from source</2>{{/stable}}{{#next}}<3>Stable Io</3>{{/next}}",
+      "hash": "839ff69266fc",
+      "text": "<1>Обновить {{client}}</1> · {{#stable}}<2>Собрать из исходного кода</2>{{/stable}}{{#next}}<3>Стабильная версия Io</3>{{/next}}"
     },
     "pages/extension.html:meta.title": {
       "en": "Get the extension · {{client}}",
@@ -2500,7 +4640,7 @@
     "pages/extension.html:p.14": {
       "en": "<1>Io Next {{buildVersion}}</1> includes Model Studio and lets you <2>connect another browser</2> directly from the computer running Io. It builds on Io {{version}}. Previews 0.4.0.7, 0.4.0.8 and 0.4.0.9 remain withdrawn.",
       "hash": "45e98c8d31a2",
-      "text": "<1>Io Next {{buildVersion}}</1> включает Model Studio и позволяет <2>подключить другой браузер</2> непосредственно с компьютера, на котором запущен Io. Он основан на Io {{version}}. Предварительные версии 0.4.0.7, 0.4.0.8 и 0.4.0.9 по-прежнему отозваны."
+      "text": "<1>Io Next {{buildVersion}}</1> включает «Студию моделей» и позволяет <2>подключить другой браузер</2> непосредственно с компьютера, на котором запущен Io. Он основан на Io {{version}}. Предварительные версии 0.4.0.7, 0.4.0.8 и 0.4.0.9 по-прежнему отозваны."
     },
     "pages/extension.html:p.15": {
       "en": "<1>Download the latest ZIP</1> and keep the same browser profile. Leave Io Next installed to preserve your keys.",
@@ -2535,7 +4675,7 @@
     "pages/extension.html:p.19": {
       "en": "After both updates, open <1>Settings → Cora → Model Studio</1> to add providers and build a team.",
       "hash": "2fdad9db03a1",
-      "text": "После обновления обоих компонентов откройте <1>Settings → Cora → Model Studio</1>, чтобы добавить провайдеров и собрать команду."
+      "text": "После обновления обоих компонентов откройте <1>Настройки → Cora → Студия моделей</1>, чтобы добавить провайдеров и собрать команду."
     },
     "pages/extension.html:h2#checksums.0": {
       "en": "Check your download",
@@ -2670,7 +4810,7 @@
     "pages/recover.html:li.5": {
       "en": "Connect your model again in Settings. Where we offer a welcome model, Cora starts there.",
       "hash": "ebf6224b0e3f",
-      "text": "Снова подключите свою модель в «Settings». Если доступна пробная модель, Cora начнёт работать с ней."
+      "text": "Снова подключите свою модель в разделе «Настройки». Если доступна пробная модель, Cora начнёт работать с ней."
     },
     "pages/recover.html:li.6": {
       "en": "Your other browsers still connect to the old computer. To <1>connect them to the new workspace</1>, use a new profile or sign out of Io in each browser first.",
