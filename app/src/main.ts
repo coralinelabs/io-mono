@@ -6,8 +6,18 @@ import { ModelStudio, studioRPC } from "./studio.ts";
 import type { ModelStudioState } from "./studio_types.ts";
 import { modelLabel, workerCount } from "./studio_graph.ts";
 import { CLIENT_NAME } from "./client_name.ts";
-import { initAppearance } from "./appearance.ts";
+import { arrived, bookmark } from "./arrival.ts";
+import { announcement } from "./announcements.ts";
+import { createAttachmentPreview, isAudioAttachment } from "./attachment_preview.ts";
+import { createLibrary } from "./library.ts";
+import { libraryIndex } from "./library_search.ts";
+import { forgetPins, libraryPins } from "./library_pins.ts";
+import { createShortcuts, shortcutsKey } from "./shortcuts.ts";
+import { createPalette } from "./palette.ts";
+import { type PaletteItem, pendingDecisions, searchPalette } from "./palette_search.ts";
+import { chooseMode, initAppearance } from "./appearance.ts";
 import { RemoteSession } from "./remote.ts";
+import { Said } from "../../src/core/client.ts";
 import { fingerprint, idOf } from "../../src/core/keys.ts";
 import type { Entry } from "../../src/core/log.ts";
 import { ChatView, hhmm, type Now } from "./chat.ts";
@@ -25,7 +35,9 @@ import { $, el, html, S } from "./page.ts";
 import { explain, Local, Session, type SessionEvents, type SessionLike, type Shown } from "./session.ts";
 import * as store from "./store.ts";
 import { addressOf, EXTENSION, nameIn } from "./target.ts";
-import { Preview } from "./preview.ts";
+import { contextWindow } from "./studio_team.ts";
+import { timedSteps } from "./timelines.ts";
+import { Preview, recentSteps } from "./preview.ts";
 import { reviewDestination, type Destination } from "./destination.ts";
 import { spend, type Press } from "./press.ts";
 import type { ModelPress } from "./session.ts";
@@ -92,13 +104,17 @@ const views: SessionEvents = {
     if ((s.at !== "member" || s.link !== "open") && (S.agents.length || S.live.size)) (S.agents = [], S.live.clear(), chat.live());
     // (a gate is the whole screen: the island folds and the settings close under it, with whatever they said)
     if (s.at !== "member" && s.at !== "loading") island.rest();
+    if (s.at !== "member") { palette.close(); library.close(); shortcuts.close(); attachmentPreview.close(); clearDrop(); }
     gate(s, session, wanted);
+    palette.refresh();
     // (a question about a link that came with the name stands over the first screen for a moment: the name waits for it)
     if (s.at !== "asked" && s.at !== "loading") wanted = "";
     status();
     syncSend();
     chat.tick();
     island.connection();
+    library.refresh();
+    island.refreshActivity();
     views.lend?.();
     island.drawDevices();
   },
@@ -111,13 +127,22 @@ const views: SessionEvents = {
     for (const e of c.entries.box) (await device(e, notes), boxSeq = e.seq);
     lefts = notes.filter((n) => n.what === "left");
     conv = Conversation.from(c.entries.chat, c.chat, notes);
+    const epoch = bookmark(c, -1).epoch;
+    if (epoch !== pinEpoch) {
+      if (pinEpoch !== undefined) void forgetPins(c.boxId, pinEpoch);
+      library.close();
+      pins = undefined;
+      pinEpoch = epoch;
+    }
     shown = c;
+    if (!arrival.hidden) clearArrival();
     away = 0;
     note(""); // (what was said of a connection that was down is over: the words are still in the composer)
     S.agents = c.agents;
     S.live.clear();
     stream.reset();
     chat.renderAll(true);
+    library.refresh();
     // (what was on its way and is in the records now has arrived: it is drawn there)
     const kept = new Set(c.entries.chat.map((e) => e.body.type === "say" ? e.body.ref : undefined));
     for (let i = outbox.length - 1; i >= 0; i--) if (kept.has(outbox[i].ref)) outbox.splice(i, 1);
@@ -162,6 +187,15 @@ const views: SessionEvents = {
     for (const a of c.chat.asks.values()) if (a.end?.seq === e.seq) changed.add(conv.cards.get(a.hash));
     for (const x of changed) if (x && x !== t) chat.update(x, false);
     chat.update(t);
+    // Only new verified entries reach here. Repainting, replaying history and
+    // streaming draft tokens must never read the transcript aloud.
+    if (!document.hidden && !(e.body.type === "say" && was && t !== was && conv.answering() === was)) {
+      const notice = announcement(e, at());
+      if (notice) $(notice.region).replaceChildren(notice.message);
+    }
+    island.refreshActivity();
+    palette.refresh();
+    library.refresh();
     status();
   },
   delta: (agent, text, generation, reset) => {
@@ -176,6 +210,7 @@ const views: SessionEvents = {
     // what an agent was saying is over when it stops working (not whenever a list comes that calls it idle)
     for (const a of list) if (a.state !== "working" && working(S.agents, a.name)) S.live.delete(a.name);
     S.agents = list;
+    island.refreshActivity();
     chat.live();
     status();
     syncSend();
@@ -211,6 +246,7 @@ function graphSummary() {
 function studioChanged(next: ModelStudioState): void {
   if (studioState && next.n < studioState.n) return;
   studioState = next;
+  island.refreshActivity();
   const graph = graphSummary();
   if (!graph) return;
   $("model-name").textContent = graph.name;
@@ -326,11 +362,19 @@ async function device(e: Entry, notes: DeviceNote[]): Promise<void> {
 
 /** A new entry of the device list, on an open connection (the session kept it first). */
 async function listed(c: Shown, e: Entry): Promise<void> {
+  if (c === shown && e.body.type === "history.reset") {
+    void forgetPins(c.boxId, pinEpoch);
+    library.close();
+    pins = undefined;
+    pinEpoch = e.hash;
+  }
   const notes: DeviceNote[] = [];
   await device(e, notes);
   if (c !== shown) return;
   for (const n of notes) (n.what === "left" && lefts.push(n), chat.update(conv.note(n)));
   chat.tick(notes.length > 0); // a decision, a window, a device that left: what cards and lines show may have changed
+  palette.refresh();
+  library.refresh();
   status();
   await marks(c);
 }
@@ -378,16 +422,18 @@ const chat = new ChatView(() => conv, at, {
   openFile: (path) => void island.openPath(path),
   decide: (p, hash, run, minutes) => session.decide(p, hash, run, minutes),
   revoke: (p, request) => session.revoke(p, request),
-  stop: async (request) => {
-    const refusal = await live().stop(request);
-    if (refusal) throw new Local(refusal);
-  },
+  stop: (request) => live().stop(request),
   stopHelper: (agent) => {
     const client = session.client;
     if (!client || agent === "lead" || !working(S.agents, agent)) return;
-    void client.stop(agent).then((reason) => {
-      if (client === session.client) note(reason ? translate("Stop refused. {reason}", { reason }) : translate("Stop acknowledged."));
-    }).catch(() => note(translate("Io couldn’t confirm the stop. Check the task before trying again.")));
+    void client.stop(agent).then(() => {
+      if (client === session.client) note(translate("Stop acknowledged."));
+    }).catch((e) => {
+      if (client !== session.client) return;
+      note(e instanceof Said
+        ? translate("Stop refused. {reason}", { reason: e.message })
+        : translate("Io couldn’t confirm the stop. Check the task before trying again."));
+    });
   },
   answer: (question, picked) => live().answer(question, picked),
   giveSecret: (p, request, value) => session.giveSecret(p, request, value),
@@ -431,6 +477,8 @@ const island = new Island({
   connected: online,
   gone: () => !online() && !!away && Date.now() - away > 30_000,
   recent: () => conv.recent(),
+  activity: () => timedSteps(recentSteps(conv.turns), shown?.entries.chat ?? []),
+  context: (name) => contextWindow(studioState, S.agents.find((agent) => agent.name === name)),
   discuss: (path) => {
     // Treat paths as data, even if the name contains a newline or command.
     input.value += `${input.value ? " " : translate("About") + " "}${JSON.stringify(path)}${input.value ? " " : ", "}`;
@@ -517,6 +565,8 @@ function status(): void {
   const now = at(), st = session.stage, link = st.at === "member" ? st.link : undefined, on = online();
   const open = now ? windows(now.logs, now.now, now.confirmed) : [];
   const needs = now && on ? conv.pending(now.logs, now.now, open).length + asking(now.logs.chat).length : 0;
+  if (!on && $("reply-status").hasChildNodes()) $("reply-status").replaceChildren();
+  if (!needs && $("decision-status").hasChildNodes()) $("decision-status").replaceChildren();
   // (a connection that went is said quietly at first: a blip, a laptop waking, shows nothing; after a few seconds the
   // pill says it reconnects; one that lasts is said once, in the line beside the pill, with the way to try now)
   const long = !!away && Date.now() - away >= BLIP, lasts = !!away && Date.now() - away >= LASTS;
@@ -526,6 +576,9 @@ function status(): void {
   const text = !link ? "" : (link === "connecting" || link === "away") ? (!shown ? translate("Connecting…") : long ? translate("Reconnecting…") : "") : link === "resting" ? translate("Io is open in another tab")
     : link === "garbled" ? translate("Reconnecting…")
     : needs ? translate("Needs you") : leadComing() ? translate("Getting ready…") : working(S.agents) ? busy(now?.now) : leadGone() ? translate("Starting again…") : "";
+  $("app").toggleAttribute("data-working", on && working(S.agents));
+  if (on && receipt && !document.hidden) catchUp();
+  if (!arrival.hidden && (needs || !on)) clearArrival();
   island.pill(text, needs, on);
   document.title = st.at === "member" && needs ? translate("{name} needs you ({app})", {name:S.name, app:CLIENT_NAME}) : CLIENT_NAME;
   const quiet = session.quiet();
@@ -581,7 +634,7 @@ function hello(link: string | undefined, on: boolean): void {
   helloDrawn = `${state}:${S.name}`;
   h.hidden = !state;
   chat.classList.toggle("welcome", !!state && on);
-  $("find-toggle").hidden = !said;
+  $("find-toggle").hidden = false;
   starters.hidden = !state || !on;
   // Keep the optional invitation after the welcome actions. In conversation
   // the dock reserves space for it above the composer.
@@ -617,7 +670,8 @@ function openModel(): void {
 
 // ---- the composer: say, and attach; while Cora works, its button stops her ----
 const input = $<HTMLTextAreaElement>("input"), sendBtn = $<HTMLButtonElement>("send"), chips = $("chips"), fileIn = $<HTMLInputElement>("file");
-type File_ = { id: string; name: string; size: number; bytes: Uint8Array; thumb?: string };
+type File_ = { id: string; name: string; size: number; bytes: Uint8Array; thumb?: string; mime: string };
+const attachmentPreview = createAttachmentPreview();
 let reading = 0;
 let attached: File_[] = []; // files picked, dropped or pasted, not yet anywhere but here
 
@@ -677,6 +731,13 @@ let draining = false, visit = 0;
 // Reconnecting to the same workspace keeps the draft. Leaving it discards all
 // pending local work, including any file reads that finish after the switch.
 function leaveWorkspace(): void {
+  attachmentPreview.close();
+  clearDrop();
+  library.close();
+  pins = undefined;
+  palette.close();
+  shortcuts.close();
+  clearArrival();
   visit++;
   modelReview?.close();
   stopping?.close();
@@ -781,6 +842,7 @@ const grow = () => {
 };
 const finishDraft = translate("Finish or clear your draft before using this command.");
 input.addEventListener("input", () => {
+  if (!arrival.hidden) clearArrival();
   if (noteKind === "draft") note("");
   grow();
 });
@@ -792,6 +854,7 @@ $("composer").addEventListener("submit", (e) => {
   if (reading) return;
   const text = input.value.trim(), files = attached;
   if (!text && !files.length) return;
+  if (!arrival.hidden) clearArrival();
   const why = sensitive(text, true);
   if (why) return note(why);
   const c = parse(text), sub = said(text);
@@ -841,12 +904,16 @@ function stopLead(): void {
     confirm.textContent = translate("Stopping…");
     let timer: number | undefined;
     try {
-      const refusal = await Promise.race([client.stop("lead"), new Promise<never>((_, reject) => {
+      await Promise.race([client.stop("lead"), new Promise<never>((_, reject) => {
         timer = setTimeout(reject, 15_000);
       })]);
-      if (conv === workspace) note(refusal ? translate("Stop refused. {reason}", {reason:refusal}) : translate("Stop acknowledged."));
-    } catch {
-      if (conv === workspace) note(translate("Io couldn’t confirm the stop. Check the task before trying again."));
+      if (conv === workspace) note(translate("Stop acknowledged."));
+    } catch (e) {
+      if (conv === workspace) {
+        note(e instanceof Said
+          ? translate("Stop refused. {reason}", { reason: e.message })
+          : translate("Io couldn’t confirm the stop. Check the task before trying again."));
+      }
     } finally {
       clearTimeout(timer);
       dialog.close();
@@ -993,7 +1060,120 @@ visualViewport?.addEventListener("resize", fitViewport);
 visualViewport?.addEventListener("scroll", fitViewport);
 addEventListener("resize", fitViewport);
 fitViewport();
-initFind();
+const transcript = initFind(() => island.showChat());
+const decisions = () => pendingDecisions(conv, online() ? at() : undefined, S.name);
+const canNavigate = () => !!shown && session.stage.at === "member" && $("gate").hidden && !island.control;
+
+function paletteResults(query: string) {
+  const group = translate("Views"), appearance = translate("Appearance");
+  const commands: PaletteItem[] = [
+    { id: "chat", group, label: translate("Chat") },
+    { id: "preview", group, label: translate("Preview") },
+    { id: "activity", group, label: translate("Activity") },
+    { id: "files", group, label: translate("Files") },
+  ];
+  if (bridge && !studioUnsupported && bridge.hasStudio !== false && online()) {
+    commands.push({ id: "studio", group, label: translate("Model Studio") });
+  }
+  commands.push(
+    { id: "island", group, label: translate("Island") },
+    { id: "library", group, label: translate("Session library"), shortcut: navigator.platform.startsWith("Mac") ? "⇧ ⌘ F" : "Ctrl Shift F" },
+    { id: "shortcuts", group, label: translate("Keyboard shortcuts"), shortcut: "?" },
+    ...(query.trim() ? [{ id: "find", group, label: translate("Find in conversation"), shortcut: navigator.platform.startsWith("Mac") ? "⇧ ⌘ K" : "Ctrl Shift K" }] : []),
+    { id: "dark", group: appearance, label: translate("Dark Navy") },
+    { id: "light", group: appearance, label: translate("Light") },
+    { id: "system", group: appearance, label: translate("System") },
+  );
+  return searchPalette(query, commands, conv.turns, island.folders, decisions(), S.name);
+}
+
+function navigate({ id }: Pick<PaletteItem, "id">): void {
+  if (!canNavigate()) return;
+  if (id === "light" || id === "dark" || id === "system") return chooseMode(id);
+  if (id === "studio") return void openStudio();
+  if (id === "library") return openLibrary();
+  if (id === "shortcuts") return shortcuts.open();
+  if (id === "find") return transcript.open();
+  if (id === "chat") {
+    if (island.state !== "rest") island.setState("rest", island.state === "file" ? "file" : undefined);
+    return input.focus();
+  }
+  if (id === "island") {
+    if (island.state === "rest") island.open();
+    return $("ihead").focus();
+  }
+  if (id.startsWith("decision:")) {
+    // A command only focuses an outstanding card. The card still owns every signed action.
+    if (decisions().some((item) => item.id === id)) island.review(id.slice(9));
+    return;
+  }
+  if (id.startsWith("turn:")) {
+    island.showChat();
+    return chat.reveal(Number(id.slice(5)));
+  }
+  if (id.startsWith("file:")) void island.openPath(id.slice(5));
+  else island.showBench(id);
+  $("workbench").querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
+// A history reset may reuse turn sequence numbers.
+let pinEpoch: string | undefined, pins: ReturnType<typeof libraryPins> | undefined;
+const library = createLibrary(
+  () => libraryIndex(conv.turns, island.folders, decisions(), S.name, island.previews),
+  (id) => navigate({ id }),
+);
+// showModal restores the previous focus on dismissal. When a shortcut hides
+// its own origin, hand focus to that layer's persistent control first.
+function prepareDialog() {
+  const origin = document.activeElement;
+  const back = $("finder").contains(origin) ? $("find-toggle")
+    : modelPicker.el.contains(origin) ? $("choose-model")
+    : menu.el.contains(origin) ? input
+    : $("agent-panel").contains(origin) ? $("idots")
+    : $("scene-menu").contains(origin) ? $("scene-button")
+    : undefined;
+  transcript.close();
+  modelPicker.close();
+  menu.close();
+  back?.focus({ preventScroll: true });
+}
+function openLibrary(query = "") {
+  if (!canNavigate() || !shown || document.querySelector("dialog[open]")) return;
+  prepareDialog();
+  library.open(pins ??= libraryPins(shown.boxId, shown.me.id, pinEpoch, () => library.refresh()), query);
+}
+document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || composing(e) || e.altKey || !e.shiftKey || !(e.metaKey || e.ctrlKey) ||
+    (e.code !== "KeyF" && e.key.toLowerCase() !== "f") || !canNavigate()) return;
+  if (!library.isOpen() && !palette.isOpen() && document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (library.isOpen()) return library.close();
+  const query = palette.isOpen() ? $<HTMLInputElement>("palette-input").value : "";
+  palette.close();
+  openLibrary(query);
+}, true);
+const shortcuts = createShortcuts();
+document.addEventListener("keydown", (e) => {
+  if (!shortcutsKey(e) || !canNavigate() || document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  prepareDialog();
+  shortcuts.open();
+});
+const palette = createPalette(paletteResults, navigate, openLibrary);
+function openPalette() {
+  if (!canNavigate() || document.querySelector("dialog[open]")) return;
+  prepareDialog();
+  palette.open();
+}
+$("find-toggle").addEventListener("click", openPalette);
+document.addEventListener("keydown", (e) => {
+  if (e.defaultPrevented || composing(e) || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey) ||
+    (e.key.toLowerCase() !== "k" && e.code !== "KeyK") || !canNavigate()) return;
+  if (!palette.isOpen() && document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  if (!e.repeat) palette.isOpen() ? palette.close() : openPalette();
+}, true);
 $("command-toggle").addEventListener("click", () => {
   modelPicker.close();
   input.focus();
@@ -1054,26 +1234,40 @@ async function readFiles(files: Iterable<File>, here: number): Promise<void> {
     const thumb = CHIP_IMAGE_TYPES.has(mime) && buf.length <= 4 << 20
       ? `data:${mime};base64,${bytesToBase64(buf)}`
       : undefined;
-    attached.push({ id: mark(), name, size: buf.length, bytes: buf, thumb });
+    attached.push({ id: mark(), name, size: buf.length, bytes: buf, thumb, mime });
   }
 }
+function attachmentIcon(f: File_): string {
+  if (f.thumb) return `<img class="chip-img" alt="" src="${esc(f.thumb)}">`;
+  const audio = isAudioAttachment(f);
+  const table = /\.(csv|tsv|xlsx?|ods)$/i.test(f.name);
+  const code = /\.(js|ts|json|css|html|py|rs|go|sh)$/i.test(f.name);
+  const kind = audio ? "audio" : table ? "table" : code ? "code" : "file";
+  const icon = audio ? ICON.watch : code ? ICON.code : table
+    ? '<svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8h16M2 12.5h16M8 8v9"/></svg>'
+    : ICON.file;
+  return `<span aria-hidden="true" class="chip-icon" data-kind="${kind}">${icon}</span>`;
+}
 function drawChips(): void {
-  html(
-    chips,
-    attached.map((f, i) =>
-      `<span class="chip${f.thumb ? " has-img" : ""}">${
-        f.thumb ? `<img class="chip-img" alt="" src="${esc(f.thumb)}">` : ICON.clip
-      }<span class="chip-n">${esc(f.name)}</span>${f.size > 0 ? `<span class="chip-sz">${esc(formatSize(f.size))}</span>` : ""}<button type="button" class="chip-x" data-i="${i}" aria-label="${esc(translate("Remove {file}",{file:f.name}))}">${ICON.x}</button></span>`
-    ).join(""),
-  );
+  html(chips, attached.map((f, i) =>
+    `<span class="chip"><button class="chip-open" type="button" data-i="${i}" aria-haspopup="dialog"
+      aria-label="${esc(translate("Preview {file}", { file: f.name }))}" title="${esc(f.name)}">
+      ${attachmentIcon(f)}<span class="chip-info"><bdi class="chip-n">${esc(f.name)}</bdi>
+      <span class="chip-sz">${esc(formatSize(f.size))}</span></span>
+    </button><button type="button" class="chip-x" data-i="${i}" aria-label="${esc(translate("Remove {file}", { file: f.name }))}">${ICON.x}</button></span>`
+  ).join(""));
 }
 chips.addEventListener("click", (e) => {
-  const x = (e.target as HTMLElement).closest<HTMLElement>(".chip-x");
-  if (!x) return;
-  attached.splice(Number(x.dataset.i), 1);
+  const button = (e.target as HTMLElement).closest<HTMLButtonElement>("button[data-i]");
+  if (!button) return;
+  const index = Number(button.dataset.i), file = attached[index];
+  if (!file) return;
+  if (button.classList.contains("chip-open")) return attachmentPreview.open(file);
+  attached.splice(index, 1);
   drawChips();
   syncSend();
-  input.focus();
+  const next = chips.querySelectorAll<HTMLButtonElement>(".chip-x");
+  (next[Math.min(index, next.length - 1)] ?? input).focus();
 });
 $("attach").addEventListener("click", () => fileIn.click());
 fileIn.multiple = true;
@@ -1084,14 +1278,22 @@ fileIn.addEventListener("change", () => {
 });
 // A file dragged onto the page is attached (or uploaded straight into an open project folder if dropped on the Island).
 const dragged = (e: DragEvent) => [...e.dataTransfer?.types ?? []].includes("Files");
+$("composer").dataset.drop = translate("Drop files to attach");
 let dragDepth = 0;
 const setDrop = (on: boolean, onIsland = false) => {
   if (on && onIsland) island.box.dataset.drop = translate("Upload to {folder}",{folder:String(island.currentFolder())});
   $("composer").classList.toggle("dropping", on && !onIsland);
   island.box.classList.toggle("dropping", on && onIsland);
 };
+function clearDrop() {
+  dragDepth = 0;
+  setDrop(false);
+}
+const canDrop = () => online() && $("gate").hidden && !document.querySelector("dialog[open]");
+addEventListener("blur", clearDrop);
+addEventListener("dragend", clearDrop);
 addEventListener("dragenter", (e) => {
-  if (!dragged(e) || !online() || !$("gate").hidden || !island.settings.hidden) return;
+  if (!dragged(e) || !canDrop()) return;
   dragDepth++;
   const onIsland = island.box.contains(e.target as Node) && !!island.currentFolder();
   setDrop(true, onIsland);
@@ -1099,12 +1301,12 @@ addEventListener("dragenter", (e) => {
 addEventListener("dragleave", (e) => {
   if (!dragged(e)) return;
   dragDepth = Math.max(0, dragDepth - 1);
-  if (dragDepth === 0) setDrop(false);
+  if (dragDepth === 0 || !e.relatedTarget) clearDrop();
 });
 addEventListener("dragover", (e) => {
   if (!dragged(e)) return;
   e.preventDefault();
-  const ok = online() && $("gate").hidden && island.settings.hidden;
+  const ok = canDrop();
   e.dataTransfer!.dropEffect = ok ? "copy" : "none";
   if (ok) {
     const onIsland = island.box.contains(e.target as Node) && !!island.currentFolder();
@@ -1114,9 +1316,8 @@ addEventListener("dragover", (e) => {
 addEventListener("drop", (e) => {
   if (!dragged(e)) return;
   e.preventDefault();
-  dragDepth = 0;
-  setDrop(false);
-  if (!online() || !$("gate").hidden || !island.settings.hidden) return;
+  clearDrop();
+  if (!canDrop()) return;
   const files = [...e.dataTransfer!.files];
   if (!files.length) return;
   const folder = island.box.contains(e.target as Node) ? island.currentFolder() : undefined;
@@ -1173,6 +1374,55 @@ function wantedName(): string {
 
 // ---- start ----
 S.name = store.pref.get("name") || "Cora";
+// Count only entries verified since this tab went into the background.
+// Keep the cursor through a reconnect, until the matching fold is available.
+let receipt: ReturnType<typeof bookmark> | undefined;
+const arrival = $("arrival"), review = $<HTMLButtonElement>("arrival-file");
+function clearArrival() {
+  receipt = undefined;
+  arrival.hidden = true;
+  review.textContent = $("arrival-count").textContent = "";
+  review.removeAttribute("title");
+  review.onclick = null;
+}
+function catchUp() {
+  if (!receipt || document.hidden || !shown || !online()) return;
+  const summary = arrived(shown, conv, receipt);
+  clearArrival();
+  if (!summary) return;
+  const { replies, steps, path } = summary;
+  $("arrival-count").textContent = [
+    replies && translate("Replies · {count}", { count: replies }),
+    steps && translate("Steps · {count}", { count: steps }),
+  ].filter(Boolean).join("   /   ");
+  review.hidden = !path;
+  if (path) {
+    review.textContent = path.split("/").pop()!;
+    review.title = path;
+    review.onclick = () => {
+      clearArrival();
+      void island.openPath(path);
+    };
+  }
+  arrival.hidden = false;
+}
+$("arrival-heading").textContent = translate("While you were away");
+$("arrival-close").onclick = () => {
+  clearArrival();
+  input.focus({ preventScroll: true });
+};
+$("arrival-jump").textContent = translate("Jump to latest");
+$("arrival-jump").onclick = () => {
+  clearArrival();
+  chat.follow(true);
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && shown && !receipt) {
+    clearArrival();
+    receipt = bookmark(shown, conv.last.seq);
+  } else if (receipt) status();
+});
+
 initAppearance();
 names();
 grow();

@@ -73,7 +73,7 @@ function question(a: Ask, c: AskCtx): string {
   const parts = qs.map((q, i) => {
     const mine = new Set(picked[i] ?? []), role = q.multiple ? "checkbox" : "radio";
     const options = q.options.map((o, j) => {
-      const inner = `<span class="${q.multiple ? "q-c" : "q-r"}"></span><span class="q-l"><b>${esc(o.label)}</b>${o.note ? `<small>${esc(o.note)}</small>` : ""}</span>`;
+      const inner = `<span class="${q.multiple ? "q-c" : "q-r"}"></span><span class="q-l"><b>${esc(o.label)}</b>${o.note ? `<small dir="auto">${esc(o.note)}</small>` : ""}</span>`;
       return open
         ? `<button class="q-o" type="button" role="${role}" aria-checked="${mine.has(j)}" data-press="pick:${i}:${j}"${off}>${inner}</button>`
         : `<div class="q-o" role="${role}" aria-checked="${mine.has(j)}" aria-disabled="true">${inner}</div>`;
@@ -94,7 +94,7 @@ function question(a: Ask, c: AskCtx): string {
     one ? "" : `<button class="cbtn solid" type="button" data-press="send"${ready ? off : " disabled"}>${esc(t("Send"))}</button>`
   }<span class="q-or">${hint}</span><button class="s-link" type="button" data-press="close"${off}>${esc(t("Not now"))}</button></div>`;
   const progress = open && qs.length > 1 ? `<small class="q-n" role="status">${ready ? t("Ready to send") : t("{count} of {total} selected", { count: picked.filter((p) => p.length).length, total: qs.length })}</small>` : "";
-  return `<div class="ask q${open ? "" : " settled"}"><div class="ask-h"><span class="ask-i">${ICON.ask}</span><b>${open ? t("{name} asks", { name: who(a) }) : t("{name} asked", { name: who(a) })}</b>${progress}</div>${parts}${foot}${err(c)}</div>`;
+  return `<div class="ask q${open ? "" : " settled"}"><div class="ask-h"><span class="ask-i">${ICON.ask}</span><b role="heading" aria-level="2">${open ? t("{name} asks", { name: who(a) }) : t("{name} asked", { name: who(a) })}</b>${progress}</div>${parts}${foot}${err(c)}</div>`;
 }
 
 /**
@@ -111,7 +111,7 @@ function secret(a: Ask, s: Wanted, c: AskCtx): string {
   const more = `<p>${scope(s)}</p><p>${esc(t("Only the computer running Io can decrypt what you enter here. Io keeps it out of chat and doesn’t show it to {name}.", {
     name: a.by === "lead" ? S.name : t("the agent"),
   }))}</p>`;
-  return `<div class="ask sec${open ? "" : " settled"}"><div class="ask-h"><span class="ask-i">${ICON.key}</span><b>${t("{name} asks for a secret", { name: who(a) })}</b></div>
+  return `<div class="ask sec${open ? "" : " settled"}"><div class="ask-h"><span class="ask-i">${ICON.key}</span><b role="heading" aria-level="2">${t("{name} asks for a secret", { name: who(a) })}</b></div>
     <dl class="facts meta"><dt>${esc(t("Name"))}</dt><dd>${value(s.name)}</dd><dt>${esc(t("Where it goes"))}</dt><dd>${where(s)}</dd></dl>
     <div class="sec-said" dir="auto">${esc(s.purpose)}</div>${foot}${open ? details(more) : ""}${err(c)}</div>`;
 }
@@ -150,7 +150,7 @@ function model(a: Ask, m: ModelAsked, c: AskCtx): string {
     details(`${more}<p>${t("If you approve, {name} will restart with this model after the current task.", { name })}</p>`)
   }`;
   const heading = m.to === "trial" ? t("{name} asks to go back to the trial model", { name: who(a) }) : t("{name} asks to use another model", { name: who(a) });
-  return `<div class="ask mdl${open ? "" : " settled"}"><div class="ask-h"><span class="ask-i">${ICON.ask}</span><b>${heading}</b></div><dl class="facts meta">${facts}</dl>${foot}${err(c)}</div>`;
+  return `<div class="ask mdl${open ? "" : " settled"}"><div class="ask-h"><span class="ask-i">${ICON.ask}</span><b role="heading" aria-level="2">${heading}</b></div><dl class="facts meta">${facts}</dl>${foot}${err(c)}</div>`;
 }
 
 /** The card for what an agent asked: a question, a secret, or the box's model. */

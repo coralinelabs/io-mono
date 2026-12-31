@@ -87,7 +87,6 @@ export class ChatView {
   readonly column = $("column");
   readonly outbox = el(`<div class="outbox"></div>`); // what this browser is saying and the records do not have yet
   readonly below = el(`<button class="below" id="below" type="button" hidden aria-label="${esc(t("Jump to latest"))}" title="${esc(t("Jump to latest"))}">${ICON.up}</button>`);
-  #feedback = new WeakMap<HTMLElement, number>();
   #stuck = true; // the person is at the end of the conversation, and it follows what comes there (see #scrolled)
   #glide = 0; // since when a scroll of the page's own is under way (0: none): what it moves is not the person's doing
   #holding = false; // the person holds the conversation's scrollbar
@@ -97,6 +96,7 @@ export class ChatView {
   #liveDrawn = new WeakMap<Element, string>(); // what the answer being written was last drawn from
   #outboxDrawn = "";
   #snug = false; // the whole conversation fitted the window when it was last drawn whole (see sizeRoom)
+  #reveal?: AbortController;
   #place?: () => void; // the conversation was drawn whole and is not yet put where it belongs (see renderAll)
   #els = new Map<number, HTMLElement>();
   #drawn = new WeakMap<Element, string>(); // what each piece was drawn from: the same text keeps the same node
@@ -129,9 +129,9 @@ export class ChatView {
       }
       const stop = (e.target as HTMLElement).closest<HTMLElement>("[data-stop-agent]");
       if (stop) return void (e.isTrusted && stop.dataset.stopAgent && act.stopHelper?.(stop.dataset.stopAgent));
-      const t = (e.target as HTMLElement).closest<HTMLElement>(".work-more,[data-file],.copy,.b-copy");
+      const t = (e.target as HTMLElement).closest<HTMLElement>(".work-more,[data-file],.b-copy");
       if (!t) return;
-      if (t.matches(".copy,.b-copy")) return void this.#copy(t);
+      if (t.matches(".b-copy")) return void copyText(t);
       if (t.matches(".work-more")) {
         // (the work opened under the last answer is brought above the composer, its line kept in view)
         const open = t.getAttribute("aria-expanded") !== "true";
@@ -180,7 +180,7 @@ export class ChatView {
     // keyboard: a pointer's press moves nothing (what is pressed stays where it was pressed, or the press is none).
     this.scroller.addEventListener("focusin", (e) => {
       const t = e.target as HTMLElement;
-      if (!t.matches?.(":focus-visible")) return;
+      if (!t.matches?.(":focus-visible") || t.matches(".turn.revealed")) return;
       const above = t.getBoundingClientRect().top - this.#header();
       const under = t.getBoundingClientRect().bottom + 12 - $("dock").getBoundingClientRect().top;
       if (under > 0) this.scroller.scrollTop += under;
@@ -206,6 +206,8 @@ export class ChatView {
     if (!conv.turns.length && !read) this.#split = -1; // (nothing of a box is on the page: the next one read is a first visit)
     // (a conversation in which nothing was said yet, only who joined, has no past to tear off)
     const said = conv.turns.some((t) => t.you || t.steps.length || t.items.some((i) => i.kind !== "device"));
+    // A live history reset may replace the fold with a shorter conversation.
+    if (this.#split > conv.turns.length) this.#split = 0;
     if (first) this.#split = said && Date.now() - conv.last.at > 30 * 60_000 ? conv.turns.length : 0;
     // A reconnect can interrupt someone reading a request. Remember only which explanations were open.
     const expanded = new Set([...this.column.querySelectorAll<HTMLElement>(".ask:has(> details[open])")].map((c) => c.dataset.k));
@@ -282,6 +284,40 @@ export class ChatView {
     this.sizeRoom();
     // Time alone can make a card grow, e.g. when a waiting script offers a manual decision.
     if (end !== this.outbox.offsetTop) this.follow();
+  }
+
+  /** Search navigates to a turn without activating anything inside it. */
+  reveal(n: number): void {
+    const turn = this.#els.get(n);
+    if (!turn?.isConnected) return;
+    this.#place?.();
+    this.#away();
+    this.#reveal?.abort();
+    const jump = this.#reveal = new AbortController(), { signal } = jump;
+    // Materialize an older turn before measuring it. Focusing its container
+    // leaves buttons in a decision untouched, even for keyboard navigation.
+    turn.classList.add("revealed");
+    turn.tabIndex = -1;
+    turn.focus({ preventScroll: true });
+    const offset = () => turn.getBoundingClientRect().top - readingArea().top - 8;
+    this.scroller.scrollBy({ top: offset(), behavior: reduced ? "auto" : "smooth" });
+    // Nearby deferred replies may change height as the destination comes
+    // into view. Correct once after layout, unless the reader took over.
+    const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (signal.aborted || document.activeElement !== turn) return;
+      const delta = offset();
+      if (Math.abs(delta) > 1) this.scroller.scrollTop += delta;
+    }));
+    if (reduced) settle();
+    else this.scroller.addEventListener("scrollend", settle, { once: true, signal });
+    const cancel = () => jump.abort();
+    for (const event of ["wheel", "pointerdown", "keydown"]) this.scroller.addEventListener(event, cancel, { signal, passive: true });
+    const timer = setTimeout(cancel, 1600);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      turn.classList.remove("revealed");
+      this.#reveal = undefined;
+    });
   }
 
   #draw(t: Turn): void {
@@ -524,6 +560,14 @@ export class ChatView {
     }
     this.#sent.delete(what);
     this.refresh(req.hash);
+    // The model review disabled and replaced its opener. Restore it on
+    // cancellation only while focus is still on this exact request.
+    if (what.startsWith("model:") && this.#errors.has(req.hash)) {
+      const held = document.activeElement;
+      if (held instanceof HTMLElement && held.dataset.k === `ask:${req.hash}`) {
+        held.querySelector<HTMLButtonElement>('[data-press="use"]:enabled')?.focus({ preventScroll: true });
+      }
+    }
   }
 
   #header(): number {
@@ -593,36 +637,9 @@ export class ChatView {
   }
 
   /** Clipboard access can be refused. Select the same text then, so the person can still copy it. */
-  async #copy(b: HTMLElement): Promise<void> {
-    const code = b.classList.contains("copy"), label = code ? t("Copy the code") : t("Copy reply");
-    const source = code ? b.parentElement?.querySelector("pre") : b.closest(".b")?.querySelector<HTMLElement>(".say");
-    if (!source) return;
-    let result = t("Copied");
-    try {
-      await navigator.clipboard.writeText(code ? source.textContent : source.innerText.trim());
-    } catch {
-      if (!source.isConnected) return;
-      getSelection()?.selectAllChildren(source);
-      result = t("Copy manually");
-    }
-    clearTimeout(this.#feedback.get(b));
-    // On a short reply there may be no room for the confirmation to the left.
-    if (!code) b.classList.toggle("after", b.getBoundingClientRect().left < 128);
-    b.classList.add("done");
-    b.setAttribute("aria-label", result);
-    this.#feedback.set(b, setTimeout(() => {
-      b.classList.remove("done");
-      b.setAttribute("aria-label", label);
-    }, 2000));
-  }
-
   /** Each block of code gets a copy button, workspace paths become clickable, and each reply gets a subtle copy button. */
   #copies(node: HTMLElement): void {
-    for (const pre of node.querySelectorAll(".say pre")) {
-      const box = el(`<div class="code-b"><button class="copy" type="button" aria-label="${esc(t("Copy the code"))}" title="${esc(t("Copy code"))}">${ICON.copy}</button></div>`);
-      pre.replaceWith(box);
-      box.prepend(pre);
-    }
+    codeButtons(node.querySelectorAll<HTMLPreElement>(".say pre"));
     for (const code of node.querySelectorAll<HTMLElement>(".say code")) {
       if (code.closest("pre") || code.closest("a")) continue;
       const raw = (code.textContent ?? "").trim();
@@ -733,7 +750,7 @@ export class ChatView {
     const waitedSec = busy && !talking ? Math.floor(((at?.now ?? Date.now()) - (turn.steps.at(-1)?.at ?? turn.first.at)) / 1000) : 0;
     const waitNote = waitedSec >= 30 ? `<span class="wait-slow">${esc(waitedSec < 60 ? t("Waiting on model for {n}s", { n: waitedSec }) : t("Waiting on model for {n}m", { n: Math.floor(waitedSec / 60) }))}</span>` : "";
     const tail = (busy && working(S.agents, "lead")) || talking
-      ? { k: "tail", html: `<div class="b cora live" aria-live="off">${work}<div class="say">${talking ? "" : `<span class="typing"><i></i><i></i><i></i></span>${waitNote}`}</div></div>` }
+      ? { k: "tail", html: `<div class="b cora live" aria-live="off">${work}<div class="say">${talking ? "" : `<span class="typing" role="img" aria-label="${esc(t("Thinking it through"))}"><i></i><i></i><i></i></span>${waitNote}`}</div></div>` }
       : undefined;
     if (tail) pieces.push(tail);
     else if (work) pieces.push({ k: "lead", html: `<div class="b cora work-only">${work}</div>` });
@@ -767,7 +784,7 @@ export class ChatView {
     const state = s.state ?? "none", tag = path ? "button" : "div";
     const mark = state === "running" ? (on ? '<span class="pulse"></span>' : '<span class="sm"></span>')
       : state === "none" ? (path ? fileIcon(path) : ICON.steps)
-      : `<span class="sm" role="img" aria-label="${esc(state === "done" ? t("Done") : state === "failed" ? t("Failed") : t("Stopped"))}">${state === "done" ? "✓" : state === "failed" ? "!" : ""}</span>`;
+      : `<span class="sm" role="img" aria-label="${esc(state === "done" ? t("Done") : state === "failed" ? t("Failed") : t("Stopped"))}">${state === "done" ? ICON.check : state === "failed" ? "!" : ""}</span>`;
     const note = s.note ? ` <span class="sn">(${esc(s.note)})</span>` : "";
     // (an agent the lead handed a task to is stopped from its step: by its own name, which stops that task alone. The
     // link stands beside the step, not in it, since a step that opens a file is itself a button)
@@ -854,7 +871,7 @@ function said(text: string): string {
   let h = drawn.get(text);
   if (h === undefined) {
     if (drawn.size > 2000) drawn.clear();
-    drawn.set(text, h = md(text));
+    drawn.set(text, h = md(text, undefined, undefined, true));
   }
   return h;
 }
@@ -1071,3 +1088,36 @@ const decimal = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximu
 const seconds = (ms: number) => ms < 1000 ? t("{n} ms", { n: ms }) : ms < 60_000 ? t("{n} s", { n: decimal.format(ms / 1000) }) :
   t("{n} min", { n: Math.round(ms / 60_000) });
 const size = (n: number) => n < 1 << 20 ? t("{n} KB", { n: Math.max(1, Math.round(n / 1024)) }) : t("{n} MB", { n: decimal.format(n / (1 << 20)) });
+
+const copyFeedback = new WeakMap<HTMLElement, number>();
+async function copyText(b: HTMLElement): Promise<void> {
+  const code = b.classList.contains("copy"), label = code ? t("Copy the code") : t("Copy reply");
+  const source = code ? b.parentElement?.querySelector("pre") : b.closest(".b")?.querySelector<HTMLElement>(".say");
+  if (!source) return;
+  let result = t("Copied");
+  try {
+    await navigator.clipboard.writeText(code ? source.textContent : source.innerText.trim());
+  } catch {
+    if (!source.isConnected) return;
+    getSelection()?.selectAllChildren(source);
+    result = t("Copy manually");
+  }
+  clearTimeout(copyFeedback.get(b));
+  // On a short reply there may be no room for the confirmation to the left.
+  if (!code) b.classList.toggle("after", b.getBoundingClientRect().left < 128);
+  b.classList.add("done");
+  b.setAttribute("aria-label", result);
+  copyFeedback.set(b, setTimeout(() => {
+    b.classList.remove("done");
+    b.setAttribute("aria-label", label);
+  }, 2000));
+}
+
+export function codeButtons(blocks: NodeListOf<HTMLPreElement>): void {
+  for (const pre of blocks) {
+    const box = el(`<div class="code-b"><button class="copy" type="button" aria-label="${esc(t("Copy the code"))}" title="${esc(t("Copy code"))}">${ICON.copy}</button></div>`);
+    pre.replaceWith(box);
+    box.prepend(pre);
+    box.querySelector("button")!.onclick = (e) => void copyText(e.currentTarget as HTMLElement);
+  }
+}

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Io · Shore gallery</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.4 system-ui; color: #edf6ff; background: #06122a }
+  body { margin: auto; max-width: 1440px; height: 100vh; height: 100dvh; box-sizing: border-box;
+    display: grid; grid-template-rows: auto minmax(160px, 1fr) auto; gap: 14px; padding: 18px clamp(10px, 2vw, 30px);
+    background: radial-gradient(ellipse at 12% 0%, #234565, transparent 58%), radial-gradient(ellipse at 85% 110%, #273457, transparent 60%) }
+  header, nav, footer, .stepper, .filters { display: flex; align-items: center; gap: 8px; min-width: 0 }
+  header, footer { justify-content: space-between; flex-wrap: wrap }
+  h1 { font: 400 28px/1.2 Georgia, serif; letter-spacing: -.03em; margin: 0 }
+  button, select { font: inherit; color: inherit; cursor: pointer; min-height: 44px; min-width: 0;
+    border-radius: 14px; padding: 6px 10px; border: 1px solid #c3ddff4a; box-shadow: inset 0 1px #fff2;
+    background: linear-gradient(140deg, #ffffff15, transparent), #10284973; backdrop-filter: blur(18px) }
+  button { width: 44px; flex: none; font-size: 20px }
+  button:hover, select:hover { background-color: #31597aaa }
+  option { background: #112744 }
+  #scene { width: 220px }
+  main { position: relative; min-width: 0 }
+  img { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; box-shadow: 0 14px 45px #020b1850 }
+  footer { font-size: 14px; color: #c4daf2; font-variant-numeric: tabular-nums }
+  a { color: inherit; text-underline-offset: 4px }
+  :focus-visible { outline: 2px solid #95e7d4; outline-offset: 3px }
+  @media (max-width: 860px) {
+    body { padding-block: 10px; gap: 10px }
+    nav { display: grid; flex: 1 1 100%; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)) }
+    #scene { width: 0; flex: 1 }
+    .filters { display: grid; grid-template-columns: 1fr 1fr 1fr }
+    select { padding-inline: 6px; font-size: 14px }
+    footer { font-size: 13px }
+  }
+</style>
+<header>
+  <h1>Io · Shore</h1>
+  <nav aria-label="Screens">
+    <div class="stepper">
+      <button id="prev" aria-label="Previous screen" aria-keyshortcuts="ArrowLeft">←</button>
+      <select id="scene" aria-label="Screen"><!-- scenes --></select>
+      <button id="next" aria-label="Next screen" aria-keyshortcuts="ArrowRight">→</button>
+    </div>
+    <div class="filters">
+      <select id="width" aria-label="Viewport">
+        <option value="1440">Desktop</option>
+        <option value="1024">Tablet</option>
+        <option value="390">Mobile</option>
+      </select>
+      <select id="mode" aria-label="Theme">
+        <option value="dark">Navy</option>
+        <option value="light">Daylight</option>
+      </select>
+      <select id="lang" aria-label="App language">
+        <option value="en" lang="en">English</option>
+        <option value="ru" lang="ru">Русский</option>
+        <option value="zh" lang="zh">中文</option>
+      </select>
+    </div>
+  </nav>
+</header>
+<main><img alt=""></main>
+<footer>
+  <span aria-live="polite"></span>
+  <a>Open full-size PNG</a>
+</footer>
+<script>
+  const controls = [...document.querySelectorAll("select")];
+  const [scene, width, mode, lang] = controls;
+  const img = document.querySelector("img");
+  const titles = {
+    connect: "Connect a browser", pairing: "Browser approval", shortcuts: "Keyboard shortcuts",
+    away: "While you were away", team: "Team activity", palette: "Command palette", lookup: "Palette search",
+    library: "Session library", matches: "Search matches", tray: "Attachment tray", reading: "Text attachment",
+    drop: "Drop zone", voice: "Audio playback", streaming: "Streaming reply", resized: "Workbench layout",
+    longchoice: "Long decision text", longfiles: "Long filenames",
+    destination: "Model destination",
+    approval: "Script approval", studio: "Model Studio", inspect: "Seat inspector", brief: "Markdown preview",
+    report: "Report outline", json: "JSON inspector",
+    image: "Image preview", csv: "CSV statistics", code: "Code preview", diff: "Unified diff",
+    split: "Side-by-side diff", activity: "Helper timelines", locked: "Locked workspace", empty: "Empty preview",
+  };
+  for (const option of scene.options) {
+    const id = option.value;
+    option.value = id;
+    option.text = titles[id] ?? id[0].toUpperCase() + id.slice(1);
+  }
+  function show(offset = 0) {
+    scene.selectedIndex = (scene.selectedIndex + offset + scene.length) % scene.length;
+    img.src = controls.map(el => el.value).join("-") + ".png";
+    img.alt = controls.map(el => el.selectedOptions[0].text).join(" · ");
+    document.querySelector("a").href = img.src;
+    const height = { 1440: 900, 1024: 768, 390: 844 }[width.value];
+    document.querySelector("footer span").textContent =
+      (scene.selectedIndex + 1) + " / " + scene.length + " · " + width.value + " × " + height;
+  }
+  document.querySelector("#prev").onclick = () => show(-1);
+  document.querySelector("#next").onclick = () => show(1);
+  document.onchange = () => show();
+  document.onkeydown = e => {
+    if (e.target.matches("select") || e.altKey || e.metaKey || e.ctrlKey) return;
+    if (e.key === "ArrowLeft") show(-1);
+    if (e.key === "ArrowRight") show(1);
+  };
+  scene.value = "report";
+  show();
+</script>
+</html>

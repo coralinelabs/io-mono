@@ -244,12 +244,12 @@ function welcome(g: HTMLElement, session: Session, wanted: string, claimError?: 
   const brought = NAME.test(wanted);
   html(g, `<div class="g-card wide g-frame g-entry">${brand(1)}<div class="g-main"><h1>${t("Your Io address")}</h1>
     <p id="g-intro">${t("Choose a new name or paste your workspace address.")}</p>
-    <form class="g-claim" id="g-claim"><label class="g-name"><span class="g-stem"><span id="g-width" aria-hidden="true"></span><input class="s-in" id="g-name" aria-label="${esc(t("Io address"))}" aria-describedby="g-domain g-hint" placeholder="${esc(t("you"))}"
+    <form class="g-claim" id="g-claim"><label class="g-name">${ICON.globe}<span class="g-stem"><span id="g-width" aria-hidden="true"></span><input class="s-in" id="g-name" aria-label="${esc(t("Io address"))}" aria-describedby="g-domain g-hint" placeholder="${esc(t("you"))}"
       autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false"></span><span id="g-domain">${esc(DOMAIN && `.${DOMAIN}`)}</span></label>
       <p class="g-hint" id="g-hint" role="status">${RESTING}</p>
       <button class="cbtn solid lg" type="submit" id="g-go" disabled>${t("Continue")}</button></form></div>
     <div class="g-routes">
-      <button class="s-link" id="g-recover" type="button">${t("Recover a workspace")}</button>
+      <button class="s-link" id="g-recover" type="button">${ICON.key}${t("Recover a workspace")}</button>
     </div></div>`);
   const input = $<HTMLInputElement>("g-name"), hint = $("g-hint"), go = $<HTMLButtonElement>("g-go");
   // The name and its suffix read as one address. Never append a second

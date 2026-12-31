@@ -133,7 +133,7 @@ export async function wrapping(): Promise<CryptoKey> {
   return (await update<CryptoKey>("wrapping", (was) => was ? undefined : created))!;
 }
 
-type Purpose = "channel" | "door" | "vault" | "let-token" | "handoff" | "recovery-code";
+type Purpose = "channel" | "door" | "vault" | "let-token" | "handoff" | "recovery-code" | "pins";
 
 function recordAad(purpose: Purpose, deviceId: string, boxId?: string): Uint8Array {
   const device = unb64(deviceId, SIZE.id);

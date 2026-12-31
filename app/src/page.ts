@@ -35,7 +35,9 @@ export const S = {
   devices: new Map<string, { name: string; at?: number }>(), // every device the list ever named, by id: its name, and when it was let in
 };
 
-export const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motion = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : undefined;
+export let reduced = motion?.matches ?? false;
+motion?.addEventListener("change", (e) => reduced = e.matches);
 
 /** A worker's or guest's name as a person reads it: "lead/tests" is "tests"; the lead is the name you gave it. */
 export function shown(agent: string): string {
