@@ -206,7 +206,7 @@ door() {
   # (in place of this shell, so that the number noted for it is the door's own; "$@": how it is put in the background)
   # (--allow-ffi: one call, to make itself non-dumpable; it may write `env`, to take the model's key out of it once
   # the vault holds it)
-  net_allow="unix:$M/run/door.sock,unix:$M/sandbox/run/vsock.sock,unix:$M/sandbox/run/api.sock,unix:$M/agents/host.sock,unix:$M/agents/delegate.sock,unix:$M/abroad/shared.sock,unix:$M/run/reach/sandbox/screen.sock"
+  net_allow="unix:$M/run/door.sock,unix:$M/run/door.sock.tmp,unix:$M/sandbox/run/vsock.sock,unix:$M/sandbox/run/api.sock,unix:$M/agents/host.sock,unix:$M/agents/delegate.sock,unix:$M/abroad/shared.sock,unix:$M/run/reach/sandbox/screen.sock"
   bare_flag=
   if bare_metal; then
     net_allow="127.0.0.1,$net_allow"
