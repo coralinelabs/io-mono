@@ -1510,12 +1510,27 @@ export class CloudHypervisor implements Workspace {
    */
   static async check(o: { tools: { net: string; scope: string }; kit?: string; scratch: string; wait?: number }): Promise<string[]> {
     const found: string[] = [];
-    if (!await Deno.stat("/dev/kvm").then(() => true, () => false)) {
-      throw new Error("this computer cannot run a workspace: it has no /dev/kvm (a PC switches that on in its firmware's setup, as Intel VT-x or AMD-V; a rented server's provider has to pass it on, as nested virtualization)");
+    // Deno gates /dev/* device nodes behind `--allow-all` (lost once startup hardening revokes `--allow-ffi`),
+    // so fall back to a direct O_RDWR shell probe when Deno throws NotCapable.
+    const noKvm = "this computer cannot run a workspace: it has no /dev/kvm (a PC switches that on in its firmware's setup, as Intel VT-x or AMD-V; a rented server's provider has to pass it on, as nested virtualization)";
+    const deniedKvm = `you may not start a workspace's machine on this computer yet (/dev/kvm is not yours to open). This lets you, once: sudo usermod -aG kvm ${Deno.env.get("USER") ?? "<you>"}   (then log out and in again)`;
+    try {
+      await Deno.stat("/dev/kvm");
+      (await Deno.open("/dev/kvm", { read: true, write: true })).close();
+    } catch (e) {
+      if (e instanceof Deno.errors.NotFound) throw new Error(noKvm);
+      if (e instanceof Deno.errors.PermissionDenied) throw new Error(deniedKvm);
+      if (e instanceof Deno.errors.NotCapable) {
+        const probe = await hostCommand("/bin/sh", {
+          args: ["-c", "if [ ! -e /dev/kvm ]; then exit 2; fi; exec 3<>/dev/kvm"],
+          stdin: "null", stdout: "null", stderr: "null",
+        }).output();
+        if (probe.code === 2) throw new Error(noKvm);
+        if (!probe.success) throw new Error(deniedKvm);
+      } else {
+        throw e;
+      }
     }
-    await Deno.open("/dev/kvm", { read: true, write: true }).then((f) => f.close(), () => {
-      throw new Error(`you may not start a workspace's machine on this computer yet (/dev/kvm is not yours to open). This lets you, once: sudo usermod -aG kvm ${Deno.env.get("USER") ?? "<you>"}   (then log out and in again)`);
-    });
     found.push("this computer can run a workspace's machine, and you may start one");
     const net = new Net(`${o.scratch}/n`, o.tools, { reach: `${o.scratch}/r`, guest: { address: INSIDE.self, setup: GUEST_SETUP, rules: guestRules } });
     try {
