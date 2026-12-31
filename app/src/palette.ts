@@ -95,7 +95,8 @@ export function createPalette(search: (query: string) => PaletteItem[], run: (it
         detail.textContent = item.detail;
         text.append(detail);
       }
-      const glyph = glyphs[item.id.split(":", 1)[0]];
+      const kind = item.id.split(":", 1)[0];
+      const glyph = Object.hasOwn(glyphs, kind) ? glyphs[kind] : undefined;
       if (glyph) option.append(el(`<span aria-hidden="true">${glyph}</span>`));
       option.append(text);
       if (item.shortcut) {

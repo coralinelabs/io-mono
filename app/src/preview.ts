@@ -5,6 +5,7 @@ import { installOutline } from "./outline.ts";
 import { ICON } from "./icons.ts";
 import { t } from "./i18n.ts";
 import { el } from "./page.ts";
+import { esc } from "./text.ts";
 import type { Turn } from "./model.ts";
 
 // A queued task may still be working after a newer turn has begun.
@@ -46,11 +47,11 @@ export function artifactCarousel(
 ) {
   const index = files.indexOf(current);
   if (index < 0 || files.length < 2) return;
-  const nav = el(`<nav class="artifact-nav" aria-label="${t("Files")}">
-    <button type="button" data-slide="prev" aria-label="${t("Previous file")}" aria-keyshortcuts="ArrowLeft">${ICON.prev}</button>
+  const nav = el(`<nav class="artifact-nav" aria-label="${esc(t("Files"))}">
+    <button type="button" data-slide="prev" aria-label="${esc(t("Previous file"))}" aria-keyshortcuts="ArrowLeft">${ICON.prev}</button>
     <label><span aria-hidden="true">${index + 1} / ${files.length}</span>
-      <select data-slide="select" aria-label="${t("Jump to file")}"></select></label>
-    <button type="button" data-slide="next" aria-label="${t("Next file")}" aria-keyshortcuts="ArrowRight">${ICON.next}</button>
+      <select data-slide="select" aria-label="${esc(t("Jump to file"))}"></select></label>
+    <button type="button" data-slide="next" aria-label="${esc(t("Next file"))}" aria-keyshortcuts="ArrowRight">${ICON.next}</button>
   </nav>`);
   const choose = nav.querySelector("select")!;
   for (const [i, path] of files.entries()) {

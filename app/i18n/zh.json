@@ -90,7 +90,7 @@
   "Attach files": "添加文件",
   "Attach it to a trusted agent’s chat on Linux.": "将文件附加到 Linux 上受信任的智能体聊天中。",
   "Attached: {file}": "附件：{file}",
-  "Audio previews are limited to 8 MB.": "仅可预览不超过 8 MB 的音频。",
+  "Audio previews are limited to 2 MB.": "仅可预览不超过 2 MB 的音频。",
   "Auto layout": "自动布局",
   "Auto-approval didn’t start because the participants changed.": "参与者发生变化，自动批准未启动。",
   "Auto-approval ended at {time}.": "自动批准已于 {time} 结束。",

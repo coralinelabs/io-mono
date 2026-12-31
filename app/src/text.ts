@@ -459,19 +459,19 @@ export function md(text: string, marked?: Set<number>, removed?: Map<number, num
 
 // Match only a fixed vocabulary. No part of a filename or a fence's information string is markup.
 const RULES: Record<string, [RegExp, string[]]> = {
-  html: [/(<!--.*?-->)|(<\/?[\w-]+|\/?>)|(\s[\w:-]+)(?==)|("[^"]*"|'[^']*')/g, ["cm", "tg", "at", "sv"]],
-  css: [/(\/\*.*?\*\/)|("[^"]*"|'[^']*')|(@[\w-]+)|(\b[\w-]+)(?=\s*:)|(#[0-9a-fA-F]{3,8}\b)/g, ["cm", "sv", "kw", "at", "sv"]],
+  html: [/(<!--.*?(?:-->|$))|(<\/?[\w-]+|\/?>)|(\s[\w:-]+)(?==)|("[^"]*(?:"|$)|'[^']*(?:'|$))/g, ["cm", "tg", "at", "sv"]],
+  css: [/(\/\*.*?(?:\*\/|$))|("[^"]*(?:"|$)|'[^']*(?:'|$))|(@[\w-]+)|(\b[\w-]+)(?=\s*:)|(#[0-9a-fA-F]{3,8}\b)/g, ["cm", "sv", "kw", "at", "sv"]],
   ts: [
-    /(\/\/.*|\/\*.*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\x60(?:\\.|[^\x60\\])*\x60)|\b(import|from|export|async|function|await|const|let|var|return|if|else|for|while|type|interface|new|class|catch|throw|try|switch|case|default|true|false|null|undefined|typeof|in|of|as|extends|implements|break|continue|this|readonly|public|private|static|void)\b|\b(\d[\d_.]*)\b|\b([a-zA-Z_$][\w$]*)(?=\()/g,
+    /(\/\/.*|\/\*.*?(?:\*\/|$))|("(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|\x60(?:\\.|[^\x60\\])*(?:\x60|$))|\b(import|from|export|async|function|await|const|let|var|return|if|else|for|while|type|interface|new|class|catch|throw|try|switch|case|default|true|false|null|undefined|typeof|in|of|as|extends|implements|break|continue|this|readonly|public|private|static|void)\b|\b(\d[\d_.]*)\b|\b([a-zA-Z_$][\w$]*)(?=\()/g,
     ["cm", "sv", "kw", "at", "tg"],
   ],
   py: [
-    /(#.*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|from|def|class|for|in|if|elif|else|return|print|as|and|or|not|with|try|except|async|await|True|False|None|raise|yield|while)\b|\b(\d[\d_.]*)\b|\b([a-zA-Z_]\w*)(?=\()/g,
+    /(#.*)|("(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$))|\b(import|from|def|class|for|in|if|elif|else|return|print|as|and|or|not|with|try|except|async|await|True|False|None|raise|yield|while)\b|\b(\d[\d_.]*)\b|\b([a-zA-Z_]\w*)(?=\()/g,
     ["cm", "sv", "kw", "at", "tg"],
   ],
-  sh: [/(#.*)|("(?:\\.|[^"\\])*"|'[^']*')|\b(if|then|else|fi|for|do|done|case|esac|export|set|exec|cd|echo)\b|(\$[\w@#?]+)/g, ["cm", "sv", "kw", "at"]],
-  json: [/("(?:\\.|[^"\\])*")(?=\s*:)|("(?:\\.|[^"\\])*")|\b(true|false|null)\b|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)/g, ["at", "sv", "kw", "tg"]],
-  sql: [/(--.*)|('(?:''|[^'])*')|\b(select|from|where|join|inner|left|right|group|by|order|desc|asc|having|as|on|and|or|null|not|is|in|like|limit|offset|union|create|table|into|insert|values|update|set|delete)\b|\b(\d+(?:\.\d+)?)\b/gi, ["cm", "sv", "kw", "at"]],
+  sh: [/(#.*)|("(?:\\.|[^"\\])*(?:"|$)|'[^']*(?:'|$))|\b(if|then|else|fi|for|do|done|case|esac|export|set|exec|cd|echo)\b|(\$[\w@#?]+)/g, ["cm", "sv", "kw", "at"]],
+  json: [/("(?:\\.|[^"\\])*(?:"|$))|\b(true|false|null)\b|(-?\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)/g, ["sv", "kw", "tg"]],
+  sql: [/(--.*)|('(?:''|[^'])*(?:'|$))|\b(select|from|where|join|inner|left|right|group|by|order|desc|asc|having|as|on|and|or|null|not|is|in|like|limit|offset|union|create|table|into|insert|values|update|set|delete)\b|\b(\d+(?:\.\d+)?)\b/gi, ["cm", "sv", "kw", "at"]],
 };
 const LANG = new Map(Object.entries({
   html: "html", htm: "html", xml: "html", svg: "html", css: "css", scss: "css",
@@ -497,8 +497,10 @@ export function hl(line: string, lang?: string): string {
       continue;
     }
     const g = m.slice(1).findIndex((x) => x !== undefined);
-    out += esc(line.slice(at, m.index)) + `<span class="${classes[g]}">${esc(m[0])}</span>`;
-    at = m.index + m[0].length;
+    const end = m.index + m[0].length;
+    const cls = lang === "json" && g === 0 && /^\s*:/.test(line.slice(end)) ? "at" : classes[g];
+    out += esc(line.slice(at, m.index)) + `<span class="${cls}">${esc(m[0])}</span>`;
+    at = end;
   }
   return out + esc(line.slice(at));
 }

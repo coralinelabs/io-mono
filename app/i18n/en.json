@@ -90,7 +90,7 @@
   "Attach files": "Attach files",
   "Attach it to a trusted agent’s chat on Linux.": "Attach it to a trusted agent’s chat on Linux.",
   "Attached: {file}": "Attached: {file}",
-  "Audio previews are limited to 8 MB.": "Audio previews are limited to 8 MB.",
+  "Audio previews are limited to 2 MB.": "Audio previews are limited to 2 MB.",
   "Auto layout": "Auto layout",
   "Auto-approval didn’t start because the participants changed.": "Auto-approval didn’t start because the participants changed.",
   "Auto-approval ended at {time}.": "Auto-approval ended at {time}.",

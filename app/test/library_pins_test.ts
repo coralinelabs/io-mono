@@ -1,78 +1,107 @@
 import { assert, assertEquals } from "../../test/assert.ts";
-import { libraryPins } from "../src/library_pins.ts";
+import { b64, utf8 } from "../../src/core/bytes.ts";
+import { forgetPins, libraryPins, scrubLegacyLocalPins } from "../src/library_pins.ts";
+import * as store from "../src/store.ts";
 
-function withStorage(run: (data: Map<string, string>) => void) {
+const mkId = (byte: number) => b64(new Uint8Array(32).fill(byte));
+const BOX_A = mkId(1), BOX_B = mkId(2), DEV_A = mkId(3), DEV_B = mkId(4);
+
+function withLocalStorage(run: (data: Map<string, string>) => Promise<void> | void) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const data = new Map<string, string>();
-  try {
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      value: {
-        getItem: (k: string) => data.get(k) ?? null,
-        setItem: (k: string, v: string) => data.set(k, v),
-        removeItem: (k: string) => data.delete(k),
-      },
-    });
-    run(data);
-  } finally {
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      get length() { return data.size; },
+      key: (i: number) => [...data.keys()][i] ?? null,
+      getItem: (k: string) => data.get(k) ?? null,
+      setItem: (k: string, v: string) => data.set(k, v),
+      removeItem: (k: string) => data.delete(k),
+    },
+  });
+  return Promise.resolve(run(data)).finally(() => {
     if (previous) Object.defineProperty(globalThis, "localStorage", previous);
     else Reflect.deleteProperty(globalThis, "localStorage");
-  }
+  });
 }
 
-Deno.test("library pins persist across reloads as device and workspace scoped opaque IDs", () => {
-  withStorage((data) => {
-    const key = "/work/私密/notes.md";
-    const open = () => libraryPins("my-workspace", "my-device");
-    const a = open(), b = open();
+Deno.test("library pins persist encrypted in IndexedDB, never write localStorage, and scrub legacy keys", async () => {
+  store.useMemory();
+  await withLocalStorage(async (ls) => {
+    ls.set("io-app.pins.v1.stale1", '["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]');
+    ls.set("io-app.theme", "navy");
+    const key = "file:/work/私密/notes.md";
+    const a = libraryPins(BOX_A, DEV_A);
+    await a.ready;
+    assert(!ls.has("io-app.pins.v1.stale1"), "legacy localStorage pin key should be scrubbed");
+    assertEquals(ls.get("io-app.theme"), "navy", "unrelated preferences must remain");
     assert(!a.has(key));
     assert(a.toggle(key));
-    assert(open().has(key));
-    assert(!libraryPins("other", "my-device").has(key));
-    assert(!libraryPins("my-workspace", "my-device", "new-history").has(key));
-    const other = libraryPins("my-workspace", "other");
-    assert(!other.has(key));
-    assert(other.toggle(key));
-    const encoded = JSON.stringify([...data]);
-    for (const value of ["my-device", "my-workspace", key]) assert(!encoded.includes(value));
-    assertEquals(new Set(data.values()).size, 2);
-    assert(b.toggle("turn:7"));
-    assert(open().has(key) && open().has("turn:7"));
-    assert(!a.toggle(key));
-    assert(!open().has(key) && open().has("turn:7"));
-    assert(!a.toggle("turn:7"));
-    assertEquals(data.size, 1);
+    assert(a.toggle("turn:7"));
+    await a.flush();
+    assertEquals([...ls.keys()].filter((k) => k.includes("pins")), [], "no pins written to localStorage");
+
+    // Raw stored IndexedDB record must be encrypted ciphertext without plaintext leaks
+    const raw = await store.get<Uint8Array>(`pins:${BOX_A}:`);
+    assert(raw instanceof Uint8Array && raw.length > 0, "expected encrypted Uint8Array in store");
+    const rawText = new TextDecoder("latin1").decode(raw);
+    for (const secret of ["notes.md", "turn:7", "私密"]) assert(!rawText.includes(secret));
+
+    // Reloading with matching box/device/epoch restores pins
+    let refreshed = 0;
+    const reloaded = libraryPins(BOX_A, DEV_A, undefined, () => refreshed++);
+    await reloaded.ready;
+    assertEquals(refreshed, 1);
+    assert(reloaded.has(key) && reloaded.has("turn:7"));
+
+    // Different workspace, device, or epoch cannot decrypt or see those pins
+    const otherBox = libraryPins(BOX_B, DEV_A);
+    await otherBox.ready;
+    assert(!otherBox.has(key));
+    const otherDev = libraryPins(BOX_A, DEV_B);
+    await otherDev.ready;
+    assert(!otherDev.has(key));
+    const nextEpoch = libraryPins(BOX_A, DEV_A, "new-history");
+    await nextEpoch.ready;
+    assert(!nextEpoch.has(key));
+
+    // Clearing via forgetPins deletes stored ciphertext
+    await forgetPins(BOX_A);
+    assertEquals(await store.get(`pins:${BOX_A}:`), undefined);
+    const afterForget = libraryPins(BOX_A, DEV_A);
+    await afterForget.ready;
+    assert(!afterForget.has(key));
   });
 });
 
-Deno.test("library pins discard damaged preferences and expire the oldest pin at the limit", () => {
-  withStorage((data) => {
-    const open = () => libraryPins("box", "device");
-    open().toggle("initial");
-    const [name] = data.keys();
-    for (const bad of ["{", "{}", "[null]", '["path"]', "x".repeat(20000)]) {
-      data.set(name, bad);
-      const pins = open();
-      assert(!pins.has("initial"));
-      assert(pins.toggle("initial") && open().has("initial"));
-    }
-    const pins = open();
-    for (let i = 0; i < 256; i++) assert(pins.toggle("turn:" + i));
-    assert(!open().has("initial"));
-    assert(open().has("turn:0") && open().has("turn:255"));
-  });
-});
+Deno.test("library pins discard damaged ciphertext, enforce the 256-pin cap, and work in memory when storage fails", async () => {
+  store.useMemory();
+  await store.update(`pins:${BOX_A}:ep1`, () => utf8.encode("not-valid-ciphertext"));
+  const pins = libraryPins(BOX_A, DEV_A, "ep1");
+  await pins.ready;
+  assert(!pins.has("initial"));
+  assert(pins.toggle("initial"));
+  for (let i = 0; i < 256; i++) assert(pins.toggle("turn:" + i));
+  await pins.flush();
+  const check = libraryPins(BOX_A, DEV_A, "ep1");
+  await check.ready;
+  assert(!check.has("initial"));
+  assert(check.has("turn:0") && check.has("turn:255"));
 
-Deno.test("library pins remain usable in memory when the browser refuses preferences", () => {
-  withStorage(() => {
+  await forgetPins(BOX_A, "ep1");
+  assertEquals(await store.get(`pins:${BOX_A}:ep1`), undefined);
+
+  // Even when IDB record AAD fails or localStorage throws, in-memory pins still work
+  await withLocalStorage(async () => {
     Object.defineProperty(globalThis, "localStorage", {
       configurable: true,
-      get() {
-        throw new Error("blocked");
-      },
+      get() { throw new Error("blocked"); },
     });
-    const pins = libraryPins("box", "device");
-    assert(pins.toggle("a") && pins.toggle("b"));
-    assert(!pins.toggle("a") && !pins.has("a") && pins.has("b"));
+    scrubLegacyLocalPins();
+    const mem = libraryPins("not-a-32b-id", "not-a-32b-dev");
+    await mem.ready;
+    assert(mem.toggle("a") && mem.toggle("b"));
+    await mem.flush();
+    assert(!mem.toggle("a") && !mem.has("a") && mem.has("b"));
   });
 });

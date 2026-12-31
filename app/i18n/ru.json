@@ -90,7 +90,7 @@
   "Attach files": "Прикрепить файлы",
   "Attach it to a trusted agent’s chat on Linux.": "Прикрепите файл в чате доверенного агента на Linux.",
   "Attached: {file}": "Вложение — {file}",
-  "Audio previews are limited to 8 MB.": "Можно прослушать файл размером до 8 МБ.",
+  "Audio previews are limited to 2 MB.": "Можно прослушать файл размером до 2 МБ.",
   "Auto layout": "Автоматически",
   "Auto-approval didn’t start because the participants changed.": "Автоматическое одобрение не включилось, так как состав участников изменился.",
   "Auto-approval ended at {time}.": "Автоматическое одобрение завершилось в {time}.",

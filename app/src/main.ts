@@ -11,7 +11,7 @@ import { announcement } from "./announcements.ts";
 import { createAttachmentPreview, isAudioAttachment } from "./attachment_preview.ts";
 import { createLibrary } from "./library.ts";
 import { libraryIndex } from "./library_search.ts";
-import { libraryPins } from "./library_pins.ts";
+import { forgetPins, libraryPins } from "./library_pins.ts";
 import { createShortcuts, shortcutsKey } from "./shortcuts.ts";
 import { createPalette } from "./palette.ts";
 import { type PaletteItem, pendingDecisions, searchPalette } from "./palette_search.ts";
@@ -128,6 +128,7 @@ const views: SessionEvents = {
     conv = Conversation.from(c.entries.chat, c.chat, notes);
     const epoch = bookmark(c, -1).epoch;
     if (epoch !== pinEpoch) {
+      if (pinEpoch !== undefined) void forgetPins(c.boxId, pinEpoch);
       library.close();
       pins = undefined;
       pinEpoch = epoch;
@@ -361,6 +362,7 @@ async function device(e: Entry, notes: DeviceNote[]): Promise<void> {
 /** A new entry of the device list, on an open connection (the session kept it first). */
 async function listed(c: Shown, e: Entry): Promise<void> {
   if (c === shown && e.body.type === "history.reset") {
+    void forgetPins(c.boxId, pinEpoch);
     library.close();
     pins = undefined;
     pinEpoch = e.hash;
@@ -1131,7 +1133,7 @@ function prepareDialog() {
 function openLibrary(query = "") {
   if (!canNavigate() || !shown || document.querySelector("dialog[open]")) return;
   prepareDialog();
-  library.open(pins ??= libraryPins(shown.boxId, shown.me.id, pinEpoch), query);
+  library.open(pins ??= libraryPins(shown.boxId, shown.me.id, pinEpoch, () => library.refresh()), query);
 }
 document.addEventListener("keydown", (e) => {
   if (e.defaultPrevented || composing(e) || e.altKey || !e.shiftKey || !(e.metaKey || e.ctrlKey) ||

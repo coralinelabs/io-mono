@@ -18,7 +18,7 @@ type Preview =
   | { kind: "text"; text: string; truncated: boolean }
   | { kind: "file"; reason: string };
 
-const MAX_TEXT = 16 * 1024, MAX_AUDIO = 8 << 20;
+const MAX_TEXT = 16 * 1024, MAX_AUDIO = 2 << 20;
 
 export function isAudioAttachment({ name, mime }: Pick<Attachment, "name" | "mime">): boolean {
   return /^audio\//i.test(mime) || /^(wav|mp3|aac|m4a|flac|ogg|oga|opus|weba)$/.test(extOf(name));
@@ -30,10 +30,10 @@ export function attachmentContent(file: Attachment): Preview {
   const { bytes, thumb, name } = file;
   const ext = extOf(name), mime = file.mime.toLowerCase().split(";", 1)[0];
   if (!bytes.length) return { kind: "file", reason: t("This file is empty.") };
-  if (thumb && /^data:image\/(?:png|jpeg|webp|gif|avif);base64,/i.test(thumb)) return { kind: "image", url: thumb };
+  if (thumb && /^data:image\/(?:png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/]+={0,2}$/i.test(thumb)) return { kind: "image", url: thumb };
   if (isAudioAttachment(file)) {
     return bytes.length > MAX_AUDIO || file.size > MAX_AUDIO
-      ? { kind: "file", reason: t("Audio previews are limited to 8 MB.") }
+      ? { kind: "file", reason: t("Audio previews are limited to 2 MB.") }
       : { kind: "audio" };
   }
   if (mime.startsWith("text/") || /^(txt|md|markdown|html?|css|csv|tsv|log|[mc]?[jt]sx?|xml|json|ya?ml|toml|py|rs|go|sh|sql)$/.test(ext)) {

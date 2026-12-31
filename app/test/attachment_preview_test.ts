@@ -22,14 +22,14 @@ Deno.test("attachment images reuse only raster thumbnails, unsupported formats a
   const image = sample("picture.png", "image/png");
   const url = "data:image/png;base64,YWJj";
   assertEquals(attachmentContent({ ...image, thumb: url }), { kind: "image", url });
-  for (const thumb of ["https://example.com/image.png", "data:image/svg+xml;base64,YWJj", "blob:local"]) {
+  for (const thumb of ["https://example.com/image.png", "data:image/svg+xml;base64,YWJj", "data:image/png;base64,YWJj\" onclick=x", "blob:local"]) {
     assertEquals(attachmentContent({ ...image, thumb }).kind, "file");
   }
   assertEquals(attachmentContent(sample("notes.pdf", "application/pdf")).kind, "file");
   assertEquals(attachmentContent(sample("voice.WAV")).kind, "audio");
   const voice = sample("voice", "audio/webm;codecs=opus");
   assertEquals(attachmentContent(voice).kind, "audio");
-  assertEquals(attachmentContent({ ...voice, size: (8 << 20) + 1 }).kind, "file");
+  assertEquals(attachmentContent({ ...voice, size: (2 << 20) + 1 }).kind, "file");
 });
 
 function player() {
