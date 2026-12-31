@@ -184,9 +184,9 @@ async function copyDir(from: string, to: string): Promise<void> {
 }
 
 const MARK =
-  '<svg class="org-mark" viewBox="2.6 2.6 18.8 18.8" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M18.8 7.6A7.6 7.6 0 1 0 18.8 16.4"/><path d="M15.6 9.3A4.1 4.1 0 1 0 15.6 14.7"/><path d="M13 11.3a1 1 0 1 0 0 1.4"/></svg>';
+  '<svg class="org-mark" viewBox="14 14 72 72" fill="currentColor" aria-hidden="true"><path d="M78.292 29.068A34 34 0 1 0 78.292 70.932A2.879 2.879 0 0 0 73.756 67.388A27.000 27.000 0 1 1 73.756 32.612A2.879 2.879 0 0 0 78.292 29.068Z"/><path d="M67.260 37.687A20 20 0 1 0 67.260 62.313A2.462 2.462 0 0 0 63.381 59.282A14.000 14.000 0 1 1 63.381 40.718A2.462 2.462 0 0 0 67.260 37.687Z"/><circle cx="51.5" cy="50" r="7"/></svg>';
 const ICON = (fill: string) =>
-  `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23${fill}'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' transform='translate(1.6 1.6) scale(1.2)'%3E%3Cpath d='M18.8 7.6A7.6 7.6 0 1 0 18.8 16.4'/%3E%3Cpath d='M15.6 9.3A4.1 4.1 0 1 0 15.6 14.7'/%3E%3C/g%3E%3C/svg%3E`;
+  `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23${fill}'/%3E%3Cpath d='M83.626 25.681A39.5 39.5 0 1 0 83.626 74.319A3.643 3.643 0 0 0 77.885 69.833A31.200 31.200 0 1 1 77.885 30.167A3.643 3.643 0 0 0 83.626 25.681Z' fill='%23fff'/%3E%3Cpath d='M70.230 36.148A22.5 22.5 0 1 0 70.230 63.852A3.312 3.312 0 0 0 65.010 59.774A15.100 15.100 0 1 1 65.010 40.226A3.312 3.312 0 0 0 70.230 36.148Z' fill='%23fff'/%3E%3Ccircle cx='52.5' cy='50' r='7.6' fill='%23ffe6bd'/%3E%3C/svg%3E`;
 
 // Ship Io's committed 1200 × 630 raster beside the vector master.
 // Building the site never requires a browser.
@@ -257,6 +257,7 @@ function head(
 ${draft || p.flags.has("noindex") ? '<meta name="robots" content="noindex">\n' : ""}<meta name="referrer" content="no-referrer">
 ${theme}
 <link rel="icon" href="${icon}">
+<link rel="apple-touch-icon" sizes="180x180" href="${assetRoot}apple-touch-icon.png">
 <link rel="preload" href="${assetRoot}fonts/inter${subset}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${assetRoot}fonts/serif${subset}.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${assetRoot}${css}?v=${cssStamp}">${extra}
@@ -578,6 +579,8 @@ ${home ? homeScript + sceneScript : featureScript}
   await sitemap(dest, urls);
   for (const pkg of Object.values(PACKAGES)) await Deno.copyFile(`${EXTENSION}/${pkg}`, `${dest}/extension/${pkg}`);
   await Deno.writeTextFile(`${dest}/favicon.svg`, decodeURIComponent(ICON("3c5a94").slice("data:image/svg+xml,".length)));
+  await Deno.copyFile(`${here}io/favicon.ico`, `${dest}/favicon.ico`);
+  await Deno.copyFile(`${here}io/apple-touch-icon.png`, `${dest}/apple-touch-icon.png`);
   const robots = (await read("io/agents.txt")).replaceAll("{{domain}}", DOMAIN) + `\nSitemap: https://${SITE}/sitemap.xml\n`;
   await Deno.writeTextFile(`${dest}/agents.txt`, robots);
   await Deno.writeTextFile(`${dest}/robots.txt`, robots);
@@ -616,7 +619,10 @@ async function org(): Promise<void> {
   }).replaceAll("<", "\\u003c");
   const social = `${preview(p, url, image, alt)}
 <script type="application/ld+json">${organization}</script>`;
-  const html = `${head(p, "./", "org.css", css, ICON("182c47"), social, DEFAULT_LOCALE, "#091427")}
+  await Deno.writeTextFile(`${dest}/favicon.svg`, decodeURIComponent(ICON("122440").slice("data:image/svg+xml,".length)));
+  await Deno.copyFile(`${here}org/favicon.ico`, `${dest}/favicon.ico`);
+  await Deno.copyFile(`${here}org/apple-touch-icon.png`, `${dest}/apple-touch-icon.png`);
+  const html = `${head(p, "./", "org.css", css, ICON("122440"), social, DEFAULT_LOCALE, "#091427")}
 <body>
 <div class="page">
 <a class="skip" href="#main">Skip to content</a>

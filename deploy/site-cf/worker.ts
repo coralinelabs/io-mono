@@ -112,10 +112,14 @@ export default {
     if (host === HOME && path === "/app") return to(`/app/${url.search}`, 308);
     const moved = host === HOME ? movedOf(env).get(path) : undefined;
     if (moved !== undefined) return to(moved);
-    // The tab's icon, which a browser asks for at this one path when a page names none: the homepage's own mark, as
-    // the build keeps it beside the pages.
-    if (host === HOME && path === "/favicon.ico") {
-      const icon = await env.ASSETS.fetch(new Request(new URL("/home/favicon.svg", url.origin), { method: request.method }));
+    // The tab's icon, which a browser asks for at this one path when a page names none: the site's own mark,
+    // preferring the binary .ico and falling back to favicon.svg.
+    if ((host === HOME || host === ORG) && path === "/favicon.ico") {
+      const prefix = host === ORG ? "/org" : "/home";
+      const ico = await env.ASSETS.fetch(new Request(new URL(`${prefix}/favicon.ico`, url.origin), { method: request.method }));
+      if (ico.ok) return new Response(ico.body, { headers: { ...headers("/img/favicon.ico"), "Content-Type": "image/x-icon" } });
+      await ico.body?.cancel();
+      const icon = await env.ASSETS.fetch(new Request(new URL(`${prefix}/favicon.svg`, url.origin), { method: request.method }));
       if (icon.ok) return new Response(icon.body, { headers: { ...headers("/img/favicon.svg"), "Content-Type": "image/svg+xml" } });
     }
     // (a path is taken as it is spelled: nothing here decodes it, and the files' own store answers only for a file it has)

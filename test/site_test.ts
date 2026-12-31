@@ -208,6 +208,11 @@ Deno.test("site: an address that holds no page is said as a page of the site's o
   const icon = await get(s, `https://${HOME}/favicon.ico`);
   assertEquals([icon.status, icon.headers.get("Content-Type"), icon.headers.get("X-Content-Type-Options"), await icon.text()], [200, "image/svg+xml", "nosniff", "<svg/>"]);
   assertEquals([(await get(s, `https://${ORG}/favicon.ico`)).status, (await get(store(FILES), `https://${HOME}/favicon.ico`)).status], [404, 404]);
+  const sIco = store({ ...FILES, "/home/favicon.ico": "ICO-IO", "/org/favicon.ico": "ICO-ORG" });
+  const ioIco = await get(sIco, `https://${HOME}/favicon.ico`);
+  const orgIco = await get(sIco, `https://${ORG}/favicon.ico`);
+  assertEquals([ioIco.status, ioIco.headers.get("Content-Type"), await ioIco.text()], [200, "image/x-icon", "ICO-IO"]);
+  assertEquals([orgIco.status, orgIco.headers.get("Content-Type"), await orgIco.text()], [200, "image/x-icon", "ICO-ORG"]);
   // every feature the policy names is one browsers know by name: one they do not know is a warning in the console of every page
   assertEquals(icon.headers.get("Permissions-Policy"), "camera=(), microphone=(), geolocation=(), payment=(), usb=()");
 });

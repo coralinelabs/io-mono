@@ -206,7 +206,7 @@ Deno.test("extension: the icons are Io's mark as the homepage has it, at the fou
   assert(at, "the homepage's icon is where it was");
   // Check the original extension SVG by digest. The build uses PNG icons.
   const svg = decodeURIComponent(at[1].replace("${fill}", "3c5a94"));
-  assertEquals(await hex(new TextEncoder().encode(svg)), "9b761c5ed63edc7166c7ce62da1826bf3713df28c5c97184b09708c452242595");
+  assertEquals(await hex(new TextEncoder().encode(svg)), "a9b45faa419387addaa4f4b38d0a3fadd3bb90f20ec353089b3bed5c6930d123");
   for (const n of [16, 32, 48, 128]) {
     const png = await Deno.readFile(`${here}../ext/icons/${n}.png`), v = new DataView(png.buffer);
     assertEquals([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], "a PNG");

@@ -11,7 +11,7 @@ try {
 } catch { /* not given leave to read it: the repository's own */ }
 const service = await deployment(named), HOME = service.domain;
 const dist = new URL("./dist", import.meta.url).pathname, port = Number(Deno.args[0] ?? 8790), host = Deno.args[1] ?? HOME;
-const TYPES: Record<string, string> = { zip: "application/zip", html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", txt: "text/plain; charset=utf-8", woff2: "font/woff2", png: "image/png", svg: "image/svg+xml", jpg: "image/jpeg", webp: "image/webp", webm: "video/webm", mp4: "video/mp4", json: "application/json" };
+const TYPES: Record<string, string> = { zip: "application/zip", html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", txt: "text/plain; charset=utf-8", woff2: "font/woff2", png: "image/png", svg: "image/svg+xml", ico: "image/x-icon", jpg: "image/jpeg", webp: "image/webp", webm: "video/webm", mp4: "video/mp4", json: "application/json" };
 // (told what a deployed Worker is told: deploy/deployment.ts writes the same three into its configuration)
 const env = {
   HOME,
