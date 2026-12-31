@@ -498,9 +498,27 @@ export async function monitorApi(path: string, method: "GET" | "PUT", what: stri
   }
 }
 
+/** Read a Linux /proc file even when Deno lacks full `--allow-all` (e.g. after hardenProcess revokes `--allow-ffi`). */
+export async function readProcFile(path: string): Promise<string> {
+  try {
+    return await Deno.readTextFile(path);
+  } catch (e) {
+    if (e instanceof Deno.errors.NotCapable) {
+      const out = await hostCommand("/bin/cat", {
+        args: [path],
+        stdin: "null",
+        stdout: "piped",
+        stderr: "null",
+      }).output().catch(() => undefined);
+      if (out?.success) return dec.decode(out.stdout);
+    }
+    return "";
+  }
+}
+
 /** For how much of the last 10 s some of the computer's programs waited on memory (in %), where its kernel says it. */
 async function pressure(): Promise<{ stalled?: number }> {
-  const said = /^some avg10=(\d+(?:\.\d+)?) /m.exec(await Deno.readTextFile("/proc/pressure/memory").catch(() => ""));
+  const said = /^some avg10=(\d+(?:\.\d+)?) /m.exec(await readProcFile("/proc/pressure/memory"));
   return said ? { stalled: +said[1] } : {};
 }
 

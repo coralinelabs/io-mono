@@ -17,7 +17,7 @@ import { Follower, isEncryptedJournal, Journal, JournalLocked, readJournal, RECO
 import { Logs } from "../src/box/logs.ts";
 import { BoxServer } from "../src/box/box.ts";
 import { Client, Read } from "../src/core/client.ts";
-import { doorClient, readLine, serveDoor, writeLine } from "../src/door/socket.ts";
+import { doorClient, readLine, serveDoor, serveLines, writeLine } from "../src/door/socket.ts";
 import { Door } from "../src/exec/door.ts";
 import { Keeper } from "../src/exec/secrets.ts";
 import { Vault } from "../src/exec/vault.ts";
@@ -234,6 +234,101 @@ await serveLines(${JSON.stringify(sock)}, 0o600, async () => ({ ok: true }), {
   } finally {
     await Deno.remove(dir, { recursive: true }).catch(() => {});
   }
+});
+
+Deno.test("serveLines: cleans up stale .tmp socket, refuses non-socket/symlink, and refuses active .tmp listener", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "io-stale-tmp-" });
+  const ok = () => Promise.resolve({ ok: true });
+  try {
+    const sock = `${dir}/door.sock`;
+    const tmp = `${sock}.tmp`;
+
+    // 1. Stale .tmp Unix socket left behind by a crash (subprocess exits without close) is cleaned up and replaced cleanly.
+    const crash = await new Deno.Command(Deno.execPath(), {
+      args: ["eval", "--quiet", "Deno.listen({ transport: 'unix', path: Deno.args[0] }); Deno.exit(0);", tmp],
+      stdin: "null",
+      stdout: "null",
+      stderr: "piped",
+    }).output();
+    assert(crash.success, new TextDecoder().decode(crash.stderr));
+    assert((await Deno.lstat(tmp)).isSocket);
+    const ac1 = new AbortController();
+    let listened = false;
+    await serveLines(sock, 0o600, ok, {
+      listening: () => {
+        listened = true;
+        ac1.abort();
+      },
+      signal: ac1.signal,
+    });
+    assert(listened, "serveLines should recover when a stale .tmp socket exists");
+    assert((await assertRejects(() => Deno.lstat(tmp))) instanceof Deno.errors.NotFound);
+
+    // 2. Regular file at .tmp is refused and NOT deleted.
+    await Deno.writeTextFile(tmp, "keep-me");
+    await assertRejects(() => serveLines(sock, 0o600, ok), "refusing to replace non-socket");
+    assertEquals(await Deno.readTextFile(tmp), "keep-me");
+    await Deno.remove(tmp);
+
+    // 3. Symlink at .tmp is refused and NOT deleted.
+    const victim = `${dir}/victim.txt`;
+    await Deno.writeTextFile(victim, "untouched");
+    await Deno.symlink(victim, tmp);
+    await assertRejects(() => serveLines(sock, 0o600, ok), "refusing to replace non-socket");
+    assert((await Deno.lstat(tmp)).isSymlink);
+    assertEquals(await Deno.readTextFile(victim), "untouched");
+    await Deno.remove(tmp);
+
+    // 4. Live listener actively bound to .tmp is refused and NOT unlinked.
+    const active = Deno.listen({ transport: "unix", path: tmp });
+    try {
+      await assertRejects(() => serveLines(sock, 0o600, ok), "socket already in use");
+      assert((await Deno.lstat(tmp)).isSocket);
+    } finally {
+      active.close();
+      await Deno.remove(tmp).catch(() => {});
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true }).catch(() => {});
+  }
+});
+
+Deno.test({
+  name: "harden: readProcFile reads /proc after hardenProcess revokes --allow-ffi",
+  ignore: Deno.build.os !== "linux",
+  fn: async () => {
+    const dir = await Deno.makeTempDir({ prefix: "io-proc-harden-" });
+    const repo = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
+    try {
+      const script = `${dir}/proc_probe.ts`;
+      await Deno.writeTextFile(
+        script,
+        `import { hardenProcess } from "${repo}/src/core/harden.ts";
+import { readProcFile } from "${repo}/src/door/workspace/cloud-hypervisor.ts";
+hardenProcess();
+let directBlocked = false;
+try {
+  await Deno.readTextFile("/proc/self/comm");
+} catch (e) {
+  directBlocked = e instanceof Deno.errors.NotCapable;
+}
+const viaHelper = (await readProcFile("/proc/self/comm")).trim();
+console.log(JSON.stringify({ directBlocked, viaHelper }));
+`,
+      );
+      const out = await new Deno.Command(Deno.execPath(), {
+        args: ["run", "--quiet", "--no-prompt", `--config=${repo}/deno.json`, "--allow-all", script],
+        stdout: "piped",
+        stderr: "piped",
+      }).output();
+      assert(out.success, new TextDecoder().decode(out.stderr));
+      const res = JSON.parse(new TextDecoder().decode(out.stdout).trim()) as { directBlocked: boolean; viaHelper: string };
+      assertEquals(res.directBlocked, true, "expected Deno.readTextFile(/proc/self/comm) to throw NotCapable after hardenProcess");
+      assert(res.viaHelper.length > 0, "readProcFile should still read /proc via cat fallback after hardenProcess");
+    } finally {
+      await Deno.remove(dir, { recursive: true }).catch(() => {});
+    }
+  },
 });
 
 // ---- Pillar 2: Encrypted conversation journal (io journal 6) + Vault + Zero-on-Lock ----

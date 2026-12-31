@@ -103,6 +103,14 @@ run() { "$DENO" run --quiet "$@"; }
 needs_deno() {
   [ -n "$DENO" ] && [ -x "$DENO" ] || { echo "no Deno: set DENO to the one Io was installed with (or put deno on the PATH)"; exit 1; }
   DENO=$(realpath "$DENO")
+  dv=$("$DENO" --version 2>/dev/null | sed -n 's/^deno \([0-9]*\)\.\([0-9]*\).*/\1 \2/p' | head -n 1)
+  if [ -n "$dv" ]; then
+    set -- $dv
+    if [ "${1:-0}" -lt 2 ] || { [ "${1:-0}" -eq 2 ] && [ "${2:-0}" -lt 9 ]; }; then
+      echo "Io requires Deno 2.9 or newer (for unix: --allow-net rules); found Deno $1.$2 at $DENO" >&2
+      exit 1
+    fi
+  fi
 }
 # a pid file counts only while that process is this box's (after a reboot the number may be anyone's)
 alive() {
@@ -209,8 +217,10 @@ door() {
   net_allow="unix:$M/run/door.sock,unix:$M/run/door.sock.tmp,unix:$M/sandbox/run/vsock.sock,unix:$M/sandbox/run/api.sock,unix:$M/agents/host.sock,unix:$M/agents/delegate.sock,unix:$M/abroad/shared.sock,unix:$M/run/reach/sandbox/screen.sock"
   bare_flag=
   if bare_metal; then
-    net_allow="127.0.0.1,$net_allow"
+    net_allow="127.0.0.1,$net_allow,unix:$M/run/reach/sandbox/files.sock,unix:$M/run/reach/sandbox/shared.sock,unix:$M/run/reach/sandbox/term.sock,unix:$M/run/reach/sandbox/harness.sock,unix:$M/run/reach/sandbox/visit.sock,unix:$M/sandbox/run/files.sock,unix:$M/sandbox/run/shared.sock,unix:$M/sandbox/run/term.sock,unix:$M/sandbox/run/harness.sock,unix:$M/sandbox/run/visit.sock,unix:$M/sandbox/run/screen.sock"
     bare_flag="--dangerously-bare-metal"
+  elif [ "$(uname -s)" = Darwin ]; then
+    net_allow="$net_allow,unix:$M/sandbox/run/ctl.sock,unix:$M/run/reach/sandbox/files.sock,unix:$M/run/reach/sandbox/shared.sock,unix:$M/run/reach/sandbox/term.sock,unix:$M/run/reach/sandbox/harness.sock,unix:$M/run/reach/sandbox/visit.sock"
   fi
   sup_write=
   if [ -n "${SUPERVISE_BOX:-}" ]; then
@@ -425,7 +435,7 @@ autostart() {
       # stopped and started by it, so that the door and the daemon run in its group and io stop and restart reach them)
       if alive door || alive box; then
         stop > /dev/null
-        if systemctl --user start "$UNIT" > /dev/null 2>&1; then echo "Io was started again, by its unit"
+        if systemctl --user restart "$UNIT" > /dev/null 2>&1; then echo "Io was started again, by its unit"
         else echo "systemd did not start the unit: start Io with $D/bin/io start"; fi
       fi
     elif [ "$(uname -s)" = Darwin ] && command -v launchctl > /dev/null; then
@@ -477,6 +487,7 @@ PLIST
     how=$(cat "$D/autostart" 2> /dev/null || true)
     case $how in
     systemd*)
+      systemctl --user stop "$UNIT" > /dev/null 2>&1 || true
       systemctl --user disable "$UNIT" > /dev/null 2>&1 || true
       rm -f "$(unit_file)"
       systemctl --user daemon-reload > /dev/null 2>&1 || true
